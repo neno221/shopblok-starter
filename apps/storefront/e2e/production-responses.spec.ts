@@ -49,7 +49,10 @@ test("/us.rsc is Next's to answer: not the root files' text 404, not rewritten b
   for (const path of ["/us.rsc", "/us.RSC", "/us/store.rsc"]) {
     const response = await request.get(path, { maxRedirects: 0 });
     const body = await response.text();
-    expect(response.headers()["x-middleware-rewrite"], `${path}: the proxy's file rule`).toBeUndefined();
+    expect(
+      response.headers()["x-middleware-rewrite"],
+      `${path}: the proxy's file rule`,
+    ).toBeUndefined();
     expect(
       response.headers()["content-type"] === "text/plain; charset=utf-8" && body === "Not Found",
       `${path}: answered by /next/missing-file`,
@@ -83,7 +86,12 @@ test("x-middleware-rewrite: only the market's key, only where the proxy rewrote"
 test("Vary: Next's own request headers and the encoding, on every page and route of the shop", async ({
   request,
 }) => {
-  for (const path of [...PAGES.map((page) => page.path), "/robots.txt", "/next/status", "/us/cart"]) {
+  for (const path of [
+    ...PAGES.map((page) => page.path),
+    "/robots.txt",
+    "/next/status",
+    "/us/cart",
+  ]) {
     const response = await request.get(path, { maxRedirects: 0 });
     for (const name of varyOf(response))
       expect(NEXTS_VARY, `${path}: Vary ${name}`).toContain(name);

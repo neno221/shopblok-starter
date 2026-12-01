@@ -16,8 +16,10 @@ const script = path.resolve(import.meta.dirname, "../../../../.github/scripts/e2
 export async function stopBackend(): Promise<{ output: string; waitedMs: number }> {
   if (!isRemote()) return stopMedusa();
   const result = spawnSync("bash", [script, "stop"], { encoding: "utf8" });
-  const output = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error?.message ?? ""}`.trim();
-  if (result.status !== 0) throw new Error(`e2e-backend.sh stop exited ${result.status}:\n${output}`);
+  const output =
+    `${result.stdout ?? ""}${result.stderr ?? ""}${result.error?.message ?? ""}`.trim();
+  if (result.status !== 0)
+    throw new Error(`e2e-backend.sh stop exited ${result.status}:\n${output}`);
   const health = `${appEnv("storefront", "MEDUSA_BACKEND_URL").replace(/\/+$/, "")}/health`;
   const waitedMs = await waitUntilDown(() => medusaIsUp(health), { timeoutMs: 30_000 });
   return { output, waitedMs };

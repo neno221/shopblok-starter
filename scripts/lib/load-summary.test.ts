@@ -6,7 +6,12 @@ describe("quantile", () => {
     expect(quantile([], 0.5)).toBe(0);
     expect(quantile([5], 0.95)).toBe(5);
     expect(quantile([4, 1, 3, 2], 0.5)).toBe(2);
-    expect(quantile([...Array(100).keys()].map((n) => n + 1), 0.95)).toBe(95);
+    expect(
+      quantile(
+        [...Array(100).keys()].map((n) => n + 1),
+        0.95,
+      ),
+    ).toBe(95);
   });
 });
 

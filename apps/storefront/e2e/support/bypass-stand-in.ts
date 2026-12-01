@@ -23,7 +23,8 @@ const COOKIE = "_vercel_jwt";
 function option(name: string): string {
   const at = process.argv.indexOf(`--${name}`);
   const value = at >= 0 ? process.argv[at + 1] : undefined;
-  if (value === undefined || value === "") throw new Error(`bypass-stand-in: --${name} is required`);
+  if (value === undefined || value === "")
+    throw new Error(`bypass-stand-in: --${name} is required`);
   return value;
 }
 

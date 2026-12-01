@@ -51,10 +51,7 @@ test("a page, a new context, the request fixture and Node's fetch get through on
   expect((await seenByTarget()).withSecret).toHaveLength(1);
 });
 
-test("a foreign origin never sees the secret or the target's cookie", async ({
-  page,
-  request,
-}) => {
+test("a foreign origin never sees the secret or the target's cookie", async ({ page, request }) => {
   // The browser goes there from the shop's page (a fetch from the page would be the CSP's to
   // block before it left), then the `request` fixture and Node's `fetch` ask it.
   await page.goto("/us");

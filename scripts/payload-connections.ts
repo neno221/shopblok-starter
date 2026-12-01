@@ -100,4 +100,13 @@ console.log(
   `  connections to payload: ${before} before, during min ${summary.connections.min} / mean ${summary.connections.mean} / max ${summary.connections.max} (${summary.connections.samples} samples), ${after} 10 s after; max_connections ${limit}`,
 );
 console.log(JSON.stringify({ base, seconds, concurrency, before, after, limit, ...summary }));
+// A notice on the run, which a cloud session reads through GitHub's API (its logs it cannot).
+if (process.env["GITHUB_ACTIONS"] === "true")
+  console.log(
+    `::notice title=Payload's connections::${summary.requests} requests (${Object.entries(
+      summary.byStatus,
+    )
+      .map(([status, count]) => `${status} × ${count}`)
+      .join(", ")}), p95 ${summary.p95Ms} ms; connections to payload min ${summary.connections.min}, mean ${summary.connections.mean}, max ${summary.connections.max} of max_connections ${limit}; ${before} before, ${after} 10 s after`,
+  );
 if (summary.connections.samples === 0) process.exit(1);

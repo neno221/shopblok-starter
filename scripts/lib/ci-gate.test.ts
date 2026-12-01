@@ -527,7 +527,9 @@ describe("decideJobs on other events", () => {
       "utf8",
     );
     const local = /^ {2}local:\n([\s\S]*)$/m.exec(lighthouse)?.[1] ?? "";
-    expect(local).toContain("if: ${{ github.event_name == 'workflow_dispatch' && inputs.url == '' }}");
+    expect(local).toContain(
+      "if: ${{ github.event_name == 'workflow_dispatch' && inputs.url == '' }}",
+    );
     expect(local).not.toMatch(/^ {4}environment:/m);
     expect(local).not.toContain("secrets.");
     expect(local).toContain("scripts/payload-connections.ts");
@@ -583,7 +585,9 @@ describe("decideJobs on other events", () => {
     expect(job).not.toMatch(/^ {4}environment:/m);
     expect(job).not.toMatch(/^ {4}needs:/m);
     expect(job).toContain("uses: ./.github/actions/remote-checks");
-    expect(job).toContain("VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}");
+    expect(job).toContain(
+      "VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}",
+    );
     // The address goes through the environment, never into a script's text.
     expect(job).not.toMatch(/run: .*\$\{\{ inputs\.vercel-url/);
     // The proof job runs the same action against its own `next start`.

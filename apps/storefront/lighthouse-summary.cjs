@@ -1,0 +1,86 @@
+// M7 T118: what Lighthouse CI found, in the job's log and as annotations on the run. `lhci autorun`
+// leaves one report per run in `.lighthouseci/lhr-*.json`; for each page this takes the median run
+// by performance (as the assertions judge it) and prints its scores, LCP with the element that was
+// the largest paint, CLS with the elements that shifted, and TBT. The reports themselves are the
+// run's artifact, which the cloud sessions cannot download (SETUP.md, T113), so the table and the
+// `::notice` lines are how a session reads a run: the annotations come through GitHub's API.
+//
+//   node lighthouse-summary.cjs [folder]     (default .lighthouseci)
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+
+const folder = path.resolve(process.argv[2] ?? ".lighthouseci");
+const files = fs.existsSync(folder)
+  ? fs.readdirSync(folder).filter((name) => /^lhr-.*\.json$/.test(name))
+  : [];
+if (files.length === 0) {
+  console.log(`lighthouse-summary: no lhr-*.json in ${folder}`);
+  process.exit(0);
+}
+
+/** @type {Map<string, any[]>} */
+const byUrl = new Map();
+for (const name of files) {
+  const lhr = JSON.parse(fs.readFileSync(path.join(folder, name), "utf8"));
+  const url = lhr.requestedUrl ?? lhr.finalUrl;
+  byUrl.set(url, [...(byUrl.get(url) ?? []), lhr]);
+}
+
+const score = (lhr, id) => Math.round((lhr.categories?.[id]?.score ?? 0) * 100) / 100;
+const numeric = (lhr, id) => lhr.audits?.[id]?.numericValue ?? 0;
+/** The snippet or selector of the items an audit lists (the LCP element, the shifted elements). */
+function nodes(lhr, id) {
+  const items = lhr.audits?.[id]?.details?.items ?? [];
+  const found = [];
+  const visit = (value) => {
+    if (value === null || typeof value !== "object") return;
+    if (value.type === "node") {
+      found.push((value.selector ?? value.snippet ?? "?").slice(0, 90));
+      return;
+    }
+    for (const each of Object.values(value)) visit(each);
+  };
+  visit(items);
+  return [...new Set(found)];
+}
+
+const rows = [];
+for (const [url, runs] of [...byUrl.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+  const sorted = [...runs].sort((a, b) => score(a, "performance") - score(b, "performance"));
+  const median = sorted[Math.floor((sorted.length - 1) / 2)];
+  const page = new URL(url).pathname;
+  rows.push({
+    page,
+    runs: runs.length,
+    perf: score(median, "performance"),
+    a11y: score(median, "accessibility"),
+    bp: score(median, "best-practices"),
+    seo: score(median, "seo"),
+    lcp: Math.round(numeric(median, "largest-contentful-paint")),
+    cls: Math.round(numeric(median, "cumulative-layout-shift") * 1000) / 1000,
+    tbt: Math.round(numeric(median, "total-blocking-time")),
+    lcpElement: nodes(median, "largest-contentful-paint-element").join(" | ") || "-",
+    shifted: nodes(median, "layout-shifts").join(" | ") || "-",
+  });
+}
+
+console.log("| Page | Runs | Perf. | A11y | Best pr. | SEO | LCP ms | CLS | TBT ms | LCP element | Shifted |");
+console.log("|---|---|---|---|---|---|---|---|---|---|---|");
+for (const row of rows) {
+  console.log(
+    `| ${row.page} | ${row.runs} | ${row.perf} | ${row.a11y} | ${row.bp} | ${row.seo} | ${row.lcp} | ${row.cls} | ${row.tbt} | ${row.lcpElement} | ${row.shifted} |`,
+  );
+}
+if (process.env.GITHUB_ACTIONS === "true") {
+  // GitHub keeps 10 notices a step, so one notice per market, a line per page (`%0A`).
+  const markets = new Map();
+  for (const row of rows) {
+    const market = row.page.startsWith("/us") ? "/us" : "/";
+    const text = `${row.page}: perf ${row.perf}, a11y ${row.a11y}, bp ${row.bp}, seo ${row.seo}, LCP ${row.lcp} ms (${row.lcpElement}), CLS ${row.cls} (${row.shifted}), TBT ${row.tbt} ms`;
+    markets.set(market, [...(markets.get(market) ?? []), text.replace(/[\r\n%]/g, " ")]);
+  }
+  for (const [market, lines] of markets)
+    console.log(`::notice title=Lighthouse in ${market}::${lines.join("%0A")}`);
+}

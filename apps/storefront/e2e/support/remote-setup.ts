@@ -32,9 +32,11 @@ export default async function remoteSetup(): Promise<void> {
       );
     }
     mkdirSync(path.dirname(BYPASS_STATE), { recursive: true });
-    // Only the target's cookies: nothing else was asked for, and nothing else is handed on.
+    // The context asked the target only, so the state holds the target's cookies and nothing else.
     await context.storageState({ path: BYPASS_STATE });
-    console.log(`remote mode: ${origin} set its bypass cookie (${cookies.map((c) => c.name).join(", ")}).`);
+    console.log(
+      `remote mode: ${origin} set its bypass cookie (${cookies.map((c) => c.name).join(", ")}).`,
+    );
   } finally {
     await context.dispose();
   }

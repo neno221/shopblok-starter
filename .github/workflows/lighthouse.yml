@@ -83,6 +83,12 @@ jobs:
             export LHCI_BYPASS_HOSTS="$NAMED_HOSTS"
           fi
           CHROME_PATH="$(command -v google-chrome)" pnpm exec lhci autorun --config=lighthouserc.cjs
+      # M7 T118: the median run of each page as a table and two notices (a session reads those
+      # through GitHub's API; the artifact's host is out of its reach).
+      - name: Lighthouse's numbers (the median run of each page)
+        if: ${{ !cancelled() }}
+        working-directory: apps/storefront
+        run: node lighthouse-summary.cjs
       - name: Upload the Lighthouse reports
         if: always()
         uses: actions/upload-artifact@v7.0.2
@@ -129,6 +135,10 @@ jobs:
         env:
           LHCI_BASE_URL: http://localhost:8000
         run: CHROME_PATH="$(command -v google-chrome)" pnpm exec lhci autorun --config=lighthouserc.cjs
+      - name: Lighthouse's numbers (the median run of each page)
+        if: ${{ !cancelled() }}
+        working-directory: apps/storefront
+        run: node lighthouse-summary.cjs
       - name: Payload's connections under load (50 concurrent loops, one minute)
         if: ${{ !cancelled() }}
         run: node scripts/payload-connections.ts --base http://localhost:8000 --seconds 60 --concurrency 50 | tee "$RUNNER_TEMP/payload-connections.txt"

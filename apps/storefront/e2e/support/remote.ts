@@ -78,7 +78,10 @@ export function refuseInRemoteMode(what: string): void {
 }
 
 /** The storage state the global setup writes for a protected target: the bypass cookie only. */
-export const BYPASS_STATE = path.resolve(import.meta.dirname, "../../.e2e-remote/bypass-state.json");
+export const BYPASS_STATE = path.resolve(
+  import.meta.dirname,
+  "../../.e2e-remote/bypass-state.json",
+);
 
 /** Whether this run goes through a protected target's bypass (the secret is set). */
 export const bypassWanted = (): boolean =>
