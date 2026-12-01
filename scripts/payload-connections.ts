@@ -39,7 +39,7 @@ const PATHS = [
   "/us/journal",
   "/cart",
   "/us/cart",
-  "/us/account/sign-in",
+  "/us/login",
   "/us/search?q=tee",
   "/api/pages?limit=1&depth=0",
 ];
@@ -64,7 +64,10 @@ async function loop(start: number): Promise<void> {
     const url = `${base}${PATHS[n % PATHS.length]}`;
     const began = performance.now();
     try {
-      const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(30_000) });
+      const response = await fetch(url, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(30_000),
+      });
       await response.arrayBuffer();
       results.push({ status: response.status, ms: Math.round(performance.now() - began) });
     } catch {
@@ -107,6 +110,8 @@ if (process.env["GITHUB_ACTIONS"] === "true")
       summary.byStatus,
     )
       .map(([status, count]) => `${status} × ${count}`)
-      .join(", ")}), p95 ${summary.p95Ms} ms; connections to payload min ${summary.connections.min}, mean ${summary.connections.mean}, max ${summary.connections.max} of max_connections ${limit}; ${before} before, ${after} 10 s after`,
+      .join(
+        ", ",
+      )}), p95 ${summary.p95Ms} ms; connections to payload min ${summary.connections.min}, mean ${summary.connections.mean}, max ${summary.connections.max} of max_connections ${limit}; ${before} before, ${after} 10 s after`,
   );
 if (summary.connections.samples === 0) process.exit(1);

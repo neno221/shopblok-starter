@@ -30,14 +30,25 @@ for (const name of files) {
 
 const score = (lhr, id) => Math.round((lhr.categories?.[id]?.score ?? 0) * 100) / 100;
 const numeric = (lhr, id) => lhr.audits?.[id]?.numericValue ?? 0;
-/** The snippet or selector of the items an audit lists (the LCP element, the shifted elements). */
-function nodes(lhr, id) {
-  const items = lhr.audits?.[id]?.details?.items ?? [];
+/**
+ * The selectors of the nodes the first of `ids` that lists any names (the LCP element, the shifted
+ * elements). Lighthouse 13 has the LCP element in its insights only (`lcp-breakdown-insight`), no
+ * longer in `largest-contentful-paint-element`.
+ */
+function nodes(lhr, ids) {
+  for (const id of ids) {
+    const found = nodesOf(lhr.audits?.[id]?.details?.items ?? []);
+    if (found.length > 0) return found;
+  }
+  return [];
+}
+function nodesOf(items) {
   const found = [];
   const visit = (value) => {
     if (value === null || typeof value !== "object") return;
     if (value.type === "node") {
-      found.push((value.selector ?? value.snippet ?? "?").slice(0, 90));
+      const label = (value.nodeLabel ?? "").replace(/\s+/g, " ").slice(0, 40);
+      found.push(`${(value.selector ?? value.snippet ?? "?").slice(0, 90)}${label ? ` "${label}"` : ""}`);
       return;
     }
     for (const each of Object.values(value)) visit(each);
@@ -61,8 +72,10 @@ for (const [url, runs] of [...byUrl.entries()].sort(([a], [b]) => a.localeCompar
     lcp: Math.round(numeric(median, "largest-contentful-paint")),
     cls: Math.round(numeric(median, "cumulative-layout-shift") * 1000) / 1000,
     tbt: Math.round(numeric(median, "total-blocking-time")),
-    lcpElement: nodes(median, "largest-contentful-paint-element").join(" | ") || "-",
-    shifted: nodes(median, "layout-shifts").join(" | ") || "-",
+    lcpElement:
+      nodes(median, ["lcp-breakdown-insight", "largest-contentful-paint-element"]).join(" | ") ||
+      "-",
+    shifted: nodes(median, ["layout-shifts", "cls-culprits-insight"]).join(" | ") || "-",
   });
 }
 

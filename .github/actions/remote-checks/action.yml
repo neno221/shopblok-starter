@@ -52,7 +52,7 @@ runs:
         PLAYWRIGHT_HTML_OPEN: never
       run: |
         PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report-$NAME-outage" pnpm --filter @shopblok/storefront test:e2e \
-          --project=outage --reporter=list,html --output=test-results-outage e2e/outage.spec.ts
+          --project=outage --reporter=list,html --output="test-results-$NAME-outage" e2e/outage.spec.ts
     - name: Start the backend again
       if: ${{ inputs.outage == 'true' && !cancelled() }}
       shell: bash
@@ -69,4 +69,4 @@ runs:
         PLAYWRIGHT_HTML_OPEN: never
       run: |
         PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report-$NAME-outage-recovery" pnpm --filter @shopblok/storefront test:e2e \
-          --project=outage --reporter=list,html --output=test-results-outage-recovery e2e/outage-recovery.spec.ts
+          --project=outage --reporter=list,html --output="test-results-$NAME-outage-recovery" e2e/outage-recovery.spec.ts

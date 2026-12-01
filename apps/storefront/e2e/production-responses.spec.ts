@@ -10,7 +10,8 @@ import { expect, test } from "./support/csp";
 //   files' rewrite (`next.config.ts`, which skips a last segment ending in `.rsc`, any case) nor
 //   the proxy (its file rule skips it, so no `x-middleware-rewrite`) may answer it: the answer is
 //   Next's own (a payload or its 404), never `/next/missing-file`'s plain-text "Not Found". And a
-//   request for `/us` with `RSC: 1` gets the payload through the proxy.
+//   request for `/us` with `RSC: 1` gets the payload through the proxy, at the `?_rsc` address
+//   Next sends it to first.
 // - **`x-middleware-rewrite`** (D137). `next start` passes the proxy's rewrite on to the visitor
 //   (`markets.spec.ts` proves a rewrite by it), so here it is only where the proxy rewrote a page
 //   to its market's key, and only that path; never on what the proxy does not run for. On Vercel
@@ -62,9 +63,19 @@ test("/us.rsc is Next's to answer: not the root files' text 404, not rewritten b
 });
 
 test("an RSC request for /us gets the payload through the proxy", async ({ request }) => {
-  const response = await request.get("/us", { headers: { RSC: "1" }, maxRedirects: 0 });
+  // Next 16 sends an RSC request without its cache-busting `_rsc` (a hash of the router's headers)
+  // back to the address with it, as the router does; with it, the payload.
+  const bare = await request.get("/us", { headers: { RSC: "1" }, maxRedirects: 0 });
+  expect(bare.status()).toBe(307);
+  expect(bare.headers()["location"] ?? "").toMatch(/\/us\?_rsc(=|$)/);
+  const response = await request.get(bare.headers()["location"] ?? "", {
+    headers: { RSC: "1" },
+    maxRedirects: 0,
+  });
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("text/x-component");
+  if (!noRewriteHeader)
+    expect(response.headers()["x-middleware-rewrite"] ?? "").toMatch(/^\/en-us/);
 });
 
 test("x-middleware-rewrite: only the market's key, only where the proxy rewrote", async ({

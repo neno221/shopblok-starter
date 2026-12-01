@@ -36,6 +36,8 @@ test-results-done-when/
 # The remote mode (M7 T118): its reports, and the bypass cookie a protected target set
 playwright-report-remote*/
 test-results-remote*/
+playwright-report-vercel*/
+test-results-vercel*/
 .e2e-remote/
 blob-report/
 all-blob-reports/

@@ -3,6 +3,9 @@ import { appEnv, appEnvOrBlank } from "./support/app-env";
 import { medusaAdminApi, medusaAdminToken, medusaUrl } from "./support/medusa-admin";
 import { clearKeys, countKeys } from "./support/redis";
 import { base } from "./support/server";
+import { localStackOnly } from "./support/remote";
+
+localStackOnly(test, "Redis, Medusa's Admin API and MEDUSA_FF_CACHING from apps/backend/.env");
 
 // T112 (M7 D149, SETUP.md "Caching and the reconcile (T112)"): whether Medusa's caching module
 // (`MEDUSA_FF_CACHING=true` on Redis, as `.env.example`, CI and staging run it) ever serves a stale

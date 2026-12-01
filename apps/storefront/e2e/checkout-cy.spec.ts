@@ -11,6 +11,7 @@ import {
   withoutScripts,
   type MailedData,
 } from "./support/purchase";
+import { localPart } from "./support/remote";
 // M6 D114 (T93): fails a test on any request to a third party an integration talks to.
 import { expect, test } from "./support/third-party";
 
@@ -58,6 +59,7 @@ test.describe("a purchase in Cyprus (T52)", () => {
     );
     // T99 (D122): the order e-mail, in the market's language (no Resend key: the log's line), with
     // the order's number in its subject and, for a guest, the order lookup in this market as its link.
+    if (!localPart(test.info(), "the order e-mail from Medusa's log")) return;
     const number = /\d+/.exec(
       (await page.locator('[data-slot="order-confirmation-number"]:visible').textContent()) ?? "",
     )?.[0];

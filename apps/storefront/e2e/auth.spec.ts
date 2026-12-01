@@ -13,6 +13,9 @@ import {
 } from "./support/purchase";
 // M6 D114 (T93): fails a test on any request to a third party an integration talks to.
 import { expect, test } from "./support/third-party";
+import { localStackOnly } from "./support/remote";
+
+localStackOnly(test, "the order and account e-mails from Medusa's log");
 
 // T53 (D64, SPEC §8.2): the account in `/us`, against `next start` and the seeded Medusa, whose
 // e-mails the local notification provider prints in its log (`E2E_MEDUSA_LOG`: CI's

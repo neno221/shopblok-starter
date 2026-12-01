@@ -39,6 +39,11 @@
 #                  request or a Renovate branch, and nightly on its own. T103 (M6's done-when): each
 #                  integration whose keys it holds is live and passes `doctor --online --strict`, and
 #                  no spec of one of them is skipped; e2e-smoke runs the done-when's keyless half.
+#   e2e-remote     M7 T118 (D154): the suites' remote mode against a `next start` of their own on
+#                  another origin, Medusa's image in the stack stopped and started for ADR 0004's
+#                  checks, and the bypass path through a stand-in for Vercel's protection.
+#   vercel-checks  M7 T118: the same remote checks against a deployment, on a dispatch with
+#                  `vercel-url` only (then it runs alone); idle until T116 has a preview.
 # Each job but the gate and update-baselines-commit sets up pnpm and Node with .github/actions/setup,
 # and every job that runs a server starts it with .github/actions/start-storefront. e2e-smoke starts and stops Medusa with
 # .github/actions/start-medusa, the only thing that starts it (T42).
@@ -771,7 +776,7 @@ jobs:
           name: playwright-report-vercel
           path: |
             apps/storefront/playwright-report-vercel*
-            apps/storefront/test-results-vercel
+            apps/storefront/test-results-vercel*
             apps/storefront/test-results-outage
             apps/storefront/test-results-outage-recovery
           if-no-files-found: ignore

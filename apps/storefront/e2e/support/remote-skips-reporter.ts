@@ -3,11 +3,13 @@
 // what of the local stack it needs, once per file, so a remote run says what it did not check.
 import path from "node:path";
 import type { Reporter, TestCase, TestResult } from "@playwright/test/reporter";
-import { REMOTE_SKIP_PREFIX } from "./remote";
+import { REMOTE_PART_ANNOTATION, REMOTE_SKIP_PREFIX } from "./remote";
 
 export default class RemoteSkipsReporter implements Reporter {
   /** File (relative to e2e/) → the reasons its skipped tests gave. */
   private readonly skipped = new Map<string, Set<string>>();
+  /** "file: test" → the parts it left out (`localPart`). */
+  private readonly parts = new Map<string, Set<string>>();
   private ran = 0;
 
   printsToStdio(): boolean {
@@ -15,6 +17,13 @@ export default class RemoteSkipsReporter implements Reporter {
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
+    const left = [...test.annotations, ...result.annotations]
+      .filter((annotation) => annotation.type === REMOTE_PART_ANNOTATION)
+      .map((annotation) => annotation.description ?? "");
+    if (left.length > 0) {
+      const key = `${path.relative(path.resolve(import.meta.dirname, ".."), test.location.file)}: ${test.title}`;
+      this.parts.set(key, new Set([...(this.parts.get(key) ?? []), ...left]));
+    }
     const reasons = [...test.annotations, ...result.annotations]
       .filter((annotation) => annotation.type === "skip")
       .map((annotation) => annotation.description ?? "")
@@ -32,8 +41,18 @@ export default class RemoteSkipsReporter implements Reporter {
   onEnd(): void {
     const files = [...this.skipped.keys()].sort();
     const lines = [
-      `\nRemote mode (T118): ${this.ran} test(s) ran against the target; ${files.length} file(s) skipped, for what only the local stack has:`,
+      files.length === 0
+        ? `\nRemote mode (T118): ${this.ran} test(s) ran against the target; none was skipped for the local stack.`
+        : `\nRemote mode (T118): ${this.ran} test(s) ran against the target; ${files.length} file(s) with tests skipped, for what only the local stack has:`,
       ...files.map((file) => `  - ${file}: ${[...(this.skipped.get(file) ?? [])].join("; ")}`),
+      ...(this.parts.size === 0
+        ? []
+        : [
+            `and ${this.parts.size} test(s) ran without a part that needs the local stack:`,
+            ...[...this.parts.entries()]
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([key, needs]) => `  - ${key}: ${[...needs].join("; ")}`),
+          ]),
     ];
     process.stdout.write(`${lines.join("\n")}\n`);
   }

@@ -1,7 +1,7 @@
 # Starts the storefront in the background and waits until it answers (T27; PR 44 review, item 9).
 # Used by e2e-smoke and design-system for `next start` and for `next dev`. The server keeps running
 # after this step (`nohup … &`); its PID is in `$RUNNER_TEMP/servers/<name>.pid` and its output in
-# `<name>.log` there, and a later step stops it with `.github/scripts/stop-tree.sh --port 8000`.
+# `<name>.log` there, and a later step stops it with `.github/scripts/stop-tree.sh --port <port>` (8000 unless `port` says otherwise).
 # Environment the server needs (E2E_TEST_ROUTES) goes in the calling step's `env`.
 name: Start the storefront
 description: next start or next dev on port 8000 (or `port`), in the background, and a wait until it answers 200.

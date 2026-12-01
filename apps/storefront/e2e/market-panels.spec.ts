@@ -11,6 +11,9 @@ import {
   signInToMedusaAdmin,
 } from "./support/admin-ui";
 import { medusaAdminApi, medusaAdminToken, medusaUrl } from "./support/medusa-admin";
+import { localStackOnly } from "./support/remote";
+
+localStackOnly(test, "Medusa's Admin API (the markets plugin)");
 
 // T74 (M4b D93): the Markets panels the `@shopblok/medusa-markets` plugin puts on Medusa Admin's
 // own Region and Store pages, driven in the browser as the seeded admin.

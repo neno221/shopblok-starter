@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./support/csp";
 import { appEnv } from "./support/app-env";
 import { adminToken, base, freshWithinTwo } from "./support/server";
+import { localStackOnly } from "./support/remote";
 
 // T64: a page with every commerce block, published through Payload's REST API as the bootstrap
 // admin and read through T59's test page (`/[market]/e2e-cms/[slug]`, `E2E_TEST_ROUTES=true`),
@@ -291,6 +292,7 @@ test.describe("a page's commerce blocks (T64)", () => {
   });
 
   test("leaves out a product the sync marks as deleted in Medusa", async () => {
+    localStackOnly(test, "Payload's API key from apps/backend/.env");
     const hoodie = ids?.products["demo-heritage-hoodie"];
     if (hoodie === undefined) throw new Error("no hoodie");
     await api(integration(), "PATCH", `/products/${hoodie}`, { deletedInMedusa: true });

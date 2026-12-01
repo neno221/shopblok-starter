@@ -10,6 +10,9 @@ import {
 } from "./support/admin-ui";
 import { marketsAdmin, type MarketsAdmin } from "./support/markets-admin";
 import { base, settled } from "./support/server";
+import { localStackOnly } from "./support/remote";
+
+localStackOnly(test, "Medusa's Admin API (opening a market)");
 
 // The done-when of M4b (D97; T71's story on Medusa's side): an admin opens a market entirely in
 // Medusa Admin, in the browser, against a production build with the seeded markets and Medusa.

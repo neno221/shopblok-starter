@@ -53,13 +53,30 @@ export const REMOTE_SKIP_PREFIX = "remote mode: needs";
 /**
  * The file's tests are skipped in the remote mode, with `needs` as the notice: what of the local
  * stack they read (Mailpit, Redis, Medusa's Admin API, the servers' logs, the apps' `.env`). Call
- * it at the top of the file, after the imports.
+ * it at the top of the file, after the imports, or as a test's first line for that test alone.
  */
 export function localStackOnly(
   test: { skip: (condition: boolean, description: string) => void },
   needs: string,
 ): void {
   test.skip(isRemote(), `${REMOTE_SKIP_PREFIX} ${needs}`);
+}
+
+/** The annotation a test gets for a part it left out in the remote mode (`localPart`). */
+export const REMOTE_PART_ANNOTATION = "remote mode: left out";
+
+/**
+ * For one part of a test that needs the local stack, where the rest of the test runs remotely (a
+ * purchase whose e-mail is read from Medusa's log): true in the usual local run; in the remote
+ * mode false, with an annotation that names `needs`, which the reporter lists.
+ */
+export function localPart(
+  testInfo: { annotations: { type: string; description?: string }[] },
+  needs: string,
+): boolean {
+  if (!isRemote()) return true;
+  testInfo.annotations.push({ type: REMOTE_PART_ANNOTATION, description: needs });
+  return false;
 }
 
 /** Thrown by a helper that reaches into the local stack while the suites run remotely. */

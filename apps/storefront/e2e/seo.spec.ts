@@ -7,6 +7,7 @@ import { expect, test } from "./support/csp";
 import { medusaAdminApi, medusaAdminToken, medusaUrl } from "./support/medusa-admin";
 import { rest } from "./support/payload-rest";
 import { adminToken, base } from "./support/server";
+import { localStackOnly } from "./support/remote";
 
 // M7 D147 (T110): the SEO surface (SPEC §12) on `next start` with the seeded markets and Medusa:
 //
@@ -395,6 +396,7 @@ test("the JSON-LD parses, with Google's required properties", async () => {
 });
 
 test("a sale with an end gives the product's offers priceValidUntil", async () => {
+  localStackOnly(test, "Medusa's Admin API (a sale with an end)");
   const gb = market("en-gb");
   const region = await regionOf(gb.country);
   const { products } = await store<{ products: StoreProduct[] }>(

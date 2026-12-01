@@ -2,6 +2,7 @@ import { expect, test } from "./support/csp";
 import { appEnv } from "./support/app-env";
 import { rest } from "./support/payload-rest";
 import { adminToken, base, freshWithinTwo, settled } from "./support/server";
+import { localPart } from "./support/remote";
 
 // T88 (D105): a page's own layout per language, against a production build.
 //
@@ -140,22 +141,25 @@ test("a Greek draft of the layout shows in Draft Mode (live preview) and to no v
     { localizedLayout: [...greek, { blockType: "promoBanner", heading: GREEK_DRAFT }] },
     true,
   );
-  const secret = appEnv("storefront", "PREVIEW_SECRET");
-  const session = `payload-token=${token}`;
-  const entered = await fetch(
-    `${base()}/next/preview?secret=${encodeURIComponent(secret)}&path=${encodeURIComponent(encoded(path.el))}`,
-    { redirect: "manual", headers: { cookie: session, "sec-fetch-site": "same-origin" } },
-  );
-  expect(entered.status).toBe(307);
-  const bypass = entered.headers
-    .getSetCookie()
-    .map((value) => value.split(";")[0])
-    .filter((value) => value?.startsWith("__prerender_bypass="))
-    .join("; ");
-  expect(bypass).not.toBe("");
-  const editor = await html("el", `${bypass}; ${session}`);
-  expect(editor).toContain(GREEK_DRAFT);
-  expect(editor).toContain(GREEK_ONLY);
+  // The remote mode saves the draft and checks the visitor; Draft Mode needs the preview secret.
+  if (localPart(test.info(), "PREVIEW_SECRET from apps/storefront/.env (Draft Mode)")) {
+    const secret = appEnv("storefront", "PREVIEW_SECRET");
+    const session = `payload-token=${token}`;
+    const entered = await fetch(
+      `${base()}/next/preview?secret=${encodeURIComponent(secret)}&path=${encodeURIComponent(encoded(path.el))}`,
+      { redirect: "manual", headers: { cookie: session, "sec-fetch-site": "same-origin" } },
+    );
+    expect(entered.status).toBe(307);
+    const bypass = entered.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .filter((value) => value?.startsWith("__prerender_bypass="))
+      .join("; ");
+    expect(bypass).not.toBe("");
+    const editor = await html("el", `${bypass}; ${session}`);
+    expect(editor).toContain(GREEK_DRAFT);
+    expect(editor).toContain(GREEK_ONLY);
+  }
   const visitor = await html("el");
   expect(visitor).toContain(GREEK_ONLY);
   expect(visitor).not.toContain(GREEK_DRAFT);

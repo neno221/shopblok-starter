@@ -6,6 +6,7 @@ import { medusaAdminApi, medusaAdminToken, medusaUrl } from "./support/medusa-ad
 import { api, syncedId } from "./support/payload-rest";
 import { variantPath } from "./support/purchase";
 import { adminToken, base, freshWithinTwo, settled } from "./support/server";
+import { localPart, localStackOnly } from "./support/remote";
 
 // T87 (D104): a product's, a category's or a collection's own sections, or the `templates`
 // global's, after the product's information or the listing's results. Against `next start` with
@@ -126,6 +127,7 @@ test("a product's own FAQ shows on its page in / and /us by the second request, 
 });
 
 test("the integration cannot write a product's sections", async () => {
+  localStackOnly(test, "Payload's API key from apps/backend/.env");
   const before = await stored("products", productId);
   expect(before.sectionsMode).toBe("own");
   const answer = await fetch(`${base()}/api/products/${productId}?locale=en`, {
@@ -141,6 +143,7 @@ test("the integration cannot write a product's sections", async () => {
 });
 
 test("a sync of the product from Medusa, and the reconcile, keep its sections", async () => {
+  localStackOnly(test, "Medusa's Admin API (a product's change)");
   const medusa = medusaUrl();
   const medusaToken = await medusaAdminToken(medusa);
   const medusaApi = <T>(method: string, path: string, body?: unknown) =>
@@ -236,8 +239,10 @@ test("the page works while a section's island loads, and a form in the sections 
   await signup.getByRole("button", { name: en.submit }).click();
   await expect(signup.locator("[data-slot=newsletter-form-status]")).toContainText(en.done);
   // T99 (D122): the newsletter keeps nothing yet; it e-mails the link that confirms the address.
-  const mail = await mailTo(email);
-  expect(linkIn(mail, /\/us\/newsletter\/confirm\?token=/)).toMatch(/^\/us\/newsletter\/confirm/);
+  if (localPart(test.info(), "the newsletter's confirmation e-mail from Mailpit")) {
+    const mail = await mailTo(email);
+    expect(linkIn(mail, /\/us\/newsletter\/confirm\?token=/)).toMatch(/^\/us\/newsletter\/confirm/);
+  }
   const { docs: sent } = await api<{
     docs: { id: number; submissionData: { value: string }[] }[];
   }>(token, "GET", `/api/form-submissions?where[form][equals]=${form}&sort=-createdAt&limit=50`);
