@@ -1,4 +1,5 @@
 import { connect } from "node:net";
+import { refuseInRemoteMode } from "./remote";
 
 // One Redis command over a plain socket (RESP), for a spec that only needs to look (T112's
 // `cache-freshness.spec.ts`: whether Medusa's caching module wrote anything). No client library:
@@ -8,6 +9,8 @@ import { connect } from "node:net";
 
 /** Runs a Lua `script` with `pattern` as ARGV[1]; the script answers one integer. */
 async function evalInteger(redisUrl: string, script: string, pattern: string): Promise<number> {
+  // A deployment's Redis is private (M7 D132): the remote mode (T118) never reaches it.
+  refuseInRemoteMode("Redis");
   const url = new URL(redisUrl);
   if (url.protocol !== "redis:" || url.username || url.password || url.pathname.length > 1) {
     throw new Error(

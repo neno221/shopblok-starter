@@ -1,0 +1,133 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+// M7 D154, T118: the suites' **remote mode**. With `E2E_BASE_URL` set, the suites start nothing
+// and run against that origin only, as they would against a deployment (T116: a Vercel preview,
+// staging): its own `next start` in T118's proof, on an origin other than the usual
+// http://localhost:8000, which is left off. What a deployment does not offer the suites stays
+// behind: the apps' `.env` files, Mailpit, Redis, Medusa's Admin API and its log, the servers' PID
+// files. The helpers that reach those refuse in the remote mode (`refuseInRemoteMode`), so a suite
+// that needs them and forgot its skip fails instead of passing against the wrong stack, and each
+// such suite skips itself with a notice (`localStackOnly`), which `remote-skips-reporter.ts` lists
+// at the end of the run.
+//
+// What a remote run may be given, each in the environment (never from a file): E2E_ADMIN_EMAIL and
+// E2E_ADMIN_PASSWORD (a Payload admin of the target), MEDUSA_BACKEND_URL and
+// NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY (the target's public Medusa and its publishable key, which the
+// catalog helpers read), STOREFRONT_PRERENDER_PRODUCTS and STOREFRONT_LISTING_PAGE_SIZE (what the
+// target was built with), and, for a protected Vercel deployment, VERCEL_AUTOMATION_BYPASS_SECRET.
+//
+// **A protected deployment** (D136 (3)): `remote-setup.ts`, Playwright's global setup, sends the
+// secret ONCE, to the target's own origin, with `x-vercel-set-bypass-cookie: true`, and keeps the
+// cookie the target answers with in a storage state (`BYPASS_STATE`). The config hands that state
+// to every browser context and request context (Playwright applies `use.storageState` to the
+// contexts a test opens itself too); Node's own `fetch` gets the cookie through
+// `installTargetCookies()`, for the target's origin only. The secret itself is never in
+// `extraHTTPHeaders`, which would send it to every origin a page or a test talks to.
+
+/** The remote mode's target, as given (`E2E_BASE_URL`), or undefined in the usual local run. */
+export function remoteBase(): string | undefined {
+  const value = process.env["E2E_BASE_URL"]?.trim();
+  return value === undefined || value === "" ? undefined : value.replace(/\/+$/, "");
+}
+
+/** Whether the suites run in the remote mode (`E2E_BASE_URL` set). */
+export const isRemote = (): boolean => remoteBase() !== undefined;
+
+/** The target's origin in the remote mode; throws when `E2E_BASE_URL` is not an origin. */
+export function remoteOrigin(): string {
+  const value = remoteBase();
+  if (value === undefined) throw new Error("remoteOrigin(): E2E_BASE_URL is not set");
+  const url = new URL(value);
+  if (url.origin !== value) {
+    throw new Error(
+      `E2E_BASE_URL must be an origin (scheme, host and port, no path), such as https://shopblok-abc.vercel.app, not ${value}`,
+    );
+  }
+  return url.origin;
+}
+
+/** The prefix of every skip reason this mode gives, which the reporter collects. */
+export const REMOTE_SKIP_PREFIX = "remote mode: needs";
+
+/**
+ * The file's tests are skipped in the remote mode, with `needs` as the notice: what of the local
+ * stack they read (Mailpit, Redis, Medusa's Admin API, the servers' logs, the apps' `.env`). Call
+ * it at the top of the file, after the imports.
+ */
+export function localStackOnly(
+  test: { skip: (condition: boolean, description: string) => void },
+  needs: string,
+): void {
+  test.skip(isRemote(), `${REMOTE_SKIP_PREFIX} ${needs}`);
+}
+
+/** Thrown by a helper that reaches into the local stack while the suites run remotely. */
+export class RemoteModeError extends Error {
+  constructor(what: string) {
+    super(
+      `remote mode (E2E_BASE_URL=${remoteBase() ?? ""}): ${what} is the local stack's, which a deployment does not offer. A suite that needs it skips itself in the remote mode: localStackOnly(test, "…") from e2e/support/remote.ts.`,
+    );
+    this.name = "RemoteModeError";
+  }
+}
+
+/** Throws `RemoteModeError` for `what` in the remote mode; does nothing otherwise. */
+export function refuseInRemoteMode(what: string): void {
+  if (isRemote()) throw new RemoteModeError(what);
+}
+
+/** The storage state the global setup writes for a protected target: the bypass cookie only. */
+export const BYPASS_STATE = path.resolve(import.meta.dirname, "../../.e2e-remote/bypass-state.json");
+
+/** Whether this run goes through a protected target's bypass (the secret is set). */
+export const bypassWanted = (): boolean =>
+  isRemote() && (process.env["VERCEL_AUTOMATION_BYPASS_SECRET"] ?? "").trim() !== "";
+
+type StoredCookie = { name: string; value: string; domain: string; path: string };
+
+/** Whether a cookie stored for `domain` belongs to `hostname` (RFC 6265's domain match). */
+export function cookieMatches(domain: string, hostname: string): boolean {
+  const bare = domain.replace(/^\./, "").toLowerCase();
+  const host = hostname.toLowerCase();
+  return host === bare || host.endsWith(`.${bare}`);
+}
+
+/** The `Cookie` header's value for the target, from the storage state; blank without one. */
+export function targetCookieHeader(stateFile = BYPASS_STATE, origin = remoteOrigin()): string {
+  let cookies: StoredCookie[];
+  try {
+    cookies = (JSON.parse(readFileSync(stateFile, "utf8")) as { cookies: StoredCookie[] }).cookies;
+  } catch {
+    return "";
+  }
+  const { hostname, pathname } = new URL(origin);
+  return cookies
+    .filter((cookie) => cookieMatches(cookie.domain, hostname) && pathname.startsWith(cookie.path))
+    .map((cookie) => `${cookie.name}=${cookie.value}`)
+    .join("; ");
+}
+
+let installed = false;
+
+/**
+ * Node's `fetch` in the suites' workers sends the bypass cookie to the target's origin, and only
+ * there. Does nothing outside the remote mode or without the secret. Idempotent.
+ */
+export function installTargetCookies(): void {
+  if (installed || !bypassWanted()) return;
+  installed = true;
+  const origin = remoteOrigin();
+  const original = globalThis.fetch;
+  let header: string | undefined;
+  globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.origin !== origin) return original(input, init);
+    header ??= targetCookieHeader(BYPASS_STATE, origin);
+    const headers = new Headers(input instanceof Request ? input.headers : undefined);
+    new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
+    const own = headers.get("cookie");
+    headers.set("cookie", own ? `${own}; ${header}` : header);
+    return original(input, { ...init, headers });
+  };
+}
