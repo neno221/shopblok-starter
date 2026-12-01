@@ -1,9 +1,10 @@
 // M7 T118: what Lighthouse CI found, in the job's log and as annotations on the run. `lhci autorun`
-// leaves one report per run in `.lighthouseci/lhr-*.json`; for each page this takes the median run
-// by performance (as the assertions judge it) and prints its scores, LCP with the element that was
-// the largest paint, CLS with the elements that shifted, and TBT. The reports themselves are the
-// run's artifact, which the cloud sessions cannot download (SETUP.md, T113), so the table and the
-// `::notice` lines are how a session reads a run: the annotations come through GitHub's API.
+// leaves one report per run in `.lighthouseci/lhr-*.json`; for each page this takes the run the
+// assertions judge (`aggregationMethod: "median-run"`, `representative` below) and prints its
+// scores, LCP with the element that was the largest paint, CLS with the elements that shifted, and
+// TBT. The reports themselves are the run's artifact, which the cloud sessions cannot download
+// (SETUP.md, T113), so the table and the `::notice` lines are how a session reads a run: the
+// annotations come through GitHub's API.
 //
 //   node lighthouse-summary.cjs [folder]     (default .lighthouseci)
 "use strict";
@@ -48,7 +49,9 @@ function nodesOf(items) {
     if (value === null || typeof value !== "object") return;
     if (value.type === "node") {
       const label = (value.nodeLabel ?? "").replace(/\s+/g, " ").slice(0, 40);
-      found.push(`${(value.selector ?? value.snippet ?? "?").slice(0, 90)}${label ? ` "${label}"` : ""}`);
+      found.push(
+        `${(value.selector ?? value.snippet ?? "?").slice(0, 90)}${label ? ` "${label}"` : ""}`,
+      );
       return;
     }
     for (const each of Object.values(value)) visit(each);
@@ -57,10 +60,27 @@ function nodesOf(items) {
   return [...new Set(found)];
 }
 
+/**
+ * The run Lighthouse CI judges under `aggregationMethod: "median-run"`: the one nearest the median
+ * FCP and the median TTI together (`computeRepresentativeRuns` in `@lhci/utils`
+ * `representative-runs.js` 0.16.1, which the storefront cannot require: the CLI's own dependency).
+ */
+function representative(runs) {
+  const medianOf = (id) =>
+    numeric(
+      [...runs].sort((a, b) => numeric(a, id) - numeric(b, id))[Math.floor(runs.length / 2)],
+      id,
+    );
+  const fcp = medianOf("first-contentful-paint");
+  const tti = medianOf("interactive");
+  const distance = (lhr) =>
+    (fcp - numeric(lhr, "first-contentful-paint")) ** 2 + (tti - numeric(lhr, "interactive")) ** 2;
+  return [...runs].sort((a, b) => distance(a) - distance(b))[0];
+}
+
 const rows = [];
 for (const [url, runs] of [...byUrl.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-  const sorted = [...runs].sort((a, b) => score(a, "performance") - score(b, "performance"));
-  const median = sorted[Math.floor((sorted.length - 1) / 2)];
+  const median = representative(runs);
   const page = new URL(url).pathname;
   rows.push({
     page,
@@ -79,7 +99,9 @@ for (const [url, runs] of [...byUrl.entries()].sort(([a], [b]) => a.localeCompar
   });
 }
 
-console.log("| Page | Runs | Perf. | A11y | Best pr. | SEO | LCP ms | CLS | TBT ms | LCP element | Shifted |");
+console.log(
+  "| Page | Runs | Perf. | A11y | Best pr. | SEO | LCP ms | CLS | TBT ms | LCP element | Shifted |",
+);
 console.log("|---|---|---|---|---|---|---|---|---|---|---|");
 for (const row of rows) {
   console.log(

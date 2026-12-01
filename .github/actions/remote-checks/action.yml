@@ -6,8 +6,9 @@
 # The calling step's `env` carries what the target offers the suites: E2E_ADMIN_EMAIL and
 # E2E_ADMIN_PASSWORD (a Payload admin of the target), MEDUSA_BACKEND_URL and
 # NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY (its Medusa and publishable key), STOREFRONT_PRERENDER_PRODUCTS,
-# STOREFRONT_LISTING_PAGE_SIZE and E2E_SHELL_EXPIRE_SECONDS as its build had them, CSP_MODE and
-# DEPLOY_ENV as it runs, and VERCEL_AUTOMATION_BYPASS_SECRET for a protected deployment. The suites
+# STOREFRONT_LISTING_PAGE_SIZE and E2E_SHELL_EXPIRE_SECONDS as its build had them, CSP_MODE,
+# DEPLOY_ENV and NEXT_PUBLIC_BASE_URL as it runs (blank for unset; the header checks refuse to run
+# without them, `targetSetting`), and VERCEL_AUTOMATION_BYPASS_SECRET for a protected deployment. The suites
 # that need the local stack skip themselves, and the run's end lists them.
 #
 #   1. the default projects in the remote mode, `payload-cache.spec.ts` (ADR 0001's three checks)

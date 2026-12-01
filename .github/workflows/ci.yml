@@ -644,7 +644,8 @@ jobs:
       - name: The target's settings for the suites
         id: target
         run: |
-          value() { grep -E "^$2=" "apps/$1/.env" | head -n1 | cut -d= -f2-; }
+          # Read as the suites read them (`parseEnv`: the last assignment, unquoted).
+          value() { node -e 'const { parseEnv } = require("node:util"); process.stdout.write(parseEnv(require("node:fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]] ?? "")' "apps/$1/.env" "$2"; }
           password="$(value backend DEV_ADMIN_PASSWORD)"
           echo "::add-mask::$password"
           {
@@ -662,6 +663,10 @@ jobs:
           E2E_ADMIN_PASSWORD: ${{ steps.target.outputs.admin-password }}
           MEDUSA_BACKEND_URL: http://localhost:9000
           NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${{ steps.target.outputs.publishable-key }}
+          # As the target was built and runs: CSP_MODE and DEPLOY_ENV unset (enforce, no deployment).
+          CSP_MODE: ""
+          DEPLOY_ENV: ""
+          NEXT_PUBLIC_BASE_URL: ${{ env.TARGET }}
           E2E_BACKEND: compose
       - name: Start the bypass stand-in (Vercel's protection, with a secret made for the run)
         id: stand-in
@@ -732,8 +737,11 @@ jobs:
   # on such a dispatch (the gate). No environment: a dispatch is made by someone who can write to
   # the repository, so the secrets it reads are the repository's (T116 adds them, G11):
   # VERCEL_AUTOMATION_BYPASS_SECRET, VERCEL_CHECKS_ADMIN_EMAIL and VERCEL_CHECKS_ADMIN_PASSWORD,
-  # with the variables VERCEL_CHECKS_MEDUSA_URL, VERCEL_CHECKS_PUBLISHABLE_KEY and
-  # VERCEL_CHECKS_PRERENDER_PRODUCTS. `vercel-outage` (off by default) also runs ADR 0004's outage
+  # with the variables VERCEL_CHECKS_MEDUSA_URL, VERCEL_CHECKS_PUBLISHABLE_KEY,
+  # VERCEL_CHECKS_PRERENDER_PRODUCTS, VERCEL_CHECKS_LISTING_PAGE_SIZE and
+  # VERCEL_CHECKS_SHELL_EXPIRE_SECONDS (as the deployment was built; blank for the defaults),
+  # VERCEL_CHECKS_CSP_MODE and VERCEL_CHECKS_DEPLOY_ENV (as it runs; blank for unset) and
+  # VERCEL_CHECKS_BASE_URL (its NEXT_PUBLIC_BASE_URL; the address when blank). `vercel-outage` (off by default) also runs ADR 0004's outage
   # checks, which stop staging's Medusa through Railway's API (`E2E_BACKEND=railway`, T116).
   # The address reaches the shell only as an environment variable.
   vercel-checks:
@@ -768,6 +776,11 @@ jobs:
           MEDUSA_BACKEND_URL: ${{ vars.VERCEL_CHECKS_MEDUSA_URL }}
           NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${{ vars.VERCEL_CHECKS_PUBLISHABLE_KEY }}
           STOREFRONT_PRERENDER_PRODUCTS: ${{ vars.VERCEL_CHECKS_PRERENDER_PRODUCTS }}
+          STOREFRONT_LISTING_PAGE_SIZE: ${{ vars.VERCEL_CHECKS_LISTING_PAGE_SIZE }}
+          E2E_SHELL_EXPIRE_SECONDS: ${{ vars.VERCEL_CHECKS_SHELL_EXPIRE_SECONDS }}
+          CSP_MODE: ${{ vars.VERCEL_CHECKS_CSP_MODE }}
+          DEPLOY_ENV: ${{ vars.VERCEL_CHECKS_DEPLOY_ENV }}
+          NEXT_PUBLIC_BASE_URL: ${{ vars.VERCEL_CHECKS_BASE_URL || steps.target.outputs.origin }}
           E2E_BACKEND: railway
       - name: Upload the Playwright reports
         if: always()

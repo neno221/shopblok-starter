@@ -95,6 +95,15 @@ describe("/next/missing-file looks the CMS redirects up first", () => {
     expect((await GET(visitor("/other.pdf"))).status).toBe(404);
   });
 
+  it("keeps the target's fragment on this host", async () => {
+    reads.list = {
+      redirects: [{ from: "/catalog.pdf", type: "308", to: { url: "/privacy#cookies" } }],
+    };
+    const response = await GET(rewritten("catalog.pdf"));
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe("/privacy#cookies");
+  });
+
   it("keeps another host's address whole", async () => {
     reads.list = {
       redirects: [

@@ -28,17 +28,7 @@ const setLife = cacheLife as unknown as (profile: CacheLifeProfile) => void;
  */
 export const CATALOG_LIFE = { stale: 300, revalidate: 3600, expire: 2_592_000 } as const;
 
-/**
- * The market map's `expire` (`cached-market-map.ts`), which is every page's under `[market]`: the
- * shortest `expire` under a layout is its pages' (`next build`'s table shows 1h for each). An hour,
- * unless `E2E_SHELL_EXPIRE_SECONDS` names 300 to 3600, which only M7 T118's remote proof sets (on
- * its build and its `next start` alike), so ADR 0004's expiry check (a page left alone past its
- * `expire` during an outage) runs in five minutes instead of an hour. Anything else is the hour.
- */
-export function shellExpireSeconds(env: Record<string, string | undefined> = process.env): number {
-  const value = Number(env["E2E_SHELL_EXPIRE_SECONDS"]);
-  return Number.isInteger(value) && value >= 300 && value <= 3600 ? value : 3600;
-}
+export { shellExpireSeconds } from "./shell-expire";
 
 export type CachedOptions<Args extends unknown[] = unknown[]> = {
   /**

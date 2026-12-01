@@ -1,5 +1,5 @@
 import type { APIResponse, Page } from "@playwright/test";
-import { appEnvOrBlank } from "./support/app-env";
+import { targetSetting } from "./support/app-env";
 import { catalogHandles } from "./support/catalog";
 import { expect, test } from "./support/csp";
 
@@ -15,7 +15,7 @@ import { expect, test } from "./support/csp";
 const POLICY_HEADERS = ["content-security-policy", "content-security-policy-report-only"];
 
 const expectedPolicy =
-  appEnvOrBlank("storefront", "CSP_MODE") === "report-only"
+  targetSetting("CSP_MODE") === "report-only"
     ? "content-security-policy-report-only"
     : "content-security-policy";
 

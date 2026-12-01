@@ -82,7 +82,8 @@ const decision = decideJobs({
   files,
   importers: event === "pull_request" ? importers() : [],
   updateBaselines: process.env["UPDATE_BASELINES"] === "true",
-  vercelChecks: (process.env["VERCEL_CHECKS_URL"] ?? "").trim() !== "",
+  // As the jobs' own conditions read it (`inputs.vercel-url != ''`): a blank one is still given.
+  vercelChecks: (process.env["VERCEL_CHECKS_URL"] ?? "") !== "",
   ...(process.env["SCHEDULE"] ? { schedule: process.env["SCHEDULE"] } : {}),
 });
 if (event === "pull_request") console.log(`${files.length} changed files`);

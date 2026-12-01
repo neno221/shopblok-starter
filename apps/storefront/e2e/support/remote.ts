@@ -28,20 +28,26 @@ import path from "node:path";
 /** The remote mode's target, as given (`E2E_BASE_URL`), or undefined in the usual local run. */
 export function remoteBase(): string | undefined {
   const value = process.env["E2E_BASE_URL"]?.trim();
-  return value === undefined || value === "" ? undefined : value.replace(/\/+$/, "");
+  return value === undefined || value === "" ? undefined : value;
 }
 
 /** Whether the suites run in the remote mode (`E2E_BASE_URL` set). */
 export const isRemote = (): boolean => remoteBase() !== undefined;
 
-/** The target's origin in the remote mode; throws when `E2E_BASE_URL` is not an origin. */
+/**
+ * The target's origin in the remote mode; throws when `E2E_BASE_URL` is not exactly an origin. A
+ * trailing slash or a space is refused too: the suites and the config join paths to the raw value
+ * (`base()`, `use.baseURL`), so `…app/` would ask for `…app//api/…`. The global setup calls this
+ * first, so a run with such a value stops before any test.
+ */
 export function remoteOrigin(): string {
-  const value = remoteBase();
-  if (value === undefined) throw new Error("remoteOrigin(): E2E_BASE_URL is not set");
-  const url = new URL(value);
-  if (url.origin !== value) {
+  const value = process.env["E2E_BASE_URL"];
+  if (remoteBase() === undefined || value === undefined)
+    throw new Error("remoteOrigin(): E2E_BASE_URL is not set");
+  const url = URL.canParse(value) ? new URL(value) : undefined;
+  if (url?.origin !== value) {
     throw new Error(
-      `E2E_BASE_URL must be an origin (scheme, host and port, no path), such as https://shopblok-abc.vercel.app, not ${value}`,
+      `E2E_BASE_URL must be an origin (scheme, host and port, no path and no trailing slash), such as https://shopblok-abc.vercel.app, not "${value}"`,
     );
   }
   return url.origin;
@@ -141,9 +147,13 @@ export function installTargetCookies(): void {
   const original = globalThis.fetch;
   let header: string | undefined;
   globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
-    if (url.origin !== origin) return original(input, init);
+    const address = input instanceof Request ? input.url : String(input);
+    // An address `fetch` cannot read is its own to refuse (a rejected promise, never a throw).
+    if (!URL.canParse(address)) return original(input, init);
+    if (new URL(address).origin !== origin) return original(input, init);
     header ??= targetCookieHeader(BYPASS_STATE, origin);
+    // No cookie for the target in the state: the request goes as it was.
+    if (header === "") return original(input, init);
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
     const own = headers.get("cookie");

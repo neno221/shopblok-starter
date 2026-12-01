@@ -10,7 +10,8 @@ export default class RemoteSkipsReporter implements Reporter {
   private readonly skipped = new Map<string, Set<string>>();
   /** "file: test" → the parts it left out (`localPart`). */
   private readonly parts = new Map<string, Set<string>>();
-  private ran = 0;
+  /** The tests that ran (by id: a retry is the same test's next attempt). */
+  private readonly ran = new Set<string>();
 
   printsToStdio(): boolean {
     return false;
@@ -29,7 +30,7 @@ export default class RemoteSkipsReporter implements Reporter {
       .map((annotation) => annotation.description ?? "")
       .filter((reason) => reason.startsWith(REMOTE_SKIP_PREFIX));
     if (result.status !== "skipped" || reasons.length === 0) {
-      if (result.status !== "skipped") this.ran += 1;
+      if (result.status !== "skipped") this.ran.add(test.id);
       return;
     }
     const file = path.relative(path.resolve(import.meta.dirname, ".."), test.location.file);
@@ -42,8 +43,8 @@ export default class RemoteSkipsReporter implements Reporter {
     const files = [...this.skipped.keys()].sort();
     const lines = [
       files.length === 0
-        ? `\nRemote mode (T118): ${this.ran} test(s) ran against the target; none was skipped for the local stack.`
-        : `\nRemote mode (T118): ${this.ran} test(s) ran against the target; ${files.length} file(s) with tests skipped, for what only the local stack has:`,
+        ? `\nRemote mode (T118): ${this.ran.size} test(s) ran against the target; none was skipped for the local stack.`
+        : `\nRemote mode (T118): ${this.ran.size} test(s) ran against the target; ${files.length} file(s) with tests skipped, for what only the local stack has:`,
       ...files.map((file) => `  - ${file}: ${[...(this.skipped.get(file) ?? [])].join("; ")}`),
       ...(this.parts.size === 0
         ? []

@@ -72,7 +72,7 @@ async function redirectFor(request: NextRequest): Promise<Response | undefined> 
     if (response !== undefined && location) {
       const target = new URL(location);
       if (target.origin === nextUrl.origin)
-        response.headers.set("location", `${target.pathname}${target.search}`);
+        response.headers.set("location", `${target.pathname}${target.search}${target.hash}`);
     }
     return response;
   } catch (error) {

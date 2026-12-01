@@ -1,6 +1,6 @@
 import type { APIResponse } from "@playwright/test";
 import { MONACO_CDN } from "../src/lib/security/csp";
-import { appEnv, appEnvOrBlank } from "./support/app-env";
+import { appEnv, targetSetting } from "./support/app-env";
 import { catalogHandles } from "./support/catalog";
 import { expect, test } from "./support/csp";
 import { base } from "./support/server";
@@ -17,7 +17,7 @@ const POLICY_HEADERS = ["content-security-policy", "content-security-policy-repo
 
 /** The policy header this build sends, from the same `CSP_MODE` the build read. */
 const expectedPolicy =
-  appEnvOrBlank("storefront", "CSP_MODE") === "report-only"
+  targetSetting("CSP_MODE") === "report-only"
     ? "content-security-policy-report-only"
     : "content-security-policy";
 
@@ -120,7 +120,7 @@ test("every route type has D137's headers and exactly one policy header", async 
     expect(policy, route.name).not.toContain("'unsafe-eval'");
     // On plain http (these suites' localhost) Chromium would upgrade every redirect's target to
     // https, so the policy leaves the directive out there; on https it is in (csp.test.ts).
-    if (appEnvOrBlank("storefront", "NEXT_PUBLIC_BASE_URL").startsWith("http://")) {
+    if (targetSetting("NEXT_PUBLIC_BASE_URL").startsWith("http://")) {
       expect(policy, route.name).not.toContain("upgrade-insecure-requests");
     }
   }
@@ -160,7 +160,7 @@ test("withPayload's client hints are on /admin only", async ({ request }) => {
 
 test("no HSTS without DEPLOY_ENV=production", async ({ request }) => {
   test.skip(
-    appEnvOrBlank("storefront", "DEPLOY_ENV") === "production",
+    targetSetting("DEPLOY_ENV") === "production",
     "this build is the production deployment's",
   );
   for (const route of routes) {

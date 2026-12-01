@@ -59,7 +59,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/[mark
       headers: {
         Location:
           target.origin === request.nextUrl.origin
-            ? `${target.pathname}${target.search}`
+            ? `${target.pathname}${target.search}${target.hash}`
             : target.href,
         "Cache-Control": CACHE_CONTROL,
       },

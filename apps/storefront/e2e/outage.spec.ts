@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { shellExpireSeconds } from "../src/lib/shell-expire";
 import { expect, test } from "./support/csp";
 import { catalogHandles, OUTAGE_SUBJECTS, prerenderCap } from "./support/catalog";
 import { stopBackend } from "./support/backend-control";
@@ -80,7 +81,8 @@ const EXPIRY_PATH = `${MARKET}/privacy`;
 /** How long the expiry check waits for an answer: a 5xx comes at once, a render in well under it. */
 const EXPIRY_ANSWER_MS = 30_000;
 const SHELL_EXPIRE = process.env["E2E_SHELL_EXPIRE_SECONDS"]?.trim() ?? "";
-const PAGE_EXPIRE_MS = Number(SHELL_EXPIRE) * 1000;
+/** The server's own reading of it: 300 to 3600, else the hour (`shellExpireSeconds`). */
+const PAGE_EXPIRE_MS = shellExpireSeconds() * 1000;
 let stoppedAt = 0;
 let expiryTitle = "";
 

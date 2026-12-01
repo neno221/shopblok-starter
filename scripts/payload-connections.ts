@@ -11,8 +11,9 @@
 // runs with `DEPLOY_ENV=staging` (Lighthouse's own job, lighthouse.yml). Without it, pg's default
 // pool (10) is what is counted. One `next start` is one instance; on Vercel many instances share
 // the database, which T116 counts.
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import path from "node:path";
+import { promisify } from "node:util";
 import { summarise, type LoadResult } from "./lib/load-summary.ts";
 
 function option(name: string, fallback: string): string {
@@ -44,16 +45,20 @@ const PATHS = [
   "/api/pages?limit=1&depth=0",
 ];
 
-function psql(sql: string): string {
-  return execFileSync(
+const run = promisify(execFile);
+
+/** One query on the compose stack's Postgres, without blocking the loops it measures. */
+async function psql(sql: string): Promise<string> {
+  const { stdout } = await run(
     "docker",
     ["compose", "exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "postgres", "-tAc", sql],
-    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-  ).trim();
+    { cwd: root, encoding: "utf8" },
+  );
+  return stdout.trim();
 }
 
-const connections = () =>
-  Number(psql("select count(*) from pg_stat_activity where datname = 'payload'"));
+const connections = async () =>
+  Number(await psql("select count(*) from pg_stat_activity where datname = 'payload'"));
 
 const results: LoadResult[] = [];
 const samples: number[] = [];
@@ -76,19 +81,25 @@ async function loop(start: number): Promise<void> {
   }
 }
 
-const before = connections();
+const before = await connections();
+// One sample a second, never two at once; a sample that failed is left out (none at all fails the
+// run below).
+let sampling = false;
 const sampler = setInterval(() => {
-  try {
-    samples.push(connections());
-  } catch {
-    // A sample that failed is left out; none at all fails the run below.
-  }
+  if (sampling) return;
+  sampling = true;
+  connections()
+    .then((count) => samples.push(count))
+    .catch(() => undefined)
+    .finally(() => {
+      sampling = false;
+    });
 }, 1000);
 await Promise.all(Array.from({ length: concurrency }, (_, n) => loop(n)));
 clearInterval(sampler);
 await new Promise((resolve) => setTimeout(resolve, 10_000));
-const after = connections();
-const limit = Number(psql("show max_connections"));
+const after = await connections();
+const limit = Number(await psql("show max_connections"));
 const summary = summarise(results, samples);
 
 console.log(
