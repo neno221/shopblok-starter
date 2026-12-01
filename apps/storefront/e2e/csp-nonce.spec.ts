@@ -14,7 +14,8 @@ import { expect, test } from "./support/csp";
 
 const POLICY_HEADERS = ["content-security-policy", "content-security-policy-report-only"];
 
-const expectedPolicy =
+/** The policy header this build sends; read when a test asks (T118, as in `headers.spec.ts`). */
+const expectedPolicy = () =>
   targetSetting("CSP_MODE") === "report-only"
     ? "content-security-policy-report-only"
     : "content-security-policy";
@@ -63,7 +64,7 @@ test("each nonce route answers one policy with a fresh nonce on every script, ne
       expect(
         sent.map((p) => p.name),
         `${path}: exactly one policy header`,
-      ).toEqual([expectedPolicy]);
+      ).toEqual([expectedPolicy()]);
       const policy = sent[0]!.value;
       expect(policy, path).toMatch(
         /script-src 'self' 'nonce-[A-Za-z0-9+/]{22}==' 'strict-dynamic'/,
@@ -97,7 +98,7 @@ test("the static routes keep the static policy", async ({ request }) => {
     expect(
       sent.map((p) => p.name),
       path,
-    ).toEqual([expectedPolicy]);
+    ).toEqual([expectedPolicy()]);
     expect(sent[0]!.value, path).toContain("script-src 'self' 'unsafe-inline'");
     expect(sent[0]!.value, path).not.toContain("'nonce-");
   }
@@ -123,7 +124,7 @@ test("in the browser each nonce route hydrates with no violation, its scripts al
 }) => {
   for (const path of PAGES) {
     const response = await page.goto(path);
-    const policy = (await response?.allHeaders())?.[expectedPolicy] ?? "";
+    const policy = (await response?.allHeaders())?.[expectedPolicy()] ?? "";
     const nonce = nonceOf(policy);
     expect(nonce, path).toBeDefined();
     // Hydrated: React's root is attached and Next's router answers.
@@ -162,7 +163,7 @@ test.describe("a script without the nonce written into a cart page", () => {
   test.use({ expectedCspViolations: ["enforce script-src-elem blocked inline on /us/cart"] });
 
   test("is blocked, and the page still hydrates", async ({ page }) => {
-    test.skip(expectedPolicy !== "content-security-policy", "report-only blocks nothing");
+    test.skip(expectedPolicy() !== "content-security-policy", "report-only blocks nothing");
     await page.route("**/us/cart", async (route) => {
       const response = await route.fetch();
       const html = await response.text();

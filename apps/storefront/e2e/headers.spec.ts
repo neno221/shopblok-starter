@@ -15,8 +15,11 @@ import { base } from "./support/server";
 
 const POLICY_HEADERS = ["content-security-policy", "content-security-policy-report-only"];
 
-/** The policy header this build sends, from the same `CSP_MODE` the build read. */
-const expectedPolicy =
+/**
+ * The policy header this build sends, from the same `CSP_MODE` the build read. Read when a test
+ * asks: in the remote mode a missing `CSP_MODE` refuses (T118), and loading the file must not.
+ */
+const expectedPolicy = () =>
   targetSetting("CSP_MODE") === "report-only"
     ? "content-security-policy-report-only"
     : "content-security-policy";
@@ -90,7 +93,7 @@ test("every route type has D137's headers and exactly one policy header", async 
     expect(
       policies.map((p) => p.name),
       `${route.name}: exactly one policy header`,
-    ).toEqual([expectedPolicy]);
+    ).toEqual([expectedPolicy()]);
     const policy = policies[0]!.value;
     expect(policy, route.name).toContain("default-src 'self'");
     expect(policy, route.name).toContain("object-src 'none'");
@@ -132,7 +135,7 @@ test("each policy is the same string wherever it is sent (one table, one build)"
   const values: Record<Kind, Set<string>> = { static: new Set(), admin: new Set() };
   for (const route of routes) {
     const response = await request.get(route.path, { maxRedirects: 0 });
-    values[route.policy].add(response.headers()[expectedPolicy] ?? "");
+    values[route.policy].add(response.headers()[expectedPolicy()] ?? "");
   }
   expect([...values.static]).toHaveLength(1);
   expect([...values.admin]).toHaveLength(1);
@@ -236,7 +239,7 @@ test("/next/csp-report takes both formats and refuses what it should", async ({ 
   });
   expect(notAReport.status()).toBe(400);
   // Answers with D137's headers and the policy, as every route under `/next` does.
-  expect(all(legacy).get(expectedPolicy)).toHaveLength(1);
+  expect(all(legacy).get(expectedPolicy())).toHaveLength(1);
 });
 
 test("a script a page adds from a foreign host is blocked and fails the CSP fixture", async ({

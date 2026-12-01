@@ -694,6 +694,9 @@ jobs:
           E2E_ADMIN_PASSWORD: ${{ steps.target.outputs.admin-password }}
           MEDUSA_BACKEND_URL: http://localhost:9000
           NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${{ steps.target.outputs.publishable-key }}
+          CSP_MODE: ""
+          DEPLOY_ENV: ""
+          NEXT_PUBLIC_BASE_URL: ${{ env.TARGET }}
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-remote-bypass
       - name: Stop the servers
