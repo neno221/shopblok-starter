@@ -69,13 +69,14 @@ const ROUTE_REVALIDATE_MS = 30_000;
  * again, synchronously. ADR 0004 accepts the last good page or a 5xx for it, never a 200 error
  * page; S4's prototype answered one 500, then 200.
  *
- * **Known failure (T118, Next 16.4.6, `next start`):** that render never answers, and the address
- * stays without an answer after Medusa is back, until the server restarts (SETUP.md "The done-when's
- * checks without a deployment (T118)"). The check is marked as failing, so it turns red once a fix
- * makes it pass. Its subject is the outage's own form page, which nothing after this spec asks for,
- * so the address it leaves stuck is a throwaway one.
+ * **Known failure (T118, Next 16.4.6, `next start`):** for a page prerendered at build (the homes,
+ * the policy page) that render never answers, and the address stays without an answer after Medusa
+ * is back, until the server restarts; a listing answered 500 and a page first rendered at run time
+ * 200 (SETUP.md "The done-when's checks without a deployment (T118)"). The check is marked as
+ * failing, so it turns red once a fix makes it pass. Its subject is the US policy page, which no
+ * check after this spec asks for (the bypass run that follows in CI asks for `/us`).
  */
-const EXPIRY_PATH = `${MARKET}/${formSlug}`;
+const EXPIRY_PATH = `${MARKET}/privacy`;
 /** How long the expiry check waits for an answer: a 5xx comes at once, a render in well under it. */
 const EXPIRY_ANSWER_MS = 30_000;
 const SHELL_EXPIRE = process.env["E2E_SHELL_EXPIRE_SECONDS"]?.trim() ?? "";
