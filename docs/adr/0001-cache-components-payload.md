@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** 2026-10-10 by the owner (Stephanos): keep Cache Components on. The S1 session's two other readings of the plan's PASS rule (under "Decision", items 2 and 3) stand until the owner changes them |
+| Status | **Accepted** 2026-10-10 by the owner (Stephanos): keep Cache Components on. The S1 session's two other readings of the plan's PASS rule (under "Decision", items 2 and 3) stand until the owner changes them. **Confirmed on `next start`** in the remote mode on 2026-12-01 (M7 T118, 12 of 12, [below](#on-next-start-in-the-remote-mode-m7-t118)); **the Vercel results are T116's**, in the deploy phase, and a failure there reopens it |
 | Date | 2026-10-10 |
 | Spike | S1, [docs/plans/M0.md](../plans/M0.md) §6 |
 | Versions | Next 16.4.0 (Turbopack), Payload 3.90.2, React 19.3.0, Node 22.22.0, Chromium 1248 through Playwright 1.64.0 |

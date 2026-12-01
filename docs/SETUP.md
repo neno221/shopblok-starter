@@ -11836,3 +11836,102 @@ Against `next start` in `e2e-smoke` and in the remote mode; T116 runs it on Verc
 - `E2E_BACKEND=railway` in `.github/scripts/e2e-backend.sh`: stop and redeploy staging's Medusa through Railway's API; nothing else changes.
 - The expiry check on a deployment waits out the pages' real `expire` (an hour), unless the preview is built with `E2E_SHELL_EXPIRE_SECONDS`. On `next start` it gets no answer (above); on Vercel, see whether a function's time limit turns it into a 5xx and a new instance recovers.
 - LCP: the cookie banner on 6 of 12 pages (above), measured on staging before anything is decided. `x-middleware-rewrite` absent on Vercel: `E2E_EXPECT_NO_REWRITE_HEADER=true`.
+
+## Docs and SPEC v0.14 (T117)
+
+**Result: the docs say what M7 built before its deploy phase (D154). SPEC v0.14 applies the plan's decisions (D132 to D154) and its findings, with seven new rows in the decisions log and a "Changes in v0.14" table that names each section, the reason and the evidence; where a task went another way than the plan (Railway's `railway.ts` for `railway.json`, Monaco on jsdelivr by D141's fallback, the share picture as a route, the font's `swap` kept, `x-middleware-rewrite` on `next start`), the spec follows the code. [GO-LIVE.md](GO-LIVE.md) is new: SPEC §16 as a runbook, each step with its check, and a step 0 the plan did not foresee: `railway.ts`, `pnpm staging:secrets` and the seed's two halves refuse production, so going live starts with their production counterparts. Everything in M7 that needs no deployment is done; the rest is the deploy phase's (T115, T116, W9's part 1), named in NEXT-SESSION.md.**
+
+| | |
+|---|---|
+| Date | 2026-12-01 |
+| Branch | `claude/project-thread-ik1igp`, from `main` at `d4e0331` (PR 160, T118, merged) |
+| PR | this PR, "T117: docs, SPEC v0.14 and GO-LIVE.md" |
+
+### What changed
+
+- **SPEC.md v0.14.** The header and the decisions log (2026-11-26 to 2026-12-01: the plan, the versions, the CSP, the deploy configuration, taint on, deploy last, T118's results); "Changes in v0.14", one row per change; and the sections as built: §3 (Medusa 2.23.0 by way of 2.22.7, Next 16.4.6, Payload 3.94.2, React 19.3.1, Node 22.23.5, the OTLP exporter's override), §4 (`.railway/`, the Dockerfile and `docker/`, `vercel.json`, the deploy scripts, `lib/security/`, `lib/rate-limit/`, `lib/seo/`), §5 (`doctor --app`, the accepted note, `DEPLOY_ENV`, `pnpm staging:secrets`, the remote mode), §6 (the rate limiter, the payment-session filter, MFA, the jobs tick, the caching module), §7 (`consent-records`, the private CSV storage, the DS gate), §8 (the nonce routes, `/next/csp-report`, the share picture, the sitemaps), §10 (Turnstile; §10.8 staging as built), §11 (the CSP, the headers, the limits, the security pass, taint), §12 (SEO as built), §13 (the budgets' headroom, Lighthouse), §14 (CI's jobs and `lighthouse.yml`), §15 (the deployment's names), §16 (the go-live outline, pointing to GO-LIVE.md), §17 (M7's row as built), §18 and §19.
+- **GO-LIVE.md** (new): the order with each step's check; before you start (the deploy phase's three open items, Vercel Pro); step 0 (production's counterparts); steps 1 to 14 as SPEC §16 lists them; after go-live (releases through a `production` branch staging has passed, rotation, the tokens to renew, the Firewall's rule).
+- **DEPLOY.md** as T114 wrote it, with one line at its top that the deploy phase has not followed it yet and checks it, and its mention of GO-LIVE.md as a link.
+- **README.md:** M7's status paragraph, SPEC v0.14, the M7 plan, DEPLOY.md and GO-LIVE.md, ADR 0004's reopened check, and the next step (the deploy phase after G11; W8 and W9's Windows part when you say so).
+- **ADR 0001 and ADR 0004:** their status rows say what `next start` showed (0001 confirmed, 12 of 12; 0004 reopened for its expiry check, open) and that the Vercel results are T116's. T118 had written both sections.
+- **NEXT-SESSION.md:** a new top, W9's part 2 prompt (the Windows check; Monaco from jsdelivr's pinned path, not a copy of the shop's), T115's prompt kept and marked as waiting for G11 (with T116's after it), T117 and T118 marked done.
+- **plans/M7.md:** the status line, §7's table (each item's part without a deployment and the deploy phase's), and two places that still said Monaco comes from the shop's own copy (item 4 and W9's two parts).
+- **The code's notes that named M7 as work to come:** re-pointed or removed (comments only, and one test constant): `apps/storefront/.env.example` (`CRON_SECRET`: Medusa's worker calls the jobs, T111), `next.config.ts` (T110's `robots.ts` and `sitemap.ts`), `lib/env.ts` (the deployment's names, each used since its task), `lib/medusa/cookies.ts` (the verification limit is D142's, in the backend's rule table), `e2e/payload-admin.spec.ts` (staging's first admin is seeded; the deploy phase checks it), `e2e/auth.spec.ts` (taint, T109), `packages/registry/src/contracts/sections.ts` (the CSP's `frame-src` lists the video hosts), `scripts/stripe-domains.ts` (staging is T115's), and `e2e/integrations/done-when.spec.ts`'s `ARRIVING`, whose Turnstile line T108 should have removed when it wired Turnstile (now empty). `scripts/doctor.ts` and `scripts/lib/doctor-checks.ts` named SPEC §16's old item numbers; they now name GO-LIVE.md's steps (14, 5 and 1). The notes that name T115 or T116 stay.
+
+### Checks
+
+- `git diff --check` is clean. Every relative link and anchor in SPEC.md, GO-LIVE.md, DEPLOY.md, README.md, NEXT-SESSION.md, SETUP.md, plans/M7.md, ADR 0001 and ADR 0004 resolves: a script turned each heading of each linked file into GitHub's anchor (with the `-1`, `-2` of a repeated heading) and checked every relative link, 313 in all, 0 missing.
+- The source edits change no behaviour: comments, one `fix` text of `doctor` and the `--help` text, and a test constant that was dead (Turnstile is wired, so its `ARRIVING` entry matched nothing). Prettier passes on every changed source file and GO-LIVE.md; no added line of source is over 100 characters; `@shopblok/scripts`' typecheck exits 0.
+- **No account, token or deployed address was used**, and no key was read or written.
+- `pnpm audit --prod` on 2026-12-01: **9** (5 moderate, 3 high, 1 critical), from T105's 5 with no dependency changed: advisories published since name `cross-spawn` (critical: command injection on Windows when spawning batch files, `GHSA-ghv9-86vm-4v8m`) and a second `minimatch` through `eslint-config-next`, lint tooling the shop never runs; `glob` through Medusa's framework; and `ws` through `happy-dom` (`@lexical/headless`). Not dependencies of ours; each waits for its dependant's release, or an override if one fits its range (a task of its own).
+- **The counts, read from the repository at `d4e0331`:**
+
+| | End of M6 (T104) | End of M7's build (T117) |
+|---|---|---|
+| Registry entries | 235 | **235** (M7 added none) |
+| Entries the DS job checks (outside Foundations), cells | 227, 1,362 | **227, 1,362** |
+| Family members (thumbnails) | 114 | **114** |
+| `en` baselines + thumbnails | 681 + 114 = 795 PNGs, 98,704,245 bytes (98.7 MB) | **795 PNGs, 98,930,112 bytes (98.9 MB)**: T108 (rate limits and Turnstile) redrew 11: `templates/auth` 3, `sections/form-block` 3, `molecules/newsletter-form` 3 and `templates/product-detail` 2 |
+| Every version of every baseline and thumbnail in the history (the unique blobs) | 169,563,760 bytes | **172,751,588 bytes (172.8 MB)** of D51's 200 MB: about 27 MB left |
+| The history's `size-pack` (`git count-objects -vH` on a full clone of `main`) | 159.69 MiB at `0713755` (890 commits) | **159.90 MiB** at `d4e0331` (1,010 commits); 160.01 MiB at `19c97c7` (896 commits) the day M7 started, so git's packing moves it by a few tenths either way; the unique blobs above are the measure that only grows |
+| UI strings | 815 | **828** |
+| Payload migrations in M7 | | three: `20261126_101550_payload_394_constraint_names` (T105), `20261126_175901_private_file_storage` (T111), `20261126_213030_consent_records` (T109) |
+| Live specs (`e2e/integrations/`) | 9 files | **10 files**: `turnstile` (5 tests, T108) |
+
+### CI times before and after M7
+
+Before: `main` at `19c97c7` (the M7 plan merged, no code of M7 yet; run [45796919739](https://github.com/neno221/shopblok-starter/actions/runs/45796919739)); `windows-smoke` from run [45750918578](https://github.com/neno221/shopblok-starter/actions/runs/45750918578). After: `main` at `d4e0331` (T118 merged; run [46739428641](https://github.com/neno221/shopblok-starter/actions/runs/46739428641), all green); `windows-smoke` from the latest scheduled run, [46473453083](https://github.com/neno221/shopblok-starter/actions/runs/46473453083) at `5b16464` (2026-11-30).
+
+| Job | Before M7 (`19c97c7`) | After M7's build (`d4e0331`) | Note |
+|---|---|---|---|
+| `gate` | 16 s | 10 s | |
+| `check` (Node 22) | 9:46 | **6:22** | the runners' spread: T104's was 9:04 |
+| `check` (Node 24) | 6:39 | 8:09 | informational |
+| `backend-integration` | 5:45 | **10:00** | M7's four suites (the rate limiter, the payment-session filter, MFA, the sale ends) |
+| `e2e-smoke` | 26:41 | **40:02** | M7's specs: headers, the nonce CSP, the limits, the consent record, SEO, taint, `cache-freshness`, `routes-a11y` |
+| `e2e-remote` | none | **26:06** | new (T118): its own build and `next start`, the remote-mode suites, the outage checks |
+| `deploy-config` | none | **4:23** | new (T114): Medusa's image built and booted |
+| `integrations-live` | 5:29 | **10:46** | Turnstile's specs (T108) |
+| `design-system` | shards 11:22, 13:08, 14:02, the merge 0:48 | shards 12:44, 13:37, 16:20, the merge 0:52 | the same 1,362 cells, now under the CSP fixture |
+| `dev-console-ds` | 9:00 | 8:18 | |
+| `windows-smoke` | 10:42 | 13:52 | the scheduled run; not run on a PR that changes no dependency file |
+| The run's wall clock | 27.0 min | **40.3 min** (20:35:33 to 21:15:52 UTC) | still `e2e-smoke`'s |
+
+M7 made the run 13 minutes longer, and all of it is `e2e-smoke`'s: the job took 13:21 more, because M7's specs run after M3's to M6's in the same job. `e2e-remote` (26:06) and `integrations-live` (10:46) run beside it and end first. Splitting `e2e-smoke` into two jobs, as the design system is split into shards, would bring the wall clock back near 27 minutes. That is a task of its own; this one records the time.
+
+### First load at the end of M7's build
+
+From T113's and the taint task's builds as `e2e-smoke` and `integrations-live` build them (gzipped KB; those sections have the tables), against the budgets you raised on 2026-11-13:
+
+| Route | End of M6, keyed | End of M7, no keys | End of M7, PostHog's and Sentry's keys | Budget |
+|---|---|---|---|---|
+| The product page | 338.4 | **328.5** | **329.6** (9.4 left) | 339 |
+| The five listing routes | 339.1 | **329.2** | **330.4** (9.6 left) | 340 |
+
+T113's on-demand search dialog took 15.4 KB off every first load, and React's taint guard (its experimental build) put 6.4 to 6.5 KB back, so both budgets keep more than D150's 3 KB of headroom. Turnstile's widget is in no first load (`first-load.ts` keeps `turnstile-widget.ts` out).
+
+### M7's exit criteria (plan §7) without a deployment
+
+The plan's §7 now has a table with each item's part without a deployment and the deploy phase's. In short:
+
+| # | Criterion | State | Evidence or who |
+|---|---|---|---|
+| 1 | The done-when | **Met in part; one check fails** | ADR 0001's three checks and ADR 0004's O2, O3 pass on `next start` (T118); **the expiry check fails there** (open, ADR 0004). On staging and a preview: T116 |
+| 2 | Staging | Configuration met | The image boots in `deploy-config`; the rest is T115's |
+| 3 | Headers | Met on `next start` | `headers.spec.ts`; on Vercel and `x-middleware-rewrite` absent: T116 |
+| 4 | The CSP | Met in CI | Enforced in every suite; Monaco by D141's fallback (T107); staging after its week: T115, T116 |
+| 5 | Rate limits | Met in CI | T108, T109; two real addresses: T116 |
+| 6 | The security pass | Met | T109; taint on since 2026-11-27; `req.ip` on staging: T116 |
+| 7 | SEO | Met | T110; against staging: T116 |
+| 8 | Payload in production | Met in CI | T111; on staging: T116 |
+| 9 | Medusa's caching | Met: on | T112 and its follow-up |
+| 10 | Speed | Budgets met | The table above; Lighthouse's `local` job (T118); on staging: T116 |
+| 11 | Apple Pay and Google Pay | The deploy phase's | W9's part 1 |
+| 12 | Monitors | The deploy phase's | T116 |
+| 13 | M6's open items | The deploy phase's | T115 (R2); M6's secrets in GitHub when you add them |
+| 14 | Versions and CI | Met | T105; the jobs; the tables above |
+| 15 | Green | Met when this PR merges with every job green | `windows-smoke` dispatched on this PR's branch; again on M7's last PR |
+| 16 | W9 | Open | Part 2 when you say so; part 1 after T116 |
+| 17 | Docs | Met but "followed" | A section per task and this one; DEPLOY.md and GO-LIVE.md exist; DEPLOY.md is followed in the deploy phase, GO-LIVE.md at go-live |
+
+**Left open:** ADR 0004's expiry check (fails on `next start`; T116 runs it on Vercel), the font's layout shift on a device without Arial (`swap` kept, your choice: "The done-when's checks without a deployment (T118)" lists three ways), and `x-middleware-rewrite` on Vercel (T116). Nothing that needs no deployment is left.

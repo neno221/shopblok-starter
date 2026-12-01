@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** 2026-10-16: S4 passed, so D36 holds as the owner (Stephanos) chose it on 2026-10-14 ([M1 plan](../plans/M1.md) §1). The six readings under "Decision" were made by the S4 session and stand until the owner changes them |
+| Status | **Accepted** 2026-10-16: S4 passed, so D36 holds as the owner (Stephanos) chose it on 2026-10-14 ([M1 plan](../plans/M1.md) §1). The six readings under "Decision" were made by the S4 session and stand until the owner changes them. **Reopened for the expiry check** on 2026-12-01: on `next start` in the remote mode (M7 T118, [below](#on-next-start-in-the-remote-mode-m7-t118)) O2 to O5 pass, but a page past its `expire` during an outage never answers; **open**, its cause not traced. **The Vercel results are T116's**, in the deploy phase |
 | Date | 2026-10-16 |
 | Spike | S4, [docs/plans/M1.md](../plans/M1.md) §6 |
 | Versions | Next 16.4.0 (Turbopack), React 19.3.0, Payload 3.90.2, Medusa 2.21.2 and `@medusajs/js-sdk` 2.21.2, Node 22.22.0, Postgres 17.11 (compose), Chromium 1248 through Playwright 1.64.0. One self-hosted `next start` process with Next's default caches. Measured on `f487874` (`main` after the M1 plan); the deciding cases were repeated on `463f1b5` (`main` after T24, with T18 to T25's layouts, fonts and DS routes) with the same results (below) |

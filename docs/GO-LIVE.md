@@ -1,0 +1,192 @@
+# Going live
+
+This is the runbook for going live from staging: the live shop on your own domain, with live keys, taking real payments. SPEC §16 is its outline; this page has each step's commands and its check. **Nobody has followed it yet.** It starts from a staging that passed the deploy phase (T115 and T116, `DEPLOY.md`), and it names what that phase still has to settle (below, "Before you start").
+
+Names only, everywhere: no value of a key or a secret is ever on this page, in a PR, a log or the chat. **You enter every live key yourself**, in the platform's dashboard. A Claude session never reads one.
+
+## The order
+
+Each step's check is the next step's precondition. Steps 9 and 10 take time (a week of reports; the preload list), so they come after the shop is open.
+
+| Step | What                                       | Check                                                         |
+| ---- | ------------------------------------------ | ------------------------------------------------------------- |
+| 0    | Production counterparts of three pieces    | their tests pass in CI, against stand-ins as staging's did    |
+| 1    | Vercel Pro and the production environments | both apps deploy; `doctor --strict --online` green            |
+| 2    | `DEPLOY_ENV=production`                    | `doctor` prints "production" for both apps                    |
+| 3    | Your domain and the market domains         | each domain answers over HTTPS; `doctor`'s `cors` check is ok |
+| 4    | Live keys, entered by you                  | `doctor`'s integration checks are ok; nothing in `check:keys` |
+| 5    | Resend's verified domain                   | a test e-mail in every locale arrives; `resend-domain` ok     |
+| 6    | Stripe live                                | a live purchase, refunded; the webhook shows 2xx              |
+| 7    | R2's production buckets and custom domain  | an upload in Payload's admin and a product import in Medusa's |
+| 8    | PostHog and Sentry                         | no event before consent; an error reaches Sentry              |
+| 9    | The CSP's report-only week                 | a week of reports read; the policy enforced                   |
+| 10   | HSTS with `preload`                        | the domain on the preload list                                |
+| 11   | Robots open, Search Console, the sitemaps  | each market's sitemap read without errors                     |
+| 12   | MFA for every admin                        | every Medusa Admin user enrolled                              |
+| 13   | The monitors                               | an alert e-mail from a test alert                             |
+| 14   | `doctor --online --strict` on both apps    | green in Railway's predeploy and Vercel's Production build    |
+
+## Before you start
+
+- **Staging passed the deploy phase.** T115 deployed it and T116 checked it on the deployment: ADR 0001's three checks on Vercel, ADR 0004's monitors, the CSP's reports, Lighthouse, the rate limits, the e-mails. Its results are in SETUP.md's T115 and T116 sections.
+- **What the deploy phase settles first** (each is open at the end of M7, SETUP.md "The done-when's checks without a deployment (T118)"):
+  - **ADR 0004's expiry check.** On `next start`, a page past its `expire` during an outage never answered. Vercel's own cache is what the shop runs on, so T116 runs the check there; until it passes, a long outage of Medusa or Payload can leave a page that does not answer.
+  - **The font on a device without Arial.** `/us/privacy`'s layout shift is Inter's swap from the fallback. `display: swap` stays until you choose (`optional`, a metric-matched fallback, or keeping `swap`); the choice is open on its decision card.
+  - **`x-middleware-rewrite`.** `next start` sends it; whether Vercel strips it is T116's check (ADR 0001).
+- **Vercel Pro.** Vercel's Hobby plan is for non-commercial use only, so the live shop needs Pro. Pro also brings Vercel Firewall's rules (`DEPLOY.md`, "Firewall").
+- **About a day of your time**, spread over two weeks: steps 0 to 8 and 11 to 14 in a day, then the CSP's week (9) and the preload submission (10).
+
+## 0. Production counterparts
+
+Three pieces are built for staging only, on purpose (D134: only staging is ever changed by a session), and refuse production today:
+
+1. `.railway/railway.ts` describes the `staging` environment and throws for any other.
+2. `pnpm staging:secrets` refuses any Railway environment but `staging` and any Vercel project but `STAGING_VERCEL_PROJECT_ID`.
+3. The seed's two halves (`apps/backend/src/scripts/seed-staging.ts` and `apps/storefront/src/scripts/seed-staging.ts`) refuse `DEPLOY_ENV=production`, so production has no way yet to make its first admins: no deployment offers Payload's first-user form (D136, 6).
+
+So going live starts with a short task, after the deploy phase: production's counterparts of the three, with the same rules and tests as staging's. What it writes:
+
+- **Railway:** a `production` environment in `railway.ts` (or a second file beside it), with `DEPLOY_ENV=production`, `SENTRY_ENVIRONMENT=production`, the CORS lists from your domains, the same six services, and every secret `preserve()`d.
+- **Secrets:** production as a second target of the script (its own `PRODUCTION_RAILWAY_PROJECT_ID` and `PRODUCTION_VERCEL_PROJECT_ID`), which generates the shared secrets with their fingerprints (`SHOPBLOK_SECRET_FINGERPRINTS`, which `doctor --app` requires on any deployment), copies Payload's database address with TLS, and copies **none** of the integrations' keys: those are yours (step 4).
+- **The seed:** both halves on production without the demo (the demo refuses production by name, D133): the markets, Stripe on the regions, Medusa Admin's invite, Payload's first admin with its reset e-mail, and the `integrations` user. The tokens still travel only by e-mail, as on staging.
+
+**The shape it builds** (a recommendation; say if you want another): **staging stays as it is**, deploying `main`, and **production is a new Vercel project and a new Railway environment** that deploy a `production` branch, which you fast-forward to a commit staging has passed. Staging then stays the gate in front of every release.
+
+**Check:** the task's tests pass in CI against stand-ins for Vercel's, Railway's and Stripe's APIs, as T114's did, and `railway config plan` against the new environment shows the six services.
+
+## 1. Vercel Pro and the production environments
+
+1. **Vercel:** upgrade the team to Pro. Import the repository again as a second project, root directory `apps/storefront`, with **Production Branch** `production` (Settings → Git) and Git fork protection on. Its id goes into the cloud environment's variables as `PRODUCTION_VERCEL_PROJECT_ID`.
+2. **Railway:** in the same project, a new environment named `production` in **EU West (Amsterdam)**, deploying the `production` branch. Link it (`railway link`), read `railway config plan`, run `railway config apply`. Then, as for staging (`DEPLOY.md`, G11 step 1): generate `medusa`'s domain, check `payload-postgres` has its TCP proxy and nothing else is public, and set the shared variable `STOREFRONT_URL` (your main domain, step 3). Production has no previews, so its `railway.ts` (step 0) builds the CORS lists without `STOREFRONT_PREVIEW_ORIGINS`. A project token for `production` goes into the cloud environment's secrets.
+3. **Secrets:** run the production counterpart of `pnpm staging:secrets` (step 0), `--dry-run` first, then for real; then **seal** each variable it set on Railway (a variable's menu → Seal), as on staging. Fresh values, never staging's.
+4. **Migrations:** Payload's saved migrations deploy with the code (`payload migrate` in the Production build); Medusa's run in the predeploy. Both only add (`DEPLOY.md`, "Redeploying and rolling back").
+5. **First deployment** in staging's order (`DEPLOY.md`, "The first deployment") with production's seed variables: `SEED_ADMIN_EMAIL` at your verified domain (step 5 comes before this deployment's seed, since both halves send e-mails), `SEED_ON_DEPLOY=medusa` on `medusa`, `SEED_ON_BUILD=payload` on Vercel's Production, and **no `SEED_DEMO`**. Accept Medusa Admin's invite and set your Payload password from its reset link, then remove the seed variables.
+
+**Check:** Railway's `medusa` and `medusa-worker` are green and `/health` answers; Vercel's Production build is green; `/admin/login` signs you in; the deploy log's `{"seedStaging":…}` line (or its production counterpart's) names the publishable key, which goes into `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY`.
+
+## 2. `DEPLOY_ENV=production`
+
+On Railway's `production` environment (`railway.ts` sets it) and on the new Vercel project's **Production** environment only. It opens robots (step 11), sends HSTS (step 10), refuses the demo, refuses `E2E_TEST_ROUTES`, and turns Resend's accepted note and the CSP's report-only note into warnings or errors (D133).
+
+**Check:** `pnpm run doctor --app=backend` and `--app=storefront` each print `apps/backend runs as production (DEPLOY_ENV production)` and the same for `apps/storefront`. A `DEPLOY_ENV=production` on a Vercel preview still runs as staging (D133's order), so a preview can never pass as the live shop.
+
+## 3. Your domain and the market domains
+
+1. **Vercel → the production project → Domains:** the main domain (`www.` and the apex, one redirecting to the other) and each country's own domain (§0, 3e), with the DNS records Vercel lists. Vercel issues their certificates.
+2. **`NEXT_PUBLIC_BASE_URL`** on Vercel's Production: `https://` and the main domain. A build.
+3. **Medusa Admin → Markets:** each country with a domain of its own gets it there (`/store/markets` then sends it, and the storefront's proxy answers on it).
+4. **Medusa's CORS:** `STORE_CORS` and `AUTH_CORS` list the main domain and every market domain, `ADMIN_CORS` Medusa's own address, in Medusa's syntax (`DEPLOY.md`, "Every variable"); `railway.ts`'s production environment builds them from `STOREFRONT_URL` and the market domains.
+
+**Check:** each domain answers over HTTPS with the market it belongs to; `doctor --app=backend --online`'s `cors` check is ok; Medusa Admin's Markets panel shows each country's domain.
+
+## 4. Live keys, entered by you
+
+In each dashboard, as **Secrets** on Vercel (write-only) and **sealed** variables on Railway. Never in the chat, a file, a log or a PR; a session never sees them.
+
+- The keys of steps 5 to 8, each in the app the table in `DEPLOY.md` ("Every variable") names.
+- **Turnstile** (optional, D143): production's site key and secret, the widget on your domains.
+- **Test keys never leave development, CI and staging**, and live keys never enter them: `doctor` refuses a live Stripe key anywhere but production (`stripe-live-key`), and `pnpm check:keys` refuses any key in the repository.
+
+**Check:** `pnpm check:keys` passes on the commit you deploy; `doctor --online`'s integration checks are ok for every key you set, and the fallbacks (SPEC §10) for any you leave out.
+
+## 5. Resend's verified domain
+
+Before opening sign-ups: registration needs its verification e-mail (`doctor`'s `email-verification` check).
+
+1. **Resend → Domains → Add domain:** your domain (or a subdomain such as `mail.`), with its SPF, DKIM and DMARC records, until it says "Verified".
+2. **`RESEND_API_KEY`** with full access (so `doctor` can read the domain's state) and **`RESEND_FROM_EMAIL`** at that domain, in both apps; **`RESEND_NEWSLETTER_SEGMENT_ID`** for the newsletter's segment.
+3. **A test e-mail in every locale:** registration's verification, the order confirmation, the password reset, the newsletter's opt-in, Medusa Admin's invite.
+
+**Check:** `doctor --online`'s `resend-domain` check is ok for both apps. `onboarding@resend.dev` is an error on production and fails `--strict`.
+
+## 6. Stripe live
+
+As built in M6 (SETUP.md, "Turning on Stripe"), with live keys:
+
+1. **Keys from one account and one mode:** `STRIPE_API_KEY` (Railway) and `NEXT_PUBLIC_STRIPE_KEY` (Vercel), then a build.
+2. **The live webhook endpoint:** Stripe → Developers → Webhooks → Add endpoint, `https://<medusa's domain>/hooks/payment/stripe_stripe`, with `payment_intent.amount_capturable_updated`, `payment_intent.succeeded`, `payment_intent.payment_failed` and `payment_intent.partially_funded` (SPEC §10.1). Its signing secret goes into Railway as `STRIPE_WEBHOOK_SECRET`.
+3. **Restart Medusa's server:** `sync-stripe-regions` puts Stripe on each region at boot.
+4. **Payment methods** in Stripe's Dashboard (cards, Apple Pay, Google Pay, Link, and the local methods per market).
+5. **Payment method domains:** `pnpm stripe:domains --dry-run`, then without it, with the live `STRIPE_API_KEY` in your own shell and the production `NEXT_PUBLIC_BASE_URL`: it registers the main domain and each market's own, which Apple Pay needs.
+6. **A purchase in test mode first** (staging did), **then one live**, refunded from Medusa Admin.
+
+**Check:** the live purchase shows in Medusa Admin with its payment authorized; Stripe's webhook page lists 2xx answers; `doctor --online`'s Stripe checks (keys, mode, webhook, domains) are ok. Ship or capture within about seven days of an order (D118): an uncaptured authorization expires.
+
+## 7. R2's production buckets and custom domain
+
+1. **Two buckets:** the public one (for example `shopblok-production`) and a private one (`shopblok-production-private`, no public access).
+2. **One Object Read & Write token** limited to the two, into both apps as the `S3_*` keys (`DEPLOY.md`, "Every variable"), then a build.
+3. **A custom domain** for the public bucket on Cloudflare DNS (for example `media.` your domain), as `S3_PUBLIC_URL`. Staging's `r2.dev` address is rate-limited and not for a shop.
+4. **CORS:** `pnpm r2:cors` with an **Admin** token in your shell for that one command (`R2_ADMIN_ACCESS_KEY_ID`, `R2_ADMIN_SECRET_ACCESS_KEY`; never a file), for production's two admin origins: the storefront's (Payload's uploads) and Medusa's (product imports).
+5. **The shop's media:** copy what the shop needs into the public bucket under `media/`.
+
+**Check:** `doctor --online`'s `r2-*` checks are ok (R2's CORS rules stay a `byHand` warning, since the apps' token cannot read them: check them in Cloudflare's dashboard); an upload in Payload's admin shows on a page; a product import in Medusa Admin finishes; a CSV export downloads through its five-minute link (D148).
+
+## 8. PostHog and Sentry
+
+1. **PostHog:** production's project, its `phc_` project key as `NEXT_PUBLIC_POSTHOG_KEY` (Vercel) and `POSTHOG_EVENTS_API_KEY` (Railway).
+2. **Sentry:** production's projects and DSNs (`SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`), `SENTRY_ENVIRONMENT=production`, and for source maps `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` on Vercel. A build.
+
+**Check:** with consent declined, no request reaches PostHog (as `posthog.spec.ts` checks); after consent, events arrive; a test error reaches Sentry with its source map; `doctor --online`'s `posthog-*` and `sentry-*` checks are ok.
+
+## 9. The CSP's report-only week
+
+D140: report first, then enforce, per deployment.
+
+1. **Production's first build with `CSP_MODE=report-only`** (Vercel's Production). `doctor --strict` warns on it; that one warning is expected this week.
+2. **A week of real traffic:** read the reports in Sentry (the security endpoint; `/next/csp-report` forwards them). Each blocked host is either a real need, added to `CSP_HOSTS` in `apps/storefront/src/lib/security/csp.ts` with its evidence (the report and where the host comes from), or noise (a browser extension, a translation tool), left out.
+3. **`CSP_MODE` removed** (enforced), a build.
+
+**Check:** the response's header is `Content-Security-Policy`, not `…-Report-Only`; Sentry's reports for the next day are only noise.
+
+## 10. HSTS with `preload`
+
+D137: two years with `includeSubDomains` from the first production response; `preload` once every subdomain of your domain is on HTTPS.
+
+1. **Check every subdomain** (mail, media, any other service on the domain) answers on HTTPS: `includeSubDomains` with `preload` forces HTTPS on all of them in every browser.
+2. **Add `preload`:** `HSTS` in `apps/storefront/src/lib/security/headers.ts` gains `; preload`, and `headers.test.ts`'s "no preload before go-live" assertion turns around. A PR, a deployment.
+3. **Submit the domain** at hstspreload.org.
+
+Hard to undo: leaving the list takes months, and every subdomain stays HTTPS-only meanwhile.
+
+**Check:** hstspreload.org shows the domain as pending, then preloaded.
+
+## 11. Robots open, Search Console, the sitemaps
+
+1. **Robots open by `DEPLOY_ENV=production`** (step 2): `/robots.txt` allows the shop, closes the search, the nine nonce routes, Payload's, the API's, Next's and the design system's paths, and lists the sitemap of each market on that host. No response sends `X-Robots-Tag: noindex`.
+2. **Search Console:** add the main domain and each market's own domain (a Domain property, verified by DNS).
+3. **Submit each market's sitemap**, `/sitemap/{key}.xml`, on the host that serves that market.
+4. **The hreflang report** in Search Console after the first crawl; **the Rich Results Test** on a product page (`Product`, `Offer`, `BreadcrumbList`).
+
+**Check:** each sitemap reads without errors in Search Console; the Rich Results Test finds the product.
+
+## 12. MFA for every admin
+
+1. **Medusa Admin:** each user turns on two-factor sign-in under their profile (TOTP, then saves the recovery codes). Medusa 2.23 cannot require it, so ask each admin and check the user list (D146). `AUTH_MFA_ENCRYPTION_KEY` is set once for production by step 0's script and never rotated without `--force`: a new key locks every enrolled admin out.
+2. **Payload's admins:** strong passwords and Payload's lockout; Payload has no second factor (SPEC §9, "Later").
+
+**Check:** every Medusa Admin user shows two-factor sign-in on; `doctor`'s `mfa-key` check is ok.
+
+## 13. The monitors
+
+D151: uptime checks on production's `/next/status` (it answers 503 when Medusa or Payload does not) and Medusa's `/health`, once a minute, alerting by e-mail: a Sentry uptime monitor if your Sentry plan includes them (T116 says), or a free external one. Railway's health check guards each deploy; Payload's jobs tick (D148) runs from Medusa's worker every minute.
+
+**Check:** point one monitor at a path that answers 404 for five minutes: the alert e-mail arrives; point it back, and the recovery e-mail arrives. No outage needed.
+
+## 14. `doctor --online --strict`
+
+Both deployments run it on every deploy: **`pnpm run doctor --app=backend --strict --online`** in Railway's predeploy and **`--app=storefront --strict --online`** in Vercel's Production build. `--strict` makes a warning fail the deploy; only a `byHand` warning stays a warning (R2's CORS rules, step 7).
+
+**Check:** both are green on the last deployment of the day. Then redeploy the storefront once more, so its build reads every key of the day.
+
+## After go-live
+
+- **Releases:** a commit reaches production only after staging: fast-forward `production` to a commit that staging deployed and T116's checks passed on. Roll back as on staging (`DEPLOY.md`, "Redeploying and rolling back"): across a Payload migration, a forward fix, never Instant Rollback (D153).
+- **Rotating a secret:** the production counterpart of `--rotate=<NAME>`, with staging's rules (`DEPLOY.md`, "Rotating a secret"). A live key is rotated in its own dashboard (Stripe's roll, Resend's new key), then a build.
+- **Tokens to renew**, each in its own dashboard, by a date you put in your calendar when you make it:
+  - `VERCEL_TOKEN`, the cloud environment's account token, before the expiry date you gave it (90 days covered M7);
+  - the Railway project tokens for `staging` and `production`, when anyone who saw one leaves;
+  - R2's Object Read & Write tokens (the apps') and any Admin token, which you can delete once `pnpm r2:cors` has run;
+  - `SENTRY_AUTH_TOKEN` (source maps) and the PostHog and Resend keys, if their dashboards show an expiry;
+  - `VERCEL_AUTOMATION_BYPASS_SECRET` in GitHub's `lighthouse` environment, whenever Vercel regenerates it.
+- **The Firewall's rules** (`DEPLOY.md`, "Firewall"): the `/next/*` rule in Log mode for production's first week, then deny.

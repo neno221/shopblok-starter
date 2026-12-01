@@ -116,7 +116,7 @@ Checks the setup and says which integrations are on. Writes nothing. (Run it as 
              import upload (where the token may read them), and a private file is refused
              without a signature (reads only)
   --json     print the result as JSON (no secrets in it) and nothing else
-  --strict   a warning fails the run too (the go-live check: SPEC §16, item 8), but for one these
+  --strict   a warning fails the run too (the go-live check: GO-LIVE.md, step 14), but for one these
              keys cannot clear, which says what to check by hand (R2's CORS rules with an Object
              Read & Write token)
   --app=backend, --app=storefront
