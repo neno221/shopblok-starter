@@ -11845,7 +11845,7 @@ Against `next start` in `e2e-smoke` and in the remote mode; T116 runs it on Verc
 |---|---|
 | Date | 2026-12-01 |
 | Branch | `claude/project-thread-ik1igp`, from `main` at `d4e0331` (PR 160, T118, merged) |
-| PR | this PR, "T117: docs, SPEC v0.14 and GO-LIVE.md" |
+| PR | PR 161, "M7 T117: docs, SPEC v0.14 and GO-LIVE.md" |
 
 ### What changed
 
