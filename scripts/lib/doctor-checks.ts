@@ -338,7 +338,7 @@ function secrets(envs: AppEnvs, context: Context): Check {
       : "These secrets are blank: Medusa falls back to a public default, and Payload refuses to start without its own.",
     details: missing.map((name) => `not set: ${name}`),
     fix: refuses
-      ? "Set a fresh random value for each (GO-LIVE.md, step 1)."
+      ? "Set a fresh random value for each: `pnpm staging:secrets` on staging (DEPLOY.md), its production counterpart on production (GO-LIVE.md, steps 0 and 1)."
       : "Run `pnpm bootstrap`, which generates them.",
   };
 }
