@@ -3,6 +3,7 @@ import { MONACO_CDN } from "../src/lib/security/csp";
 import { appEnv, appEnvOrBlank } from "./support/app-env";
 import { catalogHandles } from "./support/catalog";
 import { expect, test } from "./support/csp";
+import { base } from "./support/server";
 
 // M7 D137, D138, D140 (T106): the headers on each route type of a production build (`next start`),
 // as e2e-smoke runs it. Each route answers with D137's headers and exactly one policy header
@@ -169,7 +170,7 @@ test("no HSTS without DEPLOY_ENV=production", async ({ request }) => {
 });
 
 test("Medusa's /store/products has nosniff and no X-Powered-By", async () => {
-  const backend = appEnvOrBlank("storefront", "MEDUSA_BACKEND_URL") || "http://localhost:9000";
+  const backend = appEnv("storefront", "MEDUSA_BACKEND_URL");
   const response = await fetch(`${backend}/store/products?limit=1`, {
     headers: {
       "x-publishable-api-key": appEnv("storefront", "NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY"),
@@ -199,7 +200,7 @@ test("/next/csp-report takes both formats and refuses what it should", async ({ 
   const stamp = Date.now().toString(36);
   const legacy = await request.post(url, {
     headers: { "content-type": "application/csp-report" },
-    data: report(`http://localhost:8000/us?t106=${stamp}`),
+    data: report(`${base()}/us?t106=${stamp}`),
   });
   expect(legacy.status()).toBe(204);
   const reportingApi = await request.post(url, {
@@ -207,9 +208,9 @@ test("/next/csp-report takes both formats and refuses what it should", async ({ 
     data: JSON.stringify([
       {
         type: "csp-violation",
-        url: "http://localhost:8000/us",
+        url: `${base()}/us`,
         body: {
-          documentURL: `http://localhost:8000/us/store?t106=${stamp}`,
+          documentURL: `${base()}/us/store?t106=${stamp}`,
           blockedURL: "inline",
           effectiveDirective: "script-src-elem",
           disposition: "enforce",
@@ -221,12 +222,12 @@ test("/next/csp-report takes both formats and refuses what it should", async ({ 
   expect(reportingApi.status()).toBe(204);
   const tooBig = await request.post(url, {
     headers: { "content-type": "application/csp-report" },
-    data: report("http://localhost:8000/us", { "script-sample": "x".repeat(9 * 1024) }),
+    data: report(`${base()}/us`, { "script-sample": "x".repeat(9 * 1024) }),
   });
   expect(tooBig.status(), "a 9 KB report").toBe(413);
   const wrongType = await request.post(url, {
     headers: { "content-type": "application/json" },
-    data: report("http://localhost:8000/us"),
+    data: report(`${base()}/us`),
   });
   expect(wrongType.status()).toBe(415);
   const notAReport = await request.post(url, {

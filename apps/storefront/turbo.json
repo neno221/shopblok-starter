@@ -31,12 +31,15 @@
       // and writes it into the bundles and `headers()`, so report-only and enforce are two builds.
       // `S3_ENDPOINT` (M7 D141, T107): its origin goes into the admin's `connect-src` (the admin's
       // direct uploads), which `headers()` freezes at build.
+      // `E2E_SHELL_EXPIRE_SECONDS` (M7 T118): the market map's `expire`, which the build writes into
+      // every page's cache life; only the remote mode's proof sets it (`shellExpireSeconds`).
       "env": [
         "$TURBO_EXTENDS$",
         "PAYLOAD_*",
         "DESIGN_SYSTEM_ENABLED",
         "STOREFRONT_PRERENDER_PRODUCTS",
         "STOREFRONT_LISTING_PAGE_SIZE",
+        "E2E_SHELL_EXPIRE_SECONDS",
         "S3_PUBLIC_URL",
         "SENTRY_ENVIRONMENT",
         "SENTRY_RELEASE",

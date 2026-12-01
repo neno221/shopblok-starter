@@ -97,6 +97,35 @@ services:
       retries: 12
       start_period: 5s
 
+  # M7 T118 (D154): Medusa from its deployment image (apps/backend/Dockerfile, as Railway runs it),
+  # for the remote mode's proof in CI: `.github/scripts/e2e-backend.sh` builds its env file from
+  # apps/backend/.env, starts it, and stops and starts it for ADR 0004's outage checks, the one step
+  # T116 swaps for Railway's API. Only with `--profile backend`: `docker compose up` and
+  # `pnpm infra:up` leave it out, and `pnpm dev` runs Medusa from source as before.
+  medusa:
+    profiles: [backend]
+    image: ${MEDUSA_IMAGE:-shopblok-backend:dev}
+    env_file:
+      - path: ${MEDUSA_ENV_FILE:-../apps/backend/.env.compose}
+        required: false
+    environment:
+      MEDUSA_WORKER_MODE: shared
+    ports:
+      - "127.0.0.1:${MEDUSA_PORT:-9000}:9000"
+    # The storefront's `next start` runs on the host (its webhooks, Payload's jobs endpoint).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      meilisearch: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+
 # Named volumes, not folders in the repo. `pnpm infra:down` keeps them;
 # `pnpm infra:reset` removes them.
 volumes:

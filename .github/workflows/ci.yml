@@ -69,6 +69,18 @@ on:
           no workflow: run CI again by hand afterwards.
         type: boolean
         default: false
+      vercel-url:
+        description: >-
+          M7 T118: a deployment's origin (a Vercel preview, staging). Runs only vercel-checks, the
+          remote mode's suites against it (T116 has the first preview).
+        type: string
+        default: ""
+      vercel-outage:
+        description: >-
+          With vercel-url: also ADR 0004's outage checks, which stop and restart staging's Medusa
+          through Railway's API (T116).
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -118,6 +130,8 @@ jobs:
           REPO: ${{ github.repository }}
           # Empty on every event but a dispatch.
           UPDATE_BASELINES: ${{ inputs.update-baselines }}
+          # M7 T118: a dispatch with a deployment's address runs vercel-checks alone.
+          VERCEL_CHECKS_URL: ${{ inputs.vercel-url }}
           # The cron that fired, on a schedule (M6: the nightly one runs integrations-live alone).
           SCHEDULE: ${{ github.event.schedule }}
         run: node scripts/ci-gate.ts
@@ -126,7 +140,7 @@ jobs:
     name: check (${{ matrix.label }})
     # A baseline update runs its own job only; the dispatch after it runs this (PR 63 review). The
     # nightly schedule runs integrations-live alone (M6 D114).
-    if: ${{ !inputs.update-baselines && github.event.schedule != '29 2 * * *' }}
+    if: ${{ !inputs.update-baselines && !inputs.vercel-url && github.event.schedule != '29 2 * * *' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Node 24 is informational (Payload v4 readiness): a failure there shows as a red check and
@@ -187,7 +201,7 @@ jobs:
   # prefix of its own; every other suite leaves the keys blank and runs on Postgres. It needs no
   # `.env` and no bootstrap.
   backend-integration:
-    if: ${{ !inputs.update-baselines && github.event.schedule != '29 2 * * *' }}
+    if: ${{ !inputs.update-baselines && !inputs.vercel-url && github.event.schedule != '29 2 * * *' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -549,6 +563,217 @@ jobs:
           path: |
             ${{ runner.temp }}/servers
             ${{ runner.temp }}/doctor.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # M7 T118 (D154): the remote mode's proof (`apps/storefront/e2e/support/remote.ts`). The suites
+  # run as they would against a deployment, through `.github/actions/remote-checks` (the steps
+  # `vercel-checks` runs against a preview): against a `next start` of their own on
+  # http://127.0.0.1:8100, built for that origin, with nothing on the suites' usual
+  # http://localhost:8000; given only what a deployment offers them (a Payload admin, the public
+  # Medusa and its key, the build's settings), never the apps' `.env` files. Medusa is its
+  # deployment image in the compose stack, so ADR 0004's outage checks stop and start it with
+  # `docker compose` through `.github/scripts/e2e-backend.sh`, the one step T116 swaps for
+  # Railway's API; the build and server have E2E_SHELL_EXPIRE_SECONDS=300, so the expiry check
+  # waits five minutes, not an hour. Then the bypass path: the same suites' bypass proof
+  # (`remote-bypass.spec.ts`) through `bypass-stand-in.ts`, a stand-in for Vercel's protection with
+  # a secret made for the run.
+  e2e-remote:
+    needs: gate
+    if: needs.gate.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      STOREFRONT_PRERENDER_PRODUCTS: "4"
+      STOREFRONT_LISTING_PAGE_SIZE: "3"
+      MEDUSA_FF_CACHING: "true"
+      E2E_SHELL_EXPIRE_SECONDS: "300"
+      MEDUSA_IMAGE: shopblok-backend:ci
+      TARGET: http://127.0.0.1:8100
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm install --frozen-lockfile
+      - name: Start the stack
+        run: docker compose up -d --wait
+      - name: Install Playwright's Chromium
+        run: pnpm --filter @shopblok/storefront exec playwright install --with-deps chromium
+      - run: pnpm bootstrap --ci
+      # As e2e-smoke: Medusa's worker calls Payload's jobs endpoint with the storefront's secret.
+      - name: Medusa's worker runs Payload's jobs (the storefront's CRON_SECRET)
+        run: |
+          secret="$(grep -E '^CRON_SECRET=' apps/storefront/.env | head -n1 | cut -d= -f2-)"
+          if [ -z "$secret" ]; then echo "::error::apps/storefront/.env has no CRON_SECRET after bootstrap."; exit 1; fi
+          echo "::add-mask::$secret"
+          if grep -qE '^CRON_SECRET=' apps/backend/.env; then
+            sed -i "s|^CRON_SECRET=.*|CRON_SECRET=$secret|" apps/backend/.env
+          else
+            echo "CRON_SECRET=$secret" >> apps/backend/.env
+          fi
+      - name: Build Medusa's image
+        run: docker build -f apps/backend/Dockerfile -t "$MEDUSA_IMAGE" .
+      - name: Start Medusa's image in the stack
+        run: .github/scripts/e2e-backend.sh up "$TARGET"
+      # For the target's origin: Payload's admin checks the origin the build was made for (SETUP T09).
+      - name: Build the storefront for the target's origin
+        run: pnpm exec turbo run build --filter=@shopblok/storefront
+        env:
+          NEXT_PUBLIC_BASE_URL: ${{ env.TARGET }}
+      - name: Start the storefront on the target's port
+        uses: ./.github/actions/start-storefront
+        with:
+          command: start
+          url: ${{ env.TARGET }}/
+          name: storefront-remote
+          port: "8100"
+        env:
+          E2E_TEST_ROUTES: "true"
+      - name: Nothing answers on the suites' usual origin
+        run: |
+          if curl -s -o /dev/null --max-time 5 http://localhost:8000/; then
+            echo "::error::Something answers on http://localhost:8000: the remote mode's proof needs the usual origin off."
+            exit 1
+          fi
+          echo "http://localhost:8000 refuses, as it should."
+      # What a deployment offers the suites, and nothing else (`remote.ts`).
+      - name: The target's settings for the suites
+        id: target
+        run: |
+          value() { grep -E "^$2=" "apps/$1/.env" | head -n1 | cut -d= -f2-; }
+          password="$(value backend DEV_ADMIN_PASSWORD)"
+          echo "::add-mask::$password"
+          {
+            echo "admin-email=$(value backend DEV_ADMIN_EMAIL)"
+            echo "admin-password=$password"
+            echo "publishable-key=$(value storefront NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY)"
+          } >> "$GITHUB_OUTPUT"
+      - name: The remote suites and the outage checks
+        uses: ./.github/actions/remote-checks
+        with:
+          base-url: ${{ env.TARGET }}
+          outage: "true"
+        env:
+          E2E_ADMIN_EMAIL: ${{ steps.target.outputs.admin-email }}
+          E2E_ADMIN_PASSWORD: ${{ steps.target.outputs.admin-password }}
+          MEDUSA_BACKEND_URL: http://localhost:9000
+          NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${{ steps.target.outputs.publishable-key }}
+          E2E_BACKEND: compose
+      - name: Start the bypass stand-in (Vercel's protection, with a secret made for the run)
+        id: stand-in
+        run: |
+          secret="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
+          echo "::add-mask::$secret"
+          echo "secret=$secret" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/servers"
+          VERCEL_AUTOMATION_BYPASS_SECRET="$secret" nohup node apps/storefront/e2e/support/bypass-stand-in.ts \
+            --listen 8200 --upstream "$TARGET" --foreign 8201 > "$RUNNER_TEMP/servers/bypass-stand-in.log" 2>&1 &
+          for _ in $(seq 30); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8200/us)" = 401 ] && exit 0
+            sleep 1
+          done
+          echo "::error::The stand-in did not answer 401 without its cookie."
+          exit 1
+      - name: The bypass path through the stand-in
+        working-directory: apps/storefront
+        run: pnpm exec playwright test --reporter=list,html,./e2e/support/remote-skips-reporter.ts --output=test-results-remote-bypass e2e/remote-bypass.spec.ts e2e/catalog.spec.ts
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8200
+          E2E_FOREIGN_ORIGIN: http://localhost:8201
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ steps.stand-in.outputs.secret }}
+          E2E_ADMIN_EMAIL: ${{ steps.target.outputs.admin-email }}
+          E2E_ADMIN_PASSWORD: ${{ steps.target.outputs.admin-password }}
+          MEDUSA_BACKEND_URL: http://localhost:9000
+          NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${{ steps.target.outputs.publishable-key }}
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-remote-bypass
+      - name: Stop the servers
+        if: always()
+        run: |
+          pid="$(cat "$RUNNER_TEMP/servers/storefront-remote.pid" 2>/dev/null || true)"
+          if [ -n "$pid" ]; then bash .github/scripts/stop-tree.sh --port 8100 "$pid"; fi
+          .github/scripts/e2e-backend.sh down
+      - name: Diagnostics (on failure)
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/servers"
+          docker compose --profile backend logs --no-color > "$RUNNER_TEMP/servers/compose.log" || true
+          docker compose --profile backend ps --all || true
+          tail -n 80 "$RUNNER_TEMP"/servers/*.log || true
+      - name: Upload the Playwright reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-report-remote
+          path: |
+            apps/storefront/playwright-report-remote*
+            apps/storefront/test-results-remote*
+            apps/storefront/test-results-outage
+            apps/storefront/test-results-outage-recovery
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload the server logs
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: server-logs-remote
+          path: ${{ runner.temp }}/servers
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # M7 T118 (D154): the remote mode's checks against a deployment, on a dispatch with its address
+  # only, so it is idle until T116 has a preview:
+  #   gh api -X POST repos/neno221/shopblok-starter/actions/workflows/ci.yml/dispatches -f ref=main -f 'inputs[vercel-url]=https://…'
+  # The same steps as e2e-remote's proof (`.github/actions/remote-checks`), and no other job runs
+  # on such a dispatch (the gate). No environment: a dispatch is made by someone who can write to
+  # the repository, so the secrets it reads are the repository's (T116 adds them, G11):
+  # VERCEL_AUTOMATION_BYPASS_SECRET, VERCEL_CHECKS_ADMIN_EMAIL and VERCEL_CHECKS_ADMIN_PASSWORD,
+  # with the variables VERCEL_CHECKS_MEDUSA_URL, VERCEL_CHECKS_PUBLISHABLE_KEY and
+  # VERCEL_CHECKS_PRERENDER_PRODUCTS. `vercel-outage` (off by default) also runs ADR 0004's outage
+  # checks, which stop staging's Medusa through Railway's API (`E2E_BACKEND=railway`, T116).
+  # The address reaches the shell only as an environment variable.
+  vercel-checks:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.vercel-url != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright's Chromium
+        run: pnpm --filter @shopblok/storefront exec playwright install --with-deps chromium
+      - name: The deployment's origin
+        id: target
+        env:
+          URL: ${{ inputs.vercel-url }}
+        run: |
+          origin="$(node -p 'const u = new URL(process.env.URL); if (u.origin !== process.env.URL.replace(/\/+$/, "")) throw new Error("vercel-url must be an origin, with no path"); u.origin')"
+          echo "origin=$origin" >> "$GITHUB_OUTPUT"
+      - name: The remote suites (and the outage checks when asked)
+        uses: ./.github/actions/remote-checks
+        with:
+          base-url: ${{ steps.target.outputs.origin }}
+          outage: ${{ inputs.vercel-outage && 'true' || 'false' }}
+          name: vercel
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          E2E_ADMIN_EMAIL: ${{ secrets.VERCEL_CHECKS_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.VERCEL_CHECKS_ADMIN_PASSWORD }}
+          MEDUSA_BACKEND_URL: ${{ vars.VERCEL_CHECKS_MEDUSA_URL }}
+          NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${{ vars.VERCEL_CHECKS_PUBLISHABLE_KEY }}
+          STOREFRONT_PRERENDER_PRODUCTS: ${{ vars.VERCEL_CHECKS_PRERENDER_PRODUCTS }}
+          E2E_BACKEND: railway
+      - name: Upload the Playwright reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-report-vercel
+          path: |
+            apps/storefront/playwright-report-vercel*
+            apps/storefront/test-results-vercel
+            apps/storefront/test-results-outage
+            apps/storefront/test-results-outage-recovery
           if-no-files-found: ignore
           retention-days: 14
 

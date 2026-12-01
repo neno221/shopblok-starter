@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "./support/csp";
 import { catalogHandles, OUTAGE_SUBJECTS, prerenderCap } from "./support/catalog";
-import { stopMedusa } from "./support/medusa-process";
+import { stopBackend } from "./support/backend-control";
 import { api } from "./support/payload-rest";
 import { adminToken } from "./support/server";
 
@@ -11,6 +11,13 @@ import { adminToken } from "./support/server";
 // prerendered: O2's page is rendered once here before the stop, O3's never is. `catalog.spec.ts`
 // visits the first of them (the hoodie, in the demo catalog), so O3 is the last. The spec leaves
 // Medusa down; `ci.yml` starts it again and `outage-recovery.spec.ts` checks O5.
+//
+// M7 T118 (D154): in the remote mode (`support/remote.ts`) the same checks run against the target,
+// and the backend is stopped through `.github/scripts/e2e-backend.sh` (`docker compose` here,
+// Railway's API in T116) instead of by PID (`support/backend-control.ts`). With
+// `E2E_SHELL_EXPIRE_SECONDS` (the build's and the server's, `shellExpireSeconds`) the spec also runs
+// ADR 0004's expiry check: a page left without a request for longer than its own `expire` while
+// Medusa is down (five minutes more, at 300).
 //
 // M7 D142 (T108): the storefront's limits are Medusa's, so with Medusa down a form still sends (the
 // limit lets it through, with one log line a minute in the storefront's log, which CI names in
@@ -56,6 +63,19 @@ test.afterAll(async () => {
 });
 /** The map's `revalidate` (D58): past it a route's own entry is stale, and still answers. */
 const ROUTE_REVALIDATE_MS = 30_000;
+/**
+ * ADR 0004's expiry check (reading 3). Every page under `[market]` has the market map's `expire`
+ * (an hour; `E2E_SHELL_EXPIRE_SECONDS` in T118's proof), and a request after it renders the page
+ * again, synchronously. The catalog's reads keep their own 30 days (`CATALOG_LIFE`), so that render
+ * still has its data with Medusa down: the first request after the page's `expire` answers 200,
+ * where S4's prototype, whose data expired with its page, answered one 500. The subject is the
+ * market's home: catalog reads through its blocks, and no other test of the outage asks for it.
+ */
+const EXPIRY_PATH = MARKET;
+const SHELL_EXPIRE = process.env["E2E_SHELL_EXPIRE_SECONDS"]?.trim() ?? "";
+const PAGE_EXPIRE_MS = Number(SHELL_EXPIRE) * 1000;
+let stoppedAt = 0;
+let expiryTitle = "";
 
 test("the catalog rides out a Medusa outage (O2 to O4, the status route, D58's revalidate)", async ({
   request,
@@ -80,8 +100,14 @@ test("the catalog rides out a Medusa outage (O2 to O4, the status route, D58's r
   mkdirSync(path.dirname(OUTAGE_SUBJECTS), { recursive: true });
   writeFileSync(OUTAGE_SUBJECTS, JSON.stringify({ o2, o3, market: MARKET }));
 
-  const stopped = await stopMedusa();
-  const stoppedAt = Date.now();
+  // ADR 0004's expiry check (the last test): its page, drawn now and then left alone.
+  const expiryPage = await request.get(EXPIRY_PATH);
+  expect(expiryPage.status()).toBe(200);
+  expiryTitle = /<title>([^<]*)<\/title>/.exec(await expiryPage.text())?.[1] ?? "";
+  expect(expiryTitle).toBeTruthy();
+
+  const stopped = await stopBackend();
+  stoppedAt = Date.now();
   console.log(`Medusa stopped; /health refused after ${stopped.waitedMs} ms`);
 
   // O2: a page rendered before the outage answers as it was.
@@ -146,4 +172,26 @@ test("a form still sends with Medusa down: its rate limit lets it through, with 
   ).toHaveLength(2);
   // Two sendings in a minute, one line (the log is throttled), when CI names the log.
   if (log !== undefined) expect(lines().length - before).toBe(1);
+});
+
+test("a page past its own expire still renders with Medusa down (ADR 0004's expiry check)", async ({
+  request,
+}) => {
+  test.skip(
+    SHELL_EXPIRE === "",
+    "the expiry check waits out the pages' expire (an hour): a build and server with E2E_SHELL_EXPIRE_SECONDS run it",
+  );
+  expect(stoppedAt, "the outage test stopped Medusa").toBeGreaterThan(0);
+  // Its last render was before the stop; 20 s past `expire` on top, for a render that ended late.
+  const wait = stoppedAt + PAGE_EXPIRE_MS + 20_000 - Date.now();
+  test.setTimeout(Math.max(wait, 0) + 60_000);
+  console.log(`expiry check: ${EXPIRY_PATH} left alone for ${Math.round(wait / 1000)} s more`);
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  const started = Date.now();
+  const first = await request.get(EXPIRY_PATH);
+  const took = Date.now() - started;
+  console.log(`expiry check: ${EXPIRY_PATH} answered ${first.status()} in ${took} ms`);
+  expect(first.status()).toBe(200);
+  expect(await first.text()).toContain(`<title>${expiryTitle}</title>`);
+  expect((await request.get(EXPIRY_PATH)).status()).toBe(200);
 });
