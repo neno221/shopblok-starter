@@ -3,8 +3,9 @@
 // storefront's own (`NEXT_PUBLIC_BASE_URL`) and each open country's own domain (`/store/markets`).
 // Idempotent: a domain Stripe has is left alone, a disabled one is enabled. Stripe cannot register
 // `localhost` or an IP address, so in development there is nothing to do; Apple Pay is tried on
-// M7's staging. Reads `STRIPE_API_KEY` from the shell or `apps/backend/.env`, and the storefront's
-// URL and publishable key from the shell or `apps/storefront/.env`; prints no key.
+// staging (T115, the deploy phase). Reads `STRIPE_API_KEY` from the shell or
+// `apps/backend/.env`, and the storefront's URL and publishable key from the shell or
+// `apps/storefront/.env`; prints no key.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { envValue } from "./lib/env-file.ts";

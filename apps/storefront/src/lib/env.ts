@@ -7,12 +7,13 @@
 // works with no `.env` (CI has none); a value is checked where it is first needed. zod is loaded
 // by the check, not by this file (see `medusaEnv`).
 //
-// M7's names (T105) are read here too, before the tasks that use them exist: `DEPLOY_ENV` (D133,
-// `deployEnv()`), `STOREFRONT_SIGNING_SECRET` (D142), `SHOPBLOK_SECRET_FINGERPRINTS` (D134),
-// `SEED_ADMIN_EMAIL` and `SEED_ON_BUILD` (D136), `CSP_MODE` (D138), Turnstile's two keys (D143) and
-// `S3_PRIVATE_BUCKET` (D146). The files that read `process.env` themselves today keep doing so:
-// `payload.config.ts` and `src/payload/` (Payload's own config, R2 and the e-mails),
-// `src/scripts/`, Sentry's literals (above) and `next.config.ts`; moving them is not T105's.
+// The deployment's names (M7: named in T105, each used since its task) are read here too:
+// `DEPLOY_ENV` (D133, `deployEnv()`), `STOREFRONT_SIGNING_SECRET` (D142),
+// `SHOPBLOK_SECRET_FINGERPRINTS` (D134), `SEED_ADMIN_EMAIL` and `SEED_ON_BUILD` (D136), `CSP_MODE`
+// (D138), Turnstile's two keys (D143) and `S3_PRIVATE_BUCKET` (D146). The files that read
+// `process.env` themselves today keep doing so: `payload.config.ts` and `src/payload/` (Payload's
+// own config, R2 and the e-mails), `src/scripts/`, Sentry's literals (above) and `next.config.ts`;
+// moving them is not T105's.
 
 // M7 T109 (SPEC §11.1): each server-only secret is tainted where it is read, so rendering it into a
 // Client Component throws (`lib/security/taint.ts`; nothing happens outside React's server).

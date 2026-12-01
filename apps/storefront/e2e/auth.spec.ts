@@ -337,11 +337,11 @@ test("a customer's cart without its session offers sign-in, and the sign-in brin
   await expect(page.locator('header [data-slot="cart-badge"]')).toHaveText("1");
 });
 
-// M7 (SPEC §11.1): with React's taint guard on, the signed-in customer, as `lib/medusa/customer.ts`
-// reads it, cannot be handed whole to a Client Component: the test page (`/[market]/e2e-taint`,
-// `E2E_TEST_ROUTES=true`) fails on the server, and the answer holds neither the e-mail nor the
-// customer's id. One field passes (which is how the test reads the id). `taint.spec.ts` has the
-// secrets.
+// M7 T109 (SPEC §11.1): with React's taint guard on, the signed-in customer, as
+// `lib/medusa/customer.ts` reads it, cannot be handed whole to a Client Component: the test page
+// (`/[market]/e2e-taint`, `E2E_TEST_ROUTES=true`) fails on the server, and the answer holds neither
+// the e-mail nor the customer's id. One field passes (which is how the test reads the id).
+// `taint.spec.ts` has the secrets.
 test("the signed-in customer is refused whole by a Client Component, and one field passes", async ({
   page,
 }) => {
