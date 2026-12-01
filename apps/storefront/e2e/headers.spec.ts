@@ -1,8 +1,9 @@
 import type { APIResponse } from "@playwright/test";
 import { MONACO_CDN } from "../src/lib/security/csp";
-import { appEnv, appEnvOrBlank } from "./support/app-env";
+import { appEnv, targetSetting } from "./support/app-env";
 import { catalogHandles } from "./support/catalog";
 import { expect, test } from "./support/csp";
+import { base } from "./support/server";
 
 // M7 D137, D138, D140 (T106): the headers on each route type of a production build (`next start`),
 // as e2e-smoke runs it. Each route answers with D137's headers and exactly one policy header
@@ -14,9 +15,12 @@ import { expect, test } from "./support/csp";
 
 const POLICY_HEADERS = ["content-security-policy", "content-security-policy-report-only"];
 
-/** The policy header this build sends, from the same `CSP_MODE` the build read. */
-const expectedPolicy =
-  appEnvOrBlank("storefront", "CSP_MODE") === "report-only"
+/**
+ * The policy header this build sends, from the same `CSP_MODE` the build read. Read when a test
+ * asks: in the remote mode a missing `CSP_MODE` refuses (T118), and loading the file must not.
+ */
+const expectedPolicy = () =>
+  targetSetting("CSP_MODE") === "report-only"
     ? "content-security-policy-report-only"
     : "content-security-policy";
 
@@ -89,7 +93,7 @@ test("every route type has D137's headers and exactly one policy header", async 
     expect(
       policies.map((p) => p.name),
       `${route.name}: exactly one policy header`,
-    ).toEqual([expectedPolicy]);
+    ).toEqual([expectedPolicy()]);
     const policy = policies[0]!.value;
     expect(policy, route.name).toContain("default-src 'self'");
     expect(policy, route.name).toContain("object-src 'none'");
@@ -119,7 +123,7 @@ test("every route type has D137's headers and exactly one policy header", async 
     expect(policy, route.name).not.toContain("'unsafe-eval'");
     // On plain http (these suites' localhost) Chromium would upgrade every redirect's target to
     // https, so the policy leaves the directive out there; on https it is in (csp.test.ts).
-    if (appEnvOrBlank("storefront", "NEXT_PUBLIC_BASE_URL").startsWith("http://")) {
+    if (targetSetting("NEXT_PUBLIC_BASE_URL").startsWith("http://")) {
       expect(policy, route.name).not.toContain("upgrade-insecure-requests");
     }
   }
@@ -131,7 +135,7 @@ test("each policy is the same string wherever it is sent (one table, one build)"
   const values: Record<Kind, Set<string>> = { static: new Set(), admin: new Set() };
   for (const route of routes) {
     const response = await request.get(route.path, { maxRedirects: 0 });
-    values[route.policy].add(response.headers()[expectedPolicy] ?? "");
+    values[route.policy].add(response.headers()[expectedPolicy()] ?? "");
   }
   expect([...values.static]).toHaveLength(1);
   expect([...values.admin]).toHaveLength(1);
@@ -159,7 +163,7 @@ test("withPayload's client hints are on /admin only", async ({ request }) => {
 
 test("no HSTS without DEPLOY_ENV=production", async ({ request }) => {
   test.skip(
-    appEnvOrBlank("storefront", "DEPLOY_ENV") === "production",
+    targetSetting("DEPLOY_ENV") === "production",
     "this build is the production deployment's",
   );
   for (const route of routes) {
@@ -169,7 +173,7 @@ test("no HSTS without DEPLOY_ENV=production", async ({ request }) => {
 });
 
 test("Medusa's /store/products has nosniff and no X-Powered-By", async () => {
-  const backend = appEnvOrBlank("storefront", "MEDUSA_BACKEND_URL") || "http://localhost:9000";
+  const backend = appEnv("storefront", "MEDUSA_BACKEND_URL");
   const response = await fetch(`${backend}/store/products?limit=1`, {
     headers: {
       "x-publishable-api-key": appEnv("storefront", "NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY"),
@@ -199,7 +203,7 @@ test("/next/csp-report takes both formats and refuses what it should", async ({ 
   const stamp = Date.now().toString(36);
   const legacy = await request.post(url, {
     headers: { "content-type": "application/csp-report" },
-    data: report(`http://localhost:8000/us?t106=${stamp}`),
+    data: report(`${base()}/us?t106=${stamp}`),
   });
   expect(legacy.status()).toBe(204);
   const reportingApi = await request.post(url, {
@@ -207,9 +211,9 @@ test("/next/csp-report takes both formats and refuses what it should", async ({ 
     data: JSON.stringify([
       {
         type: "csp-violation",
-        url: "http://localhost:8000/us",
+        url: `${base()}/us`,
         body: {
-          documentURL: `http://localhost:8000/us/store?t106=${stamp}`,
+          documentURL: `${base()}/us/store?t106=${stamp}`,
           blockedURL: "inline",
           effectiveDirective: "script-src-elem",
           disposition: "enforce",
@@ -221,12 +225,12 @@ test("/next/csp-report takes both formats and refuses what it should", async ({ 
   expect(reportingApi.status()).toBe(204);
   const tooBig = await request.post(url, {
     headers: { "content-type": "application/csp-report" },
-    data: report("http://localhost:8000/us", { "script-sample": "x".repeat(9 * 1024) }),
+    data: report(`${base()}/us`, { "script-sample": "x".repeat(9 * 1024) }),
   });
   expect(tooBig.status(), "a 9 KB report").toBe(413);
   const wrongType = await request.post(url, {
     headers: { "content-type": "application/json" },
-    data: report("http://localhost:8000/us"),
+    data: report(`${base()}/us`),
   });
   expect(wrongType.status()).toBe(415);
   const notAReport = await request.post(url, {
@@ -235,7 +239,7 @@ test("/next/csp-report takes both formats and refuses what it should", async ({ 
   });
   expect(notAReport.status()).toBe(400);
   // Answers with D137's headers and the policy, as every route under `/next` does.
-  expect(all(legacy).get(expectedPolicy)).toHaveLength(1);
+  expect(all(legacy).get(expectedPolicy())).toHaveLength(1);
 });
 
 test("a script a page adds from a foreign host is blocked and fails the CSP fixture", async ({

@@ -1,10 +1,10 @@
 # Starts the storefront in the background and waits until it answers (T27; PR 44 review, item 9).
 # Used by e2e-smoke and design-system for `next start` and for `next dev`. The server keeps running
 # after this step (`nohup … &`); its PID is in `$RUNNER_TEMP/servers/<name>.pid` and its output in
-# `<name>.log` there, and a later step stops it with `.github/scripts/stop-tree.sh --port 8000`.
+# `<name>.log` there, and a later step stops it with `.github/scripts/stop-tree.sh --port <port>` (8000 unless `port` says otherwise).
 # Environment the server needs (E2E_TEST_ROUTES) goes in the calling step's `env`.
 name: Start the storefront
-description: next start or next dev on port 8000, in the background, and a wait until it answers 200.
+description: next start or next dev on port 8000 (or `port`), in the background, and a wait until it answers 200.
 inputs:
   command:
     description: "`start` (the production build) or `dev`."
@@ -15,6 +15,11 @@ inputs:
   name:
     description: The base name of the log and PID files in $RUNNER_TEMP/servers.
     default: storefront
+  port:
+    description: >-
+      The port (M7 T118: the remote mode's proof serves its own build on 8100, so nothing answers on
+      the suites' usual 8000).
+    default: "8000"
   timeout:
     description: Seconds to wait for the answer.
     default: "120"
@@ -36,11 +41,17 @@ runs:
         URL: ${{ inputs.url }}
         NAME: ${{ inputs.name }}
         TIMEOUT: ${{ inputs.timeout }}
+        PORT: ${{ inputs.port }}
       run: |
         case "$COMMAND" in start | dev) ;; *) echo "::error::start-storefront: command must be start or dev, not '$COMMAND'."; exit 2 ;; esac
         mkdir -p "$RUNNER_TEMP/servers"
         log="$RUNNER_TEMP/servers/$NAME.log"
-        nohup pnpm --filter @shopblok/storefront "$COMMAND" > "$log" 2>&1 &
+        case "$PORT" in '' | *[!0-9]*) echo "::error::start-storefront: port must be a number, not '$PORT'."; exit 2 ;; esac
+        if [ "$PORT" = 8000 ]; then
+          nohup pnpm --filter @shopblok/storefront "$COMMAND" > "$log" 2>&1 &
+        else
+          nohup pnpm --filter @shopblok/storefront exec next "$COMMAND" -p "$PORT" > "$log" 2>&1 &
+        fi
         pid=$!
         echo "$pid" > "$RUNNER_TEMP/servers/$NAME.pid"
         echo "pid=$pid" >> "$GITHUB_OUTPUT"
@@ -51,7 +62,7 @@ runs:
           kill -0 "$pid" 2>/dev/null || { echo "::error::next $COMMAND exited before it answered; $NAME.log in the server logs artifact has its output."; exit 1; }
           code=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$URL" || true)
           if [ "$COMMAND" = dev ]; then
-            marker=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' http://localhost:8000/_next/static/development/_buildManifest.js || true)
+            marker=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' http://localhost:$PORT/_next/static/development/_buildManifest.js || true)
           fi
           if [ "$code" = 200 ] && [ "$marker" = 200 ] && kill -0 "$pid" 2>/dev/null; then
             echo "next $COMMAND answers $URL."
@@ -60,5 +71,5 @@ runs:
           sleep 1
         done
         echo "::error::next $COMMAND: $URL did not answer 200 within $TIMEOUT s (last: $code, dev marker $marker)."
-        bash .github/scripts/stop-tree.sh --port 8000 "$pid" || true
+        bash .github/scripts/stop-tree.sh --port "$PORT" "$pid" || true
         exit 1

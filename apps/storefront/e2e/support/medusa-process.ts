@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { refuseInRemoteMode } from "./remote";
 
 // Stops Medusa for the outage spec (M3 plan, D67 item 2; T42; the spec is T49's). It reads the PID
 // file that `.github/actions/start-medusa` wrote (`$RUNNER_TEMP/servers/medusa.pid`, named by
@@ -107,6 +108,8 @@ export type StopOptions = WaitOptions & {
 export async function stopMedusa(
   options: StopOptions = {},
 ): Promise<{ output: string; waitedMs: number }> {
+  // The remote mode (M7 T118) stops the target's backend through `backend-control.ts` instead.
+  refuseInRemoteMode("Medusa's PID file");
   const file = options.pidFile ?? process.env["E2E_MEDUSA_PID"];
   if (file === undefined || file === "") {
     throw new Error(

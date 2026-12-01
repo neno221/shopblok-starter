@@ -1,4 +1,5 @@
 import { defineConfig, devices, type Project } from "@playwright/test";
+import { BYPASS_STATE, bypassWanted, isRemote } from "./e2e/support/remote";
 
 // The suites run against a storefront that is already up: `next build && next start -p 8000`, with
 // Medusa's market map seeded (production has no fallback; SETUP.md, "Markets library (T10)").
@@ -31,6 +32,11 @@ import { defineConfig, devices, type Project } from "@playwright/test";
 //                   The keyless suites are the default projects' (`support/third-party.ts`).
 //   ds-gate         (M7 T111, D148) the DS's staff gate: a build with DESIGN_SYSTEM_ENABLED=true that
 //                   `next start` serves with DEPLOY_ENV=staging, after e2e-smoke's other suites.
+// The remote mode (M7 T118, `e2e/support/remote.ts`): with E2E_BASE_URL the default projects (and
+// `outage`) run against that origin, as against a deployment; nothing is started, the suites that
+// need the local stack's insides skip themselves, and `remote-skips-reporter.ts` lists them. For a
+// protected deployment the global setup turns VERCEL_AUTOMATION_BYPASS_SECRET into a cookie once,
+// on the target's own origin, and every context starts with that cookie (`storageState`).
 // A browser that is not the one `playwright install` fetched (the cloud VM's, CLOUD.md), for the
 // `design-system` project. Unset in CI.
 const chromiumPath = process.env["PW_CHROMIUM_PATH"];
@@ -220,10 +226,15 @@ export default defineConfig({
   // update-baselines job and `pnpm thumbnails` pass it.
   updateSnapshots: "none",
   expect: { toHaveScreenshot: { animations: "disabled", caret: "hide" } },
-  reporter: [["list"]],
+  // The command line's `--reporter` replaces this list; CI's remote steps name the notice's
+  // reporter there too.
+  reporter: isRemote() ? [["list"], ["./e2e/support/remote-skips-reporter.ts"]] : [["list"]],
+  globalSetup: "./e2e/support/remote-setup.ts",
   use: {
     baseURL: process.env["E2E_BASE_URL"] ?? "http://localhost:8000",
     trace: "retain-on-failure",
+    // The bypass cookie only (D136 (3)): never the secret, never in `extraHTTPHeaders`.
+    ...(bypassWanted() ? { storageState: BYPASS_STATE } : {}),
   },
   projects: active[0]?.projects ?? defaultProjects,
 });

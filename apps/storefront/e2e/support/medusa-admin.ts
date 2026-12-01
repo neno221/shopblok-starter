@@ -1,13 +1,15 @@
 import { expect } from "@playwright/test";
 import { adminCredentials } from "./admin-credentials";
 import { appEnv } from "./app-env";
+import { isRemote, refuseInRemoteMode } from "./remote";
 import { signedForMedusa } from "./visitor";
 
 // Medusa's Admin API from Node as the bootstrap admin (T60's sync.spec.ts, T71's markets-add): its
 // origin, a login, and a JSON call that fails the test unless it is a 2xx.
 
-/** Medusa's origin, as the storefront reaches it. */
+/** Medusa's origin, as the storefront reaches it (in the remote mode, MEDUSA_BACKEND_URL only). */
 export function medusaUrl(): string {
+  if (isRemote()) return appEnv("storefront", "MEDUSA_BACKEND_URL").replace(/\/$/, "");
   try {
     return appEnv("storefront", "MEDUSA_BACKEND_URL").replace(/\/$/, "");
   } catch {
@@ -15,8 +17,12 @@ export function medusaUrl(): string {
   }
 }
 
-/** A token for the bootstrap admin (emailpass); a refused login fails here, not as a later 401. */
+/**
+ * A token for the bootstrap admin (emailpass); a refused login fails here, not as a later 401. Not
+ * in the remote mode (M7 T118): a deployment's Medusa Admin is its owner's, not the suites'.
+ */
 export async function medusaAdminToken(medusa: string = medusaUrl()): Promise<string> {
+  refuseInRemoteMode("Medusa's Admin API as the bootstrap admin");
   const { email, password } = adminCredentials();
   const response = await fetch(`${medusa}/auth/user/emailpass`, {
     method: "POST",

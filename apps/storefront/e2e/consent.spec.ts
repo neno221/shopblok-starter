@@ -122,7 +122,7 @@ test.describe("the cookie choice, kept and reopened (T97)", () => {
   test("a new version of the consent asks again", async ({ page, context }) => {
     // A cookie of another version is no choice (`CONSENT_VERSION`).
     await context.addCookies([
-      { name: "_shopblok_consent", value: `v0.1.1.${today()}`, url: "http://localhost:8000" },
+      { name: "_shopblok_consent", value: `v0.1.1.${today()}`, url: base() },
     ]);
     await page.goto("/us");
     await expect(banner(page)).toBeVisible();

@@ -7,6 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 import type { catalogs } from "./catalogs";
+import { refuseInRemoteMode } from "./remote";
 
 // The purchase's shared steps (T54) for `checkout-cy`, `checkout-us`, `auth` and `markets-switch`,
 // against `next start` and the seeded Medusa: a product added from its page, the three checkout
@@ -243,6 +244,8 @@ export type MailedData = { url?: string; subject?: string; heading?: string; lan
 
 /** The data Medusa's log shows for `to` with `template` (the local notification provider's lines). */
 export function mailedData(to: string, template: string): MailedData[] {
+  // The remote mode (M7 T118) reads no server's log.
+  refuseInRemoteMode("Medusa's log (E2E_MEDUSA_LOG)");
   const file = process.env["E2E_MEDUSA_LOG"];
   if (!file) throw new Error("E2E_MEDUSA_LOG is not set: it is the log of the Medusa under test.");
   const pattern = new RegExp(

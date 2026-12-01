@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { shellExpireSeconds } from "../cache";
 import { getFreshMarketMap } from "./get-market-map";
 import type { MarketMap } from "./types";
 
@@ -26,7 +27,8 @@ import type { MarketMap } from "./types";
  */
 export async function getRenderMarketMap(): Promise<MarketMap> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 30, expire: 3600 });
+  // An hour, as every page under `[market]` then has; M7 T118's proof shortens it (`shellExpireSeconds`).
+  cacheLife({ stale: 300, revalidate: 30, expire: shellExpireSeconds() });
   cacheTag("medusa:markets");
   return getFreshMarketMap();
 }

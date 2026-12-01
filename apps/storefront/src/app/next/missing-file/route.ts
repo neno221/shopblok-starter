@@ -59,12 +59,22 @@ async function redirectFor(request: NextRequest): Promise<Response | undefined> 
     const resolution = resolve(nextUrl, request.headers.get("host") ?? "", map);
     if (resolution.kind !== "rewrite") return undefined;
     const list = await readRedirectList();
-    return cmsRedirect(
+    const response = cmsRedirect(
       { method: request.method, nextUrl: nextUrl as NextRequest["nextUrl"] },
       resolution,
       map,
       compiledFor(list, map),
     );
+    // M7 T118: on this host, a path. `next start` gives a route handler `http://localhost:<port>`
+    // as its origin whatever host was asked (the proxy's own redirects are made relative by Next),
+    // so an absolute address would send a visitor behind a reverse proxy there.
+    const location = response?.headers.get("location");
+    if (response !== undefined && location) {
+      const target = new URL(location);
+      if (target.origin === nextUrl.origin)
+        response.headers.set("location", `${target.pathname}${target.search}${target.hash}`);
+    }
+    return response;
   } catch (error) {
     console.warn(
       `missing-file: no redirect looked up for ${nextUrl.pathname} (${error instanceof Error ? error.message : String(error)})`,

@@ -9,6 +9,9 @@ import {
   type MarketsOverview,
   type OpenCountry,
 } from "./support/markets-admin";
+import { localStackOnly } from "./support/remote";
+
+localStackOnly(test, "Medusa's Admin API (the markets plugin's store locales)");
 
 // S3 (ADR 0003, M4b D95): the admin's locale selector follows Medusa's market map. Payload preloads
 // 43 languages; `filterAvailableLocales` (src/payload/filter-available-locales.ts) offers the admin

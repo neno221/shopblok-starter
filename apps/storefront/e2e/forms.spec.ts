@@ -3,6 +3,7 @@ import type { Browser, Page } from "@playwright/test";
 import { expect, test } from "./support/csp";
 import { catalogs } from "./support/catalogs";
 import { linkIn, mailTo, mailWhere } from "./support/mailpit";
+import { localPart } from "./support/remote";
 import { adminToken, base } from "./support/server";
 
 // T67 (D81): the forms an editor builds in the admin, posted to the shop's server action. The
@@ -177,11 +178,13 @@ test.describe("the forms (T67)", () => {
     // T99 (D122): the seeded form's e-mail to the shop (Mailpit, no Resend key), rebuilt in the
     // shop's frame: the form's subject with the answer as text, the answers listed, replies to the
     // visitor.
-    const mail = await mailWhere(`"A question from ${email}."`);
-    expect(mail.Subject).toBe("New message from Ann Example");
-    expect(mail.ReplyTo.map((each) => each.Address)).toEqual([email]);
-    expect(mail.Text).toContain(`Your message: A question from ${email}.`);
-    expect(mail.HTML).toContain("/admin/collections/form-submissions/");
+    if (localPart(test.info(), "the form's e-mail to the shop from Mailpit")) {
+      const mail = await mailWhere(`"A question from ${email}."`);
+      expect(mail.Subject).toBe("New message from Ann Example");
+      expect(mail.ReplyTo.map((each) => each.Address)).toEqual([email]);
+      expect(mail.Text).toContain(`Your message: A question from ${email}.`);
+      expect(mail.HTML).toContain("/admin/collections/form-submissions/");
+    }
     const stored = await submissionsWith(token, contact, email);
     expect(stored).toHaveLength(1);
     expect(stored[0]?.submissionData).toEqual([
@@ -301,6 +304,8 @@ test.describe("the forms (T67)", () => {
     // D122: nothing is kept until the address confirms. Each gets the confirmation e-mail (Mailpit,
     // no Resend key); its link opens the page with the address and "Confirm", and opening it
     // (twice, as a mail scanner and then a person would) confirms nothing.
+    // The remote mode stops here: the confirmation e-mails are Mailpit's.
+    if (!localPart(test.info(), "the newsletter's confirmation e-mails from Mailpit")) return;
     const links: Record<string, string> = {};
     for (const email of [withJs, noJs]) {
       const mail = await mailTo(email);

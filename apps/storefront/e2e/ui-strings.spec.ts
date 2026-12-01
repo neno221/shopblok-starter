@@ -8,6 +8,9 @@ import { adminCredentials } from "./support/admin-credentials";
 import { signInToAdmin } from "./support/admin-ui";
 import { marketsAdmin, type MarketsAdmin, type MarketsOverview } from "./support/markets-admin";
 import { add } from "./support/purchase";
+import { localStackOnly } from "./support/remote";
+
+localStackOnly(test, "Medusa's Admin API (the markets plugin)");
 
 // T62 (D77): the shop's microcopy from Payload's `ui-strings`, over the code catalogs.
 //

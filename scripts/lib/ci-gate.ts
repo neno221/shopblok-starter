@@ -238,6 +238,8 @@ export function decideJobs(input: {
   importers?: readonly Importer[];
   /** A dispatch with `update-baselines` on (T40): its own job does the work. */
   updateBaselines?: boolean;
+  /** A dispatch with `vercel-url` (M7 T118): `vercel-checks` runs alone, against that deployment. */
+  vercelChecks?: boolean;
   /** `github.event.schedule` (the cron that fired) on a `schedule` event. */
   schedule?: string;
 }): Decision {
@@ -255,6 +257,20 @@ export function decideJobs(input: {
       reasons: [
         `${event} with update-baselines: e2e-smoke, design-system, windows-smoke and integrations-live are skipped (the update-baselines job runs instead)`,
         "deploy-config: skipped (update-baselines)",
+      ],
+    };
+  }
+  if (input.vercelChecks === true) {
+    // The dispatch asks about a deployment, not about the commit: the commit's checks ran on its
+    // pull request and on `main`.
+    return {
+      e2e: false,
+      designSystem: false,
+      windows: false,
+      integrations: false,
+      deployConfig: false,
+      reasons: [
+        `${event} with vercel-url: vercel-checks runs alone (e2e-smoke, e2e-remote, design-system, windows-smoke, integrations-live and deploy-config are skipped)`,
       ],
     };
   }

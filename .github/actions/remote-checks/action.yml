@@ -1,0 +1,73 @@
+# M7 T118 (D154): the remote mode's checks against one target (`apps/storefront/e2e/support/remote.ts`).
+# CI's `e2e-remote` job runs them against its own `next start` on another origin (the proof), and
+# `vercel-checks` runs the same steps against a deployment's address (T116: a preview, staging), so
+# the proof covers what the dispatch runs. Nothing here starts a server.
+#
+# The calling step's `env` carries what the target offers the suites: E2E_ADMIN_EMAIL and
+# E2E_ADMIN_PASSWORD (a Payload admin of the target), MEDUSA_BACKEND_URL and
+# NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY (its Medusa and publishable key), STOREFRONT_PRERENDER_PRODUCTS,
+# STOREFRONT_LISTING_PAGE_SIZE and E2E_SHELL_EXPIRE_SECONDS as its build had them, CSP_MODE,
+# DEPLOY_ENV and NEXT_PUBLIC_BASE_URL as it runs (blank for unset; the header checks refuse to run
+# without them, `targetSetting`), and VERCEL_AUTOMATION_BYPASS_SECRET for a protected deployment. The suites
+# that need the local stack skip themselves, and the run's end lists them.
+#
+#   1. the default projects in the remote mode, `payload-cache.spec.ts` (ADR 0001's three checks)
+#      and `production-responses.spec.ts` among them (the target must run with E2E_TEST_ROUTES=true);
+#   2. with `outage: true`, ADR 0004's checks: `outage.spec.ts` stops the backend through
+#      `.github/scripts/e2e-backend.sh` (`E2E_BACKEND`: `compose` here, `railway` in T116), this
+#      action starts it again through the same script, and `outage-recovery.spec.ts` checks O5.
+name: Remote checks
+description: The e2e suites in the remote mode against one origin, and ADR 0004's outage checks.
+inputs:
+  base-url:
+    description: The target's origin, such as http://127.0.0.1:8100 or https://shopblok-abc.vercel.app.
+    required: true
+  outage:
+    description: "`true` runs ADR 0004's outage checks, which stop and start the target's backend."
+    default: "false"
+  name:
+    description: The suffix of the report and results folders (playwright-report-<name>, test-results-<name>).
+    default: remote
+runs:
+  using: composite
+  steps:
+    - name: The remote suites
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        E2E_BASE_URL: ${{ inputs.base-url }}
+        NAME: ${{ inputs.name }}
+        PLAYWRIGHT_HTML_OPEN: never
+      run: |
+        case "$NAME" in '' | */* | .*) echo "::error::remote-checks: name must be a plain word, not '$NAME'."; exit 2 ;; esac
+        PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report-$NAME" pnpm --filter @shopblok/storefront test:e2e \
+          --reporter=list,html,./e2e/support/remote-skips-reporter.ts --output="test-results-$NAME"
+    - name: Outage test (the backend stopped)
+      if: ${{ inputs.outage == 'true' }}
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        E2E_BASE_URL: ${{ inputs.base-url }}
+        E2E_OUTAGE: "true"
+        NAME: ${{ inputs.name }}
+        PLAYWRIGHT_HTML_OPEN: never
+      run: |
+        PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report-$NAME-outage" pnpm --filter @shopblok/storefront test:e2e \
+          --project=outage --reporter=list,html --output="test-results-$NAME-outage" e2e/outage.spec.ts
+    - name: Start the backend again
+      if: ${{ inputs.outage == 'true' && !cancelled() }}
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: .github/scripts/e2e-backend.sh start
+    - name: Outage recovery test (the backend started again)
+      if: ${{ inputs.outage == 'true' }}
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        E2E_BASE_URL: ${{ inputs.base-url }}
+        E2E_OUTAGE: "true"
+        NAME: ${{ inputs.name }}
+        PLAYWRIGHT_HTML_OPEN: never
+      run: |
+        PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report-$NAME-outage-recovery" pnpm --filter @shopblok/storefront test:e2e \
+          --project=outage --reporter=list,html --output="test-results-$NAME-outage-recovery" e2e/outage-recovery.spec.ts

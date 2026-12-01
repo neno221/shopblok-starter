@@ -13,7 +13,12 @@
 import { appendFileSync } from "node:fs";
 import { expect, test as base, type BrowserContext, type Request } from "@playwright/test";
 import { routeType, type RecordedRequest, type Violation } from "./csp-inventory";
+import { installTargetCookies } from "./remote";
 import { freshVisitor, VISITOR_HEADER } from "./visitor";
+
+// M7 T118: in the remote mode with a protected target, Node's `fetch` in this worker sends the
+// bypass cookie to the target's origin (and nowhere else). Every suite imports this file.
+installTargetCookies();
 
 export { routeType } from "./csp-inventory";
 

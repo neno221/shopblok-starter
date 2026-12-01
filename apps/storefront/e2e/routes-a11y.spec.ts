@@ -10,6 +10,7 @@ import {
   type AddressInput,
   type Words,
 } from "./support/purchase";
+import { localPart } from "./support/remote";
 import { settle } from "./support/settle";
 // M6 D114 (T93): fails a test on any request to a third party an integration talks to.
 import { expect, test } from "./support/third-party";
@@ -250,6 +251,12 @@ for (const market of MARKETS) {
 
     const email = `t113-${market.key}-${Date.now()}@example.com`;
     const password = "axe-route-pass-1";
+    // T118: the remote mode registers but cannot read the verification e-mail, so it checks out as a
+    // guest and leaves the account's pages out.
+    const signedIn = localPart(
+      test.info(),
+      "the verification e-mail from Medusa's log (the account's pages)",
+    );
     await test.step("registers, verifies and signs in", async () => {
       await page.goto(`${prefix}/register`);
       const form = page.locator('[data-slot="auth-register-form"]');
@@ -260,6 +267,7 @@ for (const market of MARKETS) {
       await form.getByRole("button", { name: words.templates.auth.register.submit }).click();
       await expect(page).toHaveURL(new RegExp(`${prefix}/verify$`));
       await check("verify", "verify, after registering");
+      if (!signedIn) return;
       await page.goto(await mailedLink(email, "customer-verification"));
       const login = page.locator('[data-slot="auth-login"]');
       await login.locator('input[name="email"]').fill(email);
@@ -276,6 +284,7 @@ for (const market of MARKETS) {
       await page.goto(`${prefix}/checkout/contact`);
       const receipt = await checkOut(page, {
         words,
+        ...(signedIn ? {} : { email: `guest-${email}` }),
         address: market.address,
         onStep: async (step) => check("checkout/[step]", `checkout/${step}`),
       });
@@ -283,38 +292,39 @@ for (const market of MARKETS) {
       await check("order/[id]/confirmed");
     });
 
-    await test.step("the account, with the order and a saved address", async () => {
-      await visit("account", "/account");
-      await visit("account/profile", "/account/profile");
-      await visit("account/orders", "/account/orders");
-      await visit("account/orders/[id]", `/account/orders/${orderId}`);
-      await visit("account/returns", "/account/returns");
-      await visit("account/returns/[orderId]", `/account/returns/${orderId}`);
-      await visit("account/payment-methods", "/account/payment-methods");
-      await visit("account/payment-methods/new", "/account/payment-methods/new");
-      await visit("account/payment-methods/remove", "/account/payment-methods/remove");
-      await visit("account/addresses/new", "/account/addresses/new");
-      const form = page.locator('[data-slot="address-form"]:visible');
-      for (const [name, value] of Object.entries(market.address))
-        await form.locator(`input[name="${name}"]`).fill(value);
-      await form.getByRole("button", { name: words.molecules.addressForm.submit }).click();
-      await expect(page).toHaveURL(new RegExp(`${prefix}/account/addresses$`));
-      await check("account/addresses");
-      // The saved address's edit link: the one address link that is not "Add an address".
-      const href = await page
-        .locator('main a[href*="/account/addresses/"]:visible')
-        .evaluateAll((links) =>
-          links
-            .map((link) => link.getAttribute("href") ?? "")
-            .find((each) => !each.endsWith("/account/addresses/new")),
-        );
-      expect(href, "the saved address's link").toBeDefined();
-      await page.goto(href ?? "");
-      await check("account/addresses/[id]");
-    });
+    if (signedIn)
+      await test.step("the account, with the order and a saved address", async () => {
+        await visit("account", "/account");
+        await visit("account/profile", "/account/profile");
+        await visit("account/orders", "/account/orders");
+        await visit("account/orders/[id]", `/account/orders/${orderId}`);
+        await visit("account/returns", "/account/returns");
+        await visit("account/returns/[orderId]", `/account/returns/${orderId}`);
+        await visit("account/payment-methods", "/account/payment-methods");
+        await visit("account/payment-methods/new", "/account/payment-methods/new");
+        await visit("account/payment-methods/remove", "/account/payment-methods/remove");
+        await visit("account/addresses/new", "/account/addresses/new");
+        const form = page.locator('[data-slot="address-form"]:visible');
+        for (const [name, value] of Object.entries(market.address))
+          await form.locator(`input[name="${name}"]`).fill(value);
+        await form.getByRole("button", { name: words.molecules.addressForm.submit }).click();
+        await expect(page).toHaveURL(new RegExp(`${prefix}/account/addresses$`));
+        await check("account/addresses");
+        // The saved address's edit link: the one address link that is not "Add an address".
+        const href = await page
+          .locator('main a[href*="/account/addresses/"]:visible')
+          .evaluateAll((links) =>
+            links
+              .map((link) => link.getAttribute("href") ?? "")
+              .find((each) => !each.endsWith("/account/addresses/new")),
+          );
+        expect(href, "the saved address's link").toBeDefined();
+        await page.goto(href ?? "");
+        await check("account/addresses/[id]");
+      });
 
     expect(
-      ROUTES.filter((route) => !opened.has(route)),
+      ROUTES.filter((route) => !opened.has(route) && (signedIn || !route.startsWith("account"))),
       "route types of the inventory this spec did not open",
     ).toEqual([]);
     console.log(

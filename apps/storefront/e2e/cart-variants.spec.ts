@@ -6,6 +6,9 @@ import { medusaAdminApi, medusaAdminToken, medusaUrl } from "./support/medusa-ad
 import { openMiniCart } from "./support/mini-cart";
 import { add, addToCart, HANDLE, variantPath, withoutScripts } from "./support/purchase";
 import { adminToken, base, freshWithinTwo } from "./support/server";
+import { localStackOnly } from "./support/remote";
+
+localStackOnly(test, "Medusa's Admin API (a promotion)");
 
 // T85 (D101, SETUP.md "Cart variants (T85)"): the cart page's four layouts and the mini cart's
 // two members against `next start` and the seeded Medusa. An admin publishes each choice on the

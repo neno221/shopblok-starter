@@ -2,6 +2,12 @@ import { expect, test } from "./support/csp";
 import { appEnv } from "./support/app-env";
 import { marketsAdmin, type MarketsAdmin } from "./support/markets-admin";
 import { adminToken, base, settled } from "./support/server";
+import { localStackOnly } from "./support/remote";
+
+localStackOnly(
+  test,
+  "Medusa's Admin API (a market's domain) and PREVIEW_SECRET from apps/storefront/.env",
+);
 
 // M7 D148 (3), T111: live preview for a country on its own domain. Switzerland gets a domain of its
 // own for this suite (`ch.shopblok.test`, never visited), so its markets are no longer served on

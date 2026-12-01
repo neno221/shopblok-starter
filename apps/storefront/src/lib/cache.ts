@@ -28,6 +28,8 @@ const setLife = cacheLife as unknown as (profile: CacheLifeProfile) => void;
  */
 export const CATALOG_LIFE = { stale: 300, revalidate: 3600, expire: 2_592_000 } as const;
 
+export { shellExpireSeconds } from "./shell-expire";
+
 export type CachedOptions<Args extends unknown[] = unknown[]> = {
   /**
    * The entry's name, and so the first part of its key. Unique per function: every wrapped function

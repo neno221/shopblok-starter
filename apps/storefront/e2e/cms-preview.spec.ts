@@ -2,6 +2,7 @@ import type { Browser } from "@playwright/test";
 import { expect, test } from "./support/csp";
 import { appEnv, appEnvOrBlank } from "./support/app-env";
 import { adminToken, base, freshWithinTwo } from "./support/server";
+import { localStackOnly } from "./support/remote";
 
 // T59 (D73, D74): preview and scheduled publishing, end to end, against a production build.
 //
@@ -136,6 +137,7 @@ test("the admin saves a draft over a published page; a visitor sees the publishe
 });
 
 test("/next/preview refuses a missing session and a wrong secret with 401", async () => {
+  localStackOnly(test, "PREVIEW_SECRET from apps/storefront/.env");
   const secret = appEnv("storefront", "PREVIEW_SECRET");
   const path = encodeURIComponent(pagePath);
   const noSession = await get(`/next/preview?secret=${encodeURIComponent(secret)}&path=${path}`);
@@ -159,6 +161,7 @@ test("/next/preview refuses a missing session and a wrong secret with 401", asyn
 test("with the secret and a session: Draft Mode, the draft title, private and not stored", async ({
   browser,
 }) => {
+  localStackOnly(test, "PREVIEW_SECRET from apps/storefront/.env");
   const secret = appEnv("storefront", "PREVIEW_SECRET");
   const response = await get(
     `/next/preview?secret=${encodeURIComponent(secret)}&path=${encodeURIComponent(pagePath)}`,
@@ -189,6 +192,10 @@ test("with the secret and a session: Draft Mode, the draft title, private and no
 });
 
 test("signed out of Payload, the same browser in Draft Mode sees the published title", async () => {
+  localStackOnly(
+    test,
+    "the Draft Mode cookie, which needs PREVIEW_SECRET from apps/storefront/.env",
+  );
   const signedOut = await shown(draftCookie);
   expect(signedOut.title).toBe(publishedTitle);
   expect(signedOut.html).not.toContain(draftTitle);
@@ -223,6 +230,10 @@ test("/next/exit-preview turns Draft Mode off and never leaves the site", async 
 });
 
 test("a scheduled publish runs when the jobs endpoint is called with the cron secret", async () => {
+  localStackOnly(
+    test,
+    "Payload's API key from apps/backend/.env and CRON_SECRET from apps/storefront/.env",
+  );
   const run = (headers: Record<string, string> = {}) =>
     fetch(`${base()}/api/payload-jobs/run`, { headers });
   expect((await run()).status, "no credentials").toBe(401);
@@ -264,6 +275,7 @@ test("a scheduled publish runs when the jobs endpoint is called with the cron se
 });
 
 test("Medusa's worker publishes a scheduled page within a minute of its time (M7 D148, 1)", async () => {
+  localStackOnly(test, "CRON_SECRET from apps/backend/.env (whether Medusa's tick is on)");
   test.skip(
     appEnvOrBlank("backend", "CRON_SECRET") === "",
     "the backend has no CRON_SECRET, so Medusa's tick is off (bootstrap leaves it so in development)",

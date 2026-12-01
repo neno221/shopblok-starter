@@ -8,6 +8,7 @@ import { HANDLE } from "./support/purchase";
 import { adminToken, base, freshWithinTwo } from "./support/server";
 // M6 D114 (T93): fails a test on any request to a third party an integration talks to.
 import { expect, test } from "./support/third-party";
+import { localStackOnly } from "./support/remote";
 
 // T48 (D66): the shell around every market page, against `next start` with the seeded map and the
 // demo catalog. What is the visitor's is never in the server's HTML (D44): the cart's count and the
@@ -225,6 +226,7 @@ test.describe("the header global (T61)", () => {
   });
 
   test("a menu link follows its product: renamed, deleted in Medusa, and the header still publishes", async () => {
+    localStackOnly(test, "Payload's API key from apps/backend/.env");
     // A product as the sync writes one (Medusa's own sync is `sync.spec.ts`'s), removed in afterAll.
     const created = await integrationApi("POST", "/products", {
       medusaId: `prod_e2e_${stamp}`,

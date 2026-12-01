@@ -49,14 +49,22 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/[mark
     request.nextUrl.searchParams,
     env.STOREFRONT_SIGNING_SECRET,
   );
-  if (query === "redirect")
+  if (query === "redirect") {
+    // M7 T118: on this host, a path. `next start` gives a route handler `http://localhost:<port>`
+    // as its origin whatever host the visitor asked (a proxy in front, 127.0.0.1), so an absolute
+    // address would send the visitor there; a market on a domain of its own keeps its address.
+    const target = new URL(buildPublicUrl(market, OG_IMAGE_PATH, map), request.nextUrl.origin);
     return new Response(null, {
       status: 308,
       headers: {
-        Location: new URL(buildPublicUrl(market, OG_IMAGE_PATH, map), request.nextUrl.origin).href,
+        Location:
+          target.origin === request.nextUrl.origin
+            ? `${target.pathname}${target.search}${target.hash}`
+            : target.href,
         "Cache-Control": CACHE_CONTROL,
       },
     });
+  }
   const { title } = query;
   const settings = settingsFrom(
     await cmsOrNull(

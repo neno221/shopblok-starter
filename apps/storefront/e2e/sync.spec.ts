@@ -2,6 +2,9 @@ import { expect, test } from "./support/csp";
 import { adminCredentials } from "./support/admin-credentials";
 import { appEnv } from "./support/app-env";
 import { medusaAdminApi, medusaAdminToken, medusaUrl } from "./support/medusa-admin";
+import { localStackOnly } from "./support/remote";
+
+localStackOnly(test, "Medusa's Admin API and Payload's API key from apps/backend/.env");
 
 // T60 (D75, D76): the Medusa → Payload sync between the running servers. A change made through
 // Medusa's Admin API shows in Payload within 10 s; a deleted product is marked, not removed; and

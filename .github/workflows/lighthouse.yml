@@ -6,6 +6,13 @@
 #                      reports (Railway's, GitHub's own environments) start nothing (item 7).
 #   workflow_dispatch  with `url`, the origin of a deployment, such as staging's:
 #                        gh api -X POST repos/neno221/shopblok-starter/actions/workflows/lighthouse.yml/dispatches -f ref=main -f 'inputs[url]=https://…'
+#                      or without `url` (M7 T118, D154): the `local` job instead, which needs no
+#                      deployment, no environment and no secret: it starts the compose stack, Medusa
+#                      and a `next start` of its own as a deployment (`DEPLOY_ENV=staging`), runs the
+#                      same assertions against http://localhost:8000, then counts Payload's
+#                      Postgres connections under 50 concurrent loops for a minute (D136 (4),
+#                      `scripts/payload-connections.ts`). The deployment path below keeps its
+#                      `lighthouse` environment.
 # The address reaches the shell only as an environment variable, and `lighthouserc.cjs` refuses
 # anything but an origin. With `VERCEL_AUTOMATION_BYPASS_SECRET` (the Vercel project's "Protection
 # Bypass for Automation", a secret of the `lighthouse` environment), `lighthouse-bypass.cjs` sends it
@@ -26,7 +33,8 @@ on:
       url:
         description: The deployment's origin, such as https://shopblok-abc.vercel.app (no path).
         type: string
-        required: true
+        required: false
+        default: ""
 
 # One run per deployment (or dispatch); a deployment's pending and success statuses never cancel
 # each other's run, and nothing else shares the group.
@@ -44,7 +52,7 @@ env:
 jobs:
   lighthouse:
     if: >-
-      ${{ github.event_name == 'workflow_dispatch'
+      ${{ (github.event_name == 'workflow_dispatch' && inputs.url != '')
       || (github.event.deployment_status.state == 'success'
       && github.event.deployment_status.creator.login == 'vercel[bot]') }}
     runs-on: ubuntu-latest
@@ -75,11 +83,83 @@ jobs:
             export LHCI_BYPASS_HOSTS="$NAMED_HOSTS"
           fi
           CHROME_PATH="$(command -v google-chrome)" pnpm exec lhci autorun --config=lighthouserc.cjs
+      # M7 T118: the median run of each page as a table and two notices (a session reads those
+      # through GitHub's API; the artifact's host is out of its reach).
+      - name: Lighthouse's numbers (the median run of each page)
+        if: ${{ !cancelled() }}
+        working-directory: apps/storefront
+        run: node lighthouse-summary.cjs
       - name: Upload the Lighthouse reports
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: lighthouse
           path: apps/storefront/.lighthouseci
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  # M7 T118 (D154): Lighthouse without a deployment, on a dispatch without `url`. No `environment`
+  # and no secret: the stack, `pnpm bootstrap --ci`, Medusa (`medusa develop`, as e2e-smoke) and a
+  # production build served by `next start` with `DEPLOY_ENV=staging` (the deployment's rules,
+  # D136's Payload pool among them), on the runner. The same `lighthouserc.cjs` and assertions, with
+  # no bypass. Then Payload's connections under load against the same server; it runs whether
+  # Lighthouse's assertions passed or not, and the job fails if either did.
+  local:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.url == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MEDUSA_DISABLE_TELEMETRY: "true"
+      MEDUSA_FF_CACHING: "true"
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm install --frozen-lockfile
+      - name: Start the stack
+        run: docker compose up -d --wait
+      - run: pnpm bootstrap --ci
+      - name: Start Medusa
+        uses: ./.github/actions/start-medusa
+      - name: Build the storefront
+        run: pnpm exec turbo run build --filter=@shopblok/storefront
+      - name: Start the storefront as a deployment
+        uses: ./.github/actions/start-storefront
+        with:
+          command: start
+          url: http://localhost:8000/
+          name: storefront-lighthouse
+        env:
+          DEPLOY_ENV: staging
+      - name: Lighthouse CI against next start
+        working-directory: apps/storefront
+        env:
+          LHCI_BASE_URL: http://localhost:8000
+        run: CHROME_PATH="$(command -v google-chrome)" pnpm exec lhci autorun --config=lighthouserc.cjs
+      - name: Lighthouse's numbers (the median run of each page)
+        if: ${{ !cancelled() }}
+        working-directory: apps/storefront
+        run: node lighthouse-summary.cjs
+      - name: Payload's connections under load (50 concurrent loops, one minute)
+        if: ${{ !cancelled() }}
+        run: node scripts/payload-connections.ts --base http://localhost:8000 --seconds 60 --concurrency 50 | tee "$RUNNER_TEMP/payload-connections.txt"
+      - name: Stop the servers
+        if: always()
+        run: |
+          pid="$(cat "$RUNNER_TEMP/servers/storefront-lighthouse.pid" 2>/dev/null || true)"
+          if [ -n "$pid" ]; then bash .github/scripts/stop-tree.sh --port 8000 "$pid"; fi
+      - name: Stop Medusa
+        if: always()
+        uses: ./.github/actions/start-medusa
+        with:
+          stop: "true"
+      - name: Upload the Lighthouse reports and the connection count
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: lighthouse-local
+          path: |
+            apps/storefront/.lighthouseci
+            ${{ runner.temp }}/payload-connections.txt
+            ${{ runner.temp }}/servers
           include-hidden-files: true
           if-no-files-found: ignore

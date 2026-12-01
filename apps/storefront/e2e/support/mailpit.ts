@@ -4,7 +4,13 @@ import { expect } from "@playwright/test";
 // key (`SMTP_HOST`, `payload/email.ts`), the newsletter's confirmation among them (T99). Its API
 // answers on the web UI's port: a search by recipient, then the message.
 
-const base = () => (process.env["E2E_MAILPIT_URL"] || "http://localhost:8025").replace(/\/+$/, "");
+import { refuseInRemoteMode } from "./remote";
+
+// The remote mode (M7 T118) has no Mailpit: a deployment sends through Resend.
+const base = () => {
+  refuseInRemoteMode("Mailpit");
+  return (process.env["E2E_MAILPIT_URL"] || "http://localhost:8025").replace(/\/+$/, "");
+};
 
 type Found = { messages: { ID: string; Created: string }[] };
 export type Mail = {

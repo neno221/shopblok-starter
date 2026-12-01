@@ -13,6 +13,7 @@ import {
   type Words,
 } from "./support/purchase";
 import { adminToken, freshWithinTwo } from "./support/server";
+import { localStackOnly } from "./support/remote";
 
 // T86 (D101, SETUP.md "Checkout and receipt variants (T86)"): the checkout's `default`, `one-page`
 // and `focused` layouts against `next start` and the seeded Medusa, each with one of the receipt's
@@ -263,6 +264,7 @@ for (const { checkout, receipt } of PAIRS) {
 test("the account's order screen draws the receipt's layout, without the thanks", async ({
   page,
 }) => {
+  localStackOnly(test, "the verification e-mail from Medusa's log");
   const words = US.words;
   const auth = words.templates.auth;
   const customer = { email: `t86-account-${Date.now()}@example.com`, password: "t86-pass-1" };

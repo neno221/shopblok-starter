@@ -521,6 +521,22 @@ describe("decideJobs on other events", () => {
     expect(lighthouse).toMatch(/^ {4}environment: lighthouse$/m);
   });
 
+  it("lighthouse.yml without a url runs `local`, with no environment and no secret (T118)", () => {
+    const lighthouse = readFileSync(
+      path.join(import.meta.dirname, "..", "..", ".github", "workflows", "lighthouse.yml"),
+      "utf8",
+    );
+    const local = /^ {2}local:\n([\s\S]*)$/m.exec(lighthouse)?.[1] ?? "";
+    expect(local).toContain(
+      "if: ${{ github.event_name == 'workflow_dispatch' && inputs.url == '' }}",
+    );
+    expect(local).not.toMatch(/^ {4}environment:/m);
+    expect(local).not.toContain("secrets.");
+    expect(local).toContain("scripts/payload-connections.ts");
+    // The deployment path keeps its environment and takes a dispatch only with a url.
+    expect(lighthouse).toContain("(github.event_name == 'workflow_dispatch' && inputs.url != '')");
+  });
+
   it("a push to main runs e2e-smoke and design-system, and not windows-smoke (T16's rule)", () => {
     const decision = decideJobs({ event: "push", files: ["pnpm-lock.yaml"] });
     expect(jobs(decision)).toEqual({
@@ -541,6 +557,45 @@ describe("decideJobs on other events", () => {
       "workflow_dispatch with update-baselines: e2e-smoke, design-system, windows-smoke and integrations-live are skipped (the update-baselines job runs instead)",
       "deploy-config: skipped (update-baselines)",
     ]);
+  });
+
+  it("a dispatch with vercel-url runs none of the gated jobs: vercel-checks runs alone (T118)", () => {
+    const decision = decideJobs({ event: "workflow_dispatch", files: [], vercelChecks: true });
+    expect(decision).toMatchObject({
+      e2e: false,
+      designSystem: false,
+      windows: false,
+      integrations: false,
+      deployConfig: false,
+    });
+    expect(decision.reasons).toEqual([
+      "workflow_dispatch with vercel-url: vercel-checks runs alone (e2e-smoke, e2e-remote, design-system, windows-smoke, integrations-live and deploy-config are skipped)",
+    ]);
+  });
+
+  it("vercel-checks: a dispatch with a URL only, no environment, the remote-checks action (T118)", () => {
+    const workflow = readFileSync(
+      path.join(import.meta.dirname, "..", "..", ".github", "workflows", "ci.yml"),
+      "utf8",
+    );
+    const job = /^ {2}vercel-checks:\n([\s\S]*?)(?=^ {2}\S|^\S)/m.exec(workflow)?.[1] ?? "";
+    expect(job).toContain(
+      "if: ${{ github.event_name == 'workflow_dispatch' && inputs.vercel-url != '' }}",
+    );
+    expect(job).not.toMatch(/^ {4}environment:/m);
+    expect(job).not.toMatch(/^ {4}needs:/m);
+    expect(job).toContain("uses: ./.github/actions/remote-checks");
+    expect(job).toContain(
+      "VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}",
+    );
+    // The address goes through the environment, never into a script's text.
+    expect(job).not.toMatch(/run: .*\$\{\{ inputs\.vercel-url/);
+    // The proof job runs the same action against its own `next start`.
+    const proof = /^ {2}e2e-remote:\n([\s\S]*?)(?=^ {2}\S|^\S)/m.exec(workflow)?.[1] ?? "";
+    expect(proof).toContain("uses: ./.github/actions/remote-checks");
+    expect(proof).toContain("if: needs.gate.outputs.e2e == 'true'");
+    // check and backend-integration stay out of such a dispatch.
+    expect(workflow.split("!inputs.vercel-url").length - 1).toBe(2);
   });
 
   it("an event the gate does not know fails open", () => {

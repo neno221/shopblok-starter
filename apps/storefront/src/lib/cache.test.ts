@@ -8,7 +8,7 @@ vi.mock("next/cache", () => ({ cacheTag, cacheLife }));
 // what these tests want: they check what `cached` hands to `cacheTag`, `cacheLife` and the loader.
 // That two entries never share a key is a property of Next's compiler and is checked in a build
 // (SETUP.md, T12).
-const { CATALOG_LIFE, cached } = await import("./cache");
+const { CATALOG_LIFE, cached, shellExpireSeconds } = await import("./cache");
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -45,6 +45,14 @@ describe("cached", () => {
 
   it("gives the catalog 30 days of outage and an hour without a webhook (D58)", () => {
     expect(CATALOG_LIFE).toEqual({ stale: 300, revalidate: 3600, expire: 2_592_000 });
+  });
+
+  it("gives the shell an hour, or E2E_SHELL_EXPIRE_SECONDS from 300 to 3600 (T118)", () => {
+    expect(shellExpireSeconds({})).toBe(3600);
+    expect(shellExpireSeconds({ E2E_SHELL_EXPIRE_SECONDS: "300" })).toBe(300);
+    expect(shellExpireSeconds({ E2E_SHELL_EXPIRE_SECONDS: "3600" })).toBe(3600);
+    for (const value of ["299", "60", "0", "3601", "86400", "300.5", "five", ""])
+      expect(shellExpireSeconds({ E2E_SHELL_EXPIRE_SECONDS: value }), value).toBe(3600);
   });
 
   it("accepts an inline life", async () => {
