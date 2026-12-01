@@ -460,7 +460,9 @@ test("the generated share picture answers 200, 1200 × 630, in English and in Gr
   for (const address of [altered, extra, new URL(`${origin}/us/share-image?x=1`)]) {
     const response = await get(`${address.pathname}${address.search}`);
     expect(response.status, address.search).toBe(308);
-    expect(response.headers.get("location")).toBe(`${origin}/us/share-image`);
+    expect(new URL(response.headers.get("location") ?? "", origin).href).toBe(
+      `${origin}/us/share-image`,
+    );
   }
 });
 
@@ -479,7 +481,9 @@ test("a CMS redirect from /catalog.pdf answers its 308", async () => {
   const response = await get("/catalog.pdf?utm_source=print");
   expect(response.status).toBe(308);
   // Cyprus is the primary market, at the root: its store, the query kept.
-  expect(response.headers.get("location")).toBe(`${origin}/store?utm_source=print`);
+  expect(new URL(response.headers.get("location") ?? "", origin).href).toBe(
+    `${origin}/store?utm_source=print`,
+  );
   // A file below the root is not the redirect's: the US market's own 404 page.
   expect((await get("/us/catalog.pdf")).status).toBe(404);
 });

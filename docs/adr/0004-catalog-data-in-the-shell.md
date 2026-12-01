@@ -110,6 +110,20 @@ A for every page, as the wiring page is today, plus C. A missing product would t
 - **Harder:** a deployment's build needs Medusa up (and Payload's database, already, D10). Per-visitor parts cannot be server-rendered into a catalog page. `generateStaticParams` decides the build's size: M3 chooses how many products to prerender (the rest render on their first visit, which waits for Medusa).
 - **Still open:** the bare-shell body (reading 6), and the untested items above.
 
+## On `next start` in the remote mode (M7 T118)
+
+The deployment check (Consequences, M7) repeats O2, O3 and the expiry check. T118 ran them in the e2e suites' **remote mode** (SETUP.md, ["The done-when's checks without a deployment (T118)"](../SETUP.md#the-done-whens-checks-without-a-deployment-t118)) against a `next start` on another origin (`http://127.0.0.1:8100`, `STOREFRONT_PRERENDER_PRODUCTS=4`, `E2E_TEST_ROUTES=true`), with Medusa's deployment image in the compose stack stopped and started by `.github/scripts/e2e-backend.sh` (Railway's API in T116), on 2026-12-01:
+
+| Check | Result on `next start` (Next 16.4.6) |
+|---|---|
+| O2: a page rendered before the stop, then past D58's 30 s `revalidate` | **Pass**: 200 with its last good data, before and after the `revalidate`; the background attempts log the `MedusaRequestError` |
+| O3: a product never rendered | **Pass**: 5xx |
+| O4, `/next/status` | **Pass**: 404; 503 at once |
+| O5: every page after Medusa is back | **Pass**, the same server process (`e2e-backend.sh start` took 6 to 8 s) |
+| **Expiry**: a page left without a request past its own `expire` (every page under `[market]` takes the market map's, an hour; 5 minutes in this proof through `E2E_SHELL_EXPIRE_SECONDS`), Medusa down | **Fail: no answer.** The request waited 300 s and was cut off (a CMS page and the US home alike), while the log showed the render's `MedusaRequestError`. **The address then stayed without an answer after Medusa was back**, until the server was restarted; pages that were not asked for during the outage rendered as usual |
+
+**The expiry result breaks this ADR's decision on `next start`**: the decision accepts the last good page or a 5xx, never a 200 error page, and here the visitor gets neither. S4's prototype (Next 16.4.0) answered one 500, then 200. The cause, Next's or this app's, is not known yet (T118 measured it and did not trace it). Two facts bound it. A page's outage budget is the market map's hour, not the catalog's 30 days (`CATALOG_LIFE`, which reading 3 meant to be the budget), because the shortest `expire` under a layout is its pages'. And on Vercel each function has a time limit, so a visitor there would get a 5xx and a new instance would render again once Medusa is back; T116 measures that. `outage.spec.ts` keeps the check, marked as failing (`test.fail`), on a throwaway page of its own, so it turns red when a fix lands. **Open:** the cause and the fix (a longer `expire` for the market map only moves the hang to a longer outage).
+
 ## Spec changes
 
 For SPEC v0.7 (M1's T26):

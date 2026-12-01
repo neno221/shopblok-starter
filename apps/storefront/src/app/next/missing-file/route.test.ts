@@ -78,22 +78,32 @@ describe("/next/missing-file looks the CMS redirects up first", () => {
   it("answers the redirect's own code on a GET, inside the market the host's root is", async () => {
     const response = await GET(rewritten("catalog.pdf"));
     expect(response.status).toBe(308);
-    // The primary market (Cyprus) is at the root: `/store` without a prefix.
-    expect(response.headers.get("location")).toBe("http://localhost:8000/store");
+    // The primary market (Cyprus) is at the root: `/store` without a prefix, as a path on this
+    // host (T118: `next start`'s route handlers see `localhost` whatever host was asked).
+    expect(response.headers.get("location")).toBe("/store");
   });
 
   it("keeps the visitor's query, without the rewrite's `file`", async () => {
     const response = await GET(rewritten("catalog.pdf", { query: "utm_source=print" }));
-    expect(response.headers.get("location")).toBe("http://localhost:8000/store?utm_source=print");
+    expect(response.headers.get("location")).toBe("/store?utm_source=print");
   });
 
   it("reads the visitor's own URL, as `next start` hands it on, with its whole query", async () => {
     const response = await GET(visitor("/catalog.pdf?utm_source=print&file=x"));
     expect(response.status).toBe(308);
-    expect(response.headers.get("location")).toBe(
-      "http://localhost:8000/store?utm_source=print&file=x",
-    );
+    expect(response.headers.get("location")).toBe("/store?utm_source=print&file=x");
     expect((await GET(visitor("/other.pdf"))).status).toBe(404);
+  });
+
+  it("keeps another host's address whole", async () => {
+    reads.list = {
+      redirects: [
+        { from: "/catalog.pdf", type: "308", to: { url: "https://elsewhere.example/catalog" } },
+      ],
+    };
+    const response = await GET(rewritten("catalog.pdf"));
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe("https://elsewhere.example/catalog");
   });
 
   it("answers HEAD the same way", async () => {

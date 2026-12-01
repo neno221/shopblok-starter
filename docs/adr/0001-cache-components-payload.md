@@ -167,6 +167,18 @@ Plan T17 step 4 moved the checks that carry this decision out of the prototype (
 
 The mutations of the test routes' gate and of the `pages` hook are caught by their unit tests (14 mutations, SETUP.md, "Docs, ADRs and spec v0.6 (T17)"). Every e2e mutation was caught by the test named for it: the first run of this table failed `payload-cache` at another test for the two route-handler mutations (a serial group stops at its first failure), so the route-handler tests were moved before the hook test.
 
+## On `next start` in the remote mode (M7 T118)
+
+The three checks the deployment check repeats (above, "Not tested on the deployment target") ran in the e2e suites' **remote mode** (M7 D154, T118; SETUP.md, ["The done-when's checks without a deployment (T118)"](../SETUP.md#the-done-whens-checks-without-a-deployment-t118)): `payload-cache.spec.ts` with `E2E_BASE_URL` set, against a `next start` the suites did not start, on another origin (`http://127.0.0.1:8100`, its own build, `E2E_TEST_ROUTES=true`), with the usual `http://localhost:8000` left off. **12 of 12**, on 2026-12-01 in the cloud VM and in CI's `e2e-remote` job on every PR since:
+
+| Check | Result on `next start` |
+|---|---|
+| A published edit is fresh by request 2 after a pause (`'max'`, the `pages` hook) | Pass: "an admin edit shows within two requests", 1.7 s; "the same with 'max'", 0.75 s |
+| `{ expire: 0 }` from a route handler is fresh on the next request | Pass, 0.28 s; a tag that is not the entry's changes nothing |
+| 200 concurrent requests, mixed, show 0 draft leaks | Pass, cold and warm: public 100, with the draft marker 0, with the public title 100; draft 100, with the marker 100; non-200 0 |
+
+These are one self-hosted process's results, as S1's were. **The Vercel results are T116's** (the same spec against a preview with `E2E_TEST_ROUTES=true` there only, through `vercel-checks`); if one fails there, this ADR is reopened.
+
 ## Spec changes
 
 - §8.3: add that the Payload hook uses `revalidateTag(tag, 'max')` and the webhook `{ expire: 0 }` (both verified under `next start`, not yet on Vercel) and that tags are global as written. Keep the rule `lib/cache.ts` states for drafts: `draftMode()` is read outside the cached function and `isEnabled` is passed in as an argument, so it is part of the cache key. S1 tested the opposite pattern on purpose (a read inside the cached function, the advisory's pattern) and 200 concurrent requests leaked nothing on 16.4.0, on one process; that is evidence the advisory's fix holds, not a pattern for M4's preview code to copy.

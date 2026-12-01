@@ -66,12 +66,18 @@ const ROUTE_REVALIDATE_MS = 30_000;
 /**
  * ADR 0004's expiry check (reading 3). Every page under `[market]` has the market map's `expire`
  * (an hour; `E2E_SHELL_EXPIRE_SECONDS` in T118's proof), and a request after it renders the page
- * again, synchronously. The catalog's reads keep their own 30 days (`CATALOG_LIFE`), so that render
- * still has its data with Medusa down: the first request after the page's `expire` answers 200,
- * where S4's prototype, whose data expired with its page, answered one 500. The subject is the
- * market's home: catalog reads through its blocks, and no other test of the outage asks for it.
+ * again, synchronously. ADR 0004 accepts the last good page or a 5xx for it, never a 200 error
+ * page; S4's prototype answered one 500, then 200.
+ *
+ * **Known failure (T118, Next 16.4.6, `next start`):** that render never answers, and the address
+ * stays without an answer after Medusa is back, until the server restarts (SETUP.md "The done-when's
+ * checks without a deployment (T118)"). The check is marked as failing, so it turns red once a fix
+ * makes it pass. Its subject is the outage's own form page, which nothing after this spec asks for,
+ * so the address it leaves stuck is a throwaway one.
  */
-const EXPIRY_PATH = MARKET;
+const EXPIRY_PATH = `${MARKET}/${formSlug}`;
+/** How long the expiry check waits for an answer: a 5xx comes at once, a render in well under it. */
+const EXPIRY_ANSWER_MS = 30_000;
 const SHELL_EXPIRE = process.env["E2E_SHELL_EXPIRE_SECONDS"]?.trim() ?? "";
 const PAGE_EXPIRE_MS = Number(SHELL_EXPIRE) * 1000;
 let stoppedAt = 0;
@@ -187,11 +193,18 @@ test("a page past its own expire still renders with Medusa down (ADR 0004's expi
   test.setTimeout(Math.max(wait, 0) + 60_000);
   console.log(`expiry check: ${EXPIRY_PATH} left alone for ${Math.round(wait / 1000)} s more`);
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  test.fail(true, "a page past its expire with Medusa down never answers on next start (T118)");
   const started = Date.now();
-  const first = await request.get(EXPIRY_PATH);
+  const first = await request
+    .get(EXPIRY_PATH, { timeout: EXPIRY_ANSWER_MS })
+    .catch(() => undefined);
   const took = Date.now() - started;
-  console.log(`expiry check: ${EXPIRY_PATH} answered ${first.status()} in ${took} ms`);
-  expect(first.status()).toBe(200);
-  expect(await first.text()).toContain(`<title>${expiryTitle}</title>`);
-  expect((await request.get(EXPIRY_PATH)).status()).toBe(200);
+  console.log(
+    `expiry check: ${EXPIRY_PATH} ${first === undefined ? "gave no answer" : `answered ${first.status()}`} in ${took} ms`,
+  );
+  expect(first, `an answer within ${EXPIRY_ANSWER_MS / 1000} s`).toBeDefined();
+  const status = first?.status() ?? 0;
+  // The last good page, or a 5xx (ADR 0004), never a 200 error page.
+  if (status === 200) expect(await first?.text()).toContain(`<title>${expiryTitle}</title>`);
+  else expect(status).toBeGreaterThanOrEqual(500);
 });
