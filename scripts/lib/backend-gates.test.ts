@@ -46,8 +46,9 @@ describe("wired", () => {
   });
 
   it("holds for every integration: M6's done-when (SPEC §17.1, T103), but those named before their code", () => {
-    // M7 T105: Turnstile is named now and built in T108, which removes it from this list.
-    const arriving: Partial<Record<IntegrationId, string>> = { turnstile: "T108" };
+    // M7 T105: an integration named before its code is listed here until its task wires it.
+    // None is waiting now: Turnstile's line went when T108 wired it.
+    const arriving: Partial<Record<IntegrationId, string>> = {};
     expect(
       getIntegrationStatus(none).filter(
         (status) => !status.wired && arriving[status.id] !== status.arrives,

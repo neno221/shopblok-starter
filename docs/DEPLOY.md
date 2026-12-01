@@ -1,6 +1,8 @@
 # Deploying staging
 
-Staging is M7's only deployment (D132): the storefront on Vercel, Medusa on Railway, files on Cloudflare R2. This page is how it is put together, what you set up once (G11), the order of the first deployment, and how to redeploy, roll back and rotate a secret. Names only, everywhere: no value of a secret is ever on this page, in a PR or in the chat. Production is not here; `GO-LIVE.md` (T117) walks through it.
+**Not followed yet:** the deploy phase (T115, T116) is the first to follow this page, and it checks every step; until then this is the page as T114 wrote it.
+
+Staging is M7's only deployment (D132): the storefront on Vercel, Medusa on Railway, files on Cloudflare R2. This page is how it is put together, what you set up once (G11), the order of the first deployment, and how to redeploy, roll back and rotate a secret. Names only, everywhere: no value of a secret is ever on this page, in a PR or in the chat. Production is not here; [`GO-LIVE.md`](GO-LIVE.md) walks through it.
 
 ## What it costs
 

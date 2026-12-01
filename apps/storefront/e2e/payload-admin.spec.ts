@@ -22,7 +22,8 @@ import { finishAnimations } from "./support/settle";
 // with the same cookie answers 403; on :8000 it answers 201). That is a second build as well, for a
 // form that nobody sees after the quickstart. Logging in with
 // bootstrap's credentials tests what the quickstart's reader does, and fails if bootstrap makes an
-// admin that cannot log in. The first-user form is left to M7's deployment check (SETUP.md, T16).
+// admin that cannot log in. Staging has no first-user form either: its first admin is seeded with a
+// reset e-mail (SEED_ADMIN_EMAIL, D136, T111), which the deploy phase checks there (T116).
 //
 // ADR 0001 (T17 step 4) adds what S1's prototype checked about the admin and that Next or Payload
 // upgrades could break: an image uploaded to `media` and opened from the list without a full reload,

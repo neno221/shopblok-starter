@@ -105,7 +105,8 @@ export type PendingCustomer = {
 /**
  * The pending cookie is signed like the receipt (HMAC-SHA256 with PAYLOAD_SECRET): the resend's
  * wait is in it, and a visitor must not be able to write an earlier time (PR 81 review, item 6).
- * Deleting the cookie lifts the wait, so a rate limit on Medusa's side is still M7's (§6.2).
+ * Deleting the cookie lifts the wait, so Medusa's side keeps the limit (M7 D142, T108: five
+ * requests an hour per e-mail, `verification-request` in the backend's `lib/rate-limit/rules.ts`).
  */
 export async function getPendingCustomer(): Promise<PendingCustomer | null> {
   const value = await read(COOKIE.pendingCustomer);

@@ -32,8 +32,9 @@ function expectedLive(statuses: readonly IntegrationStatus[]): IntegrationId[] {
 /**
  * The integrations named before their code, and the task that builds each (M7 T105). The task
  * removes its line when it marks the integration wired; any other `wired: false` fails below.
+ * None is waiting now: Turnstile's line went when T108 wired it.
  */
-const ARRIVING: Readonly<Partial<Record<IntegrationId, string>>> = { turnstile: "T108" };
+const ARRIVING: Readonly<Partial<Record<IntegrationId, string>>> = {};
 
 test("every integration's code is wired, and none waits for a later milestone", () => {
   const unwired = doctorReport()

@@ -90,7 +90,7 @@ function emailVerification(statuses: readonly IntegrationStatus[]): Check {
     level: "warn",
     message:
       "Sign-up requires email verification, but the backend has no Resend key: verification links are only printed in the backend's console (notification-local).",
-    fix: "Fine for development. Before opening sign-ups, verify a sending domain with Resend and set RESEND_API_KEY and RESEND_FROM_EMAIL in both apps (SPEC §16, item 2).",
+    fix: "Fine for development. Before opening sign-ups, verify a sending domain with Resend and set RESEND_API_KEY and RESEND_FROM_EMAIL in both apps (GO-LIVE.md, step 5).",
   };
 }
 
@@ -338,7 +338,7 @@ function secrets(envs: AppEnvs, context: Context): Check {
       : "These secrets are blank: Medusa falls back to a public default, and Payload refuses to start without its own.",
     details: missing.map((name) => `not set: ${name}`),
     fix: refuses
-      ? "Set a fresh random value for each (SPEC §16, item 6)."
+      ? "Set a fresh random value for each: `pnpm staging:secrets` on staging (DEPLOY.md), its production counterpart on production (GO-LIVE.md, steps 0 and 1)."
       : "Run `pnpm bootstrap`, which generates them.",
   };
 }
@@ -1211,7 +1211,7 @@ export function resendDomainState(
 /**
  * `doctor --online`: is `RESEND_FROM_EMAIL`'s domain verified with Resend, so the shop can e-mail its
  * customers (M6 D121)? A warning in development, an error in production (sign-ups need the
- * verification e-mail, SPEC §16 item 2): production as `productionStage` says for any of `apps`, so
+ * verification e-mail, GO-LIVE.md step 5): production as `productionStage` says for any of `apps`, so
  * a Vercel preview is not production (PR 135 review, item 6). On staging (M7 D133: `DEPLOY_ENV=staging`
  * or a Vercel preview) Resend's test sender is one of staging's accepted notes, which `--strict`
  * leaves alone: staging may run without a domain of yours. One check per sender and key: `apps` are

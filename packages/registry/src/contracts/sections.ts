@@ -166,7 +166,7 @@ export const VideoTrack = z.object({
   label: z.string().min(1),
 });
 
-/** The two hosts an embed may come from, and nothing else (M7's CSP lists them). */
+/** The two hosts an embed may come from, and nothing else (the CSP's `frame-src` lists them). */
 export const VIDEO_PROVIDERS = ["youtube", "vimeo"] as const;
 
 /** What a video plays: an upload with its captions, or a YouTube or Vimeo video. */

@@ -101,9 +101,9 @@ function buildConfig(phase: string): NextConfig {
     ],
     // D54 (T28): a root path that looks like a file answers a plain-text 404 instead of reaching
     // `[market]`. `afterFiles` rewrites run after `public/` files and the routes without a dynamic
-    // segment, so `/favicon.ico` (a file route) and M7's `robots.ts` and `sitemap.ts` still win, and
-    // before the dynamic ones, `[market]` among them. The pattern is the proxy matcher's file rule
-    // (a last segment ending in `.` and a letter; `/size-8.5` is a slug) on one segment only:
+    // segment, so `/favicon.ico` (a file route) and T110's `robots.ts` and `sitemap.ts` still win,
+    // and before the dynamic ones, `[market]` among them. The pattern is the proxy matcher's file
+    // rule (a last segment ending in `.` and a letter; `/size-8.5` is a slug) on one segment only:
     // `/us/robots.txt` is a market's path, and the page behind it decides. The proxy never sees
     // these paths, because its matcher skips files. The destination has to be a route: a rewrite
     // that resolves to nothing falls through to the dynamic routes, `[market]` again. `.rsc` is left
