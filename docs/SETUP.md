@@ -11954,7 +11954,7 @@ M7 made CI's wall clock 40.3 minutes (27.0 before), all of it `e2e-smoke`'s ("CI
 
 ### `E2E_PART` (`playwright.config.ts`)
 
-Unset, the default run is whole (a contributor's run, `e2e-remote`). With `E2E_PART=1`, `2` or `3` the default projects keep one part's share:
+Unset, the default run is whole (a contributor's run, `vercel-checks`). With `E2E_PART=1`, `2` or `3` the default projects keep one part's share, and a list (`E2E_PART=2,3`) keeps the union of those parts:
 
 | Part | Default projects' specs | Steps after the suites |
 |---|---|---|
@@ -11964,17 +11964,19 @@ Unset, the default run is whole (a contributor's run, `e2e-remote`). With `E2E_P
 
 Part 3 is the catch-all: its `chromium` project ignores the specs that parts 1 and 2 list, so a new spec runs in part 3 without a change to the config. A name in `PART_SPECS` that is not in `e2e/` fails the config, so a rename cannot leave a part short. The lists were weighed with the seconds of run 46739428641: part 1's two specs took 500 s, part 2's 128 s plus the chain's 170 s and about 335 s of steps, part 3 about 600 s.
 
-`playwright test --list` on the cloud VM: 46, 56 and 303 tests, and their union is the unset run's 405, the same lines.
+`playwright test --list` on the cloud VM: 46, 56 and 303 tests, and their union is the unset run's 405, the same lines. `2,3` lists 359, and `1` plus `2,3` is the same 405; `1,2,3` is the whole run.
 
 The keyless done-when runs in part 1, which never runs the chain. `market-panels.spec.ts` takes de-DE out of the store's locales and puts it back, and Meilisearch's index for it comes back only with the backend's next `search-locale-indexes` run (up to five minutes). `main`'s run 46755155440 failed on that: doctor, right after the chain, found no `product_v3__de-DE`. The spec still leaves the index missing for those minutes; a reindex in its `finally` would settle it, as a task of its own.
 
-### `e2e-remote (suites)` and `e2e-remote (outage)`
+### `e2e-remote (part-1-outage)` and `e2e-remote (parts-2-3)`
 
-The `remote-checks` action has a `suites` input (default `true`, so `vercel-checks` runs both halves as before). `suites` runs the remote suites and then the bypass path through the stand-in; `outage` runs ADR 0004's checks only, whose expiry check waits five minutes from the stop.
+The `remote-checks` action has a `part` input, passed to the remote suites as `E2E_PART` (blank by default, so `vercel-checks` runs the whole suites as before). `part-1-outage` runs part 1's remote suites and then ADR 0004's checks, whose expiry check waits five minutes from the stop; `parts-2-3` runs the rest of the remote suites and then the bypass path through the stand-in.
+
+A first version split the job into the whole remote suites and the outage checks alone. On its first run (dispatch 46944925135) the suites' job took 25.4 minutes, the run's longest: the remote suites took 17.4 minutes on that runner (13.5 on run 46739428641's), so the outage checks went with part 1 instead.
 
 ### The checks to require
 
-The parts report as `e2e-smoke (part 1/3)` to `(part 3/3)`, `e2e-remote (suites)` and `e2e-remote (outage)`. A small job after each matrix keeps the old name: `e2e-smoke` fails when a part did not pass, and `e2e-remote` likewise (as `design-system` does for its shards). Those two names are still the ones to require if `main` gets branch protection (G3 (d)); they are skipped with the parts when the gate skips them.
+The parts report as `e2e-smoke (part 1/3)` to `(part 3/3)`, `e2e-remote (part-1-outage)` and `e2e-remote (parts-2-3)`. A small job after each matrix keeps the old name: `e2e-smoke` fails when a part did not pass, and `e2e-remote` likewise (as `design-system` does for its shards). Those two names are still the ones to require if `main` gets branch protection (G3 (d)); they are skipped with the parts when the gate skips them.
 
 ### Artifacts
 

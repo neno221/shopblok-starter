@@ -45,8 +45,9 @@
 #   e2e-remote     M7 T118 (D154): the suites' remote mode against a `next start` of their own on
 #                  another origin, Medusa's image in the stack stopped and started for ADR 0004's
 #                  checks, and the bypass path through a stand-in for Vercel's protection. Two jobs
-#                  since the CI split: `suites` (the suites and the bypass path) and `outage`
-#                  (`e2e-remote-part`), and `e2e-remote` after them, the one check.
+#                  since the CI split (`e2e-remote-part`), each with a share of the suites:
+#                  `part-1-outage` and `parts-2-3` (with the bypass path), and `e2e-remote` after
+#                  them, the one check.
 #   vercel-checks  M7 T118: the same remote checks against a deployment, on a dispatch with
 #                  `vercel-url` only (then it runs alone); idle until T116 has a preview.
 # Each job but the gate and update-baselines-commit sets up pnpm and Node with .github/actions/setup,
@@ -642,9 +643,10 @@ jobs:
   # waits five minutes, not an hour. Then the bypass path: the same suites' bypass proof
   # (`remote-bypass.spec.ts`) through `bypass-stand-in.ts`, a stand-in for Vercel's protection with
   # a secret made for the run.
-  # The CI split (after T117): two jobs, each with its own stack, image and build. `suites` runs the
-  # remote suites and the bypass path, `outage` ADR 0004's checks (about six minutes, five of them
-  # the expiry check's wait), so neither waits for the other. In one job it took 26 minutes. The
+  # The CI split (after T117): two jobs, each with its own stack, image and build, and a share of the
+  # remote suites (`E2E_PART`, as e2e-smoke's parts): `part-1-outage` runs part 1 (about seven
+  # minutes) and then ADR 0004's checks (about six, five of them the expiry check's wait);
+  # `parts-2-3` runs the other parts and the bypass path. In one job it took 26 minutes. The
   # `e2e-remote` job after them is the one check to require (PR 162 review, item 2).
   e2e-remote-part:
     name: e2e-remote (${{ matrix.part }})
@@ -654,7 +656,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [suites, outage]
+        include:
+          - part: part-1-outage
+            e2e-part: "1"
+          - part: parts-2-3
+            e2e-part: "2,3"
     timeout-minutes: 35
     env:
       STOREFRONT_PRERENDER_PRODUCTS: "4"
@@ -725,8 +731,8 @@ jobs:
         uses: ./.github/actions/remote-checks
         with:
           base-url: ${{ env.TARGET }}
-          suites: ${{ matrix.part == 'suites' }}
-          outage: ${{ matrix.part == 'outage' }}
+          part: ${{ matrix.e2e-part }}
+          outage: ${{ matrix.part == 'part-1-outage' }}
         env:
           E2E_ADMIN_EMAIL: ${{ steps.target.outputs.admin-email }}
           E2E_ADMIN_PASSWORD: ${{ steps.target.outputs.admin-password }}
@@ -738,7 +744,7 @@ jobs:
           NEXT_PUBLIC_BASE_URL: ${{ env.TARGET }}
           E2E_BACKEND: compose
       - name: Start the bypass stand-in (Vercel's protection, with a secret made for the run)
-        if: matrix.part == 'suites'
+        if: matrix.part == 'parts-2-3'
         id: stand-in
         run: |
           secret="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
@@ -754,7 +760,7 @@ jobs:
           echo "::error::The stand-in did not answer 401 without its cookie."
           exit 1
       - name: The bypass path through the stand-in
-        if: matrix.part == 'suites'
+        if: matrix.part == 'parts-2-3'
         working-directory: apps/storefront
         run: pnpm exec playwright test --reporter=list,html,./e2e/support/remote-skips-reporter.ts --output=test-results-remote-bypass e2e/remote-bypass.spec.ts e2e/catalog.spec.ts
         env:

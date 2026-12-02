@@ -210,28 +210,33 @@ const defaultProjects: Project[] = [
 // CI's e2e-smoke in three parts, each a job with its own stack (the CI split, after T117; SETUP.md,
 // "e2e-smoke in three parts"). `E2E_PART=<n>` keeps the default projects' share of part n: parts 1
 // and 2 take the specs listed below, and part 3 takes every other default spec, so a new spec runs
-// in part 3 without a change here and no spec is left out. The chain of projects that change the
-// market map and the languages (`locales`, `markets-add`, `market-panels`) stays whole, in part 2,
-// after that part's `chromium` specs as before. Unset (a contributor's run, e2e-remote), the default
-// run is whole. The weights are the seconds of run 46739428641 (`d4e0331`): part 1 also runs the
-// outage, done-when and doctor steps, part 2 `next dev`'s console and the DS gate.
+// in part 3 without a change here and no spec is left out. A list (`E2E_PART=2,3`) keeps the parts'
+// union: e2e-remote runs part 1 before its outage checks and parts 2 and 3 in its other job. The
+// chain of projects that change the market map and the languages (`locales`, `markets-add`,
+// `market-panels`) stays whole, in part 2, after that part's `chromium` specs as before. Unset (a
+// contributor's run), the default run is whole. The weights are the seconds of run 46739428641
+// (`d4e0331`): part 1 also runs the outage, done-when and doctor steps, part 2 `next dev`'s console
+// and the DS gate.
 const SPEC_DIR = path.join(import.meta.dirname, "e2e");
 // Every metacharacter escaped, so a listed name matches its own file only (PR 162 review, item 3).
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const specFile = (name: string) => new RegExp(`[\\\\/]e2e[\\\\/]${escapeRegExp(name)}$`);
-const PART_SPECS: Record<"1" | "2", string[]> = {
+const PART_SPECS = {
   // 264 s and 236 s.
   "1": ["routes-a11y.spec.ts", "variants.spec.ts"],
   // 64 s and 64 s, beside the chain's 170 s.
   "2": ["checkout-variants.spec.ts", "cms-preview.spec.ts"],
-};
+} as const;
+type Listed = keyof typeof PART_SPECS;
+const PARTS = ["1", "2", "3"] as const;
 const CHAIN = new Set(["locales", "markets-add", "market-panels"]);
-const part = process.env["E2E_PART"]?.trim() ?? "";
+const partSetting = process.env["E2E_PART"]?.trim() ?? "";
 
 function partProjects(projects: Project[]): Project[] {
-  if (part === "") return projects;
-  if (part !== "1" && part !== "2" && part !== "3") {
-    throw new Error(`E2E_PART is "${part}": 1, 2 or 3, or unset for the whole run.`);
+  if (partSetting === "") return projects;
+  const parts = new Set(partSetting.split(",").map((one) => one.trim()));
+  if (![...parts].every((one) => (PARTS as readonly string[]).includes(one))) {
+    throw new Error(`E2E_PART is "${partSetting}": 1, 2 or 3, a list of them, or unset.`);
   }
   // A listed spec that is not there would leave the part short without a word: fail instead.
   const files = new Set(readdirSync(SPEC_DIR));
@@ -241,13 +246,16 @@ function partProjects(projects: Project[]): Project[] {
   if (missing.length > 0) {
     throw new Error(`playwright.config.ts's PART_SPECS names ${missing.join(", ")}, not in e2e/.`);
   }
+  const listed = Object.keys(PART_SPECS) as Listed[];
   return projects.flatMap((project): Project[] => {
-    if (CHAIN.has(project.name ?? "")) return part === "2" ? [project] : [];
-    if (part === "3") {
-      const listed = Object.values(PART_SPECS).flat().map(specFile);
-      return [{ ...project, testIgnore: [...asArray(project.testIgnore), ...listed] }];
+    if (CHAIN.has(project.name ?? "")) return parts.has("2") ? [project] : [];
+    if (parts.has("3")) {
+      // Part 3 is the rest: every spec but those of the listed parts that are not asked for.
+      const left = listed.filter((one) => !parts.has(one)).flatMap((one) => PART_SPECS[one]);
+      return [{ ...project, testIgnore: [...asArray(project.testIgnore), ...left.map(specFile)] }];
     }
-    return [{ ...project, testMatch: PART_SPECS[part].map(specFile) }];
+    const kept = listed.filter((one) => parts.has(one)).flatMap((one) => PART_SPECS[one]);
+    return [{ ...project, testMatch: kept.map(specFile) }];
   });
 }
 
