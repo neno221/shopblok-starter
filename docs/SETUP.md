@@ -6030,13 +6030,15 @@ The pattern of "dompurify 3.4.17 (2026-10-24)": a pnpm override scoped to one `p
 | `@graphql-tools/utils` 10.11.0 (2) | `@graphql-codegen/*` under Medusa | 12.0.2 | a major outside `^10` |
 | `@opentelemetry/instrumentation-pg` 0.52.0 | `@medusajs/deps` | 0.73.0 | outside `^0.52` (a 0.x minor is a major) |
 | ~~`uuid` 9.0.1~~ | `bullmq` (Medusa's Redis event bus and workflow engine) | 11.1.1 | **Gone in T105** (Medusa 2.23.0's bullmq) |
-| `happy-dom` 20.14.6 (2 high; 20.14.5 until T105) | `@lexical/headless` (Payload's rich text) | 21.0.4 | a major outside `^20.9.0` |
-| `ajv` 8.13.0 | `@rushstack/node-core-library`; also listed through `@medusajs/dashboard>@hookform/resolvers`, an optional peer (`^8.12.0`) that nothing loads, since the dashboard imports only the zod resolver | 8.18.0 | `@rushstack/node-core-library`'s range is `~8.13.0` |
-| `esbuild` 0.18.20 | `@esbuild-kit/core-utils` (Payload's drizzle kit) | 0.25.0 | outside `~0.18.20`; and the advisory is about esbuild's dev server, which nothing here starts |
+| ~~`happy-dom` 20.14.6 (2 high; 20.14.5 until T105)~~ | `@lexical/headless` (Payload's rich text) | 21.0.4 | **Closed on 2026-12-02** by the override `"@lexical/headless>happy-dom": "^21.0.4"`, a major outside `^20.9.0` ("Audit of 2026-12-02" says why) |
+| ~~`ajv` 8.13.0~~ | `@rushstack/node-core-library`; also listed through `@medusajs/dashboard>@hookform/resolvers`, an optional peer (`^8.12.0`) that nothing loads, since the dashboard imports only the zod resolver | 8.18.0 | **Closed on 2026-12-02** by the override `"@rushstack/node-core-library>ajv": "~8.20.0"`, outside `~8.13.0` ("Audit of 2026-12-02") |
+| ~~`esbuild` 0.18.20~~ | `@esbuild-kit/core-utils` (Payload's drizzle kit) | 0.25.0 | **Gone on 2026-12-02**: `drizzle-kit>@esbuild-kit/esm-loader` is removed, since no file of drizzle-kit 0.31.7 requires it ("Audit of 2026-12-02") |
 
 Each waits for its parent's release (Renovate opens it) or goes when the parent drops the package.
 
 **At T105 (2026-11-26), `pnpm audit --prod` lists 5:** `happy-dom` twice, `ajv`, `esbuild`, and `minimatch` 10.2.6 (through `eslint-config-next`'s `@typescript-eslint/typescript-estree`, fixed in 11.0.1, a major outside its range). `csv-parse` 5.6.0 (through Payload 3.93's form builder and import-export) went with Payload 3.94.2. "Versions and names for M7 (T105)" has the run.
+
+**On 2026-12-02 `pnpm audit` and `pnpm audit --prod` list none** ("Audit of 2026-12-02"): T105's five, and the four published since (`cross-spawn`, `ws`, `glob`, a second `minimatch`), closed by upgrades inside their dependants' ranges, `typescript-eslint` 8.74.0, and six overrides, two of which remove an unused dependency.
 
 ### Monaco
 
@@ -11947,3 +11949,66 @@ The plan's §7 now has a table with each item's part without a deployment and th
 6. (optional) `doctor`'s blank-secrets fix names `pnpm staging:secrets` on staging and step 0's counterpart on production.
 7. (optional) `backend-gates.test.ts`'s `arriving` map still excused Turnstile: emptied, as in `done-when.spec.ts`.
 8. (optional, confirmed) The search index in production's seed: no seed step is needed. A CSV import creates products through `createProductsWorkflow` (Medusa 2.23's `batch-products.js`), whose `product.created` the search definition follows (`src/search/product.ts`), a live write makes a locale's index while it holds no documents, and `search-locale-indexes` rebuilds the rest within five minutes. Step 0 says so in one line.
+
+## Audit of 2026-12-02
+
+**Result: `pnpm audit` and `pnpm audit --prod` list no advisory, from 11 and 9 (`--prod`: 5 moderate, 3 high, 1 critical) on `main` at `a1d2948`. Four go by upgrades inside their dependants' own ranges (`cross-spawn` 7.1.2, the critical one; `ws` 8.23.1; `glob` 14.0.7 under Sentry; `typescript-eslint` 8.74.0 in `packages/config`, whose estree asks minimatch 11). The rest need six overrides in `pnpm-workspace.yaml` (five new, and the audit after M4's happy-dom one moved to 21), each with its reason and its "drop it once" line beside it: three move a package outside its dependant's declared range (`happy-dom` 21 under Payload's Lexical, `glob` 14 under style-dictionary, `ajv` 8.20 under MikroORM's umzug), one moves Medusa's exact `glob` pin by a patch release, and two remove a dependency that nothing loads (lib-address's optional zod 3, drizzle-kit's `@esbuild-kit/esm-loader`).** Asked for on 2026-12-02 (the critical `cross-spawn` advisory that T117's audit found).
+
+| | |
+|---|---|
+| Date | 2026-12-02 |
+| Branch | `claude/project-thread-ibhgin`, from `main` at `a1d2948` (PR 161, T117, merged) |
+| PR | this PR, "Audit of 2026-12-02" |
+
+### What `main` listed
+
+T117 counted 9 with `--prod` on 2026-12-01; the full `pnpm audit` adds two more paths through dev tooling. Each advisory, the installed version, the dependant and its declared range, read from the dependants' published `package.json` files:
+
+| Advisory | Installed | Comes through (declared range) | Fixed in |
+|---|---|---|---|
+| `cross-spawn` GHSA-ghv9-86vm-4v8m (**critical**: command injection on Windows when spawning batch files) | 7.0.6 | `eslint` 9.39.5 (`^7.0.6`), `cross-env` (`^7.0.6`), `execa` 5 under `@vercel/functions` (`^7.0.3`) | 7.1.0 |
+| `ws` GHSA-37g9-w4hg-h9qr (high: unbounded automatic pongs) | 8.22.0 | `payload` (`^8.16.0`), `happy-dom` (`^8.21.0`), `@vercel/functions` (peer `>=8`) | 8.23.0 |
+| `zod` GHSA-mrhx-c7xc-m3w5 (high: memory on oversized constrained collections) | 3.25.76 | `lib-address` 0.7.0 (packages/i18n), an **optional** dependency (`^3.25.76`) | 4.6.6 only |
+| `happy-dom` GHSA-834v-8h66-3h79 and GHSA-c8p4-j97h-3vg8 (high, both) | 20.14.6 | `@lexical/headless` 0.50.0 (`^20.9.0`), pinned by Payload 3.94.2's `richtext-lexical` | 21.0.0, 21.0.4 |
+| `minimatch` GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 (moderate, both) | 10.2.6 | `@typescript-eslint/typescript-estree` 8.71.1 and 8.72.1 (`^10.2.2`; `typescript-eslint` in `packages/config`, `eslint-config-next`, `@medusajs/eslint-plugin`), `glob` 13 under style-dictionary (`^10.2.2`) | 11.0.1, 11.0.8 |
+| `glob` GHSA-3g3m-2fjr-6pw4 (moderate: AbortSignal bypass) | 13.0.6 | `@bundled-es-modules/glob` 13.0.6 (`^13.0.6`, style-dictionary 5.6.1 in `scripts/`) | 13.0.7 |
+| `glob` GHSA-qxr8-q827-836c (moderate: `ignore` patterns without the brace-expansion limit) | 13.0.6, 14.0.2, 14.0.4 | the above; Medusa 2.23.0's `framework`, `cli` and `admin-bundler` (`14.0.2` exactly, as 2.23.1 does); `@sentry/bundler-plugins` (`^14.0.3`) | 14.0.6 |
+| `ajv` GHSA-2g4f-4pwh-qvx6 (moderate: ReDoS with `$data`) | 8.13.0 | `@rushstack/node-core-library` 5.13.0 (`~8.13.0`), under umzug's CLI under MikroORM's migrations under Medusa; its `ajv-formats` (`^8.0.0`) and `ajv-draft-04` (peer); `lighthouse`'s `ajv-formats` | 8.18.0 |
+| `esbuild` GHSA-67mh-4wv8-2f99 (moderate: esbuild's dev server) | 0.18.20 | `@esbuild-kit/core-utils` (`~0.18.20`) under `@esbuild-kit/esm-loader` under `drizzle-kit` 0.31.7 (pinned by Payload's `db-postgres`) | 0.25.0 |
+
+### Upgrades inside the ranges
+
+`pnpm update -r --lockfile-only` with the packages' names re-resolves them inside every dependant's declared range, the same as a fresh install would:
+
+- `cross-spawn` 7.0.6 → **7.1.2** (2026-11-29), the critical one. `cross-spawn` 8.0.0 exists; no dependant asks for it.
+- `ws` 8.22.0 and 8.23.0 → **8.23.1** (2026-11-27), one copy.
+- `glob` 14.0.4 → **14.0.7** (2026-11-29) under Sentry; 13.0.6 → 13.0.7 under style-dictionary, which closes GHSA-3g3m but not GHSA-qxr8 (the override below takes it to 14).
+- **`typescript-eslint` 8.71.1 → 8.74.0** (2026-11-23) in `packages/config`, the one `package.json` change: 8.74.0's `typescript-estree` asks minimatch `^11.0.1`. `eslint-config-next` (`^8.56.0`) and `@medusajs/eslint-plugin` (`^8.72.0`) re-resolve to the same 8.74.0, so the tree holds one `@typescript-eslint/*` version instead of three (8.71.1, 8.72.1, and 8.74.0's set). minimatch 11.0.8 → **11.0.10** with it.
+
+### The overrides
+
+The T55 pattern is an override on one edge to a fixed release inside the dependant's own range. None of the six below fits it, so each says why its version is safe; `pnpm-workspace.yaml` has the same reason and the drop condition beside each line.
+
+| Override | Was | Now | Why it is safe | Closes |
+|---|---|---|---|---|
+| `"@lexical/headless>happy-dom": "^21.0.4"` (replaces the audit after M4's `^20.14.6`) | 20.14.6 | **21.0.4** (2026-10-20) | `@lexical/headless` uses happy-dom in one function, `withDOM` (a `Window`, its `DOMParser`, `MutationObserver`, `getComputedStyle`, `happyDOM.close()`). Lexical 0.53.0 moved to `^21.0.4` with the same code: its `LexicalHeadlessDom.prod.js` (ES modules only since 0.53) is line for line 0.50.0's `LexicalHeadlessDom.prod.mjs`; Payload 3.94.2 (the latest) still pins 0.50.0. The tree now holds one happy-dom, 21.0.4, which the storefront's and `packages/ui`'s unit tests already ran on | 2 high |
+| `"glob@14.0.2": "14.0.7"` | 14.0.2 | **14.0.7** | a patch release of the same minor; Medusa pins `14.0.2` exactly, and 2.23.1 (the latest) still does. The version, as T57's `qs` | 1 moderate (Medusa's path) |
+| `"@bundled-es-modules/glob>glob": "^14.0.7"` | 13.0.6 | **14.0.7** | `@bundled-es-modules/glob`'s Node entry is `export * from "glob/raw"` (its CommonJS entry `require("glob")`), and glob 14 keeps both exports; its typings add `normalize` and drop `debug`, which style-dictionary does not pass. glob 14 is the same code on minimatch 11 and path-scurry 3. Only `scripts/` (the token build) uses it | 1 moderate (glob) and 2 moderate (minimatch 10.2.6, which goes with it) |
+| `"@rushstack/node-core-library>ajv": "~8.20.0"` | 8.13.0 | **8.20.0** (2026-04-24) | a minor of the same major. node-core-library's own later releases (5.25.3) ask `~8.20.0`, with the same `ajv-draft-04` and `ajv-formats` ranges, and its `JsonSchema` calls ajv the same way in both. umzug 3.8.3 (the latest) still pins `@rushstack/ts-command-line` 4.19.1, so the tree keeps 5.13.0 | 1 moderate |
+| `"lib-address>zod": "-"` (removes it) | 3.25.76 | **none** | zod is lib-address's **optional** dependency, for its `lib-address/zod` entry only; `packages/i18n` reads `lib-address/countries/*` and its `package.json`, and nothing in the repo imports `lib-address/zod`. zod 3 has no fixed release | 1 high |
+| `"drizzle-kit>@esbuild-kit/esm-loader": "-"` (removes it) | `@esbuild-kit/esm-loader` 2.6.5, `core-utils` 3.3.2, esbuild 0.18.20 and its 23 platform packages | **none** | drizzle-kit 0.31.7 declares it, but no file of the package requires it: `bin.cjs`, `api.js` and `api.mjs` load `esbuild-register` and drizzle-kit's own esbuild (`^0.25.4`). Payload's `db-postgres` reaches drizzle-kit only through `drizzle-kit/api` | 1 moderate |
+
+All versions above were published more than a day before this branch, so pnpm's `minimumReleaseAge` needs no exclusion.
+
+### What else the lockfile changed
+
+- **Gone:** `@esbuild-kit/core-utils`, `@esbuild-kit/esm-loader`, `esbuild` 0.18.20 and its 23 `@esbuild/*` platform packages, `source-map-support` 0.5.21 (core-utils' dependency), `path-scurry` 2.0.2 (glob 13's), zod 3.25.76, every `@typescript-eslint/*` at 8.71.1 and 8.72.1, `cross-spawn` 7.0.6, `ws` 8.22.0 and 8.23.0, `glob` 13.0.6, 14.0.2 and 14.0.4, `happy-dom` 20.14.6, `minimatch` 10.2.6 and 11.0.8, `ajv` 8.13.0. **New:** only the versions named above. pnpm's install no longer lists `@esbuild-kit/*` among the deprecated packages.
+- Snapshot keys that name a changed peer (`ajv@8.20.0` for `@hookform/resolvers` and `@medusajs/dashboard`, `ws@8.23.1` for `@vercel/functions`, the `@typescript-eslint/*` peers of `eslint-config-next` and `eslint-plugin-import`, and Medusa's packages whose hashed keys include them) change with them. One re-resolve side effect: `next-intl`'s optional `@swc/helpers` peer now resolves to the 0.5.23 already in the tree (no new package).
+- `pnpm dedupe --check` reports changes (`tslib` 2.8.1 → 2.9.1 under the AWS SDK, a `postcss` peer of `tsup`), and it reports them on `main` at `a1d2948` too; not this change's, and left alone here.
+
+### Checks (cloud VM, Node 22.23.5, no compose stack)
+
+- A clean `pnpm install --frozen-lockfile` (every `node_modules` removed first) passes pnpm's supply-chain check; `pnpm audit` and `pnpm audit --prod` print "No known vulnerabilities found".
+- `check:workspace`, `typecheck` and `lint` exit 0 on `typescript-eslint` 8.74.0 (the backend's lint prints three warnings, from `@medusajs/eslint-plugin`'s own rules: a `zod` import source and two generic `Error`s; no error). `pnpm test` exits 0: the storefront 5086 tests (249 files), `packages/ui` 6183, `scripts` 700 (the token build's 34 among them), the backend 411, the markets plugin 57, fixtures 480, the registry 237, i18n 111 (`lib-address` without zod), emails 43, integrations 31. CI's "Payload's generated files are current" step (`generate:types`, `generate:importmap`) leaves the tree clean.
+- The overridden code paths, run directly: `@lexical/headless`'s `withDOM` (Payload's copy) parses HTML on happy-dom 21.0.4; Payload's `db-postgres` loads `drizzle-kit/api` (`generateMigration` and the rest) without `@esbuild-kit/*`, and `drizzle-kit --version` runs; `@rushstack/node-core-library` 5.13.0's `JsonSchema` with ajv 8.20.0 (and `ajv-formats`) accepts a valid object and rejects an invalid one, and umzug loads; style-dictionary's `@bundled-es-modules/glob` resolves to glob 14.0.7 and globs with and without `ignore`; the token build's tests (`scripts/lib/tokens/build.test.ts`) pass on it.
+- Not run here: the e2e jobs (no Docker on this VM); the PR's CI runs them, `backend-integration` (Medusa's migrations through MikroORM) and `e2e-smoke` (Payload's migrations through drizzle-kit, the admin) included.
