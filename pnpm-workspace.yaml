@@ -90,9 +90,11 @@ overrides:
   # @lexical/headless 0.50.0's `^20.9.0`, for GHSA-834v-8h66-3h79 and GHSA-c8p4-j97h-3vg8 (both
   # high), fixed only in 21. Lexical itself moved to `^21.0.4` in 0.53.0 with the same `withDOM` code
   # (0.53.0's ES module build is line for line 0.50.0's), the only place it uses happy-dom. Payload
-  # 3.94.2 pins Lexical 0.50.0. Drop it once Payload's `@lexical/headless` asks `^21.0.4` itself
-  # (0.53.0 or later).
-  "@lexical/headless>happy-dom": "^21.0.4"
+  # 3.94.2 pins Lexical 0.50.0. Scoped to the checked parent version (here and in the four below
+  # that go outside a range or remove a dependency): when the parent moves on, the override stops
+  # applying and its dependency comes back as the parent asks, for `pnpm audit` and review to see.
+  # Drop it then, or re-check and move the version.
+  "@lexical/headless@0.50.0>happy-dom": "^21.0.4"
   # The same audit. Medusa 2.23.0 and 2.23.1 pin glob 14.0.2 exactly (`@medusajs/framework`, `cli`,
   # `admin-bundler`); GHSA-qxr8-q827-836c (moderate, `ignore` patterns without the brace-expansion
   # limit) is fixed in 14.0.6. 14.0.7 is a patch release of the same minor. The version, as T57's
@@ -102,26 +104,28 @@ overrides:
   # @bundled-es-modules/glob 13.0.6, whose Node entry re-exports `glob/raw` and asks `^13.0.6`.
   # glob 13.0.7 still has GHSA-qxr8-q827-836c, and 13.x's minimatch 10.2.6 has GHSA-g3hv-75wg-m249
   # and GHSA-c859-jr93-m5j4 (both moderate, fixed only in minimatch 11). glob 14 is the same API on
-  # minimatch 11 and path-scurry 3 (its option types add `normalize` and drop `debug`). Drop it once
-  # @bundled-es-modules/glob asks `^14.0.6` or later, or style-dictionary stops using it.
-  "@bundled-es-modules/glob>glob": "^14.0.7"
+  # minimatch 11 and path-scurry 3 (its option types add `normalize` and drop `debug`). Node and
+  # `require` only: its browser entry (`browser.js`) is prebuilt with glob 13 and minimatch 10, which
+  # no override reaches, and nothing here loads it (style-dictionary runs in Node, in scripts/).
+  # Drop it once a newer @bundled-es-modules/glob asks `^14.0.6` or later.
+  "@bundled-es-modules/glob@13.0.6>glob": "^14.0.7"
   # The same audit. @rushstack/node-core-library 5.13.0 (umzug's CLI, under MikroORM's migrations in
   # Medusa) asks ajv `~8.13.0`; GHSA-2g4f-4pwh-qvx6 (moderate, ReDoS with `$data`) is fixed in 8.18.0.
   # node-core-library's own later releases ask `~8.20.0` and call ajv the same way (`JsonSchema`:
   # `new Ajv(options)`, ajv-draft-04 and ajv-formats), so it takes 8.20.x, a minor of the same major.
   # Drop it once the node-core-library in the tree asks `~8.18.0` or later itself.
-  "@rushstack/node-core-library>ajv": "~8.20.0"
+  "@rushstack/node-core-library@5.13.0>ajv": "~8.20.0"
   # The same audit: two optional or unused dependencies removed (`-`) rather than upgraded.
   # lib-address 0.7.0 (packages/i18n) lists zod `^3.25.76` as an optional dependency for its
   # `lib-address/zod` entry, which nothing here imports (we read its `countries/` files and its main
   # entry); zod 3 has GHSA-mrhx-c7xc-m3w5 (high), fixed only in 4.6.6. Drop it once lib-address asks
   # zod `^4.6.6`, or if anything imports `lib-address/zod`.
-  "lib-address>zod": "-"
+  "lib-address@0.7.0>zod": "-"
   # drizzle-kit 0.31.7 (pinned by Payload's db-postgres) declares @esbuild-kit/esm-loader, whose
   # core-utils pins esbuild `~0.18.20` (GHSA-67mh-4wv8-2f99, moderate: esbuild's dev server). No file
   # of drizzle-kit 0.31.7 requires it (its CLI and `drizzle-kit/api` use esbuild-register and its own
   # esbuild `^0.25.4`), so the package goes. Drop it once drizzle-kit stops declaring it.
-  "drizzle-kit>@esbuild-kit/esm-loader": "-"
+  "drizzle-kit@0.31.7>@esbuild-kit/esm-loader": "-"
   # @smithy/core 3.35.1 to 3.38.0 are deprecated on npm (aws/aws-sdk-js-v3#8393: a custom logger could
   # get data unredacted). Not an advisory, so `pnpm audit` does not list it. Every dependant asks
   # `^3.33.2`, `^3.33.3` or `^3.35.0`, so the version moves to 3.38.1, the first release after them
