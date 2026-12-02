@@ -199,7 +199,8 @@ test("a page past its own expire answers with Medusa down: a 5xx or its last goo
   expect(stoppedAt, "the outage test stopped Medusa").toBeGreaterThan(0);
   // Its last render was before the stop; 20 s past `expire` on top, for a render that ended late.
   const wait = stoppedAt + PAGE_EXPIRE_MS + 20_000 - Date.now();
-  test.setTimeout(Math.max(wait, 0) + 60_000);
+  // Two requests of up to `EXPIRY_ANSWER_MS` each, and the sleep's overshoot.
+  test.setTimeout(Math.max(wait, 0) + 2 * EXPIRY_ANSWER_MS + 30_000);
   console.log(`expiry check: ${EXPIRY_PATH} left alone for ${Math.round(wait / 1000)} s more`);
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
   const started = Date.now();
@@ -227,5 +228,10 @@ test("a page past its own expire answers with Medusa down: a 5xx or its last goo
     `expiry check: then ${second === undefined ? "no answer" : `${second.status()}`} (the first was ${firstStatus})`,
   );
   expect(second, `a second answer within ${EXPIRY_ANSWER_MS / 1000} s`).toBeDefined();
-  await lastGoodOr5xx(second);
+  if (firstStatus >= 500) {
+    // The failed render kept the page's last good entry (Next's response cache retains it), so
+    // the next visitor gets that page, not another 5xx: "500 once, then the last good page".
+    expect(second?.status()).toBe(200);
+    expect(await second?.text()).toContain(`<title>${expiryTitle}</title>`);
+  } else await lastGoodOr5xx(second);
 });

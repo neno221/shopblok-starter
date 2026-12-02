@@ -11969,7 +11969,7 @@ It takes a failed read that is read a second time in the same render and finds t
 ### The fix
 
 - **`patches/next@16.4.6.patch`**, through `patchedDependencies` in `pnpm-workspace.yaml`: 16.5.0's function in both of 16.4.6's builds (`dist/server` and `dist/esm`); the storefront's build bundles it from there. `.dockerignore` lets `patches/` into Medusa's image, because a frozen install checks each patch's hash in the lockfile even when the patched package is filtered out.
-- **Upgrading Next instead** was not done here: 16.5.0 was hours old (pnpm's minimum release age), and a minor upgrade belongs in its own task with the budgets and the DS's baselines. When Next moves to 16.5.0 or later, drop the patch: pnpm refuses an install whose patch matches no installed version (checked with the key changed to `next@16.4.5`: the install stops with "Either remove them from \"patchedDependencies\" or update them to match packages in your dependencies").
+- **Upgrading Next instead** was not done here: 16.5.0 was hours old (pnpm's minimum release age), and a minor upgrade belongs in its own task with the budgets and the DS's baselines. When Next moves to 16.5.0 or later, drop the patch (the `next` rule in `renovate.json` says so for Renovate's PR): pnpm refuses an install whose patch matches no installed version (checked with the key changed to `next@16.4.5`: the install stops with "Either remove them from \"patchedDependencies\" or update them to match packages in your dependencies").
 
 ### Checks
 
@@ -11978,8 +11978,8 @@ It takes a failed read that is read a second time in the same render and finds t
 | The 30-line app, 16.4.6 as installed | no answer in 15 s, then none in 5 s |
 | The 30-line app, patched | 500 in 0.18 s, then 200 |
 | The storefront, the hang's path (map held, regions read again from the Resume Data Cache), patched | **500 in 0.24 s, then 200 with the policy page's last good title** (`HIT`), twice; with Medusa back, `REVALIDATED` 200 with no restart |
-| `src/lib/next-use-cache-patch.test.ts` (runs the installed `createTrackedReadableStream`) | 3 of 3; against 16.4.6's unpatched file, the error and cancel cases fail (`endRead` called 0 times) |
-| `outage.spec.ts`'s expiry check, no longer `test.fail`, now asking twice; `outage-recovery.spec.ts` asks for the page once Medusa is back | in `e2e-remote` (five minutes' wait), on the PR |
+| `src/lib/next-use-cache-patch.test.ts` (runs the installed `createTrackedReadableStream`, in both builds) | 6 of 6; against 16.4.6's unpatched files, the error and cancel cases fail (`endRead` called 0 times) |
+| `outage.spec.ts`'s expiry check, no longer `test.fail`, now asking twice (after a 5xx, the second answer must be the last good page); `outage-recovery.spec.ts` asks for the page once Medusa is back | in `e2e-remote` (five minutes' wait), on the PR |
 
 ### For T116
 

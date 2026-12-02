@@ -21,9 +21,15 @@ type Tracked = (
   signal: CacheSignal,
 ) => ReadableStream<Uint8Array>;
 
-function installedTrackedReadableStream(): Tracked {
+/** Both of Next's builds carry the function: the storefront's bundle takes the ESM one. */
+const BUILDS = [
+  "next/dist/server/use-cache/use-cache-wrapper.js",
+  "next/dist/esm/server/use-cache/use-cache-wrapper.js",
+];
+
+function installedTrackedReadableStream(build: string): Tracked {
   const require = createRequire(import.meta.url);
-  const file = require.resolve("next/dist/server/use-cache/use-cache-wrapper.js");
+  const file = require.resolve(build);
   const source = readFileSync(file, "utf8");
   const start = source.indexOf("function createTrackedReadableStream(");
   if (start === -1)
@@ -36,59 +42,62 @@ function installedTrackedReadableStream(): Tracked {
   return new Function(`${fn}\nreturn createTrackedReadableStream;`)() as Tracked;
 }
 
-const track = installedTrackedReadableStream();
-
 function signal() {
   return { endRead: vi.fn() };
 }
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
-describe("Next's tracked read of a cached entry (ADR 0004's expiry hang)", () => {
-  it("ends the read once when the entry's stream ends", async () => {
-    const cacheSignal = signal();
-    const source = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(bytes("entry"));
-        controller.close();
-      },
-    });
-    const text = await new Response(track(source, cacheSignal)).text();
-    expect(text).toBe("entry");
-    expect(cacheSignal.endRead).toHaveBeenCalledTimes(1);
-  });
+describe.each(BUILDS)(
+  "Next's tracked read of a cached entry, %s (ADR 0004's expiry hang)",
+  (build) => {
+    const track = installedTrackedReadableStream(build);
 
-  it("ends the read once when the entry's stream errors (a function that threw)", async () => {
-    const cacheSignal = signal();
-    const failure = new Error("Medusa did not answer");
-    const source = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(bytes("partial"));
-        controller.error(failure);
-      },
+    it("ends the read once when the entry's stream ends", async () => {
+      const cacheSignal = signal();
+      const source = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(bytes("entry"));
+          controller.close();
+        },
+      });
+      const text = await new Response(track(source, cacheSignal)).text();
+      expect(text).toBe("entry");
+      expect(cacheSignal.endRead).toHaveBeenCalledTimes(1);
     });
-    const reader = track(source, cacheSignal).getReader();
-    await expect(
-      (async () => {
-        for (;;) if ((await reader.read()).done) return;
-      })(),
-    ).rejects.toBe(failure);
-    expect(cacheSignal.endRead).toHaveBeenCalledTimes(1);
-  });
 
-  it("ends the read once when the reader cancels it, and not again", async () => {
-    const cacheSignal = signal();
-    const cancelled = vi.fn();
-    const source = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        controller.enqueue(bytes("more"));
-      },
-      cancel: cancelled,
+    it("ends the read once when the entry's stream errors (a function that threw)", async () => {
+      const cacheSignal = signal();
+      const failure = new Error("Medusa did not answer");
+      const source = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(bytes("partial"));
+          controller.error(failure);
+        },
+      });
+      const reader = track(source, cacheSignal).getReader();
+      await expect(
+        (async () => {
+          for (;;) if ((await reader.read()).done) return;
+        })(),
+      ).rejects.toBe(failure);
+      expect(cacheSignal.endRead).toHaveBeenCalledTimes(1);
     });
-    const reader = track(source, cacheSignal).getReader();
-    await reader.read();
-    await reader.cancel("done with it");
-    expect(cancelled).toHaveBeenCalledWith("done with it");
-    expect(cacheSignal.endRead).toHaveBeenCalledTimes(1);
-  });
-});
+
+    it("ends the read once when the reader cancels it, and not again", async () => {
+      const cacheSignal = signal();
+      const cancelled = vi.fn();
+      const source = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          controller.enqueue(bytes("more"));
+        },
+        cancel: cancelled,
+      });
+      const reader = track(source, cacheSignal).getReader();
+      await reader.read();
+      await reader.cancel("done with it");
+      expect(cancelled).toHaveBeenCalledWith("done with it");
+      expect(cacheSignal.endRead).toHaveBeenCalledTimes(1);
+    });
+  },
+);
