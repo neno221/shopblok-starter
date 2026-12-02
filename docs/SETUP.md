@@ -12085,3 +12085,5 @@ The remote suites ran slower on this PR's runners than on `d4e0331`'s (17.4 minu
 3. `specFile` escapes every metacharacter of a listed name, not only `.`.
 4. (pre-existing) A failed outage test skipped O5's recovery test. In `e2e-smoke` part 1 and in `remote-checks`, Medusa is started again and the recovery test runs whenever the outage test ran, passed or failed.
 5. The PR's times: above, and in the PR body.
+
+One failure on the way, after `main`'s PR 163 was merged in (run 46958938260, part 3): `consent.spec.ts`'s retention test got `completed: false` from `/next/e2e/consent-records?run=retention`. The request came at 20:21:00.03, the moment Medusa's `payload-jobs-tick` (`* * * * *`) runs Payload's queue: that run claimed the new job first, `runByID` found it processing and left it, and the route read the job while the other run still held it. Not the split's doing (the spec ran in the one job before, at another second), but it would fail any run whose request lands on the minute. The route now waits up to 30 s for whichever run has the job, and still answers `false` for a job left with an error.
