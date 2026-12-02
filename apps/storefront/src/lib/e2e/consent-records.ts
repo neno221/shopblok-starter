@@ -10,7 +10,8 @@ import { e2eGate } from "./gate";
 // - `POST ?aged=<months>&id=<consentId>`: a record of that id written that many months ago (its
 //   `created_at` moved back in the table, which no API can do);
 // - `POST ?run=retention`: queues the retention task and runs that job, as the queue's runner
-//   would once it is due; answers whether it completed.
+//   would once it is due (or waits for the minute's run that took it first); answers whether it
+//   completed.
 
 type Drizzle = {
   execute(query: ReturnType<typeof sql>): Promise<{ rows: Record<string, unknown>[] }>;
@@ -37,14 +38,26 @@ export async function consentRecordsTask(request: Request): Promise<Response> {
   if (params.get("run") === "retention") {
     const job = await payload.jobs.queue({ task: "consent-retention", input: {} });
     await payload.jobs.runByID({ id: job.id, overrideAccess: true });
-    // Payload deletes a job once it completes; one left behind has failed.
-    const left = await payload.find({
-      collection: "payload-jobs",
-      where: { id: { equals: job.id } },
-      depth: 0,
-      overrideAccess: true,
-    });
-    return Response.json({ job: job.id, completed: left.docs.length === 0 });
+    // Payload deletes a job once it completes; one left behind with an error has failed. Medusa's
+    // worker runs the queue at the top of every minute (`payload-jobs-tick`, T111): when that run
+    // claims the job first, `runByID` finds it processing and leaves it, so the job is still there
+    // for a moment while the other run finishes it (PR 162's CI, a run queued at 20:21:00). Wait
+    // for whichever run has it, up to 30 s.
+    const deadline = Date.now() + 30_000;
+    for (;;) {
+      const left = await payload.find({
+        collection: "payload-jobs",
+        where: { id: { equals: job.id } },
+        depth: 0,
+        overrideAccess: true,
+      });
+      const doc = left.docs[0];
+      if (doc === undefined) return Response.json({ job: job.id, completed: true });
+      if (doc.hasError || Date.now() > deadline) {
+        return Response.json({ job: job.id, completed: false, error: doc.error ?? null });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
   }
   const months = Number(params.get("aged"));
   const consentId = params.get("id") ?? "";

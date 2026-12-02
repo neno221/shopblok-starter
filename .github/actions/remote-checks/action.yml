@@ -13,6 +13,7 @@
 #
 #   1. the default projects in the remote mode, `payload-cache.spec.ts` (ADR 0001's three checks)
 #      and `production-responses.spec.ts` among them (the target must run with E2E_TEST_ROUTES=true);
+#      `part` runs a share of them (`E2E_PART`, playwright.config.ts; CI's e2e-remote in two jobs);
 #   2. with `outage: true`, ADR 0004's checks: `outage.spec.ts` stops the backend through
 #      `.github/scripts/e2e-backend.sh` (`E2E_BACKEND`: `compose` here, `railway` in T116), this
 #      action starts it again through the same script, and `outage-recovery.spec.ts` checks O5.
@@ -22,6 +23,12 @@ inputs:
   base-url:
     description: The target's origin, such as http://127.0.0.1:8100 or https://shopblok-abc.vercel.app.
     required: true
+  part:
+    description: >-
+      The share of step 1's default projects to run, as `E2E_PART` takes it (`1`, `2,3`; the CI
+      split, after T117): CI's e2e-remote runs part 1 before its outage checks and parts 2 and 3 in
+      its other job. Blank (the default) runs them all.
+    default: ""
   outage:
     description: "`true` runs ADR 0004's outage checks, which stop and start the target's backend."
     default: "false"
@@ -36,6 +43,7 @@ runs:
       working-directory: ${{ github.workspace }}
       env:
         E2E_BASE_URL: ${{ inputs.base-url }}
+        E2E_PART: ${{ inputs.part }}
         NAME: ${{ inputs.name }}
         PLAYWRIGHT_HTML_OPEN: never
       run: |
@@ -43,6 +51,7 @@ runs:
         PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report-$NAME" pnpm --filter @shopblok/storefront test:e2e \
           --reporter=list,html,./e2e/support/remote-skips-reporter.ts --output="test-results-$NAME"
     - name: Outage test (the backend stopped)
+      id: outage
       if: ${{ inputs.outage == 'true' }}
       shell: bash
       working-directory: ${{ github.workspace }}
@@ -59,8 +68,9 @@ runs:
       shell: bash
       working-directory: ${{ github.workspace }}
       run: .github/scripts/e2e-backend.sh start
+    # PR 162 review, item 4: also after a failed outage test, so O5 is still checked.
     - name: Outage recovery test (the backend started again)
-      if: ${{ inputs.outage == 'true' }}
+      if: ${{ inputs.outage == 'true' && !cancelled() && (steps.outage.outcome == 'success' || steps.outage.outcome == 'failure') }}
       shell: bash
       working-directory: ${{ github.workspace }}
       env:
