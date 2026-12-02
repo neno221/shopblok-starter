@@ -11947,3 +11947,35 @@ The plan's §7 now has a table with each item's part without a deployment and th
 6. (optional) `doctor`'s blank-secrets fix names `pnpm staging:secrets` on staging and step 0's counterpart on production.
 7. (optional) `backend-gates.test.ts`'s `arriving` map still excused Turnstile: emptied, as in `done-when.spec.ts`.
 8. (optional, confirmed) The search index in production's seed: no seed step is needed. A CSV import creates products through `createProductsWorkflow` (Medusa 2.23's `batch-products.js`), whose `product.created` the search definition follows (`src/search/product.ts`), a live write makes a locale's index while it holds no documents, and `search-locale-indexes` rebuilds the rest within five minutes. Step 0 says so in one line.
+
+## e2e-smoke in three parts (the CI split, after T117)
+
+M7 made CI's wall clock 40.3 minutes (27.0 before), all of it `e2e-smoke`'s ("CI times before and after M7" above). `e2e-smoke` is now three jobs and `e2e-remote` two, each with its own compose stack, `bootstrap --ci`, Medusa and build. No spec, step or check is left out.
+
+### `E2E_PART` (`playwright.config.ts`)
+
+Unset, the default run is whole (a contributor's run, `e2e-remote`). With `E2E_PART=1`, `2` or `3` the default projects keep one part's share:
+
+| Part | Default projects' specs | Steps after the suites |
+|---|---|---|
+| 1 | `routes-a11y`, `variants` | the migration check, the first-load budget (before the suites), the outage test and its recovery, doctor as JSON, the keyless done-when, doctor `--online` |
+| 2 | `checkout-variants`, `cms-preview`, and the `locales` → `markets-add` → `market-panels` chain, whole | `next dev`'s console, then the DS's staff gate |
+| 3 | every other default spec | none |
+
+Part 3 is the catch-all: its `chromium` project ignores the specs that parts 1 and 2 list, so a new spec runs in part 3 without a change to the config. A name in `PART_SPECS` that is not in `e2e/` fails the config, so a rename cannot leave a part short. The lists were weighed with the seconds of run 46739428641: part 1's two specs took 500 s, part 2's 128 s plus the chain's 170 s and about 335 s of steps, part 3 about 600 s.
+
+`playwright test --list` on the cloud VM: 46, 56 and 303 tests, and their union is the unset run's 405, the same lines.
+
+The keyless done-when runs in part 1, which never runs the chain. `market-panels.spec.ts` takes de-DE out of the store's locales and puts it back, and Meilisearch's index for it comes back only with the backend's next `search-locale-indexes` run (up to five minutes). `main`'s run 46755155440 failed on that: doctor, right after the chain, found no `product_v3__de-DE`. The spec still leaves the index missing for those minutes; a reindex in its `finally` would settle it, as a task of its own.
+
+### `e2e-remote (suites)` and `e2e-remote (outage)`
+
+The `remote-checks` action has a `suites` input (default `true`, so `vercel-checks` runs both halves as before). `suites` runs the remote suites and then the bypass path through the stand-in; `outage` runs ADR 0004's checks only, whose expiry check waits five minutes from the stop.
+
+### Artifacts
+
+Each part uploads its own: `playwright-report-<part>` and `server-logs-<part>` for `e2e-smoke`, `playwright-report-remote-<part>` and `server-logs-remote-<part>` for `e2e-remote`.
+
+### Times
+
+TIMES_TABLE
