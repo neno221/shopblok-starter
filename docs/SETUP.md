@@ -11958,7 +11958,7 @@ The plan's §7 now has a table with each item's part without a deployment and th
 |---|---|
 | Date | 2026-12-02 |
 | Branch | `claude/project-thread-ibhgin`, from `main` at `a1d2948` (PR 161, T117, merged) |
-| PR | this PR, "Audit of 2026-12-02" |
+| PR | PR 163, "Audit of 2026-12-02: clear every pnpm audit advisory" |
 
 ### What `main` listed
 
