@@ -11968,7 +11968,7 @@ It takes a failed read that is read a second time in the same render and finds t
 
 ### The fix
 
-- **`patches/next@16.4.6.patch`**, through `patchedDependencies` in `pnpm-workspace.yaml`: 16.5.0's function in both of 16.4.6's builds (`dist/server` and `dist/esm`); the storefront's build bundles it from there. `.dockerignore` lets `patches/` into Medusa's image, because a frozen install checks each patch's hash in the lockfile even when the patched package is filtered out.
+- **`patches/next@16.4.6.patch`**, through `patchedDependencies` in `pnpm-workspace.yaml`: 16.5.0's function in both of 16.4.6's builds (`dist/server` and `dist/esm`); the storefront's build bundles it from there. `.dockerignore` lets `patches/` into Medusa's image, because a frozen install checks each patch's hash in the lockfile even when the patched package is filtered out, and `WATCH_PATTERNS` in `.railway/railway.ts` follows it (`railway-config.test.ts` holds the two lists together).
 - **Upgrading Next instead** was not done here: 16.5.0 was hours old (pnpm's minimum release age), and a minor upgrade belongs in its own task with the budgets and the DS's baselines. When Next moves to 16.5.0 or later, drop the patch (the `next` rule in `renovate.json` says so for Renovate's PR): pnpm refuses an install whose patch matches no installed version (checked with the key changed to `next@16.4.5`: the install stops with "Either remove them from \"patchedDependencies\" or update them to match packages in your dependencies").
 
 ### Checks
