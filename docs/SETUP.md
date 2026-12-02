@@ -11950,6 +11950,43 @@ The plan's §7 now has a table with each item's part without a deployment and th
 7. (optional) `backend-gates.test.ts`'s `arriving` map still excused Turnstile: emptied, as in `done-when.spec.ts`.
 8. (optional, confirmed) The search index in production's seed: no seed step is needed. A CSV import creates products through `createProductsWorkflow` (Medusa 2.23's `batch-products.js`), whose `product.created` the search definition follows (`src/search/product.ts`), a live write makes a locale's index while it holds no documents, and `search-locale-indexes` rebuilds the rest within five minutes. Step 0 says so in one line.
 
+## The expiry hang (ADR 0004, fixed)
+
+**Result: fixed.** T118 found that on `next start` a page past its `expire` during a Medusa outage never answered, and kept not answering after Medusa was back, until a restart (["The done-when's checks without a deployment (T118)"](#the-done-whens-checks-without-a-deployment-t118)). The cause is a bug in Next 16.4.6, fixed in Next 16.5.0 (released 2026-12-02); `patches/next@16.4.6.patch` backports the fix until the upgrade. The page now answers 500 once, then its last good page, which is what ADR 0004 accepts and what S4 measured. ADR 0004, ["The expiry hang"](adr/0004-catalog-data-in-the-shell.md#the-expiry-hang-fixed-2026-12-02), has the mechanism.
+
+### What was wrong
+
+A page past its `expire` is rendered again before it answers, as a prerender, which waits in `cacheReady()` until every `"use cache"` read it started has ended. A read served from the render's Resume Data Cache is wrapped by `createTrackedReadableStream`, and in 16.4.6 that ended the read only at the stream's end. A cached function that threw (Medusa down) gives a stream that errors, so the read never ended and the render never finished. Next's response cache gives a pending render to every request for the same page, so every later request waited on it, after Medusa's return too.
+
+It takes a failed read that is read a second time in the same render and finds the saved entry. The shell reads the regions and the category tree and catches their failure (`shell-data.ts`), and the policy page's commerce blocks read the regions again; the homes are the same. A listing answered 500 because its own read fails uncaught first. The market map matters too: the hang needs a map held in the process (the market source serves it when Medusa is down), otherwise the map's read fails first and the page answers 500.
+
+### How it was found
+
+- **Reproduced locally** on the stack (CLOUD.md steps 1 to 4, `pnpm bootstrap --ci`, `medusa develop`, the storefront built and started as `e2e-remote` does, with `E2E_SHELL_EXPIRE_SECONDS=300`): the policy page rendered with Medusa up, Medusa stopped, five minutes and 20 s later no answer in 40 s, then none in 20 s.
+- **A clock moved instead of waited:** the server started with `NODE_OPTIONS="--require clock.cjs"`, a test-only preload that moves `Date.now()` and `performance.now()` six minutes forward on `SIGUSR2`. Every try then took seconds. (Backdating the route cache's file times on a fresh server does not show the hang, because that server holds no market map.)
+- **`NEXT_PRIVATE_DEBUG_CACHE=1`** logged the regions entry being "found" in the Resume Data Cache right before the render stopped, and a cache signal patched to report its open reads after 5 s showed one read stuck there.
+- **A 30-line Next app with no Medusa** hangs the same way on 16.4.6: a `"use cache"` function with an array argument whose `fetch` fails, called twice in a row by a page that catches the error, the page's `expire` passed. With a string argument the second call joins the first and the page answers 500, so the array arguments of `cached()` (`lib/cache.ts`) are what made the timing go wrong here.
+- Next 16.5.0's `createTrackedReadableStream` ends the read once whether the stream ends, errors or is canceled: the same change.
+
+### The fix
+
+- **`patches/next@16.4.6.patch`**, through `patchedDependencies` in `pnpm-workspace.yaml`: 16.5.0's function in both of 16.4.6's builds (`dist/server` and `dist/esm`); the storefront's build bundles it from there. `.dockerignore` lets `patches/` into Medusa's image, because a frozen install checks each patch's hash in the lockfile even when the patched package is filtered out, and `WATCH_PATTERNS` in `.railway/railway.ts` follows it (`railway-config.test.ts` holds the two lists together).
+- **Upgrading Next instead** was not done here: 16.5.0 was hours old (pnpm's minimum release age), and a minor upgrade belongs in its own task with the budgets and the DS's baselines. When Next moves to 16.5.0 or later, drop the patch (the `next` rule in `renovate.json` says so for Renovate's PR): pnpm refuses an install whose patch matches no installed version (checked with the key changed to `next@16.4.5`: the install stops with "Either remove them from \"patchedDependencies\" or update them to match packages in your dependencies").
+
+### Checks
+
+| Check | Result |
+|---|---|
+| The 30-line app, 16.4.6 as installed | no answer in 15 s, then none in 5 s |
+| The 30-line app, patched | 500 in 0.18 s, then 200 |
+| The storefront, the hang's path (map held, regions read again from the Resume Data Cache), patched | **500 in 0.24 s, then 200 with the policy page's last good title** (`HIT`), twice; with Medusa back, `REVALIDATED` 200 with no restart |
+| `src/lib/next-use-cache-patch.test.ts` (runs the installed `createTrackedReadableStream`, in both builds) | 6 of 6; against 16.4.6's unpatched files, the error and cancel cases fail (`endRead` called 0 times) |
+| `outage.spec.ts`'s expiry check, no longer `test.fail`, now asking twice (after a 5xx, the second answer must be the last good page); `outage-recovery.spec.ts` asks for the page once Medusa is back | in `e2e-remote` (five minutes' wait), on the PR |
+
+### For T116
+
+- The expiry check on Vercel still waits out the real `expire` (an hour) unless the preview is built with `E2E_SHELL_EXPIRE_SECONDS`. Vercel's cache is not `next start`'s, so its answer may differ (a 5xx, or a new instance's render); ADR 0004 accepts either a 5xx or the last good page.
+
 ## Audit of 2026-12-02
 
 **Result: `pnpm audit` and `pnpm audit --prod` list no advisory, from 11 and 9 (`--prod`: 5 moderate, 3 high, 1 critical) on `main` at `a1d2948`. Three go by re-resolving inside their dependants' own ranges (`cross-spawn` 7.1.2, the critical one; `ws` 8.23.1; `glob` 14.0.7 under Sentry), and the two `minimatch` ones on ESLint's path by bumping `packages/config`'s `typescript-eslint` pin to 8.74.0, whose estree asks minimatch 11. The rest need six overrides in `pnpm-workspace.yaml` (five new, and the audit after M4's happy-dom one moved to 21), each with its reason and its "drop it once" line beside it: three move a package outside its dependant's declared range (`happy-dom` 21 under Payload's Lexical, `glob` 14 under style-dictionary, `ajv` 8.20 under MikroORM's umzug), one moves Medusa's exact `glob` pin by a patch release, and two remove a dependency that nothing loads (lib-address's optional zod 3, drizzle-kit's `@esbuild-kit/esm-loader`). Those five name the parent version they were checked against, so a new parent release falls outside them and is seen again.** Asked for on 2026-12-02 (the critical `cross-spawn` advisory that T117's audit found).

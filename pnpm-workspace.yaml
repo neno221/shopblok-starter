@@ -131,3 +131,12 @@ overrides:
   # `^3.33.2`, `^3.33.3` or `^3.35.0`, so the version moves to 3.38.1, the first release after them
   # (2026-10-30). Drop it once no dependant resolves 3.35.1.
   "@smithy/core@3.35.1": "3.38.1"
+
+# ADR 0004's expiry hang: Next 16.4.6 never ends a prerender's read of a `"use cache"` entry that
+# failed when the render reads it a second time (from the Resume Data Cache), so a page past its
+# `expire` during a Medusa outage never answered, until a restart. The patch backports Next 16.5.0's
+# fix of `createTrackedReadableStream` (both of its builds); `src/lib/next-use-cache-patch.test.ts`
+# runs the installed function. Drop the patch when Next moves to 16.5.0 or later: pnpm refuses an
+# install whose patch matches no installed version.
+patchedDependencies:
+  next@16.4.6: patches/next@16.4.6.patch

@@ -95,6 +95,7 @@ Status tags:
 | 2026-11-27 | **React's taint guard on** (the owner's word, after T113's 15.4 KB saving): about 6.5 KB on every first load, both budgets keeping more than 9 KB of headroom |
 | 2026-12-01 | **Deploy last** (D154, the owner: "vercel and railway should not be needed yet. This is a starter", then "you can do this at the end"): T118 and T117 need no platform account; the deploy phase (G11, T115, T116, W9's staging review) waits until the owner has made the accounts. T118 moved what `next start` can prove out of T116 (the e2e remote mode, `e2e-remote`, Lighthouse's `local` job) |
 | 2026-12-01 | **Two open items for the owner** (T118): ADR 0004's expiry check fails on `next start` (a page past its `expire` during an outage never answers, until a restart), and Inter's `display: swap` reflows pages on a device without Arial (CLS 0.17 to 0.22); `swap` stays until the owner chooses, since `optional` broke the DS's screenshots |
+| 2026-12-02 | **The expiry hang is fixed** (ADR 0004): a Next 16.4.6 bug (a failed `"use cache"` entry read a second time from the Resume Data Cache never ended its read, so the regeneration never finished); `patches/next@16.4.6.patch` backports Next 16.5.0's fix until the upgrade. A page past its `expire` during an outage now answers 500 once, then its last good page |
 
 ### Changes in v0.14
 

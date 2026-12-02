@@ -16,7 +16,7 @@
       "labels": ["payload"]
     },
     {
-      "description": "D4: Next.js is pinned exactly and each release is tested before it merges. eslint-config-next is released with Next and moves with it. e2e-smoke runs on every PR, so the admin suite runs on these.",
+      "description": "D4: Next.js is pinned exactly and each release is tested before it merges. eslint-config-next is released with Next and moves with it. e2e-smoke runs on every PR, so the admin suite runs on these. ADR 0004's expiry hang: while pnpm-workspace.yaml patches next@16.4.6 (patches/next@16.4.6.patch), an update to another version fails its lockfile update (pnpm refuses an unused patch); in the PR that moves to 16.5.0 or later, delete the patch and its patchedDependencies entry, which 16.5.0 makes unnecessary, and run pnpm install.",
       "matchPackageNames": ["next", "eslint-config-next"],
       "groupName": "next",
       "labels": ["next"]

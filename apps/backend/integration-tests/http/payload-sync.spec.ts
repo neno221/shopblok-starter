@@ -135,6 +135,15 @@ class FakePayload {
 
 const fake = new FakePayload();
 
+/**
+ * The writes Payload has had since `before` (an index into `fake.requests`). Reads are left out:
+ * the reconcile that runs once 30 s after the server starts (`payload-reconcile-on-start`) reads
+ * products, categories and collections, and in a slow run it lands inside a test's window.
+ */
+function writesSince(before: number) {
+  return fake.requests.slice(before).filter((request) => request.method !== "GET");
+}
+
 /** A signed-in admin's token, the way the dashboard's session would carry one. */
 async function adminToken(container: MedusaContainer): Promise<string> {
   const users = container.resolve(Modules.USER);
@@ -325,7 +334,7 @@ medusaIntegrationTestRunner({
           },
         });
         await new Promise((resolve) => setTimeout(resolve, 1_500));
-        expect(fake.requests.slice(before)).toEqual([]);
+        expect(writesSince(before)).toEqual([]);
       });
 
       it("reconciles 450 products in pages of 200, none read twice and none left out (T112)", async () => {
@@ -442,7 +451,7 @@ medusaIntegrationTestRunner({
         // arrives, once per locale the store then has (its update replaces every row); there is
         // no `store.updated` and no unprefixed name.
         expect(new Set(seen)).toEqual(new Set(["store.store-locale.created"]));
-        expect(fake.requests.slice(before)).toEqual([]);
+        expect(writesSince(before)).toEqual([]);
 
         // D76: the markets seed (a second `pnpm bootstrap`) adds locales and keeps this one.
         await seedMarkets({ container, args: [] } as never);
