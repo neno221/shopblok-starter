@@ -580,7 +580,8 @@ jobs:
   # deployment image in the compose stack, so ADR 0004's outage checks stop and start it with
   # `docker compose` through `.github/scripts/e2e-backend.sh`, the one step T116 swaps for
   # Railway's API; the build and server have E2E_SHELL_EXPIRE_SECONDS=300, so the expiry check
-  # waits five minutes, not an hour. Then the bypass path: the same suites' bypass proof
+  # waits five minutes, not an hour (and must pass: ADR 0004's expiry hang, fixed by
+  # patches/next@16.4.6.patch). Then the bypass path: the same suites' bypass proof
   # (`remote-bypass.spec.ts`) through `bypass-stand-in.ts`, a stand-in for Vercel's protection with
   # a secret made for the run.
   e2e-remote:
