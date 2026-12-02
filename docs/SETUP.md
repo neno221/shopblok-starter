@@ -12063,3 +12063,64 @@ All versions above were published more than a day before this branch, so pnpm's 
 | 3 | `typescript-eslint` was counted among the upgrades inside the ranges; it was a pin bump in `packages/config` | Both summaries say so |
 | 4 | The out-of-range and removing overrides applied to any parent version, so a new drizzle-kit or lib-address would silently keep them | Each names the checked parent version; a new parent falls outside it (the lockfile is otherwise the same, and `pnpm audit` still lists none) |
 | 5 | The glob 14 override reaches only `@bundled-es-modules/glob`'s Node and `require` entries; its browser bundle is prebuilt with glob 13 | Said in the override's comment and the table; nothing here loads that bundle |
+
+## e2e-smoke in three parts (the CI split, after T117)
+
+M7 made CI's wall clock 40.3 minutes (27.0 before), all of it `e2e-smoke`'s ("CI times before and after M7" above). `e2e-smoke` is now three jobs and `e2e-remote` two, each with its own compose stack, `bootstrap --ci`, Medusa and build. No spec, step or check is left out.
+
+### `E2E_PART` (`playwright.config.ts`)
+
+Unset, the default run is whole (a contributor's run, `vercel-checks`). With `E2E_PART=1`, `2` or `3` the default projects keep one part's share, and a list (`E2E_PART=2,3`) keeps the union of those parts:
+
+| Part | Default projects' specs | Steps after the suites |
+|---|---|---|
+| 1 | `routes-a11y`, `variants` | the migration check, the first-load budget (before the suites), the outage test and its recovery, doctor as JSON, the keyless done-when, doctor `--online` |
+| 2 | `checkout-variants`, `cms-preview`, and the `locales` → `markets-add` → `market-panels` chain, whole | `next dev`'s console, then the DS's staff gate |
+| 3 | every other default spec | none |
+
+Part 3 is the catch-all: its `chromium` project ignores the specs that parts 1 and 2 list, so a new spec runs in part 3 without a change to the config. A name in `PART_SPECS` that is not in `e2e/` fails the config, so a rename cannot leave a part short. The lists were weighed with the seconds of run 46739428641: part 1's two specs took 500 s, part 2's 128 s plus the chain's 170 s and about 335 s of steps, part 3 about 600 s.
+
+`playwright test --list` on the cloud VM: 46, 56 and 303 tests, and their union is the unset run's 405, the same lines. `2,3` lists 359, and `1` plus `2,3` is the same 405; `1,2,3` is the whole run.
+
+The keyless done-when runs in part 1, which never runs the chain. `market-panels.spec.ts` takes de-DE out of the store's locales and puts it back, and Meilisearch's index for it comes back only with the backend's next `search-locale-indexes` run (up to five minutes). `main`'s run 46755155440 failed on that: doctor, right after the chain, found no `product_v3__de-DE`. The spec still leaves the index missing for those minutes; a reindex in its `finally` would settle it, as a task of its own.
+
+### `e2e-remote (part-1-outage)` and `e2e-remote (parts-2-3)`
+
+The `remote-checks` action has a `part` input, passed to the remote suites as `E2E_PART` (blank by default, so `vercel-checks` runs the whole suites as before). `part-1-outage` runs part 1's remote suites and then ADR 0004's checks, whose expiry check waits five minutes from the stop; `parts-2-3` runs the rest of the remote suites and then the bypass path through the stand-in.
+
+A first version split the job into the whole remote suites and the outage checks alone. On its first run (dispatch 46944925135) the suites' job took 25.4 minutes, the run's longest: the remote suites took 17.4 minutes on that runner (13.5 on run 46739428641's), so the outage checks went with part 1 instead.
+
+### The checks to require
+
+The parts report as `e2e-smoke (part 1/3)` to `(part 3/3)`, `e2e-remote (part-1-outage)` and `e2e-remote (parts-2-3)`. A small job after each matrix keeps the old name: `e2e-smoke` fails when a part did not pass, and `e2e-remote` likewise (as `design-system` does for its shards). Those two names are still the ones to require if `main` gets branch protection (G3 (d)); they are skipped with the parts when the gate skips them.
+
+### Artifacts
+
+Each part uploads its own: `playwright-report-<part>` and `server-logs-<part>` for `e2e-smoke`, `playwright-report-remote-<part>` and `server-logs-remote-<part>` for `e2e-remote`.
+
+### Times
+
+Before: run [46739428641](https://github.com/neno221/shopblok-starter/actions/runs/46739428641) on `d4e0331` (one `e2e-smoke`, one `e2e-remote`). First version (`e2e-remote` as the whole suites and the outage alone): dispatch [46944925135](https://github.com/neno221/shopblok-starter/actions/runs/46944925135) and PR run [46947696866](https://github.com/neno221/shopblok-starter/actions/runs/46947696866). This PR's last version: run [46953364438](https://github.com/neno221/shopblok-starter/actions/runs/46953364438). All green.
+
+| Job | Before | First version (PR run) | Last version |
+|---|---|---|---|
+| `e2e-smoke` | 40:02 | parts 11.7, 15.0, 15.4 min | parts 15.4, 15.5, 12.0 min |
+| `e2e-remote` | 26:06 | suites 24.5, outage 13.4 min | part-1-outage 22.6, parts-2-3 17.8 min |
+| `design-system` | shards 12:44, 13:37, 16:20, merge 0:52 | shards 15.5, 15.6, 16.8, merge 0.9 min | shards 15.0, 12.4, 16.4, merge 0.9 min |
+| The longest job | 40:02 (`e2e-smoke`) | 24.5 min (`e2e-remote (suites)`) | 22.6 min (`e2e-remote (part-1-outage)`) |
+| The run's wall clock | 40.3 min | 25.9 min | 28.1 min |
+
+The longest job went from 40 minutes to under 23. The wall clock depends on GitHub's runners as well: the last run shared the account's concurrent jobs with two other branches' runs, and its jobs waited up to 9.5 minutes to start (`design-system (shard 3/3)` started at 19:44:38, ten minutes after the run). Without that wait the run takes about 23 minutes (the gate, then `e2e-remote (part-1-outage)`, then its one-check job). The run has 18 jobs now (15 before), so three runs at once queue more than they did.
+
+The remote suites ran slower on this PR's runners than on `d4e0331`'s (17.4 minutes for the whole of them on the first dispatch, 13.5 before), which is what made the first version's suites job the longest.
+
+### Changes from the review of this PR (PR 162)
+
+`reviews/pr-162-code-review.md` in the project's files: no must-fix finding; the review re-ran the `--list` comparison and found the same 405 tests. Its five optional findings, all fixed:
+1. This section did not exist yet when the review ran; the comments in `playwright.config.ts` and `ci.yml` point here.
+2. The check names: the `e2e-smoke` and `e2e-remote` jobs after the parts (above).
+3. `specFile` escapes every metacharacter of a listed name, not only `.`.
+4. (pre-existing) A failed outage test skipped O5's recovery test. In `e2e-smoke` part 1 and in `remote-checks`, Medusa is started again and the recovery test runs whenever the outage test ran, passed or failed.
+5. The PR's times: above, and in the PR body.
+
+One failure on the way, after `main`'s PR 163 was merged in (run 46958938260, part 3): `consent.spec.ts`'s retention test got `completed: false` from `/next/e2e/consent-records?run=retention`. The request came at 20:21:00.03, the moment Medusa's `payload-jobs-tick` (`* * * * *`) runs Payload's queue: that run claimed the new job first, `runByID` found it processing and left it, and the route read the job while the other run still held it. Not the split's doing (the spec ran in the one job before, at another second), but it would fail any run whose request lands on the minute. The route now waits up to 30 s for whichever run has the job, and still answers `false` for a job left with an error.
