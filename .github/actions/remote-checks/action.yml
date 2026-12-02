@@ -51,6 +51,7 @@ runs:
         PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report-$NAME" pnpm --filter @shopblok/storefront test:e2e \
           --reporter=list,html,./e2e/support/remote-skips-reporter.ts --output="test-results-$NAME"
     - name: Outage test (the backend stopped)
+      id: outage
       if: ${{ inputs.outage == 'true' }}
       shell: bash
       working-directory: ${{ github.workspace }}
@@ -67,8 +68,9 @@ runs:
       shell: bash
       working-directory: ${{ github.workspace }}
       run: .github/scripts/e2e-backend.sh start
+    # PR 162 review, item 4: also after a failed outage test, so O5 is still checked.
     - name: Outage recovery test (the backend started again)
-      if: ${{ inputs.outage == 'true' }}
+      if: ${{ inputs.outage == 'true' && !cancelled() && (steps.outage.outcome == 'success' || steps.outage.outcome == 'failure') }}
       shell: bash
       working-directory: ${{ github.workspace }}
       env:

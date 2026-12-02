@@ -216,7 +216,9 @@ const defaultProjects: Project[] = [
 // run is whole. The weights are the seconds of run 46739428641 (`d4e0331`): part 1 also runs the
 // outage, done-when and doctor steps, part 2 `next dev`'s console and the DS gate.
 const SPEC_DIR = path.join(import.meta.dirname, "e2e");
-const specFile = (name: string) => new RegExp(`[\\\\/]e2e[\\\\/]${name.replaceAll(".", "\\.")}$`);
+// Every metacharacter escaped, so a listed name matches its own file only (PR 162 review, item 3).
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const specFile = (name: string) => new RegExp(`[\\\\/]e2e[\\\\/]${escapeRegExp(name)}$`);
 const PART_SPECS: Record<"1" | "2", string[]> = {
   // 264 s and 236 s.
   "1": ["routes-a11y.spec.ts", "variants.spec.ts"],

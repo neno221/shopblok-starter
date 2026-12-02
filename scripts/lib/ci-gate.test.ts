@@ -590,8 +590,9 @@ describe("decideJobs on other events", () => {
     );
     // The address goes through the environment, never into a script's text.
     expect(job).not.toMatch(/run: .*\$\{\{ inputs\.vercel-url/);
-    // The proof job runs the same action against its own `next start`.
-    const proof = /^ {2}e2e-remote:\n([\s\S]*?)(?=^ {2}\S|^\S)/m.exec(workflow)?.[1] ?? "";
+    // The proof job runs the same action against its own `next start` (in two parts since the CI
+    // split; `e2e-remote` is the one check after them).
+    const proof = /^ {2}e2e-remote-part:\n([\s\S]*?)(?=^ {2}\S|^\S)/m.exec(workflow)?.[1] ?? "";
     expect(proof).toContain("uses: ./.github/actions/remote-checks");
     expect(proof).toContain("if: needs.gate.outputs.e2e == 'true'");
     // check and backend-integration stay out of such a dispatch.

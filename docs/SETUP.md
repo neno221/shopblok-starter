@@ -11972,6 +11972,10 @@ The keyless done-when runs in part 1, which never runs the chain. `market-panels
 
 The `remote-checks` action has a `suites` input (default `true`, so `vercel-checks` runs both halves as before). `suites` runs the remote suites and then the bypass path through the stand-in; `outage` runs ADR 0004's checks only, whose expiry check waits five minutes from the stop.
 
+### The checks to require
+
+The parts report as `e2e-smoke (part 1/3)` to `(part 3/3)`, `e2e-remote (suites)` and `e2e-remote (outage)`. A small job after each matrix keeps the old name: `e2e-smoke` fails when a part did not pass, and `e2e-remote` likewise (as `design-system` does for its shards). Those two names are still the ones to require if `main` gets branch protection (G3 (d)); they are skipped with the parts when the gate skips them.
+
 ### Artifacts
 
 Each part uploads its own: `playwright-report-<part>` and `server-logs-<part>` for `e2e-smoke`, `playwright-report-remote-<part>` and `server-logs-remote-<part>` for `e2e-remote`.
@@ -11979,3 +11983,12 @@ Each part uploads its own: `playwright-report-<part>` and `server-logs-<part>` f
 ### Times
 
 TIMES_TABLE
+
+### Changes from the review of this PR (PR 162)
+
+`reviews/pr-162-code-review.md` in the project's files: no must-fix finding; the review re-ran the `--list` comparison and found the same 405 tests. Its five optional findings, all fixed:
+1. This section did not exist yet when the review ran; the comments in `playwright.config.ts` and `ci.yml` point here.
+2. The check names: the `e2e-smoke` and `e2e-remote` jobs after the parts (above).
+3. `specFile` escapes every metacharacter of a listed name, not only `.`.
+4. (pre-existing) A failed outage test skipped O5's recovery test. In `e2e-smoke` part 1 and in `remote-checks`, Medusa is started again and the recovery test runs whenever the outage test ran, passed or failed.
+5. The PR's times: below and in the PR body.

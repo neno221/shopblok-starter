@@ -15,7 +15,8 @@
 #                  suites, the outage test (ADR 0004; once `e2e/outage.spec.ts` exists), `pnpm run
 #                  doctor` and, last, the storefront's own routes' console in `next dev` (T25).
 #                  Three parts since the CI split (after T117), each on its own stack with a share
-#                  of the suites (`E2E_PART`) and of the steps after them.
+#                  of the suites (`E2E_PART`) and of the steps after them (`e2e-smoke-part`), and
+#                  `e2e-smoke` after them, the one check, which fails when a part did.
 #   design-system-shard
 #                  three of them: the DS cells in English and Greek at 375, 768 and 1440 px (axe,
 #                  overflow, 44 px controls, the console; T24, D34), a third each (`--shard`). No
@@ -44,7 +45,8 @@
 #   e2e-remote     M7 T118 (D154): the suites' remote mode against a `next start` of their own on
 #                  another origin, Medusa's image in the stack stopped and started for ADR 0004's
 #                  checks, and the bypass path through a stand-in for Vercel's protection. Two jobs
-#                  since the CI split: `suites` (the suites and the bypass path) and `outage`.
+#                  since the CI split: `suites` (the suites and the bypass path) and `outage`
+#                  (`e2e-remote-part`), and `e2e-remote` after them, the one check.
 #   vercel-checks  M7 T118: the same remote checks against a deployment, on a dispatch with
 #                  `vercel-url` only (then it runs alone); idle until T116 has a preview.
 # Each job but the gate and update-baselines-commit sets up pnpm and Node with .github/actions/setup,
@@ -281,8 +283,9 @@ jobs:
   # playwright.config.ts: parts 1 and 2 take the specs listed there, part 3 every other one). The
   # steps after the suites are shared out too: part 1 has the migration check, the first-load
   # budget, the outage steps and the doctor and done-when steps; part 2 has `next dev`'s console
-  # and the DS's staff gate. In one job the run took 40 minutes (run 46739428641).
-  e2e-smoke:
+  # and the DS's staff gate. In one job the run took 40 minutes (run 46739428641). The `e2e-smoke`
+  # job after the parts is the one check to require (PR 162 review, item 2).
+  e2e-smoke-part:
     name: e2e-smoke (part ${{ matrix.part }}/3)
     needs: gate
     if: needs.gate.outputs.e2e == 'true'
@@ -434,6 +437,7 @@ jobs:
       # its own report and results folders, because a run of Playwright empties the output folder it
       # uses; a file the first spec writes in `test-results-outage/` survives the second run.
       - name: Outage test (Medusa stopped)
+        id: outage
         if: ${{ matrix.part == 1 && hashFiles('apps/storefront/e2e/outage.spec.ts') != '' }}
         run: pnpm --filter @shopblok/storefront test:e2e --project=outage --reporter=list,html --output=test-results-outage e2e/outage.spec.ts
         env:
@@ -443,8 +447,10 @@ jobs:
           E2E_STOREFRONT_LOG: ${{ runner.temp }}/servers/storefront.log
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-outage
+      # PR 162 review, item 4: also after a failed outage test, so O5 is still checked.
       - name: Start Medusa again
-        if: ${{ matrix.part == 1 && hashFiles('apps/storefront/e2e/outage.spec.ts') != '' }}
+        id: medusa-again
+        if: ${{ !cancelled() && (steps.outage.outcome == 'success' || steps.outage.outcome == 'failure') }}
         uses: ./.github/actions/start-medusa
         with:
           log: medusa-restart.log
@@ -452,7 +458,7 @@ jobs:
       # "No tests found" (PR 69 review, item 1). The restart above stays on outage.spec.ts, since that
       # spec leaves Medusa down either way.
       - name: Outage recovery test (Medusa started again)
-        if: ${{ matrix.part == 1 && hashFiles('apps/storefront/e2e/outage-recovery.spec.ts') != '' }}
+        if: ${{ !cancelled() && steps.medusa-again.outcome == 'success' && hashFiles('apps/storefront/e2e/outage-recovery.spec.ts') != '' }}
         run: pnpm --filter @shopblok/storefront test:e2e --project=outage --reporter=list,html --output=test-results-outage-recovery e2e/outage-recovery.spec.ts
         env:
           E2E_OUTAGE: "true"
@@ -605,6 +611,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # PR 162 review, item 2: one check named `e2e-smoke` that fails when a part did not pass, so a
+  # required check keeps its name (as `design-system` does for its shards). Skipped with the parts
+  # when the gate skips them.
+  e2e-smoke:
+    needs: [gate, e2e-smoke-part]
+    if: ${{ !cancelled() && needs.gate.outputs.e2e == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          PARTS: ${{ needs.e2e-smoke-part.result }}
+        run: |
+          echo "The parts: $PARTS."
+          if [ "$PARTS" != success ]; then
+            echo "::error title=e2e-smoke::A part did not pass ($PARTS); its job names the test."
+            exit 1
+          fi
+
   # M7 T118 (D154): the remote mode's proof (`apps/storefront/e2e/support/remote.ts`). The suites
   # run as they would against a deployment, through `.github/actions/remote-checks` (the steps
   # `vercel-checks` runs against a preview): against a `next start` of their own on
@@ -619,8 +644,9 @@ jobs:
   # a secret made for the run.
   # The CI split (after T117): two jobs, each with its own stack, image and build. `suites` runs the
   # remote suites and the bypass path, `outage` ADR 0004's checks (about six minutes, five of them
-  # the expiry check's wait), so neither waits for the other. In one job it took 26 minutes.
-  e2e-remote:
+  # the expiry check's wait), so neither waits for the other. In one job it took 26 minutes. The
+  # `e2e-remote` job after them is the one check to require (PR 162 review, item 2).
+  e2e-remote-part:
     name: e2e-remote (${{ matrix.part }})
     needs: gate
     if: needs.gate.outputs.e2e == 'true'
@@ -777,6 +803,23 @@ jobs:
           path: ${{ runner.temp }}/servers
           if-no-files-found: ignore
           retention-days: 14
+
+  # PR 162 review, item 2: one check named `e2e-remote`, as `e2e-smoke` above.
+  e2e-remote:
+    needs: [gate, e2e-remote-part]
+    if: ${{ !cancelled() && needs.gate.outputs.e2e == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both parts passed
+        env:
+          PARTS: ${{ needs.e2e-remote-part.result }}
+        run: |
+          echo "The parts: $PARTS."
+          if [ "$PARTS" != success ]; then
+            echo "::error title=e2e-remote::A part did not pass ($PARTS); its job names the test."
+            exit 1
+          fi
 
   # M7 T118 (D154): the remote mode's checks against a deployment, on a dispatch with its address
   # only, so it is idle until T116 has a preview:
