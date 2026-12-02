@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import path from "node:path";
 import { defineConfig, devices, type Project } from "@playwright/test";
 import { BYPASS_STATE, bypassWanted, isRemote } from "./e2e/support/remote";
 
@@ -205,6 +207,53 @@ const defaultProjects: Project[] = [
   },
 ];
 
+// CI's e2e-smoke in three parts, each a job with its own stack (the CI split, after T117; SETUP.md,
+// "e2e-smoke in three parts"). `E2E_PART=<n>` keeps the default projects' share of part n: parts 1
+// and 2 take the specs listed below, and part 3 takes every other default spec, so a new spec runs
+// in part 3 without a change here and no spec is left out. The chain of projects that change the
+// market map and the languages (`locales`, `markets-add`, `market-panels`) stays whole, in part 2,
+// after that part's `chromium` specs as before. Unset (a contributor's run, e2e-remote), the default
+// run is whole. The weights are the seconds of run 46739428641 (`d4e0331`): part 1 also runs the
+// outage, done-when and doctor steps, part 2 `next dev`'s console and the DS gate.
+const SPEC_DIR = path.join(import.meta.dirname, "e2e");
+const specFile = (name: string) => new RegExp(`[\\\\/]e2e[\\\\/]${name.replaceAll(".", "\\.")}$`);
+const PART_SPECS: Record<"1" | "2", string[]> = {
+  // 264 s and 236 s.
+  "1": ["routes-a11y.spec.ts", "variants.spec.ts"],
+  // 64 s and 64 s, beside the chain's 170 s.
+  "2": ["checkout-variants.spec.ts", "cms-preview.spec.ts"],
+};
+const CHAIN = new Set(["locales", "markets-add", "market-panels"]);
+const part = process.env["E2E_PART"]?.trim() ?? "";
+
+function partProjects(projects: Project[]): Project[] {
+  if (part === "") return projects;
+  if (part !== "1" && part !== "2" && part !== "3") {
+    throw new Error(`E2E_PART is "${part}": 1, 2 or 3, or unset for the whole run.`);
+  }
+  // A listed spec that is not there would leave the part short without a word: fail instead.
+  const files = new Set(readdirSync(SPEC_DIR));
+  const missing = Object.values(PART_SPECS)
+    .flat()
+    .filter((name) => !files.has(name));
+  if (missing.length > 0) {
+    throw new Error(`playwright.config.ts's PART_SPECS names ${missing.join(", ")}, not in e2e/.`);
+  }
+  return projects.flatMap((project): Project[] => {
+    if (CHAIN.has(project.name ?? "")) return part === "2" ? [project] : [];
+    if (part === "3") {
+      const listed = Object.values(PART_SPECS).flat().map(specFile);
+      return [{ ...project, testIgnore: [...asArray(project.testIgnore), ...listed] }];
+    }
+    return [{ ...project, testMatch: PART_SPECS[part].map(specFile) }];
+  });
+}
+
+function asArray<T>(value: T | T[] | undefined): T[] {
+  if (value === undefined) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
 export default defineConfig({
   testDir: "./e2e",
   // Only `*.spec.ts` are Playwright's. Playwright's default would also take `*.test.ts`, which are
@@ -236,5 +285,5 @@ export default defineConfig({
     // The bypass cookie only (D136 (3)): never the secret, never in `extraHTTPHeaders`.
     ...(bypassWanted() ? { storageState: BYPASS_STATE } : {}),
   },
-  projects: active[0]?.projects ?? defaultProjects,
+  projects: active[0]?.projects ?? partProjects(defaultProjects),
 });

@@ -14,6 +14,8 @@
 #                  reading 4), the first-load JS budget (SPEC §13), the storefront, the Playwright
 #                  suites, the outage test (ADR 0004; once `e2e/outage.spec.ts` exists), `pnpm run
 #                  doctor` and, last, the storefront's own routes' console in `next dev` (T25).
+#                  Three parts since the CI split (after T117), each on its own stack with a share
+#                  of the suites (`E2E_PART`) and of the steps after them.
 #   design-system-shard
 #                  three of them: the DS cells in English and Greek at 375, 768 and 1440 px (axe,
 #                  overflow, 44 px controls, the console; T24, D34), a third each (`--shard`). No
@@ -41,7 +43,8 @@
 #                  no spec of one of them is skipped; e2e-smoke runs the done-when's keyless half.
 #   e2e-remote     M7 T118 (D154): the suites' remote mode against a `next start` of their own on
 #                  another origin, Medusa's image in the stack stopped and started for ADR 0004's
-#                  checks, and the bypass path through a stand-in for Vercel's protection.
+#                  checks, and the bypass path through a stand-in for Vercel's protection. Two jobs
+#                  since the CI split: `suites` (the suites and the bypass path) and `outage`.
 #   vercel-checks  M7 T118: the same remote checks against a deployment, on a dispatch with
 #                  `vercel-url` only (then it runs alone); idle until T116 has a preview.
 # Each job but the gate and update-baselines-commit sets up pnpm and Node with .github/actions/setup,
@@ -273,13 +276,26 @@ jobs:
           docker compose ps --all || true
           docker compose logs --no-color postgres redis meilisearch | tail -n 120 || true
 
+  # The CI split (after T117; SETUP.md, "e2e-smoke in three parts"): three jobs, each with its own
+  # stack, bootstrap, Medusa and build, and its share of the default projects' specs (`E2E_PART`,
+  # playwright.config.ts: parts 1 and 2 take the specs listed there, part 3 every other one). The
+  # steps after the suites are shared out too: part 1 has the migration check, the first-load
+  # budget, the outage steps and the doctor and done-when steps; part 2 has `next dev`'s console
+  # and the DS's staff gate. In one job the run took 40 minutes (run 46739428641).
   e2e-smoke:
+    name: e2e-smoke (part ${{ matrix.part }}/3)
     needs: gate
     if: needs.gate.outputs.e2e == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      # Every part runs to its end, so one failure does not hide another part's.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     # 30 until M3 (about 5 minutes of work at M2's end). D67: the commerce suites (T48 to T54) and
-    # the outage test add to it, and 45 leaves room for them.
-    timeout-minutes: 45
+    # the outage test add to it, and 45 left room for them in one job. A part takes about 20
+    # minutes (the CI split).
+    timeout-minutes: 35
     # D58, D67 item 2: the build prerenders four of the demo catalog's eight products, and the outage
     # spec takes its subjects from past the same cap, so both read it from here. T50: three products
     # a listing page, for the build and for `next start` alike (the first pages are built, the
@@ -314,6 +330,7 @@ jobs:
       # `retryWhileSilent` does for bootstrap and doctor (PR 89 review, item 1); a run with no change
       # writes nothing, so repeating it is safe.
       - name: Payload's migrations match the config
+        if: matrix.part == 1
         run: |
           for attempt in 1 2 3; do
             out="$(pnpm --filter @shopblok/storefront payload migrate:create --skip-empty ci-check 2>&1)" || { echo "$out"; exit 1; }
@@ -373,6 +390,7 @@ jobs:
       # T42, D67 item 4 (SPEC §13): the PLP's and the PDP's first-load JS, gzipped, from the file Next
       # writes after a Turbopack build. The table of every route is in the log.
       - name: First-load JS budget
+        if: matrix.part == 1
         run: pnpm --filter @shopblok/storefront check:first-load
       # Both servers are started directly, not through turbo: they get the whole environment and
       # read their own .env. `nohup … &` keeps them up across steps.
@@ -400,9 +418,11 @@ jobs:
       # `--reporter` adds the HTML report that is uploaded below; the config stays as it is.
       # auth.spec.ts (T53) reads the links Medusa's local notification provider prints in the log
       # the start-medusa action writes (the first start's: the outage steps come after).
-      - name: Playwright suites
+      # The CI split: this part's share of them (`E2E_PART`).
+      - name: Playwright suites (part ${{ matrix.part }} of 3)
         run: pnpm --filter @shopblok/storefront test:e2e --reporter=list,html
         env:
+          E2E_PART: ${{ matrix.part }}
           PLAYWRIGHT_HTML_OPEN: never
           E2E_MEDUSA_LOG: ${{ runner.temp }}/servers/medusa.log
       # T42, D67 item 2 (the specs are T49's): ADR 0004's outage test. Skipped while
@@ -414,7 +434,7 @@ jobs:
       # its own report and results folders, because a run of Playwright empties the output folder it
       # uses; a file the first spec writes in `test-results-outage/` survives the second run.
       - name: Outage test (Medusa stopped)
-        if: ${{ hashFiles('apps/storefront/e2e/outage.spec.ts') != '' }}
+        if: ${{ matrix.part == 1 && hashFiles('apps/storefront/e2e/outage.spec.ts') != '' }}
         run: pnpm --filter @shopblok/storefront test:e2e --project=outage --reporter=list,html --output=test-results-outage e2e/outage.spec.ts
         env:
           E2E_OUTAGE: "true"
@@ -424,7 +444,7 @@ jobs:
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-outage
       - name: Start Medusa again
-        if: ${{ hashFiles('apps/storefront/e2e/outage.spec.ts') != '' }}
+        if: ${{ matrix.part == 1 && hashFiles('apps/storefront/e2e/outage.spec.ts') != '' }}
         uses: ./.github/actions/start-medusa
         with:
           log: medusa-restart.log
@@ -432,7 +452,7 @@ jobs:
       # "No tests found" (PR 69 review, item 1). The restart above stays on outage.spec.ts, since that
       # spec leaves Medusa down either way.
       - name: Outage recovery test (Medusa started again)
-        if: ${{ hashFiles('apps/storefront/e2e/outage-recovery.spec.ts') != '' }}
+        if: ${{ matrix.part == 1 && hashFiles('apps/storefront/e2e/outage-recovery.spec.ts') != '' }}
         run: pnpm --filter @shopblok/storefront test:e2e --project=outage --reporter=list,html --output=test-results-outage-recovery e2e/outage-recovery.spec.ts
         env:
           E2E_OUTAGE: "true"
@@ -445,11 +465,18 @@ jobs:
       # receipt with the keyless check's fixture (no request to a third party), and runs `doctor
       # --online --strict` for the two local integrations. (Redis is live, since bootstrap sets
       # REDIS_URL, and Meilisearch is `kind: local`: neither is "third-party".)
+      # The CI split: part 1, which leaves the market map and the store's locales as bootstrap made
+      # them (part 2's `market-panels.spec.ts` takes de-DE away and gives it back, and the search
+      # index for it comes back only with the backend's next `search-locale-indexes` run: run
+      # 46755155440's done-when failed on that).
       - name: Doctor, as JSON
+        if: matrix.part == 1
         run: pnpm --silent run doctor --json > "$RUNNER_TEMP/doctor.json"
       - name: The done-when, keyless
+        if: matrix.part == 1
         run: E2E_INTEGRATIONS=true E2E_DONE_WHEN=keyless pnpm --filter @shopblok/storefront test:e2e --project=integrations --reporter=list --output=test-results-done-when e2e/integrations/done-when.spec.ts
       - name: Doctor, online (Payload accepts the key, Medusa matches the map, the index has the currencies)
+        if: matrix.part == 1
         run: pnpm run doctor --online
       # D37, plan T25 (ADR 0001): the storefront's own routes in `next dev`, judged by the console
       # rules of payload-admin.spec.ts; the DS pages are the design-system job's (T27). Last,
@@ -463,15 +490,19 @@ jobs:
       # three things are proved and not assumed: stop-tree.sh exits non-zero if the tree or port 8000
       # is still alive (and the job stops there); `next dev` is alive when it answers; and the
       # answer comes from a dev server (start-storefront checks /_next/static/development/).
+      # The CI split: part 2, from here to the DS's staff gate.
       - name: Stop next start
+        if: matrix.part == 2
         run: bash .github/scripts/stop-tree.sh --port 8000 "$(cat "$RUNNER_TEMP/servers/storefront.pid")"
       - name: Start next dev
+        if: matrix.part == 2
         uses: ./.github/actions/start-storefront
         with:
           command: dev
           url: http://localhost:8000/
           name: storefront-dev
       - name: Console of the storefront in next dev
+        if: matrix.part == 2
         id: dev-console
         run: E2E_DEV_CONSOLE=true pnpm --filter @shopblok/storefront test:e2e --project=dev-console --reporter=list,html --output=test-results-dev-console
         env:
@@ -503,10 +534,12 @@ jobs:
       # integrations user get the 404 of any unknown path, an editor signed in through Payload gets
       # the pages (`e2e/ds-gate.spec.ts`). Last, because the build replaces the one the suites read.
       - name: Build the storefront with the design system on (for the staff gate)
+        if: matrix.part == 2
         run: pnpm --filter @shopblok/storefront build
         env:
           DESIGN_SYSTEM_ENABLED: "true"
       - name: Start the storefront as a deployment
+        if: matrix.part == 2
         uses: ./.github/actions/start-storefront
         with:
           command: start
@@ -515,6 +548,7 @@ jobs:
         env:
           DEPLOY_ENV: staging
       - name: The design system's staff gate
+        if: matrix.part == 2
         run: E2E_DS_GATE=true pnpm --filter @shopblok/storefront test:e2e --project=ds-gate --reporter=list,html --output=test-results-ds-gate
         env:
           PLAYWRIGHT_HTML_OPEN: never
@@ -545,7 +579,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: |
             apps/storefront/playwright-report
             apps/storefront/playwright-report-dev-console
@@ -564,7 +598,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: server-logs
+          name: server-logs-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/servers
             ${{ runner.temp }}/doctor.json
@@ -583,11 +617,19 @@ jobs:
   # waits five minutes, not an hour. Then the bypass path: the same suites' bypass proof
   # (`remote-bypass.spec.ts`) through `bypass-stand-in.ts`, a stand-in for Vercel's protection with
   # a secret made for the run.
+  # The CI split (after T117): two jobs, each with its own stack, image and build. `suites` runs the
+  # remote suites and the bypass path, `outage` ADR 0004's checks (about six minutes, five of them
+  # the expiry check's wait), so neither waits for the other. In one job it took 26 minutes.
   e2e-remote:
+    name: e2e-remote (${{ matrix.part }})
     needs: gate
     if: needs.gate.outputs.e2e == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [suites, outage]
+    timeout-minutes: 35
     env:
       STOREFRONT_PRERENDER_PRODUCTS: "4"
       STOREFRONT_LISTING_PAGE_SIZE: "3"
@@ -653,11 +695,12 @@ jobs:
             echo "admin-password=$password"
             echo "publishable-key=$(value storefront NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY)"
           } >> "$GITHUB_OUTPUT"
-      - name: The remote suites and the outage checks
+      - name: The remote checks (${{ matrix.part }})
         uses: ./.github/actions/remote-checks
         with:
           base-url: ${{ env.TARGET }}
-          outage: "true"
+          suites: ${{ matrix.part == 'suites' }}
+          outage: ${{ matrix.part == 'outage' }}
         env:
           E2E_ADMIN_EMAIL: ${{ steps.target.outputs.admin-email }}
           E2E_ADMIN_PASSWORD: ${{ steps.target.outputs.admin-password }}
@@ -669,6 +712,7 @@ jobs:
           NEXT_PUBLIC_BASE_URL: ${{ env.TARGET }}
           E2E_BACKEND: compose
       - name: Start the bypass stand-in (Vercel's protection, with a secret made for the run)
+        if: matrix.part == 'suites'
         id: stand-in
         run: |
           secret="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
@@ -684,6 +728,7 @@ jobs:
           echo "::error::The stand-in did not answer 401 without its cookie."
           exit 1
       - name: The bypass path through the stand-in
+        if: matrix.part == 'suites'
         working-directory: apps/storefront
         run: pnpm exec playwright test --reporter=list,html,./e2e/support/remote-skips-reporter.ts --output=test-results-remote-bypass e2e/remote-bypass.spec.ts e2e/catalog.spec.ts
         env:
@@ -716,7 +761,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: playwright-report-remote
+          name: playwright-report-remote-${{ matrix.part }}
           path: |
             apps/storefront/playwright-report-remote*
             apps/storefront/test-results-remote*
@@ -728,7 +773,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: server-logs-remote
+          name: server-logs-remote-${{ matrix.part }}
           path: ${{ runner.temp }}/servers
           if-no-files-found: ignore
           retention-days: 14
