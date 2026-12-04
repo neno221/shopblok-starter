@@ -1,0 +1,12 @@
+{
+  "name": "zero-rot-projects",
+  "displayName": "Zero-Rot Projects",
+  "description": "Claude Projects-style persistent workspace memory (.agents/memory/), subagent-first orchestration, and automatic fresh-thread handoffs to eliminate context rot.",
+  "version": "0.2.0",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Initialize project memory (.agents/memory/PROJECT.md and STATUS.md) for this workspace",
+    "Read project memory and continue the next planned step using subagents",
+    "Distill our progress into STATUS.md and hand off to a fresh continuation thread"
+  ]
+}
