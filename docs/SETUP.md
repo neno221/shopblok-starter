@@ -12124,3 +12124,53 @@ The remote suites ran slower on this PR's runners than on `d4e0331`'s (17.4 minu
 5. The PR's times: above, and in the PR body.
 
 One failure on the way, after `main`'s PR 163 was merged in (run 46958938260, part 3): `consent.spec.ts`'s retention test got `completed: false` from `/next/e2e/consent-records?run=retention`. The request came at 20:21:00.03, the moment Medusa's `payload-jobs-tick` (`* * * * *`) runs Payload's queue: that run claimed the new job first, `runByID` found it processing and left it, and the route read the job while the other run still held it. Not the split's doing (the spec ran in the one job before, at another second), but it would fail any run whose request lands on the minute. The route now waits up to 30 s for whichever run has the job, and still answers `false` for a job left with an error.
+
+## Audit of 2026-12-04
+
+**Result: `pnpm audit` and `pnpm audit --prod` list no advisory, from two `dompurify@3.4.17` advisories (`GHSA-qm7q-q8h9-jg8q` moderate, `GHSA-hrxw-jjj6-2g2j` high; both `SAFE_FOR_TEMPLATES` bypasses fixed in `3.4.18` and `3.5.0`) on `main` at `c64dfdf`. Two dependants (`posthog-js` and `@posthog/browser-common`) move to `dompurify` `3.5.1` inside their `^3.4.13` ranges. Two overrides in `pnpm-workspace.yaml` do the rest, both scoped to the checked parent version (PR 163's rule): `monaco-editor@0.55.1>dompurify` moves from `^3.4.17` to `^3.5.1`, and `@medusajs/cloud@2.23.0>dompurify` adds `^3.5.1` outside its `3.4.17` pin.** Asked for on 2026-12-04.
+
+| | |
+|---|---|
+| Date | 2026-12-04 |
+| Branch | `fix/dompurify-audit-2026-12-04`, from `main` at `c64dfdf` |
+| Commit | local commit on `fix/dompurify-audit-2026-12-04` ("Audit of 2026-12-04: update dompurify to 3.5.1") |
+
+### What `main` listed
+
+Both `pnpm audit` and `pnpm audit --prod` listed the same two advisories against `dompurify@3.4.17`: `GHSA-qm7q-q8h9-jg8q` (moderate) and `GHSA-hrxw-jjj6-2g2j` (high), both `SAFE_FOR_TEMPLATES` bypasses fixed in `3.4.18` and `3.5.0`:
+
+| Parent | Version | Declared range | Path |
+|---|---|---|---|
+| `posthog-js` | `1.447.12` | `^3.4.13` | `apps/storefront` client analytics (`posthog-js/dist/module.slim.no-external`) |
+| `@posthog/browser-common` | `0.10.8` | `^3.4.13` | `posthog-js` |
+| `monaco-editor` | `0.55.1` | `3.2.7` (overridden to `^3.4.17` on `main`) | `@payloadcms/ui` > `@monaco-editor/react`, and `apps/storefront` devDependency |
+| `@medusajs/cloud` | `2.23.0` | `3.4.17` | `apps/backend` Medusa 2.23.0 dependency |
+
+### Upgrades inside the ranges
+
+`pnpm update -r --lockfile-only dompurify` followed by `pnpm install --lockfile-only` re-resolved `posthog-js@1.447.12` and `@posthog/browser-common@0.10.8` from `3.4.17` to **`3.5.1`** (`2026-12-02T11:06:40.950Z`) inside their `^3.4.13` ranges. In `apps/storefront/src/lib/analytics/loader.ts`, the storefront imports `posthog-js/dist/module.slim.no-external` with `disable_surveys`, `disable_product_tours`, `disable_web_experiments`, and `disable_external_dependency_loading` all `true`.
+
+### The overrides
+
+Both overrides name the checked parent version so a newer parent release falls outside them and prompts a fresh check (PR 163's rule). `pnpm-workspace.yaml` documents the reason and drop condition beside each line:
+
+| Override | Was | Now | Why it is safe | Closes |
+|---|---|---|---|---|
+| `"monaco-editor@0.55.1>dompurify": "^3.5.1"` (replaces `"monaco-editor>dompurify": "^3.4.17"`) | `3.4.17` | **`3.5.1`** | Nothing runs this npm copy of DOMPurify: `monaco-editor`'s `min/vs` (`esm/vs/base/browser/dompurify/dompurify.js`) bundles `3.2.7`, outside all three advisories' ranges, and `apps/storefront/e2e/ui-strings.spec.ts` serves `0.55.1` locally in jsdelivr's place. | Both advisories on Monaco's path |
+| `"@medusajs/cloud@2.23.0>dompurify": "^3.5.1"` | `3.4.17` | **`3.5.1`** | `@medusajs/cloud`'s admin bundle (`src/admin/lib/sanitize.ts` in `.medusa/server/src/admin/index.mjs`) only calls `DOMPurify.addHook("afterSanitizeAttributes", ...)` and `DOMPurify.sanitize(html, { USE_PROFILES: { html: true } })` for Cloud announcements; it never passes `RETURN_DOM` or `RETURN_DOM_FRAGMENT`, the only TypeScript signature change in `dompurify@3.5.1`'s `purify.es.d.mts` (`\| null`). `@medusajs/cloud@2.23.2` (latest) still pins `3.4.17`. | Both advisories on Medusa's path |
+
+`dompurify@3.5.1` was published on `2026-12-02T11:06:40.950Z` (more than 48 hours before this branch), so pnpm's release-age check passes without exclusion.
+
+### What else the lockfile changed
+
+- Only `overrides`, `dompurify@3.4.17` → `dompurify@3.5.1`, and the four parent snapshot references (`@medusajs/cloud@2.23.0`, `@posthog/browser-common@0.10.8`, `monaco-editor@0.55.1`, `posthog-js@1.447.12`). `pnpm why dompurify` lists one copy (`3.5.1`).
+- `pnpm dedupe --check` exits 1 with pre-existing unrelated changes (`tslib` `2.8.1` → `2.9.1`, `postcss` `8.5.29` → `8.5.33`, `cron-parser`, `rollup`, `rolldown`, `tsup`), same as `main` and left untouched.
+
+### Checks (Windows PC, Node 22.22.0, no compose stack)
+
+- `pnpm install --frozen-lockfile` (`pnpm 12.10.1`, `engine-strict` off) passes; `pnpm audit`, `pnpm audit --prod`, and `pnpm audit --prod --audit-level=high` all print `No known vulnerabilities found`.
+- `pnpm check:keys` (`no key in 2111 files`), `pnpm check:workspace` (`React per app: ok`, `Payload versions: ok` 19 packages, `Workspace packages: ok`), `pnpm typecheck` (`12 successful, 12 total`), `pnpm lint` (`13 successful, 13 total`, with the 3 pre-existing warnings in `@shopblok/backend`), and `@shopblok/storefront`'s `generate:types` and `generate:importmap` all exit 0 with `apps/storefront/src` clean.
+- `pnpm exec turbo run test --continue=always --concurrency=4`: 10 of 12 workspace test tasks pass (`@shopblok/integrations` 31/31, `@shopblok/i18n` 111/111, `@shopblok/registry` 237/237, `@shopblok/fixtures` 480/480, `@shopblok/emails` 43/43, `@shopblok/medusa-markets` 57/57, `@shopblok/ui` 6183/6183, `@shopblok/backend` 411/411). Two tasks fail strictly because this machine runs Node `22.22.0` below `package.json`'s `engines.node` (`>=22.23.5 <23 || >=24.22.3 <25`): `@shopblok/scripts` fails `lib/checks.test.ts:59` (`accepts this machine's Node against the root package.json`, 699 passed / 1 failed), and `@shopblok/storefront` fails all 3 tests in `src/payload/config-outside-next.test.ts` with `ERR_MODULE_NOT_FOUND` in `tsx@4.23.15`'s pre-`22.23.5` fallback (`module.register("./esm/index.mjs")`, 5089 passed / 3 failed).
+- `pnpm build`: `@shopblok/backend:build` (`medusa build`, including Vite admin bundling of `@medusajs/cloud`) succeeds (`Backend build completed successfully`, `Frontend build completed successfully`); `@shopblok/storefront:build` compiles (`42s`) and passes TypeScript (`89s`), then fails in `Collecting page data` for `/sitemap/[__metadata_id__]` (`ECONNREFUSED`) because no Medusa server is running on `localhost:9000`.
+- Not run here: e2e and `backend-integration` (no compose stack), and full test verification on Node `22.23.5` (for CI on PR push).
+
