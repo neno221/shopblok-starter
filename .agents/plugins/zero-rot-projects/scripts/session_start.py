@@ -21,11 +21,15 @@ def clip_text(text: str, path: Path, max_chars: int) -> str:
         return ""
     if len(text) <= max_chars:
         return text
-    cutoff = text.rfind("\n", 0, max_chars)
-    if cutoff < max_chars // 2:
-        cutoff = max_chars
+    suffix = f"\n[... truncated to stay lean; read full file at {path} ...]"
+    if max_chars <= len(suffix):
+        return suffix.lstrip("\n")[:max_chars]
+    limit = max_chars - len(suffix)
+    cutoff = text.rfind("\n", 0, limit)
+    if cutoff < limit // 2:
+        cutoff = limit
     clipped = text[:cutoff].rstrip()
-    return f"{clipped}\n[... truncated to stay lean; read full file at {path} ...]"
+    return f"{clipped}{suffix}"
 
 
 def allocate_budgets(lengths: list[int], total_budget: int, min_per_file: int = 300) -> list[int]:
@@ -98,9 +102,10 @@ def main() -> int:
             overhead += len(heading) + 2  # +2 for "\n\n" join separator
             loaded.append((label, path, heading, raw))
 
-        content_budget = max(300 * len(loaded), total_budget - overhead)
+        available = max(0, total_budget - overhead)
+        min_per_file = min(300, available // len(loaded))
         lengths = [len(raw) if raw else len("(file is currently empty)") for _, _, _, raw in loaded]
-        budgets = allocate_budgets(lengths, content_budget, min_per_file=300)
+        budgets = allocate_budgets(lengths, available, min_per_file=min_per_file)
 
         sections: list[str] = [header]
         for (_, path, heading, raw), file_budget in zip(loaded, budgets):
