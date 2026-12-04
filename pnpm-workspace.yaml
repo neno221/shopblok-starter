@@ -138,8 +138,9 @@ overrides:
   # 3.5.0. `@medusajs/cloud`'s admin bundle (`src/admin/lib/sanitize.ts`) calls
   # `DOMPurify.addHook("afterSanitizeAttributes", ...)` and
   # `DOMPurify.sanitize(html, { USE_PROFILES: { html: true } })` for Cloud announcements; it never
-  # passes `RETURN_DOM` or `RETURN_DOM_FRAGMENT`, the only signature change in 3.5.1 (`| null`), and
-  # `posthog-js` / `@posthog/browser-common` (`^3.4.13`) resolve 3.5.1 inside their own ranges.
+  # passes `RETURN_DOM` or `RETURN_DOM_FRAGMENT`, so its return type remains `string` (only those
+  # DOM-return overloads carry `| null` in 3.5.1's `purify.es.d.mts`), and `posthog-js` /
+  # `@posthog/browser-common` (`^3.4.13`) resolve 3.5.1 inside their own ranges.
   # Scoped to the checked parent version so a newer `@medusajs/cloud` is checked again. Drop it once
   # `@medusajs/cloud` depends on dompurify >=3.5.1.
   "@medusajs/cloud@2.23.0>dompurify": "^3.5.1"

@@ -12133,7 +12133,7 @@ One failure on the way, after `main`'s PR 163 was merged in (run 46958938260, pa
 |---|---|
 | Date | 2026-12-04 |
 | Branch | `fix/dompurify-audit-2026-12-04`, from `main` at `c64dfdf` |
-| Commit | local commit on `fix/dompurify-audit-2026-12-04` ("Audit of 2026-12-04: update dompurify to 3.5.1") |
+| PR | PR 166, "Audit of 2026-12-04: update dompurify to 3.5.1" |
 
 ### What `main` listed
 
@@ -12144,7 +12144,7 @@ Both `pnpm audit` and `pnpm audit --prod` listed the same two advisories against
 | `posthog-js` | `1.447.12` | `^3.4.13` | `apps/storefront` client analytics (`posthog-js/dist/module.slim.no-external`) |
 | `@posthog/browser-common` | `0.10.8` | `^3.4.13` | `posthog-js` |
 | `monaco-editor` | `0.55.1` | `3.2.7` (overridden to `^3.4.17` on `main`) | `@payloadcms/ui` > `@monaco-editor/react`, and `apps/storefront` devDependency |
-| `@medusajs/cloud` | `2.23.0` | `3.4.17` | `apps/backend` Medusa 2.23.0 dependency |
+| `@medusajs/cloud` | `2.23.0` | `3.4.17` | `apps/backend` (`@medusajs/medusa@2.23.0`) and `packages/medusa-markets` (`@medusajs/medusa@2.23.0` and `@medusajs/test-utils@2.23.0` devDependencies) |
 
 ### Upgrades inside the ranges
 
@@ -12157,7 +12157,7 @@ Both overrides name the checked parent version so a newer parent release falls o
 | Override | Was | Now | Why it is safe | Closes |
 |---|---|---|---|---|
 | `"monaco-editor@0.55.1>dompurify": "^3.5.1"` (replaces `"monaco-editor>dompurify": "^3.4.17"`) | `3.4.17` | **`3.5.1`** | Nothing runs this npm copy of DOMPurify: `monaco-editor`'s `min/vs` (`esm/vs/base/browser/dompurify/dompurify.js`) bundles `3.2.7`, outside all three advisories' ranges, and `apps/storefront/e2e/ui-strings.spec.ts` serves `0.55.1` locally in jsdelivr's place. | Both advisories on Monaco's path |
-| `"@medusajs/cloud@2.23.0>dompurify": "^3.5.1"` | `3.4.17` | **`3.5.1`** | `@medusajs/cloud`'s admin bundle (`src/admin/lib/sanitize.ts` in `.medusa/server/src/admin/index.mjs`) only calls `DOMPurify.addHook("afterSanitizeAttributes", ...)` and `DOMPurify.sanitize(html, { USE_PROFILES: { html: true } })` for Cloud announcements; it never passes `RETURN_DOM` or `RETURN_DOM_FRAGMENT`, the only TypeScript signature change in `dompurify@3.5.1`'s `purify.es.d.mts` (`\| null`). `@medusajs/cloud@2.23.2` (latest) still pins `3.4.17`. | Both advisories on Medusa's path |
+| `"@medusajs/cloud@2.23.0>dompurify": "^3.5.1"` | `3.4.17` | **`3.5.1`** | `@medusajs/cloud`'s admin bundle (`src/admin/lib/sanitize.ts` in `.medusa/server/src/admin/index.mjs`) only calls `DOMPurify.addHook("afterSanitizeAttributes", ...)` and `DOMPurify.sanitize(html, { USE_PROFILES: { html: true } })` for Cloud announcements; it never passes `RETURN_DOM` or `RETURN_DOM_FRAGMENT`, so its return type remains `string` (only those DOM-return overloads carry `\| null` in `dompurify@3.5.1`'s `purify.es.d.mts`). `@medusajs/cloud@2.23.2` (latest) still pins `3.4.17`. | Both advisories on Medusa's path |
 
 `dompurify@3.5.1` was published on `2026-12-02T11:06:40.950Z` (more than 48 hours before this branch), so pnpm's release-age check passes without exclusion.
 
