@@ -5,6 +5,7 @@
 
 ## Completed
 - Configured Antigravity Remote Agents support by vendoring `.agents/plugins/zero-rot-projects/` and tracking `.agents/memory/` in Git (`.agents/archive/` remains locally excluded via `.git/info/exclude`).
+- Verified and fixed Zero-Rot cloud behavior in Remote Agents: added auto-loaded Zero-Rot instructions to root `AGENTS.md`, registered `handoff` and `project-init` as synced cloud skills (`~/.gemini/skills/`), added `-B` / `__pycache__/` ignore, raised `sessionMaxChars` to `10000` with water-filling budget allocation in `session_start.py`, and qualified `run_workflow` as optional.
 - Merged **PR #166** (`71ecaee4`) from `fix/dompurify-audit-2026-12-04` into `main` via merge commit on green GitHub Actions CI (`run 47413065926`: `check` Node 22 & 24, `backend-integration`, `deploy-config`, `design-system` 3/3, `dev-console-ds`, `e2e-remote` 2/2, `e2e-smoke` 3/3, `gate`, `integrations-live`, `windows-smoke` all passed; expected `Vercel` failure ignored until G11).
 - Resolved both `dompurify@3.4.17` advisories (`GHSA-qm7q-q8h9-jg8q` moderate & `GHSA-hrxw-jjj6-2g2j` high) to `dompurify@3.5.1`:
   - `posthog-js@1.447.12` and `@posthog/browser-common@0.10.8` updated inside `^3.4.13` via `pnpm-lock.yaml`.

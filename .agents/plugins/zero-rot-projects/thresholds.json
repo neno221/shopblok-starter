@@ -2,6 +2,6 @@
   "maxSteps": 45,
   "maxTranscriptKb": 350,
   "maxTranscriptLines": 120,
-  "sessionMaxChars": 6000,
+  "sessionMaxChars": 10000,
   "oncePerConversation": false
 }

@@ -16,11 +16,7 @@ from common import (
 )
 
 
-def read_capped(path: Path, max_chars: int) -> str:
-    try:
-        text = path.read_text(encoding="utf-8", errors="replace").strip()
-    except Exception:
-        return ""
+def clip_text(text: str, path: Path, max_chars: int) -> str:
     if not text:
         return ""
     if len(text) <= max_chars:
@@ -30,6 +26,30 @@ def read_capped(path: Path, max_chars: int) -> str:
         cutoff = max_chars
     clipped = text[:cutoff].rstrip()
     return f"{clipped}\n[... truncated to stay lean; read full file at {path} ...]"
+
+
+def allocate_budgets(lengths: list[int], total_budget: int, min_per_file: int = 300) -> list[int]:
+    """Distribute total_budget across files without wasting smaller files' unused quota."""
+    n = len(lengths)
+    if n == 0:
+        return []
+    budgets = [0] * n
+    unassigned = set(range(n))
+    remaining = max(total_budget, min_per_file * n)
+    while unassigned:
+        share = max(min_per_file, remaining // len(unassigned))
+        settled = [i for i in unassigned if lengths[i] <= share]
+        if not settled:
+            even = remaining // len(unassigned)
+            rem = remaining % len(unassigned)
+            for idx, i in enumerate(sorted(unassigned)):
+                budgets[i] = max(min_per_file, even + (1 if idx < rem else 0))
+            break
+        for i in settled:
+            budgets[i] = lengths[i]
+            remaining = max(0, remaining - lengths[i])
+            unassigned.remove(i)
+    return budgets
 
 
 def main() -> int:
@@ -59,23 +79,36 @@ def main() -> int:
             return 0
 
         cfg = load_config()
-        total_budget = max(800, int(cfg.get("sessionMaxChars", 6000)))
+        total_budget = max(800, int(cfg.get("sessionMaxChars", 10000)))
         header = (
             "[Zero-Rot Project Memory Loaded]\n"
             "Persistent workspace memory was found under `.agents/memory/`. "
             "Use this as your starting state, delegate heavy work to subagents "
-            "(`invoke_subagent` / `run_workflow`), and keep `STATUS.md` updated.\n"
+            "(`invoke_subagent`, or `run_workflow` when available), and keep `STATUS.md` updated.\n"
         )
-        remaining = max(400, total_budget - len(header) - 200)
-        per_file_budget = max(300, remaining // len(found_files))
+
+        loaded: list[tuple[str, Path, str, str]] = []
+        overhead = len(header)
+        for label, path in found_files:
+            try:
+                raw = path.read_text(encoding="utf-8", errors="replace").strip()
+            except Exception:
+                raw = ""
+            heading = f"## {label} ({path})\n"
+            overhead += len(heading) + 2  # +2 for "\n\n" join separator
+            loaded.append((label, path, heading, raw))
+
+        content_budget = max(300 * len(loaded), total_budget - overhead)
+        lengths = [len(raw) if raw else len("(file is currently empty)") for _, _, _, raw in loaded]
+        budgets = allocate_budgets(lengths, content_budget, min_per_file=300)
 
         sections: list[str] = [header]
-        for label, path in found_files:
-            content = read_capped(path, per_file_budget)
+        for (_, path, heading, raw), file_budget in zip(loaded, budgets):
+            content = clip_text(raw, path, file_budget)
             if content:
-                sections.append(f"## {label} ({path})\n{content}")
+                sections.append(f"{heading}{content}")
             else:
-                sections.append(f"## {label} ({path})\n(file is currently empty)")
+                sections.append(f"{heading}(file is currently empty)")
 
         message = "\n\n".join(sections)
         if len(message) > total_budget:

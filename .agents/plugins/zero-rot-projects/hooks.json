@@ -3,7 +3,7 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "uv run --no-project --offline --quiet python scripts/session_start.py || python3 scripts/session_start.py || python scripts/session_start.py",
+        "command": "uv run --no-project --offline --quiet python -B scripts/session_start.py || python3 -B scripts/session_start.py || python -B scripts/session_start.py",
         "timeout": 10
       }
     ]
@@ -12,14 +12,14 @@
     "PreInvocation": [
       {
         "type": "command",
-        "command": "uv run --no-project --offline --quiet python scripts/pre_invocation.py || python3 scripts/pre_invocation.py || python scripts/pre_invocation.py",
+        "command": "uv run --no-project --offline --quiet python -B scripts/pre_invocation.py || python3 -B scripts/pre_invocation.py || python -B scripts/pre_invocation.py",
         "timeout": 10
       }
     ],
     "Stop": [
       {
         "type": "command",
-        "command": "uv run --no-project --offline --quiet python scripts/stop_handoff.py || python3 scripts/stop_handoff.py || python scripts/stop_handoff.py",
+        "command": "uv run --no-project --offline --quiet python -B scripts/stop_handoff.py || python3 -B scripts/stop_handoff.py || python -B scripts/stop_handoff.py",
         "timeout": 10
       }
     ]
