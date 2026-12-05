@@ -252,6 +252,13 @@ export const keptOut: readonly KeptOut[] = [
     marker: "shopblok:search-overlay-panel",
     label: "the search dialog's content (T113)",
   },
+  // T123 (M8 D165): the sticky CompareTray, lazy-loaded via next/dynamic inside CompareTrayIsland
+  // only once at least one product is chosen to compare.
+  {
+    module: "../../packages/ui/src/organisms/compare-tray.tsx",
+    marker: "shopblok:compare-tray",
+    label: "the comparison tray (T123)",
+  },
 ];
 
 export type StatsRow = {

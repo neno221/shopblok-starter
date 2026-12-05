@@ -10,6 +10,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import {
+  getBottomStackHeight,
+  getBottomStackServerHeight,
+  subscribeBottomStack,
+} from "@shopblok/ui/organisms/cookie-consent-reserve";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   claimOffer,
@@ -47,6 +52,18 @@ export function PromoPopup({
   const visitor = useVisitor();
   // Only once the cookie banner is answered (it is shown while `consent` is null).
   const answered = visitor !== "unknown" && visitor.consent !== null;
+  const stackHeight = useSyncExternalStore(
+    subscribeBottomStack,
+    getBottomStackHeight,
+    getBottomStackServerHeight,
+  );
+  const [viewportHeight, setViewportHeight] = useState(0);
+  useEffect(() => {
+    const measure = () => setViewportHeight(window.innerHeight);
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
   // One token per mounted popup: the offer shows for the popup that claimed it, and no other.
   const [owner] = useState(() => ({}));
   const open = useSyncExternalStore(
@@ -56,8 +73,15 @@ export function PromoPopup({
   );
   useEffect(() => mountPopup(owner), [owner]);
   useEffect(() => {
-    if (answered && shownHere(visibility)) claimOffer(offer, owner);
-  }, [answered, offer, owner, visibility]);
+    if (
+      answered &&
+      viewportHeight > 0 &&
+      stackHeight <= 0.3 * viewportHeight &&
+      shownHere(visibility)
+    ) {
+      claimOffer(offer, owner);
+    }
+  }, [answered, offer, owner, stackHeight, viewportHeight, visibility]);
   const close = useCallback(() => closeOffer(offer), [offer]);
   return open ? (
     <PromoPopupCard labelledBy={labelledBy} closeLabel={closeLabel} onClose={close}>

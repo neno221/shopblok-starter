@@ -235,6 +235,7 @@ for (const market of MARKETS) {
       await visit("journal", "/journal");
       await visit("journal/[slug]", first("/journal/"));
       await visit("search", NOINDEX_ROUTES["search"] ?? "/search");
+      await visit("compare", NOINDEX_ROUTES["compare"] ?? "/compare");
       await visit("not-found", "/no-such-page-for-axe", 404);
       for (const route of [
         "products/[handle]/reviews/[page]",

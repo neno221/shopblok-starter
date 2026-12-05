@@ -25,7 +25,8 @@
 //   and the recent searches are the per-visitor parts of a listing page, and they are other
 //   organisms.
 import type { Messages } from "@shopblok/i18n";
-import type { ProductGrid as ProductGridContent } from "@shopblok/registry/contracts";
+import type { ProductCard, ProductGrid as ProductGridContent } from "@shopblok/registry/contracts";
+import type * as React from "react";
 import { cn } from "@shopblok/ui/lib/utils";
 import { EmptyState, type HeadingLevel } from "@shopblok/ui/molecules/empty-state";
 import type { HeadingElement, ProductCardCopy } from "@shopblok/ui/molecules/product-card/parts";
@@ -51,6 +52,8 @@ type ProductGridProps = ProductGridContent & {
   emptyIcon?: LucideIcon;
   /** The `quick-add` variant's form, for every card. */
   quickAdd?: ListingQuickAdd;
+  /** Optional per-card interactive actions (e.g. compare toggle), forwarded to every card. */
+  cardActions?: (product: ProductCard) => React.ReactNode;
   /**
    * next/link's `prefetch` for every link (the cards' and the empty state's). Unset, Next
    * prefetches each in view; the DS page sets `false`, because its pages answer 404 until M3.
@@ -77,6 +80,7 @@ function ProductGrid({
   emptyIcon = PackageOpenIcon,
   quickAdd,
   quickView,
+  cardActions,
   prefetch,
   className,
 }: ProductGridProps) {
@@ -106,6 +110,7 @@ function ProductGrid({
           <ListingCard
             variant={list ? "horizontal" : variant}
             quickAdd={quickAdd}
+            {...(cardActions === undefined ? {} : { actions: cardActions(product) })}
             {...(quickView === undefined || copy.quickView === undefined
               ? {}
               : { quickView: { variant: quickView, copy: copy.quickView } })}

@@ -944,4 +944,15 @@ describe("BuyBox: nothing happens by itself", () => {
     expect(expressSlot.className).toContain("has-[[data-express=hidden]]:hidden");
     expect(screen.getByRole("status").textContent).toContain("Your express payment was declined.");
   });
+
+  it("renders actions slot below express/cart only when actions prop is provided", () => {
+    const { rerender } = render(element("en", "ready"));
+    expect(slot("buy-box-actions")).toBeNull();
+
+    rerender(element("en", "ready", { actions: <button type="button">Compare</button> }));
+    const actionsSlot = slot("buy-box-actions") as HTMLElement;
+    expect(actionsSlot).not.toBeNull();
+    expect(actionsSlot.textContent).toContain("Compare");
+    expect(actionsSlot.className).toContain("empty:hidden");
+  });
 });

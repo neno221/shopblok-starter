@@ -5,10 +5,12 @@ import type {
   RatingSummary as RatingSummaryData,
   VariantChoice,
 } from "@shopblok/registry/contracts";
+import { CompareToggle } from "@shopblok/ui/molecules/compare-toggle";
 import { MediaFigure } from "@shopblok/ui/molecules/media-figure";
 import { RatingSummary } from "@shopblok/ui/molecules/rating-summary";
 import { ReviewItem } from "@shopblok/ui/molecules/review-item";
 import { VariantSelector } from "@shopblok/ui/molecules/variant-selector";
+import { CompareToggleDemo } from "../components/compare-toggle-demo";
 import type { DsContext, DsState, DsStory } from "../types";
 
 // The stories of VariantSelector, RatingSummary, ReviewItem and MediaFigure (T32, SETUP.md "Product
@@ -339,6 +341,90 @@ const mediaFigureStates: readonly DsState[] = [
   },
 ];
 
+// --- CompareToggle ---
+
+const compareToggleStates: readonly DsState[] = [
+  {
+    id: "unpressed",
+    label: "Unpressed chip",
+    description: "High-contrast chip placed over a product card corner before selection.",
+    render: (ctx) => (
+      <CompareToggle
+        productTitle={fixtures(ctx).product.title}
+        pressed={false}
+        count={0}
+        max={4}
+        appearance="chip"
+        copy={copy(ctx).compareToggle}
+        locale={lang(ctx)}
+      />
+    ),
+  },
+  {
+    id: "pressed",
+    label: "Pressed chip",
+    description: "Selected state (aria-pressed true) with primary chip styling.",
+    render: (ctx) => (
+      <CompareToggle
+        productTitle={fixtures(ctx).product.title}
+        pressed
+        count={2}
+        max={4}
+        appearance="chip"
+        initialStatus="added"
+        copy={copy(ctx).compareToggle}
+        locale={lang(ctx)}
+      />
+    ),
+  },
+  {
+    id: "button",
+    label: "Buy box button",
+    description: "Labeled button appearance used inside the PDP BuyBox actions slot.",
+    render: (ctx) => (
+      <div className="flex flex-wrap gap-3">
+        <CompareToggle
+          productTitle={fixtures(ctx).product.title}
+          pressed={false}
+          count={1}
+          max={4}
+          appearance="button"
+          copy={copy(ctx).compareToggle}
+          locale={lang(ctx)}
+        />
+        <CompareToggle
+          productTitle={fixtures(ctx).product.title}
+          pressed
+          count={2}
+          max={4}
+          appearance="button"
+          copy={copy(ctx).compareToggle}
+          locale={lang(ctx)}
+        />
+      </div>
+    ),
+  },
+  {
+    id: "full",
+    label: "Full limit reached",
+    description:
+      "When 4 items are already chosen, pressing an unselected toggle announces the cap politely.",
+    render: (ctx) => (
+      <CompareToggle
+        productTitle={fixtures(ctx).product.title}
+        pressed={false}
+        count={4}
+        max={4}
+        full
+        appearance="button"
+        initialStatus="full"
+        copy={copy(ctx).compareToggle}
+        locale={lang(ctx)}
+      />
+    ),
+  },
+];
+
 export const productMoleculeStories = {
   "molecules/variant-selector": {
     summary:
@@ -401,5 +487,22 @@ export const productMoleculeStories = {
     ],
     live: (ctx) => mediaFigure(ctx, fixtures(ctx).figure),
     states: mediaFigureStates,
+  },
+  "molecules/compare-toggle": {
+    summary:
+      "A 44 × 44 px toggle button (`aria-pressed`) that adds or removes a product from the market's comparison list, shown as a chip over card corners or a labeled button in the BuyBox.",
+    a11y: [
+      'Minimum 44 × 44 px target in both chip and button appearances (`size="icon"` / `min-h-11`).',
+      'Announces the first addition, subsequent additions, removals, and the 4-item limit through a polite `role="status"` live region.',
+      "Accessible name carries the action verb followed by the product title so sibling buttons on listing grids are distinct.",
+    ],
+    live: (ctx) => (
+      <CompareToggleDemo
+        productTitle={fixtures(ctx).product.title}
+        copy={copy(ctx).compareToggle}
+        locale={lang(ctx)}
+      />
+    ),
+    states: compareToggleStates,
   },
 } satisfies Partial<Record<EntryId, DsStory>>;

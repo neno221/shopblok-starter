@@ -4,6 +4,7 @@ import {
   CartPage,
   CheckoutPage,
   CmsPage,
+  ComparePage,
   ErrorPage,
   HomePage,
   JournalPage,
@@ -200,4 +201,6 @@ export const templates = [
   // T66: the journal and its posts.
   template("journal", "Journal", "JournalTemplate", JournalPage),
   template("post", "Post", "PostTemplate", PostPage),
+  // M8 T123: the shopper's comparison page.
+  template("compare", "Compare products", "CompareTemplate", ComparePage),
 ] as const satisfies readonly EntryInput[];

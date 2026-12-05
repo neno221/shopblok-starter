@@ -27,6 +27,7 @@ function ProductCardImageSwap({
   heading,
   prefetch,
   swapped = false,
+  actions,
   className,
   ...props
 }: ProductCardProps & {
@@ -46,6 +47,7 @@ function ProductCardImageSwap({
         sizes={sizes}
         aspect="tall"
         badges={cardBadges(product, copy.card)}
+        {...(actions === undefined ? {} : { actions })}
       >
         {second === undefined ? null : (
           <div

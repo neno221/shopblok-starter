@@ -6,6 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CLIPPING_CLASSES } from "../../test-support/long-labels";
 import { CardBadges } from "./parts";
+import { ProductCardCompact } from "./compact";
 import { ProductCardImageSwap } from "./image-swap";
 import { ProductCardQuickAdd } from "./quick-add";
 import { ProductCardStandard } from "./standard";
@@ -504,5 +505,45 @@ describe("the image-swap variant", () => {
       expect(within(container).getAllByRole("link")).toHaveLength(1);
       unmount();
     }
+  });
+
+  it("renders actions slot and badge end-clearance only when actions prop is provided", () => {
+    const badgeProduct = named("en", "brushed-fleece-hoodie");
+    const withoutActions = render(<ProductCardStandard {...setup("en", badgeProduct)} />);
+    expect(withoutActions.container.querySelector("[data-slot=product-card-actions]")).toBeNull();
+    const plainBadges = withoutActions.container.querySelector(
+      "[data-slot=product-card-badges]",
+    ) as HTMLElement;
+    expect(plainBadges.className.split(/\s+/)).not.toContain("pe-14");
+    withoutActions.unmount();
+
+    const withActions = render(
+      <ProductCardStandard
+        {...setup("en", badgeProduct)}
+        actions={<button type="button">Compare</button>}
+      />,
+    );
+    const actionsSlot = withActions.container.querySelector(
+      "[data-slot=product-card-actions]",
+    ) as HTMLElement;
+    expect(actionsSlot).not.toBeNull();
+    expect(actionsSlot.textContent).toContain("Compare");
+    const clearedBadges = withActions.container.querySelector(
+      "[data-slot=product-card-badges]",
+    ) as HTMLElement;
+    expect(clearedBadges.className.split(/\s+/)).toContain("pe-14");
+    withActions.unmount();
+
+    const compact = render(
+      <ProductCardCompact
+        {...setup("en", hoodie)}
+        actions={<button type="button">Compare</button>}
+      />,
+    );
+    const compactActions = compact.container.querySelector(
+      "[data-slot=product-card-actions]",
+    ) as HTMLElement;
+    expect(compactActions).not.toBeNull();
+    expect(compactActions.closest("[data-slot=product-card-media]")).toBeNull();
   });
 });

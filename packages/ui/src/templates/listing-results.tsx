@@ -12,7 +12,10 @@
 //   and `listing-layouts.tsx` picks one on the server. Every layout draws its products' column with
 //   `ResultsProducts` and its root with `ResultsRoot`, so the column is written once.
 import type { Messages } from "@shopblok/i18n";
-import type { ListingResults as ListingResultsContent } from "@shopblok/registry/contracts";
+import type {
+  ListingResults as ListingResultsContent,
+  ProductCard,
+} from "@shopblok/registry/contracts";
 import { cn } from "@shopblok/ui/lib/utils";
 import { ActiveFilterChips } from "@shopblok/ui/molecules/active-filter-chips";
 import { Pagination } from "@shopblok/ui/molecules/pagination";
@@ -64,6 +67,8 @@ type ListingResultsProps = ListingResultsContent & {
   locale: string;
   /** The address of a page of these results, with their filters and sort. */
   hrefFor: (page: number) => string;
+  /** Optional per-card interactive actions (e.g. compare toggle). */
+  cardActions?: (product: ProductCard) => React.ReactNode;
   /** next/link's `prefetch` for every link; the design system passes `false`. */
   prefetch?: boolean | null;
   className?: string;
@@ -105,7 +110,7 @@ function ResultsProducts({
   /** Drawn before the toolbar: the top bar's popovers, the toggles, the inline panel. */
   lead?: React.ReactNode;
 }) {
-  const { toolbar, filters, grid, page, copy, locale, hrefFor, prefetch } = results;
+  const { toolbar, filters, grid, page, copy, locale, hrefFor, cardActions, prefetch } = results;
   return (
     <div data-slot="listing-products" className="flex min-w-0 flex-col gap-6">
       {lead}
@@ -137,7 +142,14 @@ function ResultsProducts({
           className={chips === "below-lg" ? "lg:hidden" : undefined}
         />
       )}
-      <ProductGrid {...grid} copy={copy.grid} locale={locale} heading="h2" prefetch={prefetch} />
+      <ProductGrid
+        {...grid}
+        {...(cardActions === undefined ? {} : { cardActions })}
+        copy={copy.grid}
+        locale={locale}
+        heading="h2"
+        prefetch={prefetch}
+      />
       <Pagination {...page} hrefFor={hrefFor} copy={copy.pagination} locale={locale} />
     </div>
   );

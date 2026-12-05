@@ -191,6 +191,58 @@ export const Templates = contentGlobal({
             }),
           ],
         },
+        {
+          name: "comparison",
+          label: "Comparison",
+          fields: [
+            {
+              name: "showOptions",
+              label: "Show product options",
+              type: "checkbox",
+              defaultValue: true,
+              admin: {
+                description: "A row for each of the products' options (colour, size, etc.).",
+              },
+            },
+            {
+              name: "showRating",
+              label: "Show rating",
+              type: "checkbox",
+              defaultValue: true,
+              admin: {
+                description: "Include the rating row when reviews are enabled.",
+              },
+            },
+            {
+              name: "rows",
+              label: "Specification rows",
+              type: "array",
+              maxRows: 8,
+              labels: { singular: "Row", plural: "Rows" },
+              admin: {
+                description: "Metadata keys to compare side by side on /compare (up to 8 rows).",
+              },
+              fields: [
+                {
+                  name: "key",
+                  label: "Metadata key",
+                  type: "text",
+                  required: true,
+                  admin: {
+                    description: "The key in the products' metadata in Medusa (material).",
+                  },
+                },
+                {
+                  name: "label",
+                  label: "Row label",
+                  type: "text",
+                  localized: true,
+                  required: true,
+                },
+              ],
+            },
+          ],
+        },
       ],
     },
   ],

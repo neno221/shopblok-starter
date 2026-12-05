@@ -262,8 +262,8 @@ describe("uiStringOverrides (D77)", () => {
     expect(warn).toHaveBeenCalledTimes(2);
   });
 
-  it("knows the 841 shop messages of each catalog, without the design-system chrome", () => {
-    for (const locale of LOCALES) expect(codeMessages(locale).size, locale).toBe(841);
+  it("knows the 859 shop messages of each catalog, without the design-system chrome", () => {
+    for (const locale of LOCALES) expect(codeMessages(locale).size, locale).toBe(859);
     expect([...codeMessages("en").keys()].some((key) => key.startsWith("designSystem."))).toBe(
       false,
     );

@@ -8,6 +8,7 @@ import { pickShell } from "../../../i18n/messages";
 import { getCurrentMarket } from "../../../lib/current-market";
 import { inter } from "../../../lib/fonts";
 import { MarketChoiceIsland } from "../../../components/shell/market-choice-island";
+import { CompareTrayIsland } from "../../../components/compare/compare-tray-island";
 import { SiteFooter } from "../../../components/shell/footer";
 import { SiteHeader } from "../../../components/shell/header";
 import { getShellData } from "../../../components/shell/shell-data";
@@ -103,6 +104,17 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               locale={market.htmlLang}
               prefetch={SHELL_PREFETCH}
             />
+            {shell.features?.compare ? (
+              <Suspense fallback={null}>
+                <CompareTrayIsland
+                  market={market.key}
+                  locale={market.htmlLang}
+                  comparePath={shell.url("/compare")}
+                  copy={messages.organisms.compareTray}
+                  prefetch={SHELL_PREFETCH}
+                />
+              </Suspense>
+            ) : null}
           </Providers>
         </NextIntlClientProvider>
       </body>

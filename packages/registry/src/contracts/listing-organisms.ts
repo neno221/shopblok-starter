@@ -137,6 +137,14 @@ export const CompareTray = z
   .refine((tray) => tray.items.length <= tray.max, "more products than the comparison takes")
   .refine((tray) => uniqueIds(tray.items), "a product is chosen twice");
 
+/** A toggle button for adding or removing a product from the shopper's comparison (M8 T123). */
+export const CompareToggle = z.object({
+  productTitle: z.string().min(1),
+  pressed: z.boolean(),
+  count: z.int().nonnegative(),
+  max: z.int().min(2).max(4),
+});
+
 export type ProductCardVariant = z.infer<typeof ProductCardVariant>;
 export type SearchOverlay = z.infer<typeof SearchOverlay>;
 export type FilterPanel = z.infer<typeof FilterPanel>;
@@ -145,3 +153,4 @@ export type ProductGrid = z.infer<typeof ProductGrid>;
 export type ProductCarousel = z.infer<typeof ProductCarousel>;
 export type CompareItem = z.infer<typeof CompareItem>;
 export type CompareTray = z.infer<typeof CompareTray>;
+export type CompareToggle = z.infer<typeof CompareToggle>;

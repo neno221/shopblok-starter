@@ -42,6 +42,8 @@ type ProductListingTemplateProps = ProductListingPage & {
   locale: string;
   /** The address of a page of this listing (`/page/2`). */
   hrefFor: (page: number) => string;
+  /** Optional per-card interactive actions (e.g. compare toggle). */
+  cardActions?: ListingResultsProps["cardActions"];
   /** The page's parts that follow the visitor. */
   slots?: {
     /** The listing island in its `Suspense`: drawn before the server's results, which it hides once active. */
@@ -74,6 +76,7 @@ function ProductListingFrame({
   copy,
   locale,
   hrefFor,
+  cardActions,
   slots = {},
   prefetch,
   mainId = "main",
@@ -124,6 +127,7 @@ function ProductListingFrame({
         {slots.island ?? null}
         <Results
           {...results}
+          {...(cardActions === undefined ? {} : { cardActions })}
           copy={copy.results}
           locale={locale}
           hrefFor={hrefFor}

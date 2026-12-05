@@ -19,6 +19,7 @@ function ProductCardMinimal({
   sizes,
   heading,
   prefetch,
+  actions,
   className,
   ...props
 }: ProductCardProps) {
@@ -35,6 +36,7 @@ function ProductCardMinimal({
         aspect="square"
         radius="none"
         badges={cardBadges(product, copy.card, { soldOutOnly: true })}
+        {...(actions === undefined ? {} : { actions })}
       />
       <div className="flex min-w-0 flex-col items-center gap-1">
         <CardTitle

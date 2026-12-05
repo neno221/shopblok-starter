@@ -20,6 +20,7 @@ function ProductCardStandard({
   heading,
   prefetch,
   titleLines = 2,
+  actions,
   className,
   ...props
 }: ProductCardProps) {
@@ -35,6 +36,7 @@ function ProductCardStandard({
         sizes={sizes}
         aspect="tall"
         badges={cardBadges(product, copy.card)}
+        {...(actions === undefined ? {} : { actions })}
       />
       <div className="flex min-w-0 flex-col gap-1.5">
         <CardTitle product={product} heading={heading} prefetch={prefetch} lines={titleLines} />

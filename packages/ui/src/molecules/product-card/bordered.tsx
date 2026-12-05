@@ -20,6 +20,7 @@ function ProductCardBordered({
   sizes,
   heading,
   prefetch,
+  actions,
   className,
   ...props
 }: ProductCardProps) {
@@ -39,6 +40,7 @@ function ProductCardBordered({
         aspect="portrait"
         radius="md"
         badges={cardBadges(product, copy.card)}
+        {...(actions === undefined ? {} : { actions })}
       />
       <div className="flex min-w-0 flex-col gap-1.5">
         <CardTitle

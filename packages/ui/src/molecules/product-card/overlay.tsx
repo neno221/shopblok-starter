@@ -21,6 +21,7 @@ function ProductCardOverlay({
   sizes,
   heading,
   prefetch,
+  actions,
   className,
   ...props
 }: ProductCardProps) {
@@ -37,6 +38,7 @@ function ProductCardOverlay({
         aspect="portrait"
         radius="xl"
         badges={cardBadges(product, copy.card)}
+        {...(actions === undefined ? {} : { actions })}
         className="col-start-1 row-start-1"
       />
       <div

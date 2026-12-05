@@ -28,8 +28,9 @@ const variantCopy = (locale: Locale) => catalogs[locale].molecules.variantSelect
 const htmlLang = (locale: Locale) => createContext(locale).fixture.market.htmlLang;
 
 describe("the product molecules' stories", () => {
-  it("are one for each of the four entries, each with a summary and a11y notes", () => {
+  it("are one for each of the five entries, each with a summary and a11y notes", () => {
     expect(Object.keys(productMoleculeStories).sort()).toEqual([
+      "molecules/compare-toggle",
       "molecules/media-figure",
       "molecules/rating-summary",
       "molecules/review-item",

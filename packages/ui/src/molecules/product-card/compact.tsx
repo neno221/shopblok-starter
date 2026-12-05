@@ -20,6 +20,7 @@ function ProductCardCompact({
   sizes,
   heading,
   prefetch,
+  actions,
   className,
   ...props
 }: ProductCardProps) {
@@ -50,6 +51,14 @@ function ProductCardCompact({
           <CardBadges badges={cardBadges(product, copy.card, { soldOutOnly: true })} />
         </div>
       </div>
+      {actions === undefined ? null : (
+        <div
+          data-slot="product-card-actions"
+          className="relative z-10 flex shrink-0 items-center gap-1 empty:hidden"
+        >
+          {actions}
+        </div>
+      )}
     </CardRoot>
   );
 }

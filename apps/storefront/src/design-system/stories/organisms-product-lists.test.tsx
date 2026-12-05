@@ -103,7 +103,7 @@ const gridStateIds = [
   "empty",
 ];
 const carouselStateIds = ["standard", "no-view-all", "few", "long-titles", "quick-add"];
-const trayStateIds = ["one", "three", "full", "long-titles"];
+const trayStateIds = ["one", "three", "full", "long-titles", "above-cookie-banner"];
 
 describe("the listing organisms' stories", () => {
   it("are one for each of the three entries, each with a summary and a11y notes", () => {
@@ -537,7 +537,13 @@ describe("CompareTray's stories", () => {
       const sizes = Object.fromEntries(
         trayStateIds.map((stateId) => [stateId, trayProps(stateId, locale).items.length]),
       );
-      expect(sizes).toEqual({ one: 1, three: 3, full: 4, "long-titles": 3 });
+      expect(sizes).toEqual({
+        one: 1,
+        three: 3,
+        full: 4,
+        "long-titles": 3,
+        "above-cookie-banner": 3,
+      });
       expect(trayProps("full", locale).max).toBe(4);
       expect(trayProps("one", locale)).toMatchObject({
         items: listing(locale).compare.one.items,
@@ -549,7 +555,7 @@ describe("CompareTray's stories", () => {
       for (const stateId of trayStateIds) {
         const box = boxed(nodeOf(tray, stateId, locale));
         expect(box.name, stateId).toBe(state(tray, stateId).label);
-        expect(box.children, stateId).toHaveLength(1);
+        expect(box.children, stateId).toHaveLength(stateId === "above-cookie-banner" ? 2 : 1);
       }
     });
 
@@ -566,7 +572,11 @@ describe("CompareTray's stories", () => {
 
     it("cap each tray to its box, so that a short window or a long title scrolls inside it", () => {
       for (const stateId of trayStateIds) {
-        expect(trayProps(stateId, "en").className, stateId).toBe("max-h-[calc(100%-2rem)]");
+        expect(trayProps(stateId, "en").className, stateId).toBe(
+          stateId === "above-cookie-banner"
+            ? "bottom-44 max-h-[calc(100%-12rem)]"
+            : "max-h-[calc(100%-2rem)]",
+        );
       }
     });
 

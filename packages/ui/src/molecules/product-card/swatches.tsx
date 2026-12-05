@@ -21,6 +21,7 @@ function ProductCardSwatches({
   sizes,
   heading,
   prefetch,
+  actions,
   className,
   ...props
 }: ProductCardProps) {
@@ -36,6 +37,7 @@ function ProductCardSwatches({
         sizes={sizes}
         aspect="tall"
         badges={cardBadges(product, copy.card)}
+        {...(actions === undefined ? {} : { actions })}
       />
       <div className="flex min-w-0 flex-col gap-1.5">
         <CardTitle product={product} heading={heading} prefetch={prefetch} />

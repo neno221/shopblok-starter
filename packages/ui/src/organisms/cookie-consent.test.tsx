@@ -192,7 +192,7 @@ describe("CookieConsent", () => {
     it("is fixed to the bottom of the window across its width, on a layer below the dialog's", () => {
       setup();
       const classes = banner().className.split(/\s+/);
-      for (const token of ["fixed", "inset-x-0", "bottom-0", "z-(--z-overlay)"]) {
+      for (const token of ["fixed", "inset-x-0", "bottom-(--bar-offset,0px)", "z-(--z-overlay)"]) {
         expect(classes, token).toContain(token);
       }
       // The layers are tokens: the banner's is below the modal's.
@@ -211,7 +211,7 @@ describe("CookieConsent", () => {
 
     it("scrolls inside itself rather than cover a short window", () => {
       setup();
-      expect(banner().className).toContain("max-h-[60dvh]");
+      expect(banner().className).toContain("max-h-(--bottom-bar-max,60dvh)");
       expect(banner().className).toContain("overflow-y-auto");
     });
 

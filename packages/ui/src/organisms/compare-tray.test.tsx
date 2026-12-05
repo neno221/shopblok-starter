@@ -251,14 +251,22 @@ describe("CompareTray", () => {
   });
 
   describe("the box", () => {
-    it("is fixed to the bottom of the window, on the overlay layer, and scrolls inside itself", () => {
+    it("is fixed to the bottom of the window, on the overlay layer, and scrolls its items internally", () => {
       setup("en", states("en").three);
       const classes = tokens(slot("compare-tray"));
-      for (const name of ["fixed", "inset-x-0", "bottom-0", "z-(--z-overlay)", "overflow-y-auto"]) {
+      for (const name of [
+        "fixed",
+        "inset-x-0",
+        "bottom-(--bar-offset,0px)",
+        "z-(--z-overlay)",
+        "overflow-hidden",
+      ]) {
         expect(classes).toContain(name);
       }
-      expect(classes).toContain("max-h-[60dvh]");
+      expect(classes).toContain("max-h-(--bottom-bar-max,60dvh)");
       expect(classes).toContain("bg-background");
+      expect(tokens(slot("compare-tray-items"))).toContain("overflow-y-auto");
+      expect(tokens(slot("compare-tray-actions"))).toContain("shrink-0");
     });
 
     it("keeps its controls clear of a phone's home indicator", () => {

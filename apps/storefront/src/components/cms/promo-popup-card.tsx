@@ -35,7 +35,7 @@ function PromoPopupCard({ labelledBy, closeLabel, onClose, children }: PromoPopu
     onClose();
   }, [card, onClose]);
   // WCAG 2.4.11: its height is kept clear at the end of the page while it is there.
-  useEffect(() => (card === null ? undefined : reserveSpaceFor(card)), [card]);
+  useEffect(() => (card === null ? undefined : reserveSpaceFor(card, "popup")), [card]);
   useEffect(() => {
     if (card === null) return;
     // The event's `relatedTarget`, or the last element focused outside the card when the browser

@@ -179,3 +179,63 @@ export const readTemplateSections = cmsRead(
   },
   { name: "cms:global:templates:sections", tags: (locale) => [globalTag("templates", locale)] },
 );
+
+export type ComparisonRowConfig = { key: string; label: string };
+
+export type ComparisonTemplateConfig = {
+  showOptions: boolean;
+  showRating: boolean;
+  rows: readonly ComparisonRowConfig[];
+};
+
+export const COMPARISON_DEFAULTS: ComparisonTemplateConfig = {
+  showOptions: true,
+  showRating: true,
+  rows: [],
+};
+
+// TODO(T123 Phase 2): remove once payload-types.ts regenerated after rebase on T122
+type TemplateWithComparison = Partial<Template> & {
+  comparison?: {
+    showOptions?: boolean | null;
+    showRating?: boolean | null;
+    rows?: Array<{ key?: string | null; label?: string | null }> | null;
+  } | null;
+};
+
+/**
+ * The shopper comparison page's configuration (`templates.comparison`, M8 D165 / T123).
+ * Pure: returns `COMPARISON_DEFAULTS` until the global is saved, and caps configured rows at 8.
+ */
+export function comparisonFrom(doc: TemplateWithComparison | null): ComparisonTemplateConfig {
+  if (doc === null || !doc.updatedAt || doc.comparison == null) return COMPARISON_DEFAULTS;
+  const rows: ComparisonRowConfig[] = [];
+  for (const row of doc.comparison.rows ?? []) {
+    const key = row.key?.trim();
+    const label = row.label?.trim();
+    if (key && label) rows.push({ key, label });
+    if (rows.length >= 8) break;
+  }
+  return {
+    showOptions: doc.comparison.showOptions ?? COMPARISON_DEFAULTS.showOptions,
+    showRating: doc.comparison.showRating ?? COMPARISON_DEFAULTS.showRating,
+    rows,
+  };
+}
+
+/**
+ * Reads the `templates` global's `comparison` tab in the market's language (published only, tagged
+ * `global:templates:<locale>`). Returns `null` when Payload is unconfigured (`PAYLOAD_DATABASE_URL` empty).
+ */
+export const readComparisonTemplate = cmsRead(
+  async (payload: Payload, query: CmsQuery): Promise<TemplateWithComparison> =>
+    (await payload.findGlobal({
+      slug: "templates",
+      ...query,
+      locale: query.locale as never,
+      depth: 0,
+      // TODO(T123 Phase 2): remove cast once payload-types.ts regenerated after rebase on T122
+      select: { comparison: true, updatedAt: true } as never,
+    })) as TemplateWithComparison,
+  { name: "cms:global:templates:comparison", tags: (locale) => [globalTag("templates", locale)] },
+);
