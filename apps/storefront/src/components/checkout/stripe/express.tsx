@@ -96,6 +96,7 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
     const source = kind === "buy-box" ? "express" : "visitor";
     const expressHandle = kind === "buy-box" ? initial.buyNow?.productHandle : undefined;
     let gone = false;
+    let buyNowStarted = false;
 
     void import("./stripe-client")
       .then(({ mountExpressCheckout }) =>
@@ -117,7 +118,8 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
           },
           onAddress: async (address, fresh) => {
             setError(null);
-            if (kind === "buy-box" && fresh) {
+            if (fresh) buyNowStarted = false;
+            if (kind === "buy-box" && !buyNowStarted) {
               const buyNow = latest.current.buyNow;
               if (buyNow === undefined) return null;
               const answer = await expressStart({
@@ -130,15 +132,12 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
                 if (answer.form === "too-many" && latest.current.words.tooMany) {
                   const minutes = Math.max(1, Math.ceil((answer.retryAfter ?? 60) / 60));
                   setError(
-                    formatMessage(
-                      latest.current.words.tooMany,
-                      { minutes },
-                      latest.current.locale,
-                    ),
+                    formatMessage(latest.current.words.tooMany, { minutes }, latest.current.locale),
                   );
                 }
                 return null;
               }
+              buyNowStarted = true;
               return { rates: answer.data.rates, total: answer.data.total };
             }
             const answer = await expressAddress({ market, source, fresh, ...address });
@@ -170,6 +169,7 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
           },
           onCancel: async () => {
             setError(null);
+            buyNowStarted = false;
             if (kind === "buy-box") {
               await expressCancel(market);
               return latest.current.amount;
@@ -194,7 +194,16 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
       )
       .then((made) => {
         if (gone) made.destroy();
-        else mountedRef.current = made;
+        else {
+          mountedRef.current = made;
+          const current = latest.current;
+          if (current.amount !== initial.amount || current.lineItems !== initial.lineItems) {
+            made.update({
+              amount: current.amount,
+              ...(current.lineItems === undefined ? {} : { lineItems: current.lineItems }),
+            });
+          }
+        }
       })
       .catch(() => {
         // Stripe.js did not load: the wrapper stays hidden and the form below is the way to pay.

@@ -256,4 +256,74 @@ describe("BuyBoxIsland (D61)", () => {
       expect(container.querySelector('[data-slot="express-checkout"]')).toBeNull();
     }
   });
+
+  it("clears ?express= and dismisses expressError on variant change or add-to-cart", async () => {
+    const expressConfig = {
+      publishableKey: "pk_test_x",
+      countries: ["us"],
+      words: {
+        title: catalogs.en.organisms.expressCheckout.title,
+        ...catalogs.en.organisms.expressCheckout.errors,
+      },
+    };
+    const renderWithExpress = async () => {
+      await act(async () => {
+        root.render(
+          <BuyBoxIsland
+            product={product}
+            notes={[]}
+            maxQuantity={99}
+            market="en-us"
+            locale="en-US"
+            copy={{ buyBox: copy.buyBox, sticky: copy.sticky }}
+            ids={PRODUCT_DETAIL_IDS}
+            express={expressConfig}
+          />,
+        );
+      });
+    };
+
+    // 1. Add-to-cart dismisses ?express=declined and removes it from the URL.
+    window.history.replaceState(
+      null,
+      "",
+      `/us/products/hoodie?variant=${target.id}&express=declined`,
+    );
+    await renderWithExpress();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      catalogs.en.organisms.expressCheckout.errors.declined,
+    );
+
+    const button = container.querySelector<HTMLElement>('[data-slot="buy-box-add"]') as HTMLElement;
+    await act(async () => button.click());
+    expect(new URL(window.location.href).searchParams.has("express")).toBe(false);
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      copy.buyBox.buyBox.added,
+    );
+    expect(container.querySelector('[role="status"]')?.textContent).not.toContain(
+      catalogs.en.organisms.expressCheckout.errors.declined,
+    );
+
+    // 2. Variant change also dismisses ?express=declined and removes it from the URL.
+    const other = product.variants.find(
+      (variant) =>
+        variant.available &&
+        variant.id !== target.id &&
+        variant.options[colour?.id as string] === target.options[colour?.id as string],
+    ) as (typeof product.variants)[number];
+    window.history.replaceState(
+      null,
+      "",
+      `/us/products/hoodie?variant=${target.id}&express=declined`,
+    );
+    await renderWithExpress();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      catalogs.en.organisms.expressCheckout.errors.declined,
+    );
+
+    await act(async () => press(radio(1, other.options[size?.id as string] as string)));
+    expect(new URL(window.location.href).searchParams.get("variant")).toBe(other.id);
+    expect(new URL(window.location.href).searchParams.has("express")).toBe(false);
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("");
+  });
 });

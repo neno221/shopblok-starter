@@ -192,7 +192,10 @@ async function failChallenge(page: Page, targetUrl: RegExp) {
         for (const frame of page.frames() as Frame[]) {
           const button = frame.getByRole("button", { name: /fail/i });
           if ((await button.count().catch(() => 0)) > 0) {
-            await button.first().click({ timeout: 5_000 }).catch(() => undefined);
+            await button
+              .first()
+              .click({ timeout: 5_000 })
+              .catch(() => undefined);
             return false;
           }
         }
@@ -404,7 +407,9 @@ test("PDP buy now in /us pays quantity 2 with Link, leaves the shopper's own car
   await expect(lookModal.locator('input[name="cardNumber"]')).toBeVisible({ timeout: 30_000 });
   await lookModal.locator('[data-testid="ulm-header-close-button"]:visible').first().click();
   await expect
-    .poll(async () => (await page.context().cookies()).some((c) => c.name === "_shopblok_express_cart"))
+    .poll(async () =>
+      (await page.context().cookies()).some((c) => c.name === "_shopblok_express_cart"),
+    )
     .toBe(false);
 
   // Now pay with Link for quantity 2.
@@ -466,8 +471,9 @@ test("declined PDP buy now returns to the product page with message in buy box a
 
   await failChallenge(page, new RegExp(`/us/products/${HANDLE}\\?express=`));
   await expect(page).toHaveURL(new RegExp(`/us/products/${HANDLE}\\?express=(declined|unpaid)$`));
+  const reason = new URL(page.url()).searchParams.get("express") as "declined" | "unpaid";
   await expect(page.locator('[data-slot="buy-box-status"]')).toContainText(
-    /declined|did not go through/i,
+    usWords.organisms.expressCheckout.errors[reason],
   );
   expect((await page.context().cookies()).some((c) => c.name === "_shopblok_express_cart")).toBe(
     false,
@@ -476,7 +482,7 @@ test("declined PDP buy now returns to the product page with message in buy box a
   await expect(page.locator('[data-slot="cart-lines"]:visible')).toHaveCount(1);
 });
 
-test("express switches off and incomplete/sold-out choices hide express boxes", async ({ page }) => {
+test("express switches off and incomplete choices hide express boxes", async ({ page }) => {
   await publishGlobal(
     token,
     "templates",
@@ -498,5 +504,4 @@ test("express switches off and incomplete/sold-out choices hide express boxes", 
   await page.goto(`/products/${HANDLE}`);
   await expect(page.locator('[data-slot="buy-box-island"]')).toBeVisible();
   await expect(island(page)).toHaveCount(0);
-  void usWords;
 });

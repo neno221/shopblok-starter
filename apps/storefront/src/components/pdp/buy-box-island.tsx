@@ -54,12 +54,20 @@ export type BuyBoxIslandProps = {
   express?: BuyBoxExpressConfig;
 };
 
+/** Updates the page's query parameters via `replaceState` without reloading. */
+function writeUrl(mutate: (params: URLSearchParams) => void): void {
+  const url = new URL(window.location.href);
+  mutate(url.searchParams);
+  if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+}
+
 /** The URL's `variant` for a choice: the variant it names, or none for a choice still missing one. */
 function writeVariant(variantId: string | null): void {
-  const url = new URL(window.location.href);
-  if (variantId === null) url.searchParams.delete("variant");
-  else url.searchParams.set("variant", variantId);
-  if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+  writeUrl((params) => {
+    if (variantId === null) params.delete("variant");
+    else params.set("variant", variantId);
+    params.delete("express");
+  });
 }
 
 export function BuyBoxIsland({
@@ -82,6 +90,13 @@ export function BuyBoxIsland({
   const [current, setCurrent] = useState<VariantSelection>(selection);
   const [quantity, setQuantity] = useState(1);
   const [inView, setInView] = useState(false);
+  const [followedExpress, setFollowedExpress] = useState(expressStatus);
+  const [expressDismissed, setExpressDismissed] = useState(false);
+
+  if (expressStatus !== followedExpress) {
+    setFollowedExpress(expressStatus);
+    setExpressDismissed(false);
+  }
 
   if (fromUrl !== written) {
     // Another variant was put in the URL from outside this box: it is the choice now.
@@ -129,6 +144,10 @@ export function BuyBoxIsland({
 
   const [status, submit, pending] = useActionState(
     async (_previous: AddStatus, form: FormData): Promise<AddStatus> => {
+      setExpressDismissed(true);
+      writeUrl((params) => {
+        params.delete("express");
+      });
       const result = await addToCart({
         market,
         variantId: form.get("variantId"),
@@ -150,6 +169,7 @@ export function BuyBoxIsland({
     setSelection(next);
     setCurrent(next);
     setWritten(variantId);
+    setExpressDismissed(true);
     writeVariant(variantId);
   }
 
@@ -171,6 +191,7 @@ export function BuyBoxIsland({
   }, [canExpress, chosenVariant, clampedQuantity, lineAmount, lineCurrency, product.title]);
 
   const expressError =
+    !expressDismissed &&
     express !== undefined &&
     (expressStatus === "declined" || expressStatus === "unpaid" || expressStatus === "rejected")
       ? express.words[expressStatus]
