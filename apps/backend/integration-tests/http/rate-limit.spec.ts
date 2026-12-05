@@ -78,6 +78,7 @@ medusaIntegrationTestRunner({
         // Medusa 2.23.2 (#18036) runs constant-time hashing on unknown emails too, so 10 refusals
         // can cross a second boundary inside the 15-minute (900 s) window.
         const retryAfter = Number(refused.headers["retry-after"]);
+        expect(Number.isInteger(retryAfter)).toBe(true);
         expect(retryAfter).toBeGreaterThanOrEqual(885);
         expect(retryAfter).toBeLessThanOrEqual(900);
         expect(refused.headers["retry-after"]).toBe(String(retryAfter));

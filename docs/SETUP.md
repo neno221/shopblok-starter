@@ -12181,7 +12181,7 @@ Both overrides name the checked parent version so a newer parent release falls o
 | | |
 |---|---|
 | Date | 2026-12-05 |
-| Branch | `m8/t119-versions-and-switches`, from `f8e3296b` |
+| Branch | `m8/t119-versions-and-switches`, from `62c31109` (PR 167 merged) |
 | Environment | Windows PC, Node `v22.23.5`, pnpm `12.10.1`, local Docker Compose stack (`postgres:15432`, `redis:6380`, `meilisearch:7701`, `mailpit:1025/8025`) |
 
 ### Next.js 16.5.0 (D156)
@@ -12206,7 +12206,7 @@ Both overrides name the checked parent version so a newer parent release falls o
 - **Medusa `2.23.1` & `2.23.2` changelogs read (`medusajs/medusa` releases):**
   - `2.23.1`: require shipping option on cart completion (`#17936`), password-update timestamp for refresh/MFA (`#17779`), S3 signed upload size (`#17923`).
   - `2.23.2`: add `@medusajs/bundler` to `@medusajs/medusa` (`#18095`), constant-time login refusal for unknown emails (`#18036`), publishable-key sales-channel check on cart updates (`#18067`), return shipping-option validation (`#18066`), session validation in authenticate middleware (`#18075`), UGX two-decimal Stripe fix (`#18069`), `admin.htmlHeaders` (`#18023`). No changes to our middlewares, the Translation Module, or Medusa Admin widget zones.
-  - **One small test fix from `#18036`:** Medusa `2.23.2`'s constant-time scrypt hashing on unknown-email login refusals makes 10 refusals in `apps/backend/integration-tests/http/rate-limit.spec.ts` take slightly over 1 s, crossing a second boundary in the 900 s window (`Retry-After: "899"` instead of `"900"`). Updated lines 77–83 of `rate-limit.spec.ts` to assert `retryAfter` is within `[885, 900]` and agrees between the `retry-after` header and response body; `backend-integration` passed **16/16 suites (132 passed, 5 skipped for live Stripe keys)**.
+  - **One small test fix from `#18036`:** Medusa `2.23.2`'s constant-time scrypt hashing on unknown-email login refusals makes 10 refusals in `apps/backend/integration-tests/http/rate-limit.spec.ts` take slightly over 1 s, crossing a second boundary in the 900 s window (`Retry-After: "899"` instead of `"900"`). Updated lines 78–89 of `rate-limit.spec.ts` to assert `retryAfter` is an integer (`Number.isInteger`) within `[885, 900]` and agrees between the `retry-after` header and response body; `backend-integration` passed **16/16 suites (132 passed, 5 skipped for live Stripe keys)**.
 - **`@stripe/stripe-js` `10.2.1` → `10.5.0`** (`2026-12-01T21:44:00Z`) in `apps/storefront/package.json`. Changelogs `10.3.0`–`10.5.0` read: purely additive TypeScript definitions (`fieldchange`, billing name on Payment Element change, `availablepaymentmethodschange` on ECE in EwCS, `PaymentMethod.Card.wallet`, Checkout Form amount summary); zero breaking changes to T100–T102. **Live Stripe specs note:** local `.env` holds no Stripe test keys (same as GitHub CI), so every Stripe unit test ran and passed while live Stripe e2e specs (`e2e/integrations/stripe-*.spec.ts`) were skipped locally; T121 runs the live Stripe specs against `@stripe/stripe-js@10.5.0` and Medusa `2.23.2` with test keys.
 
 ### Overrides and `pnpm audit`
@@ -12266,18 +12266,18 @@ Next 16.5.0 adds 0.6 KB on the keyed build; both budgets keep well over D168's 3
 
 #### Pictures history (D169 starting point)
 
-Measured on the full non-shallow repository (`git rev-parse --is-shallow-repository` = `false`, `f8e3296b`, 1,041 commits), matching T117's methodology:
+Measured on the full non-shallow repository (`git rev-parse --is-shallow-repository` = `false`, `62c31109`, 1,045 commits), matching T117's methodology:
 
-| Measure | Before M8 (`f8e3296b`) |
+| Measure | Before M8 (`62c31109`) |
 |---|---|
 | Working-tree DS baselines + thumbnails | **795 PNGs, 98,930,112 bytes (98.93 MB)** (`apps/storefront/e2e`: 681 PNGs, 97,412,529 bytes; `apps/storefront/public/registry`: 114 PNGs, 1,517,583 bytes) |
 | Unique historical baseline + thumbnail PNG blobs across full history | **1,077 blobs, 172,751,588 bytes (172.75 MB)** (unchanged since T117) |
 | Room left under D51's 200 MB (`200,000,000 - 172,751,588`) | **27,248,412 bytes (27.25 MB)** |
-| Bare clone `git count-objects -vH` `size-pack` | **156.39 MiB** |
+| Bare clone `git count-objects -vH` `size-pack` | **156.12 MiB** |
 
 ### Verification (Windows PC, Node 22.23.5, compose stack)
 
-- Clean reinstall (`node_modules/.pnpm` removed, `pnpm install`), then `pnpm install --frozen-lockfile`, `pnpm check:workspace` (`React per app: ok`, `Payload versions: ok`, `Workspace packages: ok`), `pnpm check:keys` (`no key in 2124 files`), and `pnpm audit --prod` (`No known vulnerabilities found`).
+- Clean reinstall (`node_modules/.pnpm` removed, `pnpm install`), then `pnpm install --frozen-lockfile`, `pnpm check:workspace` (`React per app: ok`, `Payload versions: ok`, `Workspace packages: ok`), `pnpm check:keys` (`no key in 2128 files`), and `pnpm audit --prod` (`No known vulnerabilities found`).
 - `pnpm typecheck` (**12/12 passed**), `pnpm lint` (**13/13 passed**, 0 errors; 3 pre-existing warnings in `@shopblok/backend`).
 - Unit tests across all 10 workspaces: `@shopblok/storefront` **5,103 passed** (251 files, including `next-use-cache-patch.test.ts` 6/6, `features.test.ts`, `shell.test.ts`, `shell-data.test.ts`, `content-globals.test.ts`, `cookies.test.ts`, `config-outside-next.test.ts`, and all Stripe unit tests), `@shopblok/ui` **6,183 passed** (187 files), `@shopblok/backend` **411 passed** (38 suites), `@shopblok/scripts` **700 passed** (33 files, including `railway-config.test.ts`), `@shopblok/fixtures` **480 passed** (5 files), `@shopblok/registry` **237 passed** (13 files), `@shopblok/i18n` **111 passed** (6 files), `@shopblok/medusa-markets` **57 passed** (4 suites), `@shopblok/emails` **43 passed** (4 files), `@shopblok/integrations` **31 passed** (1 file).
 - `pnpm --filter @shopblok/backend test:integration:http`: **16/16 suites passed (132 passed, 5 skipped for live Stripe keys, 0 failed)**.
@@ -12286,4 +12286,12 @@ Measured on the full non-shallow repository (`git rev-parse --is-shallow-reposit
 - E2E smoke subset against Next 16.5.0 + Medusa 2.23.2 container: `catalog.spec.ts` **19/19 passed**, `checkout-cy.spec.ts` passed, `payload-admin.spec.ts` 30/31 functional tests passed (the 1 console warning on local Postgres was Payload's `IframeLoader` live-preview pane left open in local `payload_preferences`, emitting Chromium's `allow-scripts and allow-same-origin` sandbox notice; zero Next 16.5 errors).
 - `outage.spec.ts` **3/3 passed**, `outage-recovery.spec.ts` **1/1 passed**, and the mutation check failed both `next-use-cache-patch.test.ts` (4/6) and `outage.spec.ts` expiry check (no answer in 30,005 ms), then restored cleanly.
 - Not run locally: full CI matrix and `windows-smoke` workflow dispatch (run on PR push), and live Stripe e2e specs (no Stripe test keys in local `.env`).
+
+### Code review (PR 168)
+
+Independent review of PR 168: **0 must-fix**, **4 confirmed optional findings**, all fixed:
+1. Updated the rebased base SHA/commit count (`62c31109`, 1,045 commits; bare `size-pack` `156.12 MiB`, PNG/blob totals unchanged), `pnpm check:keys` file count (`2128`), and `rate-limit.spec.ts` line span (`78–89`) in this section.
+2. Removed internal decision IDs (`(D167)`, `(D160)`) from the editor-facing `admin.description` strings in `site-settings.ts` (kept as code comments) and regenerated `payload-types.ts`.
+3. Updated present-tense active-patch references to `patches/next@16.4.6.patch` in `docs/GO-LIVE.md` and `docs/adr/0004-catalog-data-in-the-shell.md` to record that Next `16.5.0` carries the fix upstream and the patch has been removed.
+4. Added `expect(Number.isInteger(retryAfter)).toBe(true)` in `apps/backend/integration-tests/http/rate-limit.spec.ts` to enforce RFC 9110 integer delta-seconds.
 

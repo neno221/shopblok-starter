@@ -106,13 +106,14 @@ export const SiteSettings = contentGlobal({
         {
           label: "Shop features",
           fields: [
+            // M8 D167: optional shop feature switches (all on by default).
             {
               name: "features",
               label: "Shop features",
               type: "group",
               admin: {
                 description:
-                  "Turn a feature off to hide its controls and return 404 for its pages (D167). Existing data in Medusa is kept.",
+                  "Turn a feature off to hide its controls and return 404 for its pages. Existing data in Medusa is kept.",
               },
               fields: [
                 { name: "reviews", label: "Reviews", type: "checkbox", defaultValue: true },
@@ -120,6 +121,7 @@ export const SiteSettings = contentGlobal({
                 { name: "compare", label: "Compare", type: "checkbox", defaultValue: true },
               ],
             },
+            // M8 D160: reviews authenticity policy page or path (empty until T122 seeds it).
             {
               ...link({
                 name: "reviewsPolicy",
@@ -129,8 +131,7 @@ export const SiteSettings = contentGlobal({
               }),
               label: "Reviews policy",
               admin: {
-                description:
-                  "The page or path “How we check reviews” links to (D160). Empty until set.",
+                description: "The page or path “How we check reviews” links to. Empty until set.",
               },
             },
           ],

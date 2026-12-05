@@ -3967,7 +3967,7 @@ export interface SiteSetting {
     [k: string]: unknown;
   } | null;
   /**
-   * Turn a feature off to hide its controls and return 404 for its pages (D167). Existing data in Medusa is kept.
+   * Turn a feature off to hide its controls and return 404 for its pages. Existing data in Medusa is kept.
    */
   features?: {
     reviews?: boolean | null;
@@ -3975,7 +3975,7 @@ export interface SiteSetting {
     compare?: boolean | null;
   };
   /**
-   * The page or path “How we check reviews” links to (D160). Empty until set.
+   * The page or path “How we check reviews” links to. Empty until set.
    */
   reviewsPolicy?: {
     type?: ("reference" | "custom") | null;
