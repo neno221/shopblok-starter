@@ -7,7 +7,7 @@ import { Href, Id, IsoDateTime, Link } from "./content";
 import { Image } from "./image";
 import { CurrencyCode, Money } from "./money";
 import { OrderEvent } from "./order";
-import { PaymentMethod, SavedPaymentMethod } from "./payment";
+import { PaymentBrand, PaymentMethod, SavedPaymentMethod } from "./payment";
 import { PriceSummary } from "./product";
 import { variantEnum, variantNeeds } from "./variants";
 
@@ -385,7 +385,20 @@ export const ReturnRequest = z
     "nothing on the order can be returned",
   );
 
+/**
+ * Express checkout buttons (ExpressCheckout, M8 T121): where the box sits (`checkout`, `cart`, or
+ * `buy-box`), which fixture buttons it draws, whether a wallet is shown (`shown` or `hidden`), and
+ * an error code when a payment stops.
+ */
+export const ExpressCheckout = z.object({
+  placement: z.enum(["checkout", "cart", "buy-box"]).default("checkout"),
+  methods: z.array(PaymentBrand),
+  state: z.enum(["shown", "hidden"]).default("shown"),
+  error: z.enum(["address", "changed", "failed", "declined", "unpaid", "rejected"]).optional(),
+});
+
 export type CartDrawer = z.infer<typeof CartDrawer>;
+export type ExpressCheckout = z.infer<typeof ExpressCheckout>;
 export type CartPick = z.infer<typeof CartPick>;
 export type PickChoice = z.infer<typeof PickChoice>;
 export type QuickCart = z.infer<typeof QuickCart>;

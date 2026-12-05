@@ -22,11 +22,13 @@ import { cmsRead, type CmsQuery } from "./read";
  */
 export type TemplateChoice = {
   productPage: VariantOf<"product-detail">;
+  productPageExpress: boolean;
   listing: VariantOf<"product-listing">;
   /** The listing's grid's card (T84): one of ProductCard's ten. */
   card: VariantOf<"product-card">;
   quickView: typeof QUICK_VIEW_OFF | VariantOf<"quick-view">;
   cart: VariantOf<"cart">;
+  cartExpress: boolean;
   miniCart: typeof MINI_CART_PAGE | VariantOf<"mini-cart">;
   quickCart: (typeof QUICK_CART_OPTIONS)[number];
   checkout: VariantOf<"checkout">;
@@ -40,10 +42,12 @@ export type TemplateChoice = {
  */
 export const TEMPLATE_DEFAULTS: TemplateChoice = {
   productPage: firstVariant("product-detail"),
+  productPageExpress: true,
   listing: firstVariant("product-listing"),
   card: firstVariant("product-card"),
   quickView: QUICK_VIEW_OFF,
   cart: firstVariant("cart"),
+  cartExpress: true,
   miniCart: firstVariant("mini-cart"),
   quickCart: QUICK_CART_OPTIONS[0],
   checkout: firstVariant("checkout"),
@@ -60,14 +64,18 @@ export function templatesFrom(doc: Partial<Template> | null): TemplateChoice {
   if (doc === null || !doc.updatedAt) return TEMPLATE_DEFAULTS;
   const d = TEMPLATE_DEFAULTS;
   const card = doc.listing?.card ?? d.card;
+  const productPage = doc.productPage as (Template["productPage"] & { express?: boolean | null }) | undefined;
+  const cart = doc.cart as (Template["cart"] & { express?: boolean | null }) | undefined;
   return {
-    productPage: doc.productPage?.variant ?? d.productPage,
+    productPage: productPage?.variant ?? d.productPage,
+    productPageExpress: productPage?.express ?? d.productPageExpress,
     listing: doc.listing?.variant ?? d.listing,
     card,
     quickView: card === QUICK_VIEW_CARD ? (doc.quickView?.variant ?? d.quickView) : QUICK_VIEW_OFF,
-    cart: doc.cart?.variant ?? d.cart,
-    miniCart: doc.cart?.miniCart ?? d.miniCart,
-    quickCart: doc.cart?.quickCart ?? d.quickCart,
+    cart: cart?.variant ?? d.cart,
+    cartExpress: cart?.express ?? d.cartExpress,
+    miniCart: cart?.miniCart ?? d.miniCart,
+    quickCart: cart?.quickCart ?? d.quickCart,
     checkout: doc.checkout?.variant ?? d.checkout,
     receipt: doc.receipt?.variant ?? d.receipt,
   };
@@ -75,10 +83,10 @@ export function templatesFrom(doc: Partial<Template> | null): TemplateChoice {
 
 /** What `templatesFrom` takes of the global: its pickers, never the sections. */
 const TEMPLATE_PICKERS = {
-  productPage: { variant: true },
+  productPage: { variant: true, express: true },
   listing: { variant: true, card: true },
   quickView: { variant: true },
-  cart: { variant: true, miniCart: true, quickCart: true },
+  cart: { variant: true, express: true, miniCart: true, quickCart: true },
   checkout: { variant: true },
   receipt: { variant: true },
   updatedAt: true,

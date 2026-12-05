@@ -613,6 +613,21 @@ export const de: Messages = {
         failed: "Ihre Zahlungsart konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
       },
     },
+    expressCheckout: {
+      title: "Express-Kasse",
+      errors: {
+        address: "Die Adresse aus der Wallet können wir hier nicht verwenden. Wählen Sie eine andere.",
+        changed:
+          "Der Gesamtbetrag hat sich geändert. Prüfen Sie ihn in der Wallet und zahlen Sie erneut.",
+        failed: "Die Express-Zahlung hat nicht geklappt. Bitte versuchen Sie es erneut.",
+        declined: "Ihre Express-Zahlung wurde abgelehnt. Bitte versuchen Sie es erneut.",
+        unpaid: "Ihre Express-Zahlung wurde nicht ausgeführt. Bitte versuchen Sie es erneut.",
+        rejected:
+          "Die Bestellung konnte nicht aufgegeben werden. Prüfen Sie das Produkt und versuchen Sie es erneut.",
+        tooMany:
+          "Zu viele Express-Kassenversuche. Versuchen Sie es in {minutes, plural, one {# Minute} other {# Minuten}} erneut.",
+      },
+    },
     accountNav: {
       label: "Kundenkonto",
       signOut: "Abmelden",

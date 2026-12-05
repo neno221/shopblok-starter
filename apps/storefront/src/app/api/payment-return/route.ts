@@ -1,23 +1,33 @@
 import { leaveFlash } from "../../../lib/flash";
 import { getMarketContext } from "../../../lib/market-context";
 import { mailTarget } from "../../../lib/markets";
-import { completeCart, readCartPayment } from "../../../lib/medusa/cart";
-import { setReceipt } from "../../../lib/medusa/cookies";
+import {
+  completeCart,
+  readCartPayment,
+  type CartPayment,
+  type CartSource,
+} from "../../../lib/medusa/cart";
+import {
+  getExpressCartId,
+  removeExpressCartId,
+  setReceipt,
+} from "../../../lib/medusa/cookies";
 import { STRIPE_PAYMENT_PROVIDER, stripePublishableKey } from "../../../lib/medusa/payment";
 import { PAID_STATUSES, readIntent, secretFits } from "../../../lib/stripe/intent";
 
-// D65, M6 D117 (T100): where the review's payment lands, whether Stripe sent the shopper away (a
-// wallet such as Revolut Pay, a 3-D Secure check) or the island comes here itself:
-// `?market=<key>&payment_intent=pi_…&payment_intent_client_secret=…` (Stripe adds the last two to
-// its `return_url`; the island adds `reason`, Stripe.js's sentence in the market's language). Only the visitor's own cart is completed, and only for its own PaymentIntent:
-// the intent must be the one of the cart's Stripe session, and its status is read from Stripe (the
-// publishable key and the client secret), never taken from the URL. Authorised (or paid, or
-// settling later): the cart is completed (Medusa answers the same order when the webhook placed it
-// already), the receipt cookie names it, and the confirmation page follows. Refused: back to the
-// delivery step with Stripe's reason, at the payment's error (focus lands there, WCAG 2.4.3).
+// D65, M6 D117 (T100), M8 D166 (T121): where Stripe's payment return lands, whether Stripe sent
+// the shopper away (Revolut Pay, 3-D Secure) or an express/review island navigates here itself:
+// `?market=<key>&payment_intent=pi_…&payment_intent_client_secret=…` (with `&express=<handle>` for
+// PDP buy now). Only the cart whose payment session holds the intent is completed — the express
+// cart when `_shopblok_express_cart` or `express=<handle>` applies, else the visitor's own cart,
+// leaving the visitor's cart untouched on a PDP buy now. Failed PDP buy-now returns redirect back
+// to `/products/<handle>?express=declined|unpaid|rejected` with the express cookie cleared.
 // Every answer is a 303 a browser without scripts follows, never cached.
 
 const NO_STORE = { "cache-control": "private, no-store" };
+const HANDLE_SLUG = /^[a-z0-9][a-z0-9_-]{0,199}$/i;
+
+type ExpressFailureCode = "declined" | "unpaid" | "rejected";
 
 const see = (location: string) =>
   new Response(null, { status: 303, headers: { location, ...NO_STORE } });
@@ -28,8 +38,24 @@ export async function GET(request: Request): Promise<Response> {
   const key = stripePublishableKey();
   if (context === null || key === null)
     return new Response(null, { status: 404, headers: NO_STORE });
+  const rawExpress = query.get("express");
+  const expressHandle =
+    rawExpress === null || rawExpress === ""
+      ? null
+      : HANDLE_SLUG.test(rawExpress)
+        ? rawExpress
+        : undefined;
+  if (expressHandle === undefined)
+    return new Response(null, { status: 400, headers: NO_STORE });
+
   const delivery = context.url("/checkout/delivery");
+  const expressFail = async (code: ExpressFailureCode) => {
+    await removeExpressCartId();
+    return see(context.url(`/products/${encodeURIComponent(expressHandle!)}?express=${code}`));
+  };
   const refused = async (errors: Record<string, string>, values?: Record<string, string>) => {
+    if (expressHandle !== null)
+      return expressFail(errors.paymentMethod === "declined" ? "declined" : "unpaid");
     const flash = await leaveFlash(delivery, { errors, ...(values ? { values } : {}) });
     return see(`${delivery}?f=${flash}#main-payment-error`);
   };
@@ -38,9 +64,27 @@ export async function GET(request: Request): Promise<Response> {
   const secret = query.get("payment_intent_client_secret") ?? "";
   if (!secretFits(intent, secret)) return refused({ paymentMethod: "unpaid" });
 
-  const payment = await readCartPayment(STRIPE_PAYMENT_PROVIDER);
-  // No cart (the cookie is gone: placed in another tab): the cart page says what there is.
-  if (payment === null) return see(context.url("/cart"));
+  let source: CartSource = "visitor";
+  let payment: CartPayment | null = null;
+  if (expressHandle !== null) {
+    source = "express";
+    payment = await readCartPayment(STRIPE_PAYMENT_PROVIDER, "express");
+  } else if ((await getExpressCartId()) !== undefined) {
+    const expressPayment = await readCartPayment(STRIPE_PAYMENT_PROVIDER, "express");
+    if (expressPayment?.intentId === intent) {
+      source = "express";
+      payment = expressPayment;
+    } else {
+      payment = await readCartPayment(STRIPE_PAYMENT_PROVIDER, "visitor");
+    }
+  } else {
+    payment = await readCartPayment(STRIPE_PAYMENT_PROVIDER, "visitor");
+  }
+
+  // No cart (the cookie is gone: placed in another tab): for PDP buy-now go back to the product
+  // page, never to `/cart` or `/checkout/*`.
+  if (payment === null)
+    return expressHandle !== null ? expressFail("unpaid") : see(context.url("/cart"));
   // Another cart's intent, or one this cart no longer has: nothing of this cart is paid.
   if (payment.intentId !== intent) return refused({ paymentMethod: "unpaid" });
 
@@ -50,7 +94,7 @@ export async function GET(request: Request): Promise<Response> {
   // secret key when it completes, and refuses one that is not paid, so a paid shopper is not told
   // otherwise while the webhook places the order (PR 140's review, item 6).
   if (state === null) {
-    const answer = await completeCart(context.market.medusaLocale, target);
+    const answer = await completeCart(context.market.medusaLocale, target, source);
     if (answer.kind === "cart") return refused({ paymentMethod: "unpaid" });
     await setReceipt(answer.orderId);
     return see(context.url(`/order/${encodeURIComponent(answer.orderId)}/confirmed`));
@@ -65,8 +109,9 @@ export async function GET(request: Request): Promise<Response> {
       : refused({ paymentMethod: "unpaid" });
   }
 
-  const answer = await completeCart(context.market.medusaLocale, target);
+  const answer = await completeCart(context.market.medusaLocale, target, source);
   if (answer.kind === "cart") {
+    if (expressHandle !== null) return expressFail("rejected");
     const review = context.url("/checkout/review");
     const flash = await leaveFlash(review, { form: "rejected", errors: {} });
     return see(`${review}?f=${flash}`);

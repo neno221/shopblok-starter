@@ -12,7 +12,13 @@ const completeCart = vi.fn();
 const readCartPayment = vi.fn();
 vi.mock("../../../lib/medusa/cart", () => ({ completeCart, readCartPayment }));
 const setReceipt = vi.fn();
-vi.mock("../../../lib/medusa/cookies", () => ({ setReceipt }));
+const getExpressCartId = vi.fn();
+const removeExpressCartId = vi.fn();
+vi.mock("../../../lib/medusa/cookies", () => ({
+  setReceipt,
+  getExpressCartId,
+  removeExpressCartId,
+}));
 const leaveFlash = vi.fn(async () => "key1");
 vi.mock("../../../lib/flash", () => ({ leaveFlash }));
 const stripePublishableKey = vi.fn(() => "pk_test_x" as string | null);
@@ -41,6 +47,7 @@ const intent = "&payment_intent=pi_1&payment_intent_client_secret=pi_1_secret_ab
 beforeEach(() => {
   vi.clearAllMocks();
   getMarketContext.mockResolvedValue(context);
+  getExpressCartId.mockResolvedValue(undefined);
   readCartPayment.mockResolvedValue({ cartId: "cart_1", completed: false, intentId: "pi_1" });
   readIntent.mockResolvedValue({ status: "requires_capture", reason: null });
   completeCart.mockResolvedValue({ kind: "order", orderId: "order_1", countryCode: "de" });
@@ -53,11 +60,15 @@ describe("/api/payment-return", () => {
     expect(response.headers.get("location")).toBe("/de/en/order/order_1/confirmed");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(readIntent).toHaveBeenCalledWith("pk_test_x", "pi_1", "pi_1_secret_abc", "en");
-    expect(completeCart).toHaveBeenCalledWith("en-US", {
-      market: "/de/en",
-      language: "en",
-      key: "en-de",
-    });
+    expect(completeCart).toHaveBeenCalledWith(
+      "en-US",
+      {
+        market: "/de/en",
+        language: "en",
+        key: "en-de",
+      },
+      "visitor",
+    );
     expect(setReceipt).toHaveBeenCalledWith("order_1");
   });
 
@@ -139,5 +150,89 @@ describe("/api/payment-return", () => {
     completeCart.mockResolvedValue({ kind: "cart", error: "out of stock", cart: {} });
     expect((await back(intent)).headers.get("location")).toBe("/de/en/checkout/review?f=key1");
     expect(setReceipt).not.toHaveBeenCalled();
+  });
+
+  describe("express buy-now two-cart selection and failure redirects (M8 D166)", () => {
+    it("completes only the express cart when express=<handle> is set, never touching the visitor cart", async () => {
+      getExpressCartId.mockResolvedValue("cart_express");
+      readCartPayment.mockImplementation(async (_provider: string, source: string) =>
+        source === "express"
+          ? { cartId: "cart_express", completed: false, intentId: "pi_1" }
+          : { cartId: "cart_visitor", completed: false, intentId: "pi_vis" },
+      );
+      const response = await back(`${intent}&express=demo-heritage-hoodie`);
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe("/de/en/order/order_1/confirmed");
+      expect(readCartPayment).toHaveBeenCalledWith("pp_stripe_stripe", "express");
+      expect(readCartPayment).not.toHaveBeenCalledWith("pp_stripe_stripe", "visitor");
+      expect(completeCart).toHaveBeenCalledWith(
+        "en-US",
+        { market: "/de/en", language: "en", key: "en-de" },
+        "express",
+      );
+    });
+
+    it("falls back to the visitor cart when an unrelated express cookie is present without express=<handle>", async () => {
+      getExpressCartId.mockResolvedValue("cart_abandoned_express");
+      readCartPayment.mockImplementation(async (_provider: string, source: string) =>
+        source === "express"
+          ? { cartId: "cart_abandoned_express", completed: false, intentId: "pi_old" }
+          : { cartId: "cart_visitor", completed: false, intentId: "pi_1" },
+      );
+      const response = await back(intent);
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe("/de/en/order/order_1/confirmed");
+      expect(completeCart).toHaveBeenCalledWith(
+        "en-US",
+        { market: "/de/en", language: "en", key: "en-de" },
+        "visitor",
+      );
+    });
+
+    it("redirects failed PDP buy-now to /products/<handle>?express=declined|unpaid|rejected and clears the express cookie", async () => {
+      readIntent.mockResolvedValue({ status: "requires_payment_method", reason: "Card declined." });
+      let response = await back(`${intent}&express=demo-heritage-hoodie`);
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe(
+        "/de/en/products/demo-heritage-hoodie?express=declined",
+      );
+      expect(removeExpressCartId).toHaveBeenCalledTimes(1);
+      expect(leaveFlash).not.toHaveBeenCalled();
+
+      vi.clearAllMocks();
+      getMarketContext.mockResolvedValue(context);
+      readCartPayment.mockResolvedValue({ cartId: "cart_express", completed: false, intentId: "pi_1" });
+      readIntent.mockResolvedValue({ status: "requires_payment_method", reason: null });
+      response = await back(`${intent}&express=demo-heritage-hoodie`);
+      expect(response.headers.get("location")).toBe(
+        "/de/en/products/demo-heritage-hoodie?express=unpaid",
+      );
+      expect(removeExpressCartId).toHaveBeenCalledTimes(1);
+
+      vi.clearAllMocks();
+      getMarketContext.mockResolvedValue(context);
+      readCartPayment.mockResolvedValue({ cartId: "cart_express", completed: false, intentId: "pi_1" });
+      readIntent.mockResolvedValue({ status: "requires_capture", reason: null });
+      completeCart.mockResolvedValue({ kind: "cart", error: "out of stock", cart: {} });
+      response = await back(`${intent}&express=demo-heritage-hoodie`);
+      expect(response.headers.get("location")).toBe(
+        "/de/en/products/demo-heritage-hoodie?express=rejected",
+      );
+      expect(removeExpressCartId).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends missing express cart back to the product page (never /cart), and rejects invalid handle slugs", async () => {
+      readCartPayment.mockResolvedValue(null);
+      const missing = await back(`${intent}&express=demo-heritage-hoodie`);
+      expect(missing.headers.get("location")).toBe(
+        "/de/en/products/demo-heritage-hoodie?express=unpaid",
+      );
+      expect(removeExpressCartId).toHaveBeenCalledTimes(1);
+
+      for (const bad of ["../admin", "//evil.com", "a/b", "foo.bar"]) {
+        const res = await back(`${intent}&express=${encodeURIComponent(bad)}`);
+        expect(res.status, bad).toBe(400);
+      }
+    });
   });
 });

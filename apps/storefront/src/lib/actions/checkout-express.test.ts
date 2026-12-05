@@ -8,6 +8,7 @@ vi.mock("next/cache", () => ({ cacheTag: vi.fn(), cacheLife: vi.fn(), updateTag 
 // M6 T102 (D120): the express rail's actions. The Medusa modules and the market are stand-ins, as
 // in `checkout-handlers.test.ts`: these tests are about what each wallet event checks and what it
 // writes to the cart, in which order. Stripe's own part is the live spec's (`stripe-express.spec.ts`).
+const createExpressCart = vi.fn();
 const getCart = vi.fn();
 const moveCart = vi.fn();
 const setEmail = vi.fn();
@@ -19,6 +20,7 @@ const prepareCompletion = vi.fn();
 const keepExpressBefore = vi.fn();
 const restoreExpressBefore = vi.fn();
 vi.mock("../medusa/cart", () => ({
+  createExpressCart,
   keepExpressBefore,
   restoreExpressBefore,
   getCart,
@@ -32,26 +34,33 @@ vi.mock("../medusa/cart", () => ({
   initiatePayment: vi.fn(),
   completeCart: vi.fn(),
 }));
-vi.mock("../medusa/cookies", () => ({ setReceipt: vi.fn() }));
+const removeExpressCartId = vi.fn();
+vi.mock("../medusa/cookies", () => ({ setReceipt: vi.fn(), removeExpressCartId }));
 const listShippingOptions = vi.fn();
 vi.mock("../medusa/fulfillment", () => ({ listShippingOptions }));
 const listPaymentProviders = vi.fn();
+const stripePublishableKey = vi.fn(() => "pk_test_x" as string | null);
 vi.mock("../medusa/payment", () => ({
   listPaymentProviders,
+  stripePublishableKey,
   SYSTEM_PAYMENT_PROVIDER: "pp_system_default",
   STRIPE_PAYMENT_PROVIDER: "pp_stripe_stripe",
   paysWithStripe: (providers: readonly string[], total: number) =>
     providers.includes("pp_stripe_stripe") && total > 0,
 }));
+const consumeLimit = vi.fn();
+vi.mock("../security/rate-limit", () => ({ consumeLimit }));
 const getMarketContext = vi.fn();
 vi.mock("../market-context", () => ({ getMarketContext }));
 vi.mock("../markets", () => ({ mailTarget: () => ({ market: "/de/en", language: "en" }) }));
 
 const {
   expressAddressAction,
+  expressCancelAction,
   expressConfirmAction,
   expressRateAction,
   expressRestoreAction,
+  expressStartAction,
   expressTotalAction,
   splitName,
 } = await import("./checkout-express");
@@ -107,9 +116,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   getMarketContext.mockResolvedValue(context);
   getCart.mockResolvedValue(cart);
+  createExpressCart.mockResolvedValue({ ...cart, id: "cart_express" });
   moveCart.mockResolvedValue(cart);
   listShippingOptions.mockResolvedValue(OPTIONS);
   listPaymentProviders.mockResolvedValue(["pp_stripe_stripe", "pp_system_default"]);
+  stripePublishableKey.mockReturnValue("pk_test_x");
+  consumeLimit.mockResolvedValue({ allowed: true });
   setShippingMethod.mockImplementation(async (id: string) =>
     shipped(id, id === "so_express" ? 12 : 5),
   );
@@ -154,6 +166,7 @@ describe("expressAddressAction (the wallet's address)", () => {
       },
       undefined,
       "en-US",
+      "visitor",
     );
     // A pickup point and an option without a price are not a wallet's; the first is set.
     expect(answer).toEqual({
@@ -167,7 +180,7 @@ describe("expressAddressAction (the wallet's address)", () => {
         currency: "eur",
       },
     });
-    expect(setShippingMethod).toHaveBeenCalledWith("so_standard", "en-US");
+    expect(setShippingMethod).toHaveBeenCalledWith("so_standard", "en-US", "visitor");
     expect(updateTag).toHaveBeenCalledWith("cart");
   });
 
@@ -178,7 +191,7 @@ describe("expressAddressAction (the wallet's address)", () => {
       "so_express",
       "so_standard",
     ]);
-    expect(setShippingMethod).toHaveBeenCalledWith("so_express", "en-US");
+    expect(setShippingMethod).toHaveBeenCalledWith("so_express", "en-US", "visitor");
   });
 
   it("refuses an address no option delivers to", async () => {
@@ -202,7 +215,7 @@ describe("expressRateAction (the wallet's shipping option)", () => {
       ok: true,
       data: { total: 32, currency: "eur" },
     });
-    expect(setShippingMethod).toHaveBeenCalledWith("so_express", "en-US");
+    expect(setShippingMethod).toHaveBeenCalledWith("so_express", "en-US", "visitor");
   });
 
   it("refuses an option that is not the cart's, or a pickup point", async () => {
@@ -271,7 +284,7 @@ describe("expressConfirmAction (the wallet's payment)", () => {
       "prepareCompletion",
       "ensurePaymentSession",
     ]);
-    expect(setEmail).toHaveBeenCalledWith("probe@example.com", "en-US");
+    expect(setEmail).toHaveBeenCalledWith("probe@example.com", "en-US", "visitor");
     expect(setAddresses).toHaveBeenCalledWith(
       expect.objectContaining({
         first_name: "Anna",
@@ -281,14 +294,19 @@ describe("expressConfirmAction (the wallet's payment)", () => {
       }),
       undefined,
       "en-US",
+      "visitor",
     );
-    expect(keepPaymentToken).toHaveBeenCalledWith("ctoken_1", "en-US");
-    expect(ensurePaymentSession).toHaveBeenCalledWith("pp_stripe_stripe", "en-US");
-    expect(prepareCompletion).toHaveBeenCalledWith("en-US", {
-      market: "/de/en",
-      language: "en",
-      key: "en-de",
-    });
+    expect(keepPaymentToken).toHaveBeenCalledWith("ctoken_1", "en-US", "visitor");
+    expect(ensurePaymentSession).toHaveBeenCalledWith("pp_stripe_stripe", "en-US", {}, "visitor");
+    expect(prepareCompletion).toHaveBeenCalledWith(
+      "en-US",
+      {
+        market: "/de/en",
+        language: "en",
+        key: "en-de",
+      },
+      "visitor",
+    );
   });
 
   it("refuses an address outside the region and writes nothing", async () => {
@@ -367,5 +385,122 @@ describe("expressRestoreAction (the sheet closed without a payment)", () => {
     });
     expect(restoreExpressBefore).toHaveBeenCalledWith(expect.any(Function), "en-US");
     expect(updateTag).toHaveBeenCalledWith("cart");
+  });
+});
+
+describe("expressStartAction and express source actions (M8 D166, D170)", () => {
+  const startInput = {
+    market: "en-de",
+    variantId: "var_1",
+    quantity: 2,
+    countryCode: "DE",
+    postalCode: "10115",
+    city: "Berlin",
+  };
+
+  it("validates country, consumes express-cart limit, creates express cart, sets partial address and first rate", async () => {
+    const answer = await expressStartAction(startInput);
+    expect(consumeLimit).toHaveBeenCalledWith("express-cart");
+    expect(createExpressCart).toHaveBeenCalledWith(
+      { regionId: "reg_eu", locale: "en-US", market: "en-de" },
+      "var_1",
+      2,
+    );
+    expect(setAddresses).toHaveBeenCalledWith(
+      {
+        first_name: "",
+        last_name: "",
+        address_1: "",
+        city: "Berlin",
+        postal_code: "10115",
+        country_code: "de",
+      },
+      undefined,
+      "en-US",
+      "express",
+    );
+    expect(setShippingMethod).toHaveBeenCalledWith("so_standard", "en-US", "express");
+    expect(updateTag).not.toHaveBeenCalled();
+    expect(answer).toEqual({
+      ok: true,
+      data: {
+        rates: [
+          { id: "so_standard", name: "Standard", amount: 5 },
+          { id: "so_express", name: "Express", amount: 12 },
+        ],
+        total: 25,
+        currency: "eur",
+      },
+    });
+  });
+
+  it("refuses a country outside the region before consuming limit or creating a cart", async () => {
+    expect(await expressStartAction({ ...startInput, countryCode: "US" })).toEqual({
+      ok: false,
+      errors: { countryCode: "invalid" },
+    });
+    expect(consumeLimit).not.toHaveBeenCalled();
+    expect(createExpressCart).not.toHaveBeenCalled();
+  });
+
+  it("enforces D170 express-cart limit with retryAfter", async () => {
+    consumeLimit.mockResolvedValueOnce({ allowed: false, retryAfter: 1200 });
+    expect(await expressStartAction(startInput)).toEqual({
+      ok: false,
+      errors: {},
+      form: "too-many",
+      retryAfter: 1200,
+    });
+    expect(createExpressCart).not.toHaveBeenCalled();
+  });
+
+  it("routes express source writes to the express cart without keepExpressBefore or updateTag('cart')", async () => {
+    await expressAddressAction({
+      market: "en-de",
+      source: "express",
+      countryCode: "DE",
+      postalCode: "10115",
+      city: "Berlin",
+    });
+    expect(getCart).toHaveBeenCalledWith("en-US", "express");
+    expect(keepExpressBefore).not.toHaveBeenCalled();
+    expect(setAddresses).toHaveBeenCalledWith(expect.any(Object), undefined, "en-US", "express");
+    expect(setShippingMethod).toHaveBeenCalledWith("so_standard", "en-US", "express");
+    expect(updateTag).not.toHaveBeenCalled();
+
+    await expressRateAction({ market: "en-de", source: "express", shippingOption: "so_express" });
+    expect(setShippingMethod).toHaveBeenCalledWith("so_express", "en-US", "express");
+    expect(updateTag).not.toHaveBeenCalled();
+
+    await expressConfirmAction({
+      market: "en-de",
+      source: "express",
+      email: "buyer@example.com",
+      name: "Anna Papas",
+      countryCode: "DE",
+      address1: "1 Main St",
+      city: "Berlin",
+      postalCode: "10115",
+      shippingOption: "so_standard",
+      confirmationToken: "ctoken_1",
+      amount: 2500,
+    });
+    expect(keepPaymentToken).toHaveBeenCalledWith("ctoken_1", "en-US", "express");
+    expect(prepareCompletion).toHaveBeenCalledWith(
+      "en-US",
+      { market: "/de/en", language: "en", key: "en-de" },
+      "express",
+    );
+    expect(ensurePaymentSession).toHaveBeenCalledWith("pp_stripe_stripe", "en-US", {}, "express");
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it("clears the express cart cookie on expressCancelAction", async () => {
+    expect(await expressCancelAction({ market: "en-de" })).toEqual({
+      ok: true,
+      data: { cleared: true },
+    });
+    expect(removeExpressCartId).toHaveBeenCalledTimes(1);
+    expect(restoreExpressBefore).not.toHaveBeenCalled();
   });
 });

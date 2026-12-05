@@ -21,6 +21,17 @@ vi.mock("../../lib/actions/cart", () => ({
   }),
 }));
 
+vi.mock("../checkout/stripe/express", () => ({
+  ExpressCheckoutIsland: (props: Record<string, unknown>) => (
+    <div
+      data-slot="express-checkout"
+      data-express="shown"
+      data-placement={String(props.placement)}
+      data-amount={String(props.amount)}
+    />
+  ),
+}));
+
 import { onAdded } from "../../lib/visitor/cart-events";
 import { getSnapshot, resetVisitor } from "../../lib/visitor/store";
 import { BuyBoxIsland } from "./buy-box-island";
@@ -167,5 +178,82 @@ describe("BuyBoxIsland (D61)", () => {
     // The header's quick cart opens on it (T52).
     expect(lines).toEqual(["line_1"]);
     stop();
+  });
+
+  it("mounts express buy-now only when in view, full choice in stock, and express enabled; announces ?express= errors", async () => {
+    let observerCallback: ((entries: { isIntersecting: boolean }[]) => void) | undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: (entries: { isIntersecting: boolean }[]) => void) {
+          observerCallback = cb;
+        }
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+    const expressConfig = {
+      publishableKey: "pk_test_x",
+      countries: ["us"],
+      words: {
+        title: catalogs.en.organisms.expressCheckout.title,
+        ...catalogs.en.organisms.expressCheckout.errors,
+      },
+    };
+    window.history.replaceState(
+      null,
+      "",
+      `/us/products/hoodie?variant=${target.id}&express=declined`,
+    );
+    await act(async () => {
+      root.render(
+        <BuyBoxIsland
+          product={product}
+          notes={[]}
+          maxQuantity={99}
+          market="en-us"
+          locale="en-US"
+          copy={{ buyBox: copy.buyBox, sticky: copy.sticky }}
+          ids={PRODUCT_DETAIL_IDS}
+          express={expressConfig}
+        />,
+      );
+    });
+    // Announces ?express=declined immediately in role="status" even before in-view triggers mount.
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      catalogs.en.organisms.expressCheckout.errors.declined,
+    );
+    expect(container.querySelector('[data-slot="express-checkout"]')).toBeNull();
+
+    // Once IntersectionObserver fires, LazyExpressCheckout mounts.
+    await act(async () => {
+      observerCallback?.([{ isIntersecting: true }]);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    const mounted = container.querySelector('[data-slot="express-checkout"]');
+    expect(mounted?.getAttribute("data-placement")).toBe("buy-box");
+    expect(mounted?.getAttribute("data-amount")).toBe(String(target.price.amount));
+
+    // Selecting a sold-out variant hides/unmounts express buy-now.
+    const soldOut = product.variants.find((variant) => !variant.available);
+    if (soldOut) {
+      window.history.replaceState(null, "", `/us/products/hoodie?variant=${soldOut.id}`);
+      await act(async () => {
+        root.render(
+          <BuyBoxIsland
+            product={product}
+            notes={[]}
+            maxQuantity={99}
+            market="en-us"
+            locale="en-US"
+            copy={{ buyBox: copy.buyBox, sticky: copy.sticky }}
+            ids={PRODUCT_DETAIL_IDS}
+            express={expressConfig}
+          />,
+        );
+      });
+      expect(container.querySelector('[data-slot="express-checkout"]')).toBeNull();
+    }
   });
 });

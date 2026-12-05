@@ -77,6 +77,27 @@ export function smallestUnit(amount: number, currency: string): number {
   return Math.round(amount * 10 ** (digits ?? 2));
 }
 
+export type ExpressLineItem = { name: string; amount: number };
+
+/**
+ * Line items for the Express Checkout Element's `click` event in the currency's smallest unit,
+ * returned only when their sum equals `totalAmount` in the smallest unit so Stripe never sees a
+ * mismatched total.
+ */
+export function expressLineItemsFor(
+  lines: readonly { name: string; amount: number }[],
+  currency: string,
+  totalAmount: number,
+  extras: readonly { name: string; amount: number }[] = [],
+): ExpressLineItem[] | undefined {
+  const items = [...lines, ...extras]
+    .filter((item) => item.amount !== 0 && item.name.trim() !== "")
+    .map((item) => ({ name: item.name, amount: smallestUnit(item.amount, currency) }));
+  if (items.length === 0) return undefined;
+  const sum = items.reduce((acc, item) => acc + item.amount, 0);
+  return sum === smallestUnit(totalAmount, currency) ? items : undefined;
+}
+
 /** The shop's tokens the Element's look follows, read in the browser (`--primary`…). */
 export type TokenColors = {
   primary: string;

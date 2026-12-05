@@ -13,12 +13,21 @@ import { MAX_LINE_QUANTITY } from "../../../../lib/actions/cart-handlers";
 import { TrackOnView } from "../../../../lib/analytics/track-on-view";
 import { emptyCart, promoErrorOf } from "../../../../lib/cart-view";
 import { readCheckoutCart } from "../../../../lib/checkout-cart";
+import { ExpressCheckoutIsland } from "../../../../components/checkout/stripe/express";
+import { expressLineItemsFor } from "../../../../components/checkout/stripe/stripe-options";
 import { HeldCart } from "../../../../components/checkout/held-cart";
 import { getCurrentMarket } from "../../../../lib/current-market";
 import { readFlash, type Flash } from "../../../../lib/flash";
 import { getMarketContext } from "../../../../lib/market-context";
+import { listShippingOptions } from "../../../../lib/medusa/fulfillment";
+import {
+  listPaymentProviders,
+  paysWithStripe,
+  stripePublishableKey,
+} from "../../../../lib/medusa/payment";
 import { SHELL_PREFETCH } from "../../../../lib/site";
 import { getShellData } from "../../../../components/shell/shell-data";
+import { toExpressRates } from "../../../../lib/view-models/checkout";
 
 // D65 (T52): the cart page. Dynamic and blocking (`instant = false`, no `Suspense`): the cart is
 // the visitor's, read from the cookie (`readCheckoutCart`, `"use cache: private"`), and it is in
@@ -87,6 +96,60 @@ export default async function CartPage({ searchParams }: Props) {
       />
     );
   const cart = read?.view ?? emptyCart(context);
+  const cartDto = read?.cart ?? null;
+  let expressSlot: React.ReactNode;
+  if (templates.cartExpress && cartDto !== null && cartDto.lines.length > 0) {
+    const publishableKey = stripePublishableKey();
+    const providers =
+      publishableKey === null ? [] : await listPaymentProviders(context.region.id);
+    if (publishableKey !== null && paysWithStripe(providers, cartDto.total.amount)) {
+      const rates = toExpressRates(
+        await listShippingOptions(cartDto.id, cartDto.currencyCode, market.medusaLocale),
+        cartDto.shippingMethod?.optionId,
+      );
+      const extras: { name: string; amount: number }[] = [];
+      if (cartDto.shippingMethod !== null && (cartDto.shippingTotal?.amount ?? 0) > 0) {
+        extras.push({
+          name: cartDto.shippingMethod.name,
+          amount: cartDto.shippingTotal!.amount,
+        });
+      }
+      if (cartDto.taxTotal.amount > 0) {
+        extras.push({
+          name: messages.molecules.orderSummaryRow.tax,
+          amount: cartDto.taxTotal.amount,
+        });
+      }
+      const lineItems = expressLineItemsFor(
+        cart.lines.map((line) => ({
+          name: line.quantity > 1 ? `${line.title} × ${line.quantity}` : line.title,
+          amount: line.total.amount,
+        })),
+        cartDto.currencyCode,
+        cartDto.total.amount,
+        extras,
+      );
+      expressSlot = (
+        <ExpressCheckoutIsland
+          placement="cart"
+          market={market.key}
+          publishableKey={publishableKey}
+          locale={market.htmlLang}
+          currency={cartDto.currencyCode}
+          amount={cartDto.total.amount}
+          countries={[...context.region.countries]}
+          rates={rates}
+          {...(lineItems === undefined ? {} : { lineItems })}
+          words={{
+            title: messages.organisms.expressCheckout.title,
+            address: messages.organisms.expressCheckout.errors.address,
+            changed: messages.organisms.expressCheckout.errors.changed,
+            failed: messages.organisms.expressCheckout.errors.failed,
+          }}
+        />
+      );
+    }
+  }
   return (
     <>
       {/* D124: `cart_viewed`, sent only with a PostHog key and the visitor's consent. */}
@@ -113,6 +176,7 @@ export default async function CartPage({ searchParams }: Props) {
         removeCodeAction={removePromoFromCart.bind(null, market.key)}
         {...(error === undefined ? {} : { error })}
         {...(promoError === undefined ? {} : { promoError })}
+        {...(expressSlot === undefined ? {} : { slots: { express: expressSlot } })}
         maxQuantity={MAX_LINE_QUANTITY}
         prefetch={SHELL_PREFETCH}
       />

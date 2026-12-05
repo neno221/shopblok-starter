@@ -51,6 +51,7 @@ describe("the limits table (D142)", () => {
       "payload-login:address": [30, 15, "address"],
       "payload-reset:email": [3, 60, "key"],
       "form-no-script:address": [1, 60, "address"],
+      "express-cart:address": [10, 60, "address"],
     });
   });
 
@@ -62,6 +63,7 @@ describe("the limits table (D142)", () => {
       "payload-login",
       "payload-reset",
       "form-no-script",
+      "express-cart",
     ]);
     expect(isStorefrontRule("customer-login")).toBe(false);
     expect(isStorefrontRule("store")).toBe(false);

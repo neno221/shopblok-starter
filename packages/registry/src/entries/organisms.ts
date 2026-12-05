@@ -7,6 +7,7 @@ import {
   CheckoutSteps,
   CompareTray,
   CookieConsent,
+  ExpressCheckout,
   FilterPanel,
   LoadingSkeleton,
   MarketSuggestion,
@@ -154,4 +155,6 @@ export const organisms = [
     PaymentMethodsManager,
   ),
   organism("return-request-form", "ReturnRequestForm", "ReturnRequestForm", ReturnRequest),
+  // M8 T121: express checkout box (checkout rail, cart summary, PDP buy box).
+  organism("express-checkout", "ExpressCheckout", "ExpressCheckout", ExpressCheckout),
 ] as const satisfies readonly EntryInput[];

@@ -1,43 +1,57 @@
 "use client";
 
+import { formatMessage } from "@shopblok/i18n/format";
 import { useEffect, useRef, useState } from "react";
 import {
   expressAddress,
+  expressCancel,
   expressConfirm,
   expressRate,
   expressRestore,
+  expressStart,
   expressTotal,
 } from "../../../lib/actions/checkout";
 import { paymentReturnUrl } from "./payment-return-url";
 import type { ExpressRate } from "../../../lib/view-models/checkout";
-import type { ExpressPrepared } from "./stripe-client";
+import type { ExpressPrepared, MountedExpress } from "./stripe-client";
+import type { ExpressLineItem } from "./stripe-options";
 
-// Ours (M6 T102, SETUP.md "Express checkout (T102)"; D120). Stripe's Express Checkout Element in the
-// `express-rail` layout's rail (`slots.express`), on the contact step. The rail is hidden until the
-// Element says it has a wallet to show (`data-express="shown"`; the template hides its section
-// while this island's root says `hidden`), so without scripts, or on a device with no wallet, the
-// page is the default layout's. The island loads Stripe after hydration (`stripe-client.ts`, by
-// `import()`, in no first load), and each wallet event goes through the cart: the address the
-// wallet shows and the option picked in it (`expressAddress`, `expressRate`), the sheet closed
-// without a payment (`expressRestore`: the cart's own address and option back), then the payment
-// (`expressConfirm`: the address, the e-mail, the token, the session), which Stripe confirms; the
-// order is placed by `/api/payment-return`, as for every Stripe payment (D117).
+// Ours (M6 T102, M8 T121, D120, D166). Stripe's Express Checkout Element in the checkout's rail,
+// the cart page's summary, or the product page's buy box. Hidden until Stripe reports at least one
+// available wallet (`data-express="shown"`). Loads `stripe-client.ts` after hydration via `import()`.
+
+export type ExpressPlacement = "checkout" | "cart" | "buy-box";
 
 export type ExpressCheckoutIslandProps = {
+  placement?: ExpressPlacement;
   /** The market's key, which the actions and the return route take. */
   market: string;
   publishableKey: string;
   /** The market's `<html lang>`: Stripe speaks it, or English. */
   locale: string;
   currency: string;
-  /** The cart's total, in the main unit. */
+  /** The cart's or product's total, in the main unit. */
   amount: number;
   /** The region's countries (lower case), the only ones a wallet may ship to. */
   countries: string[];
-  /** The cart's shipping options a wallet can offer, before it has an address. */
-  rates: ExpressRate[];
-  /** The rail's words for a payment that stopped: the address, a total that moved, anything else. */
-  words: { address: string; changed: string; failed: string };
+  /** Shipping options before the wallet has an address (omitted on PDP until address change). */
+  rates?: ExpressRate[];
+  /** Line items for synchronous `click` resolution. */
+  lineItems?: ExpressLineItem[];
+  /** Product page buy-now context: handle for failure redirect, chosen variant and quantity. */
+  buyNow?: {
+    productHandle: string;
+    variantId: string;
+    quantity: number;
+  };
+  /** The box's words for labels and payment failures. */
+  words: {
+    title?: string;
+    address: string;
+    changed: string;
+    failed: string;
+    tooMany?: string;
+  };
 };
 
 type State = "hidden" | "shown";
@@ -65,47 +79,80 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
   // The wallets the Element draws, by Stripe's names: the spec reads which show (SETUP's record).
   const [methods, setMethods] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // The props are read once: the island mounts the Element once per page.
-  const initial = useRef(props);
+  const mountedRef = useRef<MountedExpress | null>(null);
+  const latest = useRef(props);
+  const placement = props.placement ?? "checkout";
+
+  useEffect(() => {
+    latest.current = props;
+  });
 
   useEffect(() => {
     const element = host.current;
     if (element === null) return;
-    const props = initial.current;
-    const market = props.market;
+    const initial = latest.current;
+    const market = initial.market;
+    const kind = initial.placement ?? "checkout";
+    const source = kind === "buy-box" ? "express" : "visitor";
+    const expressHandle = kind === "buy-box" ? initial.buyNow?.productHandle : undefined;
     let gone = false;
-    let mounted: { destroy(): void } | null = null;
 
     void import("./stripe-client")
       .then(({ mountExpressCheckout }) =>
         mountExpressCheckout({
-          publishableKey: props.publishableKey,
-          locale: props.locale,
-          currency: props.currency,
-          amount: props.amount,
+          publishableKey: initial.publishableKey,
+          locale: initial.locale,
+          currency: initial.currency,
+          amount: initial.amount,
           host: element,
-          countries: props.countries,
-          rates: props.rates,
-          returnUrl: paymentReturnUrl(market),
-          onShown: (methods) => {
+          countries: initial.countries,
+          ...(initial.rates === undefined ? {} : { rates: initial.rates }),
+          ...(initial.lineItems === undefined ? {} : { lineItems: initial.lineItems }),
+          returnUrl: paymentReturnUrl(market, undefined, expressHandle),
+          onShown: (shown) => {
             if (gone) return;
-            setMethods(methods.join(" "));
-            if (methods.length > 0) setState("shown");
-            else mounted?.destroy();
+            setMethods(shown.join(" "));
+            if (shown.length > 0) setState("shown");
+            else mountedRef.current?.destroy();
           },
           onAddress: async (address, fresh) => {
             setError(null);
-            const answer = await expressAddress({ market, fresh, ...address });
+            if (kind === "buy-box" && fresh) {
+              const buyNow = latest.current.buyNow;
+              if (buyNow === undefined) return null;
+              const answer = await expressStart({
+                market,
+                variantId: buyNow.variantId,
+                quantity: buyNow.quantity,
+                ...address,
+              });
+              if (!answer.ok) {
+                if (answer.form === "too-many" && latest.current.words.tooMany) {
+                  const minutes = Math.max(1, Math.ceil((answer.retryAfter ?? 60) / 60));
+                  setError(
+                    formatMessage(
+                      latest.current.words.tooMany,
+                      { minutes },
+                      latest.current.locale,
+                    ),
+                  );
+                }
+                return null;
+              }
+              return { rates: answer.data.rates, total: answer.data.total };
+            }
+            const answer = await expressAddress({ market, source, fresh, ...address });
             return answer.ok ? { rates: answer.data.rates, total: answer.data.total } : null;
           },
           onRate: async (id) => {
-            const answer = await expressRate({ market, shippingOption: id });
+            const answer = await expressRate({ market, source, shippingOption: id });
             return answer.ok ? { total: answer.data.total } : null;
           },
           onPay: async ({ address, token, ...payment }): Promise<ExpressPrepared> => {
             setError(null);
             const answer = await expressConfirm({
               market,
+              source,
               ...payment,
               ...address,
               confirmationToken: token,
@@ -118,46 +165,71 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
             };
           },
           onTotal: async () => {
-            const answer = await expressTotal(market);
+            const answer = await expressTotal(market, source);
             return answer.ok ? answer.data.total : null;
           },
           onCancel: async () => {
             setError(null);
+            if (kind === "buy-box") {
+              await expressCancel(market);
+              return latest.current.amount;
+            }
             const answer = await expressRestore(market);
             return answer.ok ? answer.data.total : null;
           },
-          onConfirmed: ({ intentId, clientSecret, error }) => {
+          onConfirmed: ({ intentId, clientSecret, error: confirmError }) => {
             // Paid or refused, the return route says which, from Stripe's own answer (D117).
             window.location.assign(
-              paymentReturnUrl(market, { id: intentId, secret: clientSecret, reason: error }),
+              paymentReturnUrl(
+                market,
+                { id: intentId, secret: clientSecret, reason: confirmError },
+                latest.current.buyNow?.productHandle,
+              ),
             );
           },
-          onFailed: (kind) => {
-            if (!gone) setError(props.words[kind]);
+          onFailed: (failureKind) => {
+            if (!gone) setError(latest.current.words[failureKind]);
           },
         }),
       )
       .then((made) => {
         if (gone) made.destroy();
-        else mounted = made;
+        else mountedRef.current = made;
       })
       .catch(() => {
-        // Stripe.js did not load: the rail stays hidden and the form below is the way to pay.
+        // Stripe.js did not load: the wrapper stays hidden and the form below is the way to pay.
       });
 
     return () => {
       gone = true;
-      mounted?.destroy();
+      mountedRef.current?.destroy();
+      mountedRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    mountedRef.current?.update({
+      amount: props.amount,
+      ...(props.lineItems === undefined ? {} : { lineItems: props.lineItems }),
+    });
+  }, [props.amount, props.lineItems]);
 
   return (
     <div
       data-slot="express-checkout"
+      data-placement={placement}
       data-express={state}
       data-methods={methods}
       className="flex min-w-0 flex-col gap-2"
     >
+      {placement !== "checkout" && props.words.title ? (
+        <p
+          data-slot="express-checkout-title"
+          className="text-xs font-medium tracking-wide text-muted-foreground uppercase wrap-anywhere"
+        >
+          {props.words.title}
+        </p>
+      ) : null}
       <div ref={host} className="min-h-11 min-w-0" />
       <p role="status" className="text-sm font-medium text-destructive empty:hidden">
         {error}

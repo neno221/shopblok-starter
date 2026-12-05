@@ -5,7 +5,13 @@
 // holds it (`first-load.ts`'s `keptOut`, by its marker below).
 import { loadStripe, type Stripe, type StripeElements } from "@stripe/stripe-js";
 import type { ExpressRate } from "../../../lib/view-models/checkout";
-import { appearanceFrom, smallestUnit, stripeLocale, type TokenColors } from "./stripe-options";
+import {
+  appearanceFrom,
+  smallestUnit,
+  stripeLocale,
+  type ExpressLineItem,
+  type TokenColors,
+} from "./stripe-options";
 
 /** `first-load.ts`'s marker for this module: a literal no other source has. */
 export const STRIPE_CLIENT_MARKER = "shopblok:stripe-client";
@@ -262,8 +268,10 @@ export type ExpressOptions = {
   host: HTMLElement;
   /** The region's countries, the only ones the wallet may ship to (D120). */
   countries: string[];
-  /** The cart's shipping options before the wallet has an address; there is at least one. */
-  rates: ExpressRate[];
+  /** Shipping options before the wallet has an address (optional on PDP until address change). */
+  rates?: ExpressRate[];
+  /** Line items in smallest currency units for synchronous `click` resolution. */
+  lineItems?: ExpressLineItem[];
   /** The wallets the Element draws, by Stripe's names (`link`, `applePay`…); none: `[]`. */
   onShown(methods: string[]): void;
   /**
@@ -290,7 +298,11 @@ export type ExpressOptions = {
   onFailed(kind: "address" | "changed" | "failed"): void;
 };
 
-export type MountedExpress = { destroy(): void };
+export type MountedExpress = {
+  /** Updates the Element's deferred amount and `click` line items without remounting (M8 D166). */
+  update(next: { amount: number; lineItems?: ExpressLineItem[] }): void;
+  destroy(): void;
+};
 
 const wire = (rates: ExpressRate[], currency: string) =>
   rates.map((rate) => ({
@@ -328,6 +340,7 @@ export async function mountExpressCheckout(options: ExpressOptions): Promise<Mou
   if (stripe === null) throw new Error("Stripe.js did not load");
   const currency = options.currency.toLowerCase();
   let amount = smallestUnit(options.amount, currency);
+  let lineItems = options.lineItems;
   // The next address event is the sheet's first (set by `click`): the shop keeps the cart's own.
   let fresh = false;
   const elements: StripeElements = stripe.elements({
@@ -345,7 +358,9 @@ export async function mountExpressCheckout(options: ExpressOptions): Promise<Mou
     emailRequired: true,
     shippingAddressRequired: true,
     allowedShippingCountries: options.countries.map((code) => code.toUpperCase()),
-    shippingRates: wire(options.rates, currency),
+    ...(options.rates && options.rates.length > 0
+      ? { shippingRates: wire(options.rates, currency) }
+      : {}),
     buttonHeight: 44,
   });
   element.on("ready", (event) => {
@@ -356,7 +371,13 @@ export async function mountExpressCheckout(options: ExpressOptions): Promise<Mou
   });
   element.on("click", (event) => {
     fresh = true;
-    event.resolve();
+    const matched =
+      lineItems !== undefined &&
+      lineItems.length > 0 &&
+      lineItems.reduce((sum, item) => sum + item.amount, 0) === amount
+        ? { lineItems }
+        : undefined;
+    event.resolve(matched);
   });
   element.on("shippingaddresschange", (event) => {
     const first = fresh;
@@ -441,6 +462,14 @@ export async function mountExpressCheckout(options: ExpressOptions): Promise<Mou
   options.host.setAttribute("data-stripe", STRIPE_CLIENT_MARKER);
   element.mount(options.host);
   return {
+    update(next) {
+      const nextAmount = smallestUnit(next.amount, currency);
+      lineItems = next.lineItems;
+      if (nextAmount !== amount) {
+        amount = nextAmount;
+        elements.update({ amount: nextAmount });
+      }
+    },
     destroy() {
       element.destroy();
     },

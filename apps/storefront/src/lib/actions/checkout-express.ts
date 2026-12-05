@@ -2,25 +2,38 @@ import "server-only";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import {
+  createExpressCart,
   ensurePaymentSession,
+  getCart,
   keepExpressBefore,
   keepPaymentToken,
+  moveCart,
   prepareCompletion,
   restoreExpressBefore,
   setAddresses,
   setEmail,
   setShippingMethod,
+  type CartDto,
+  type CartSource,
 } from "../medusa/cart";
+import { removeExpressCartId } from "../medusa/cookies";
 import { listShippingOptions } from "../medusa/fulfillment";
 import { mailTarget } from "../markets";
-import { STRIPE_PAYMENT_PROVIDER } from "../medusa/payment";
+import type { MarketContext } from "../market-context";
+import {
+  listPaymentProviders,
+  STRIPE_PAYMENT_PROVIDER,
+  stripePublishableKey,
+} from "../medusa/payment";
+import { consumeLimit } from "../security/rate-limit";
 import { toAddressInput } from "../view-models/address";
 import {
   expressDeliverable as deliverable,
   toExpressRates as expressRates,
 } from "../view-models/checkout";
 import { smallestUnit } from "../../components/checkout/stripe/stripe-options";
-import { action, ActionError, FieldsError } from "./action";
+import { action, ActionError, FieldsError, TooManyError } from "./action";
+import { MAX_LINE_QUANTITY } from "./cart-handlers";
 import { addressErrors, keepFormatFields, requireCart, requireStripe } from "./checkout-handlers";
 import { contextFor, formText as text, marketKey } from "./inputs";
 
@@ -48,8 +61,77 @@ const country = z
   .toLowerCase()
   .regex(/^[a-z]{2}$/);
 
+const sourceSchema = z.enum(["visitor", "express"]).default("visitor");
+
+async function requireSourceCart(context: MarketContext, source: CartSource): Promise<CartDto> {
+  if (source === "visitor") return requireCart(context);
+  const existing = await getCart(context.market.medusaLocale, "express");
+  if (existing === null || existing.lines.length === 0)
+    throw new ActionError("not-found", "the visitor has no express cart to check out");
+  return moveCart(existing, {
+    regionId: context.region.id,
+    locale: context.market.medusaLocale,
+  });
+}
+
+export const expressStartSchema = z.object({
+  market: marketKey,
+  variantId: z.string().min(1).max(128),
+  quantity: z.coerce.number().int().min(1).max(MAX_LINE_QUANTITY).default(1),
+  countryCode: country,
+  postalCode: text(20),
+  city: text(100),
+  province: text(100),
+});
+
+/**
+ * First `shippingaddresschange` on the product page's buy now (M8 D166): validates the country,
+ * enforces D170's `express-cart` limit, creates the dedicated express cart with the chosen variant
+ * and quantity, stores the partial address and selects the first deliverable shipping option.
+ */
+export const expressStartAction = action(
+  expressStartSchema,
+  async ({ market, variantId, quantity, countryCode, postalCode, city, province }) => {
+    const context = await contextFor(market);
+    if (!context.region.countries.includes(countryCode))
+      throw new FieldsError({ countryCode: "invalid" });
+    const providers = await listPaymentProviders(context.region.id);
+    if (!providers.includes(STRIPE_PAYMENT_PROVIDER) || stripePublishableKey() === null)
+      throw new ActionError("incomplete", "the cart does not pay with Stripe");
+    const limit = await consumeLimit("express-cart");
+    if (!limit.allowed) throw new TooManyError(limit.retryAfter);
+    const locale = context.market.medusaLocale;
+    const cart = await createExpressCart(
+      { regionId: context.region.id, locale, market: context.market.key },
+      variantId,
+      quantity,
+    );
+    await setAddresses(
+      toAddressInput({
+        countryCode,
+        firstName: "",
+        lastName: "",
+        address1: "",
+        ...(postalCode === undefined ? {} : { postalCode: postalCode.toUpperCase() }),
+        ...(city === undefined ? {} : { city }),
+        ...(province === undefined ? {} : { province }),
+      }),
+      undefined,
+      locale,
+      "express",
+    );
+    const options = await listShippingOptions(cart.id, cart.currencyCode, locale);
+    const rates = expressRates(options);
+    const first = rates[0];
+    if (first === undefined) throw new FieldsError({ shippingOption: "invalid" });
+    const shipped = await setShippingMethod(first.id, locale, "express");
+    return { rates, total: shipped.total.amount, currency: shipped.currencyCode };
+  },
+);
+
 export const expressAddressSchema = z.object({
   market: marketKey,
+  source: sourceSchema,
   /** The sheet's first address event: what the cart had is kept before it is replaced. */
   fresh: z.boolean().optional(),
   countryCode: country,
@@ -66,13 +148,13 @@ export const expressAddressSchema = z.object({
  */
 export const expressAddressAction = action(
   expressAddressSchema,
-  async ({ market, fresh, countryCode, postalCode, city, province }) => {
+  async ({ market, source, fresh, countryCode, postalCode, city, province }) => {
     const context = await contextFor(market);
     if (!context.region.countries.includes(countryCode))
       throw new FieldsError({ countryCode: "invalid" });
-    const cart = await requireCart(context);
+    const cart = await requireSourceCart(context, source);
     const locale = context.market.medusaLocale;
-    await keepExpressBefore(fresh === true, locale);
+    if (source === "visitor") await keepExpressBefore(fresh === true, locale);
     // No name and no street: the wallet shows them only when the shopper pays, and the contact step
     // is done only with them (`toAddressDto`).
     await setAddresses(
@@ -87,34 +169,39 @@ export const expressAddressAction = action(
       }),
       undefined,
       locale,
+      source,
     );
     const options = await listShippingOptions(cart.id, cart.currencyCode, locale);
     const rates = expressRates(options, cart.shippingMethod?.optionId);
     const first = rates[0];
     if (first === undefined) throw new FieldsError({ shippingOption: "invalid" });
-    const shipped = await setShippingMethod(first.id, locale);
-    updateTag("cart");
+    const shipped = await setShippingMethod(first.id, locale, source);
+    if (source === "visitor") updateTag("cart");
     return { rates, total: shipped.total.amount, currency: shipped.currencyCode };
   },
 );
 
 export const expressRateSchema = z.object({
   market: marketKey,
+  source: sourceSchema,
   shippingOption: z.string().min(1).max(128),
 });
 
 /** The wallet's shipping option changed (`shippingratechange`): one of the cart's, set on it. */
-export const expressRateAction = action(expressRateSchema, async ({ market, shippingOption }) => {
-  const context = await contextFor(market);
-  const cart = await requireCart(context);
-  const locale = context.market.medusaLocale;
-  const options = await listShippingOptions(cart.id, cart.currencyCode, locale);
-  if (!options.some((option) => option.id === shippingOption && deliverable(option)))
-    throw new FieldsError({ shippingOption: "invalid" });
-  const shipped = await setShippingMethod(shippingOption, locale);
-  updateTag("cart");
-  return { total: shipped.total.amount, currency: shipped.currencyCode };
-});
+export const expressRateAction = action(
+  expressRateSchema,
+  async ({ market, source, shippingOption }) => {
+    const context = await contextFor(market);
+    const cart = await requireSourceCart(context, source);
+    const locale = context.market.medusaLocale;
+    const options = await listShippingOptions(cart.id, cart.currencyCode, locale);
+    if (!options.some((option) => option.id === shippingOption && deliverable(option)))
+      throw new FieldsError({ shippingOption: "invalid" });
+    const shipped = await setShippingMethod(shippingOption, locale, source);
+    if (source === "visitor") updateTag("cart");
+    return { total: shipped.total.amount, currency: shipped.currencyCode };
+  },
+);
 
 /**
  * A wallet's name as the address's two: the last word is the last name, the rest the first. A name
@@ -132,6 +219,7 @@ export function splitName(name: string): { firstName: string; lastName: string }
 
 export const expressConfirmSchema = z.object({
   market: marketKey,
+  source: sourceSchema,
   // As the contact step keeps it: Medusa stores it in lower case (T53, PR 76 review).
   email: z.string().trim().toLowerCase().pipe(z.email()),
   name: z.string().trim().min(1).max(200),
@@ -157,9 +245,9 @@ export const expressConfirmSchema = z.object({
  */
 export const expressConfirmAction = action(
   expressConfirmSchema,
-  async ({ market, email, name, shippingOption, confirmationToken, amount, ...rest }) => {
+  async ({ market, source, email, name, shippingOption, confirmationToken, amount, ...rest }) => {
     const context = await contextFor(market);
-    const cart = await requireCart(context);
+    const cart = await requireSourceCart(context, source);
     // A region without Stripe gets nothing written (the page draws no rail there).
     await requireStripe(context, cart.total.amount);
     const htmlLang = context.market.htmlLang;
@@ -171,7 +259,7 @@ export const expressConfirmAction = action(
     const options = await listShippingOptions(cart.id, cart.currencyCode, locale);
     if (!options.some((option) => option.id === shippingOption && deliverable(option)))
       throw new FieldsError({ shippingOption: "invalid" });
-    await setEmail(email, locale);
+    await setEmail(email, locale, source);
     await setAddresses(
       toAddressInput({
         ...kept,
@@ -181,34 +269,39 @@ export const expressConfirmAction = action(
       }),
       undefined,
       locale,
+      source,
     );
-    const shipped = await setShippingMethod(shippingOption, locale);
+    const shipped = await setShippingMethod(shippingOption, locale, source);
     if (shipped.total.amount <= 0)
       throw new ActionError("incomplete", "the cart has no total for Stripe to take");
     if (smallestUnit(shipped.total.amount, shipped.currencyCode) !== amount)
       throw new ActionError("rejected", "the wallet showed another total", "changed");
-    await keepPaymentToken(confirmationToken, locale);
+    await keepPaymentToken(confirmationToken, locale, source);
     // Stripe's webhook may place the order before the shopper is back: the order's e-mails and the
     // consent are on the cart first, as the review's "Place order" writes them (D117, T99, D124).
-    await prepareCompletion(locale, {
-      ...mailTarget(context.market, context.map),
-      key: context.market.key,
-    });
+    await prepareCompletion(
+      locale,
+      {
+        ...mailTarget(context.market, context.map),
+        key: context.market.key,
+      },
+      source,
+    );
     // No session data (M6 D119; PR 142 review, item 7): a wallet's card is never saved, and the
     // token route cleared any saved method or saving the delivery step kept, so the session asks for
     // neither, and one that holds a saved method is not reused (`sessionMatches`).
-    const session = await ensurePaymentSession(STRIPE_PAYMENT_PROVIDER, locale);
-    updateTag("cart");
+    const session = await ensurePaymentSession(STRIPE_PAYMENT_PROVIDER, locale, {}, source);
+    if (source === "visitor") updateTag("cart");
     return { clientSecret: session.clientSecret, intentId: session.intentId };
   },
 );
 
 /** The cart's total, for the wallet once an answer said `changed`. */
-export const expressTotalSchema = z.object({ market: marketKey });
+export const expressTotalSchema = z.object({ market: marketKey, source: sourceSchema });
 
-export const expressTotalAction = action(expressTotalSchema, async ({ market }) => {
+export const expressTotalAction = action(expressTotalSchema, async ({ market, source }) => {
   const context = await contextFor(market);
-  const cart = await requireCart(context);
+  const cart = await requireSourceCart(context, source);
   return { total: cart.total.amount, currency: cart.currencyCode };
 });
 
@@ -228,4 +321,16 @@ export const expressRestoreAction = action(expressRestoreSchema, async ({ market
   }, locale);
   updateTag("cart");
   return { total: restored.total.amount, currency: restored.currencyCode };
+});
+
+export const expressCancelSchema = z.object({ market: marketKey });
+
+/**
+ * The product page's buy-now sheet closed without paying (`cancel`, M8 D166): drops the express
+ * cart cookie so a retry starts a fresh express cart.
+ */
+export const expressCancelAction = action(expressCancelSchema, async ({ market }) => {
+  await contextFor(market);
+  await removeExpressCartId();
+  return { cleared: true as const };
 });

@@ -67,6 +67,16 @@ export const Templates = contentGlobal({
               label: "Layout",
               description: "Where the pictures, the buy box and the product's information go.",
             }),
+            {
+              name: "express",
+              type: "checkbox",
+              label: "Express buttons",
+              defaultValue: true,
+              admin: {
+                description:
+                  "With Stripe on, show express wallet buttons (Link, Apple Pay, Google Pay) in the buy box for buying the product on its own.",
+              },
+            } satisfies Field,
             // T87 (D104): what a product whose Sections say "The default sections" shows.
             sectionsBlocks(
               "Shown on every product page after the product's information, before the reviews, unless a product has its own sections or none (its Sections, in Catalog → Products).",
@@ -119,6 +129,16 @@ export const Templates = contentGlobal({
           label: "Cart",
           fields: [
             variantField({ family: "cart", label: "Cart page" }),
+            {
+              name: "express",
+              type: "checkbox",
+              label: "Express buttons",
+              defaultValue: true,
+              admin: {
+                description:
+                  "With Stripe on, show express wallet buttons (Link, Apple Pay, Google Pay) in the cart page's summary.",
+              },
+            } satisfies Field,
             variantField({
               family: "mini-cart",
               name: "miniCart",
