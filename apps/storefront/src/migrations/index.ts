@@ -34,6 +34,7 @@ import * as migration_20261126_213030_consent_records from './20261126_213030_co
 import * as migration_20261205_083256_shop_features_and_reviews_policy from './20261205_083256_shop_features_and_reviews_policy';
 import * as migration_20261205_132140_templates_express_buttons from './20261205_132140_templates_express_buttons';
 import * as migration_20261205_150134_templates_reviews_section from './20261205_150134_templates_reviews_section';
+import * as migration_20261205_173350_templates_comparison from './20261205_173350_templates_comparison';
 
 export const migrations = [
   {
@@ -214,6 +215,11 @@ export const migrations = [
   {
     up: migration_20261205_150134_templates_reviews_section.up,
     down: migration_20261205_150134_templates_reviews_section.down,
-    name: '20261205_150134_templates_reviews_section'
+    name: '20261205_150134_templates_reviews_section',
+  },
+  {
+    up: migration_20261205_173350_templates_comparison.up,
+    down: migration_20261205_173350_templates_comparison.down,
+    name: '20261205_173350_templates_comparison'
   },
 ];

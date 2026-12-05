@@ -22,6 +22,7 @@ function ProductCardHorizontal({
   sizes,
   heading,
   prefetch,
+  actions,
   className,
   ...props
 }: ProductCardProps) {
@@ -32,7 +33,13 @@ function ProductCardHorizontal({
       className={cn("flex items-start gap-3", className)}
       {...props}
     >
-      <CardMedia product={product} sizes={sizes} aspect="tall" className="w-24 shrink-0" />
+      <CardMedia
+        product={product}
+        sizes={sizes}
+        aspect="tall"
+        {...(actions === undefined ? {} : { actions })}
+        className="w-24 shrink-0"
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <CardBadges badges={cardBadges(product, copy.card)} />
         <CardTitle product={product} heading={heading} prefetch={prefetch} />

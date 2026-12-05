@@ -32,6 +32,7 @@ import { catalogs } from "@shopblok/i18n";
 import type { EntryId } from "@shopblok/registry";
 import type { CompareTray as CompareTrayContent } from "@shopblok/registry/contracts";
 import { CompareTray, type CompareTrayProps } from "@shopblok/ui/organisms/compare-tray";
+import { cn } from "@shopblok/ui/lib/utils";
 import {
   ProductCarousel,
   type ProductCarouselProps,
@@ -349,6 +350,46 @@ const compareTrayStates: readonly DsState[] = [
     },
     height: LONG_TRAY_BOX,
   }),
+  {
+    id: "above-cookie-banner",
+    label: "Above cookie banner",
+    description:
+      "When the cookie banner is open, CompareTray stacks directly above it via --bar-offset rather than overlapping.",
+    render: (ctx) => {
+      const consent = messages(ctx).organisms.cookieConsent;
+      return (
+        <OverlayBox name="Above cookie banner" height={560}>
+          <CompareTray
+            {...fixtures(ctx).listing.compare.three}
+            copy={wordsFor(ctx, "Above cookie banner")}
+            locale={lang(ctx)}
+            prefetch={false}
+            className={cn(cappedTray, "bottom-44 max-h-[calc(100%-12rem)]")}
+          />
+          <section
+            aria-label={`${consent.region} (Above cookie banner)`}
+            data-slot="cookie-consent-preview"
+            className="fixed inset-x-0 bottom-0 z-(--z-overlay) border-t border-border bg-background text-foreground"
+          >
+            <div className="mx-auto flex w-full max-w-page flex-col gap-3 px-4 py-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+              <div className="min-w-0 space-y-1 text-sm">
+                <p className="font-semibold wrap-anywhere">{consent.title}</p>
+                <p className="text-muted-foreground wrap-anywhere">{consent.message}</p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <span className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium">
+                  {consent.rejectAll}
+                </span>
+                <span className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
+                  {consent.acceptAll}
+                </span>
+              </div>
+            </div>
+          </section>
+        </OverlayBox>
+      );
+    },
+  },
 ];
 
 export const productListOrganismStories = {

@@ -1,74 +1,148 @@
-// Ours (T36, SETUP.md "Footers and site organisms (T36)"; WCAG 2.4.11 Focus Not Obscured). CookieConsent's
-// banner is fixed to the bottom of the window and the page behind it stays usable, so a control the
-// visitor tabs to near the bottom could end up under it. It is shared by every bar of this kind:
-// CompareTray (T37) reserves its height with the same function, and a page that shows both gets the
-// taller of the two. That keeps the page clear of both, not the two bars clear of each other: they
-// share the edge and the layer, so M8 must stack the tray above the banner (or hold it back until
-// consent is answered) before the island shows both (SETUP.md "Listing organisms (T37)"). The banner's height is therefore reserved
-// at the end of the page's scrollport, on the root element, in two ways that work together:
-// - `scroll-padding-block-end` makes the browser's own scrolling (a Tab to a link, `focus()`, a
-//   jump to an anchor) leave the scrollport's last `height` px alone, so a control it scrolls into
-//   view comes to rest above the banner and not behind it;
-// - `padding-block-end` adds that height after the page's last line. Scroll padding alone cannot
-//   do that: it moves where a scroll comes to rest, but nothing can scroll past the end of the
-//   document, so the footer's last links would stay under the banner when the page is at its end.
-// Both are styles written on `<html>` from an effect, not React state, and both are given back
-// when the banner goes (the inline values the root had before are restored, not cleared). The
-// height is measured, not guessed: the banner's words wrap at every width and in every language, so
-// it is read again whenever it changes size (`ResizeObserver`). Several banners at once is a
-// design-system page (a story per state) and never a shop's page; the root then takes the tallest.
+// Ours (T23, T123; SETUP.md "Cookie consent (T23)"). Shared viewport-bottom reservation for
+// fixed bottom overlays (`banner`, `tray`, corner `popup`) so none overlaps page footer controls or
+// each other.
+
+type BottomBarKind = "banner" | "tray" | "popup";
+
 const SCROLL_PADDING = "scroll-padding-block-end";
 const PADDING = "padding-block-end";
+const BOTTOM_STACK = "--bottom-stack";
+const BOTTOM_BAR_MAX = "--bottom-bar-max";
+const BAR_OFFSET = "--bar-offset";
 
-const banners = new Set<HTMLElement>();
-let before: { scrollPadding: string; padding: string } | undefined;
+const entries = new Map<HTMLElement, BottomBarKind>();
+const listeners = new Set<() => void>();
 
-/** Writes the tallest banner's height on the root, or gives the root back what it had. */
-function apply(): void {
-  const root = document.documentElement;
-  // A banner whose page was torn down without React's cleanup (a container removed, not unmounted)
-  // is no longer there to be kept clear of.
-  for (const banner of banners) if (!banner.isConnected) banners.delete(banner);
-  if (banners.size === 0) {
-    if (before !== undefined) {
-      for (const [property, value] of [
-        [SCROLL_PADDING, before.scrollPadding],
-        [PADDING, before.padding],
-      ] as const) {
-        if (value === "") root.style.removeProperty(property);
-        else root.style.setProperty(property, value);
-      }
+let stackHeight = 0;
+let before:
+  | {
+      scrollPadding: string;
+      padding: string;
+      bottomStack: string;
+      bottomBarMax: string;
     }
-    before = undefined;
-    return;
-  }
-  const height = Math.max(
-    ...[...banners].map((banner) => Math.ceil(banner.getBoundingClientRect().height)),
-  );
-  root.style.setProperty(SCROLL_PADDING, `${height}px`);
-  root.style.setProperty(PADDING, `${height}px`);
+  | undefined;
+
+function emitStack() {
+  for (const listener of listeners) listener();
 }
 
-/**
- * Reserves the banner's height at the end of the page until the returned function is called. Call
- * it from an effect, with the banner's element, and return the result as the effect's cleanup.
- */
-export function reserveSpaceFor(banner: HTMLElement): () => void {
+function restoreStyleProperty(root: HTMLElement, prop: string, previous: string) {
+  if (previous === "") root.style.removeProperty(prop);
+  else root.style.setProperty(prop, previous);
+}
+
+function restoreRoot() {
+  if (before === undefined) return;
   const root = document.documentElement;
-  if (banners.size === 0) {
+  restoreStyleProperty(root, SCROLL_PADDING, before.scrollPadding);
+  restoreStyleProperty(root, PADDING, before.padding);
+  restoreStyleProperty(root, BOTTOM_STACK, before.bottomStack);
+  restoreStyleProperty(root, BOTTOM_BAR_MAX, before.bottomBarMax);
+  before = undefined;
+}
+
+function apply() {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+
+  let bannerHeight = 0;
+  let trayHeight = 0;
+  let popupHeight = 0;
+  let connectedCount = 0;
+
+  for (const [el, kind] of entries) {
+    if (!el.isConnected) {
+      entries.delete(el);
+      continue;
+    }
+    connectedCount += 1;
+    const height = Math.ceil(el.getBoundingClientRect().height);
+    if (kind === "banner") {
+      if (height > bannerHeight) bannerHeight = height;
+    } else if (kind === "tray") {
+      if (height > trayHeight) trayHeight = height;
+    } else if (height > popupHeight) {
+      popupHeight = height;
+    }
+  }
+
+  for (const [el, kind] of entries) {
+    if (!el.isConnected) continue;
+    if (kind === "banner") el.style.setProperty(BAR_OFFSET, "0px");
+    else if (kind === "tray") el.style.setProperty(BAR_OFFSET, `${bannerHeight}px`);
+  }
+
+  const nextStackHeight = bannerHeight + trayHeight;
+  const stackChanged = nextStackHeight !== stackHeight;
+  stackHeight = nextStackHeight;
+
+  const totalReserved = nextStackHeight + popupHeight;
+  if (connectedCount === 0) {
+    restoreRoot();
+    if (stackChanged) emitStack();
+    return;
+  }
+
+  if (before === undefined) {
     before = {
       scrollPadding: root.style.getPropertyValue(SCROLL_PADDING),
       padding: root.style.getPropertyValue(PADDING),
+      bottomStack: root.style.getPropertyValue(BOTTOM_STACK),
+      bottomBarMax: root.style.getPropertyValue(BOTTOM_BAR_MAX),
     };
   }
-  banners.add(banner);
+
+  const px = `${totalReserved}px`;
+  root.style.setProperty(SCROLL_PADDING, px);
+  root.style.setProperty(PADDING, px);
+
+  if (nextStackHeight > 0) root.style.setProperty(BOTTOM_STACK, `${nextStackHeight}px`);
+  else restoreStyleProperty(root, BOTTOM_STACK, before.bottomStack);
+
+  // Two simultaneous bottom bars (cookie banner + compare tray) split the 60dvh budget so both
+  // remain usable on short viewports (D171).
+  if (bannerHeight > 0 && trayHeight > 0) root.style.setProperty(BOTTOM_BAR_MAX, "30dvh");
+  else restoreStyleProperty(root, BOTTOM_BAR_MAX, before.bottomBarMax);
+
+  if (stackChanged) emitStack();
+}
+
+/** Reserves space at the bottom edge of the viewport for a fixed bar or corner popup. */
+function reserveSpaceFor(element: HTMLElement, kind: BottomBarKind = "banner"): () => void {
+  entries.set(element, kind);
   apply();
-  // Where there is no ResizeObserver, the height is the one at the first measurement.
-  const observer = typeof ResizeObserver === "function" ? new ResizeObserver(apply) : undefined;
-  observer?.observe(banner);
+
+  const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(apply);
+  observer?.observe(element);
+
   return () => {
     observer?.disconnect();
-    banners.delete(banner);
+    entries.delete(element);
+    if (kind === "banner" || kind === "tray") element.style.removeProperty(BAR_OFFSET);
     apply();
   };
 }
+
+function subscribeBottomStack(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getBottomStackHeight(): number {
+  return stackHeight;
+}
+
+function getBottomStackServerHeight(): number {
+  return 0;
+}
+
+export {
+  getBottomStackHeight,
+  getBottomStackServerHeight,
+  reserveSpaceFor,
+  subscribeBottomStack,
+  type BottomBarKind,
+};

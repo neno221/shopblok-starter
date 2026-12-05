@@ -40,7 +40,7 @@ function PromoPopupFrame({
       className={cn(
         "relative flex w-full max-w-sm min-w-0 flex-col gap-4 rounded-xl border bg-card p-5 pe-14 text-card-foreground shadow-lg",
         placement === "corner" &&
-          "fixed end-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-(--z-overlay) max-h-[70dvh] w-[calc(100%-2rem)] overflow-y-auto overscroll-contain",
+          "fixed end-4 bottom-[calc(1rem+env(safe-area-inset-bottom)+var(--bottom-stack,0px))] z-(--z-overlay) max-h-[70dvh] w-[calc(100%-2rem)] overflow-y-auto overscroll-contain",
       )}
     >
       {children}

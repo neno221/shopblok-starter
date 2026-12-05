@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { getMessages } from "next-intl/server";
 import { QuickViewOpener } from "../../../../components/listing/quick-view-opener";
 import { RememberSearch } from "../../../../components/listing/remember-search";
+import { compareCardActions } from "../../../../components/visitor/compare-card-action";
 import { TrackOnView } from "../../../../lib/analytics/track-on-view";
 import { getShellData } from "../../../../components/shell/shell-data";
 import { getCurrentMarket } from "../../../../lib/current-market";
@@ -68,7 +69,7 @@ function SearchFallback({ messages, action }: { messages: Messages; action: stri
 }
 
 export default async function SearchPage({ searchParams }: Props) {
-  const [raw, market, messages, { templates, url }] = await Promise.all([
+  const [raw, market, messages, { features, templates, url }] = await Promise.all([
     searchParams,
     getCurrentMarket(),
     getMessages(),
@@ -145,6 +146,15 @@ export default async function SearchPage({ searchParams }: Props) {
         results={results}
         copy={searchResultsCopy(messages)}
         locale={market.htmlLang}
+        {...(features.compare
+          ? {
+              cardActions: compareCardActions(
+                market.key,
+                market.htmlLang,
+                messages.molecules.compareToggle,
+              ),
+            }
+          : {})}
         hrefFor={(n) =>
           withQuery(
             action,

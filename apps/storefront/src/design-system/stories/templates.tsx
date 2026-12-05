@@ -21,6 +21,7 @@ import {
   type CheckoutErrors,
 } from "@shopblok/ui/templates/checkout";
 import { CmsPageTemplate } from "@shopblok/ui/templates/cms-page";
+import { compareCopy, CompareTemplate } from "@shopblok/ui/templates/compare";
 import { ErrorTemplate } from "@shopblok/ui/templates/error";
 import { HomeTemplate, homeCopy } from "@shopblok/ui/templates/home";
 import { JournalTemplate, journalCopy } from "@shopblok/ui/templates/journal";
@@ -710,6 +711,65 @@ function post(ctx: DsContext, mainId: string, which: "page" | "long") {
         <p key={paragraph}>{paragraph}</p>
       ))}
     </PostTemplate>
+  );
+}
+
+function compare(ctx: DsContext, mainId: string, state: "filled" | "empty") {
+  const catalog = catalogs[ctx.locale];
+  const copy = compareCopy(catalog);
+  const home = commerceFixtures[ctx.locale].header.content.homeHref.replace(/\/$/, "");
+  const storeHref = `${home}/store`;
+  const base = `${home}/compare`;
+  if (state === "empty") {
+    return (
+      <CompareTemplate
+        title={copy.compare.title}
+        products={[]}
+        rows={[]}
+        storeHref={storeHref}
+        copy={copy}
+        locale={lang(ctx)}
+        prefetch={false}
+        as="div"
+        mainId={mainId}
+      />
+    );
+  }
+  const sample = commerceFixtures[ctx.locale].products.slice(0, 3);
+  const products = sample.map((item, idx) => {
+    const others = sample.filter((_, j) => j !== idx).map((p) => p.id);
+    const image = item.images[0];
+    return {
+      id: item.id,
+      handle: item.handle,
+      title: item.title,
+      href: item.href,
+      ...(image === undefined ? {} : { image }),
+      price: item.price,
+      variantCount: idx === 1 ? 3 : 1,
+      ...(idx === 1 ? {} : { variantId: `var_${idx + 1}` }),
+      available: idx !== 2,
+      removeHref: `${base}?ids=${others.join(",")}`,
+    };
+  });
+  return (
+    <CompareTemplate
+      title={copy.compare.title}
+      products={products}
+      rows={[
+        {
+          label: catalog.sections.comparison.price,
+          values: products.map((p) => p.title),
+        },
+      ]}
+      storeHref={storeHref}
+      copy={copy}
+      locale={lang(ctx)}
+      addToCartAction="#add-to-cart"
+      prefetch={false}
+      as="div"
+      mainId={mainId}
+    />
   );
 }
 
@@ -1491,6 +1551,33 @@ export const templateStories = {
         label: "Long title, no picture",
         description: "A title that wraps over several lines; no picture and no lead.",
         render: (ctx) => post(ctx, "template-post-long", "long"),
+      },
+    ],
+    statesLayout: "stack",
+  },
+  "templates/compare": {
+    summary:
+      "The shopper's comparison page (`/compare`): compares two to four selected products across price, availability, options, and configured metadata rows, with per-column add-to-cart or choose-options actions, JS-free remove links, and an empty state below two items.",
+    a11y: [
+      pageNote,
+      'One `<h1>` heading above a `<table data-slot="comparison-table">` inside a keyboard-focusable horizontal scroll container (`tabIndex={0}`).',
+      'Column headers identify each product; row headers use `<th scope="row">` so screen readers pair attribute labels with each product cell.',
+      "Add to cart, Choose options, and Remove controls append the product's title in visually hidden text so buttons and links across columns are unambiguous.",
+    ],
+    live: (ctx) => page(ctx, "template-compare", compare(ctx, "template-compare", "filled")),
+    states: [
+      {
+        id: "filled",
+        label: "Three products",
+        description:
+          "Single-variant in stock (server add-to-cart form), multi-variant in stock (Choose options link), and sold out, plus option and metadata rows.",
+        render: (ctx) => compare(ctx, "template-compare-filled", "filled"),
+      },
+      {
+        id: "empty",
+        label: "Fewer than two",
+        description: "Empty state with a link back to the store when 0 or 1 items remain.",
+        render: (ctx) => compare(ctx, "template-compare-empty", "empty"),
       },
     ],
     statesLayout: "stack",

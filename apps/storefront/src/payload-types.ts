@@ -4130,6 +4130,29 @@ export interface Template {
      */
     variant: "default" | "statement" | "timeline-first" | "split" | "compact" | "next-steps";
   };
+  comparison?: {
+    /**
+     * A row for each of the products' options (colour, size, etc.).
+     */
+    showOptions?: boolean | null;
+    /**
+     * Include the rating row when reviews are enabled.
+     */
+    showRating?: boolean | null;
+    /**
+     * Metadata keys to compare side by side on /compare (up to 8 rows).
+     */
+    rows?:
+      | {
+          /**
+           * The key in the products' metadata in Medusa (material).
+           */
+          key: string;
+          label: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
   _status?: ("draft" | "published") | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -4417,6 +4440,19 @@ export interface TemplatesSelect<T extends boolean = true> {
     | T
     | {
         variant?: T;
+      };
+  comparison?:
+    | T
+    | {
+        showOptions?: T;
+        showRating?: T;
+        rows?:
+          | T
+          | {
+              key?: T;
+              label?: T;
+              id?: T;
+            };
       };
   _status?: T;
   updatedAt?: T;

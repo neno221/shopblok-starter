@@ -13,8 +13,11 @@ vi.mock("./payload", () => ({ getPayloadClient: async () => ({ findGlobal }) }))
 
 import type { Template } from "../../payload-types";
 import {
+  comparisonFrom,
+  COMPARISON_DEFAULTS,
   miniCartFrom,
   readCartTemplate,
+  readComparisonTemplate,
   readTemplates,
   TEMPLATE_DEFAULTS,
   templatesFrom,
@@ -181,5 +184,45 @@ describe("readCartTemplate (T85)", () => {
     });
     // The global's tag, which a publish and a change to a referenced catalog document refresh.
     expect(cacheTag.mock.calls).toEqual([["global:templates:de"]]);
+  });
+});
+
+describe("comparisonFrom and readComparisonTemplate (T123)", () => {
+  it("returns defaults until the global is saved", () => {
+    expect(comparisonFrom(null)).toEqual(COMPARISON_DEFAULTS);
+    expect(comparisonFrom({ updatedAt: "" } as Template)).toEqual(COMPARISON_DEFAULTS);
+  });
+
+  it("extracts options/rating flags and up to 8 valid configured rows", () => {
+    const doc = saved({
+      comparison: {
+        showOptions: false,
+        showRating: false,
+        rows: [
+          ...Array.from({ length: 10 }, (_, idx) => ({
+            key: `k${idx}`,
+            label: `Label ${idx}`,
+          })),
+          { key: " ", label: "Blank key" },
+        ],
+      },
+    });
+    const config = comparisonFrom(doc);
+    expect(config.showOptions).toBe(false);
+    expect(config.showRating).toBe(false);
+    expect(config.rows).toHaveLength(8);
+    expect(config.rows[0]).toEqual({ key: "k0", label: "Label 0" });
+  });
+
+  it("reads the published comparison tab in the market language", async () => {
+    findGlobal.mockResolvedValue(saved({}));
+    await readComparisonTemplate({ market: { language: "fr" }, draft: false });
+    expect(findGlobal.mock.calls[0]?.[0]).toMatchObject({
+      slug: "templates",
+      locale: "fr",
+      depth: 0,
+      select: { comparison: true, updatedAt: true },
+    });
+    expect(cacheTag.mock.calls).toEqual([["global:templates:fr"]]);
   });
 });

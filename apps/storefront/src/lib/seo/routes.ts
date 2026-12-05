@@ -45,6 +45,7 @@ export const INDEXABLE_ROUTES: readonly IndexableRoute[] = [
 export const NOINDEX_ROUTES: Readonly<Record<string, string>> = {
   "products/[handle]/reviews/[page]": "/products/demo-heritage-hoodie/reviews/2",
   search: "/search?q=tee",
+  compare: "/compare",
   cart: "/cart",
   "checkout/[step]": "/checkout/address",
   account: "/account",

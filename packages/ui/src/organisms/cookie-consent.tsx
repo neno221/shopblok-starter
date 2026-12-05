@@ -118,7 +118,7 @@ function CookieConsent({
   useEffect(() => {
     const banner = bannerRef.current;
     if (!shown || banner === null) return;
-    return reserveSpaceFor(banner);
+    return reserveSpaceFor(banner, "banner");
   }, [shown]);
 
   if (!shown) {
@@ -167,7 +167,7 @@ function CookieConsent({
       aria-label={copy.region}
       data-slot="cookie-consent"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-(--z-overlay) max-h-[60dvh] overflow-y-auto overscroll-contain border-t border-border bg-background text-foreground",
+        "fixed inset-x-0 bottom-(--bar-offset,0px) z-(--z-overlay) max-h-(--bottom-bar-max,60dvh) overflow-y-auto overscroll-contain border-t border-border bg-background text-foreground",
         className,
       )}
     >

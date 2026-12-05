@@ -21,6 +21,10 @@ type ComparisonSectionProps = ComparisonSectionData & {
   locale: string;
   /** next/link's `prefetch`; the design system passes `false`. */
   prefetch?: boolean | null;
+  /** Optional className for `<caption>` (e.g. visually hidden when a template renders its own `<h1>`). */
+  captionClassName?: string;
+  /** Optional footer actions cell rendered per product column. */
+  columnActions?: (product: ComparisonProduct) => React.ReactNode;
   className?: string;
 };
 
@@ -92,6 +96,8 @@ function ComparisonTable({
   copy,
   locale,
   prefetch,
+  captionClassName,
+  columnActions,
 }: ComparisonSectionProps) {
   const captionId = useId();
   const picked = (product: ComparisonProduct | undefined) =>
@@ -107,7 +113,10 @@ function ComparisonTable({
       <table data-slot="comparison-table" className="w-full min-w-xl table-fixed text-sm">
         <caption
           id={captionId}
-          className="mb-6 text-start text-2xl font-semibold text-balance wrap-anywhere md:text-3xl"
+          className={cn(
+            "mb-6 text-start text-2xl font-semibold text-balance wrap-anywhere md:text-3xl",
+            captionClassName,
+          )}
         >
           {/* The caption is as wide as the table, which is wider than a phone: its words keep to
               the box's visible width and stay in view while the table scrolls (W7 review item 7,
@@ -175,6 +184,18 @@ function ComparisonTable({
             </tr>
           ))}
         </tbody>
+        {columnActions === undefined ? null : (
+          <tfoot>
+            <tr>
+              <td className={CELL} />
+              {products.map((product) => (
+                <td key={product.id} className={cn(CELL, picked(product) && PICKED)}>
+                  {columnActions(product)}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

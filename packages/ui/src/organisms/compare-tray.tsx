@@ -127,7 +127,7 @@ function CompareTray({
   useEffect(() => {
     const tray = trayRef.current;
     if (!shown || tray === null) return;
-    return reserveSpaceFor(tray);
+    return reserveSpaceFor(tray, "tray");
   }, [shown]);
 
   // The products changed. If the one the visitor removed has gone, focus moves on; if they changed
@@ -168,14 +168,17 @@ function CompareTray({
       aria-label={copy.region}
       data-slot="compare-tray"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-(--z-overlay) max-h-[60dvh] overflow-y-auto overscroll-contain border-t border-border bg-background text-foreground",
+        "fixed inset-x-0 bottom-(--bar-offset,0px) z-(--z-overlay) flex max-h-(--bottom-bar-max,60dvh) flex-col overflow-hidden border-t border-border bg-background text-foreground",
         className,
       )}
     >
-      <div className="mx-auto grid w-full max-w-page min-w-0 gap-3 px-4 pt-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-6">
+      <div className="mx-auto grid min-h-0 w-full max-w-page min-w-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 px-4 pt-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)] lg:items-center lg:gap-6">
         <ul
           data-slot="compare-tray-items"
-          className={cn("grid min-w-0 content-start gap-x-2 gap-y-3 sm:gap-3", columnsFor(max))}
+          className={cn(
+            "grid min-h-0 min-w-0 content-start gap-x-2 gap-y-3 overflow-y-auto overscroll-contain max-sm:-mt-2 max-sm:-me-2 max-sm:pt-2 max-sm:pe-2 sm:gap-3 lg:max-h-full",
+            columnsFor(max),
+          )}
         >
           {items.map((item, index) => (
             <li
@@ -237,7 +240,7 @@ function CompareTray({
         </ul>
         <div
           data-slot="compare-tray-actions"
-          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 lg:max-w-sm lg:flex-col lg:items-stretch"
+          className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 lg:max-w-sm lg:flex-col lg:items-stretch"
         >
           <div
             role="status"
@@ -279,6 +282,9 @@ function CompareTray({
     </section>
   );
 }
+
+// T123: marker for `first-load.ts` `keptOut` so CompareTray stays out of first-load bundles.
+CompareTray.displayName = "shopblok:compare-tray";
 
 export { CompareTray };
 export type { CompareTrayProps };

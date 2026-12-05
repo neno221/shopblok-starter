@@ -390,6 +390,15 @@ export const en = {
       resent: "We sent a new link.",
       error: "We could not send the email. Please try again.",
     },
+    compareToggle: {
+      add: "Compare",
+      comparing: "In comparison",
+      addLabel: "Compare {title}",
+      removeLabel: "Remove {title} from compare",
+      added: "Added to compare ({count, number} of {max, number})",
+      removed: "Removed from compare",
+      full: "Compare list is full ({max, number} max)",
+    },
   },
   // T35: navigation and the headers. A component takes its part (`organisms.megaMenu`) as `copy`.
   organisms: {
@@ -1329,6 +1338,21 @@ export const en = {
         "Confirmation links work for 48 hours. Sign up again with the form at the bottom of any page and we will send you a new one.",
       failed: "We could not confirm your subscription just now. Please try again in a moment.",
       home: "Continue shopping",
+    },
+    compare: {
+      title: "Compare products",
+      heading: "Product comparison",
+      stock: "Availability",
+      rating: "Rating",
+      addToCart: "Add to cart",
+      chooseOptions: "Choose options",
+      soldOut: "Sold out",
+      remove: "Remove",
+      empty: {
+        title: "Nothing to compare yet",
+        text: "Choose two to four products on a listing or product page to compare them side by side.",
+        action: "Shop all products",
+      },
     },
   },
 };

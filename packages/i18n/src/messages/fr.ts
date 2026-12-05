@@ -354,6 +354,15 @@ export const fr: Messages = {
       resent: "Nous avons envoyé un nouveau lien.",
       error: "Nous n’avons pas pu envoyer l’e-mail. Veuillez réessayer.",
     },
+    compareToggle: {
+      add: "Comparer",
+      comparing: "Dans le comparateur",
+      addLabel: "Comparer {title}",
+      removeLabel: "Retirer {title} du comparateur",
+      added: "Ajouté au comparateur ({count, number} sur {max, number})",
+      removed: "Retiré du comparateur",
+      full: "La liste de comparaison est pleine ({max, number} max.)",
+    },
   },
   organisms: {
     announcementBar: {
@@ -1210,6 +1219,21 @@ export const fr: Messages = {
       failed:
         "Nous n’avons pas pu confirmer votre inscription pour le moment. Veuillez réessayer dans un instant.",
       home: "Continuer mes achats",
+    },
+    compare: {
+      title: "Comparer les produits",
+      heading: "Comparatif produits",
+      stock: "Disponibilité",
+      rating: "Note",
+      addToCart: "Ajouter au panier",
+      chooseOptions: "Choisir les options",
+      soldOut: "Épuisé",
+      remove: "Retirer",
+      empty: {
+        title: "Aucun produit à comparer",
+        text: "Sélectionnez deux à quatre produits sur une page de liste ou de produit pour les comparer côte à côte.",
+        action: "Voir tous les produits",
+      },
     },
   },
 };

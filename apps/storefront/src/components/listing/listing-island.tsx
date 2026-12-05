@@ -17,6 +17,7 @@
 // own (`quick-view-opener.tsx`, which loads the dialog on the first press, D102).
 "use client";
 
+import type { Messages } from "@shopblok/i18n";
 import { formatMessage } from "@shopblok/i18n";
 import type { ListingResults as ListingResultsContent } from "@shopblok/registry/contracts";
 import { Button } from "@shopblok/ui/atoms/button";
@@ -32,6 +33,7 @@ import {
   withQuery,
 } from "../../lib/listing/query";
 import { LayoutResults } from "./listing-layouts";
+import { compareCardActions } from "../visitor/compare-card-action";
 import { QuickViewOpener } from "./quick-view-opener";
 import { RobotsMeta } from "./robots-meta";
 
@@ -62,6 +64,9 @@ export type ListingIslandProps = {
   locale: string;
   prefetch?: boolean | null;
   fetcher?: typeof fetch;
+  /** Present when `features.compare` is on (M8 T123). */
+  compare?: boolean;
+  compareCopy?: Messages["molecules"]["compareToggle"];
 };
 
 /** What `/next/listing` gave for a URL: results, no such page (404), or no answer at all. */
@@ -109,6 +114,8 @@ export function ListingIsland({
   locale,
   prefetch,
   fetcher,
+  compare = false,
+  compareCopy,
 }: ListingIslandProps) {
   const router = useRouter();
   const search = useSearchParams();
@@ -209,6 +216,9 @@ export function ListingIsland({
             locale={locale}
             hrefFor={hrefFor}
             prefetch={prefetch}
+            {...(compare && compareCopy !== undefined
+              ? { cardActions: compareCardActions(market, locale, compareCopy) }
+              : {})}
           />
         </Suspense>
       ) : current?.kind === "missing" ? (

@@ -31,6 +31,8 @@ type SearchResultsTemplateProps = SearchResultsPage & {
   locale: string;
   /** The address of a page of these results (`?page=2`, with the query and filters). */
   hrefFor: (page: number) => string;
+  /** Optional per-card interactive actions (e.g. compare toggle). */
+  cardActions?: React.ComponentProps<typeof ListingResultsFor>["cardActions"];
   /** next/link's `prefetch` for every link; the design system passes `false`. */
   prefetch?: boolean | null;
   /** The element's id, the skip link's target. `main` unless given. */
@@ -48,6 +50,7 @@ function SearchResultsTemplate({
   copy,
   locale,
   hrefFor,
+  cardActions,
   prefetch,
   mainId = "main",
   as: Root = "main",
@@ -75,6 +78,7 @@ function SearchResultsTemplate({
       </div>
       <ListingResultsFor
         {...results}
+        {...(cardActions === undefined ? {} : { cardActions })}
         layout={variant}
         copy={copy.results}
         locale={locale}

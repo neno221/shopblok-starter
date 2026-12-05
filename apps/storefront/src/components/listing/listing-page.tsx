@@ -40,6 +40,7 @@ import { SHELL_PREFETCH } from "../../lib/site";
 import { catalogSections } from "../cms/catalog-sections";
 import { CmsRichText } from "../cms/rich-text";
 import { getShellData } from "../shell/shell-data";
+import { compareCardActions } from "../visitor/compare-card-action";
 import { ListingIsland } from "./listing-island";
 
 // D59 (T50): the listing pages' one server part. `{m}/store`, `{m}/categories/[...handle]` and
@@ -209,7 +210,7 @@ export async function ListingPage({
     scopeSections(data),
   ]);
   // D101: the `templates` global's filter layout, read in the shell like the header (T79).
-  const { templates } = await getShellData();
+  const { features, templates } = await getShellData();
   const copy = productListingCopy(messages);
   const breadcrumbs = listingBreadcrumbs(resolved);
   const listingCopy = messages.templates.productListing;
@@ -241,6 +242,15 @@ export async function ListingPage({
         locale={market.htmlLang}
         hrefFor={(n) => pageHref(base, n)}
         prefetch={SHELL_PREFETCH}
+        {...(features.compare
+          ? {
+              cardActions: compareCardActions(
+                market.key,
+                market.htmlLang,
+                messages.molecules.compareToggle,
+              ),
+            }
+          : {})}
         slots={{
           ...(intro === undefined ? {} : { intro }),
           ...(sections === undefined ? {} : { sections }),
@@ -260,6 +270,8 @@ export async function ListingPage({
                 announce={listingCopy}
                 locale={market.htmlLang}
                 prefetch={SHELL_PREFETCH}
+                compare={features.compare}
+                compareCopy={messages.molecules.compareToggle}
               />
             </Suspense>
           ),

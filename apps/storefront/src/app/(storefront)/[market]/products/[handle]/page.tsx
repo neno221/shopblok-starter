@@ -318,6 +318,19 @@ export default async function ProductPage({ params }: Props) {
                 locale={locale}
                 copy={{ buyBox: copy.buyBox, sticky: copy.sticky }}
                 ids={ids}
+                {...(features.compare
+                  ? {
+                      compare: {
+                        item: {
+                          id: detail.id,
+                          title: detail.title,
+                          href: detail.href,
+                          ...(detail.media[0] === undefined ? {} : { image: detail.media[0] }),
+                        },
+                        copy: messages.molecules.compareToggle,
+                      },
+                    }
+                  : {})}
                 {...(stripeKey === null
                   ? {}
                   : {

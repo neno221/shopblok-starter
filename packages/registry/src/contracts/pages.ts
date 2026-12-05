@@ -14,6 +14,7 @@ import { FilterPanel, ProductCarousel, ProductGrid, ProductToolbar } from "./lis
 import { ShippingOption } from "./shipping";
 import { variantEnum, variantNeeds } from "./variants";
 import { Order } from "./order";
+import { PriceSummary } from "./product";
 import {
   BuyBox,
   MobileStickyATC,
@@ -345,6 +346,45 @@ export const OrderConfirmationPage = z
   })
   .superRefine(variantNeeds({ "next-steps": ["followUp"] }));
 
+/** A product column on the shopper's comparison page (M8 D165, T123). */
+export const CompareProduct = z.object({
+  id: Id,
+  handle: z.string().min(1),
+  title: z.string().min(1),
+  href: Href,
+  image: Image.optional(),
+  price: PriceSummary,
+  variantCount: z.int().nonnegative(),
+  variantId: Id.optional(),
+  available: z.boolean(),
+  removeHref: Href,
+});
+
+/**
+ * The shopper's comparison page (`compare`, M8 D165, T123): two to four products side by side with
+ * their prices, options, availability and configured metadata rows, or fewer than two for the empty
+ * state.
+ */
+export const ComparePage = z
+  .object({
+    title: z.string().min(1),
+    products: z
+      .array(CompareProduct)
+      .max(4)
+      .refine(
+        (list) => new Set(list.map((product) => product.id)).size === list.length,
+        "a product is listed twice",
+      ),
+    rows: z.array(
+      z.object({ label: z.string().min(1), values: z.array(z.string().min(1).nullable()) }),
+    ),
+    storeHref: Href,
+  })
+  .refine(
+    (page) => page.rows.every((row) => row.values.length === page.products.length),
+    "a row has a value for each product",
+  );
+
 export type NotFoundPage = z.infer<typeof NotFoundPage>;
 export type CmsPage = z.infer<typeof CmsPage>;
 export type PostCard = z.infer<typeof PostCard>;
@@ -365,3 +405,5 @@ export type CheckoutDone = z.infer<typeof CheckoutDone>;
 export type CheckoutPage = z.infer<typeof CheckoutPage>;
 export type ReceiptFollowUp = z.infer<typeof ReceiptFollowUp>;
 export type OrderConfirmationPage = z.infer<typeof OrderConfirmationPage>;
+export type CompareProduct = z.infer<typeof CompareProduct>;
+export type ComparePage = z.infer<typeof ComparePage>;

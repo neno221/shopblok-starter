@@ -1,6 +1,7 @@
 "use client";
 
-import type { ProductDetail, VariantSelection } from "@shopblok/registry/contracts";
+import type { Messages } from "@shopblok/i18n";
+import type { CompareItem, ProductDetail, VariantSelection } from "@shopblok/registry/contracts";
 import { BuyBox, type AddStatus, type BuyBoxCopy } from "@shopblok/ui/organisms/buy-box";
 import { stickyFor, variantFor } from "@shopblok/ui/organisms/buy-box-choice";
 import {
@@ -18,6 +19,7 @@ import { defaultSelection, selectionForVariant } from "../../lib/view-models/pro
 import { announceAdded } from "../../lib/visitor/cart-events";
 import { setCartCount } from "../../lib/visitor/store";
 import { expressLineItemsFor } from "../checkout/stripe/stripe-options";
+import { ProductToggles } from "../visitor/product-toggles";
 import { publishChoice } from "./choice-store";
 
 // Loaded only once the buy box is in view with a purchasable variant, keeping ExpressCheckoutIsland
@@ -52,6 +54,8 @@ export type BuyBoxIslandProps = {
   ids: ProductDetailIds;
   /** Present when Stripe is enabled in the region and the PDP express switch is on (M8 D166). */
   express?: BuyBoxExpressConfig;
+  /** Present when `features.compare` is on (M8 T123). */
+  compare?: { item: CompareItem; copy: Messages["molecules"]["compareToggle"] };
 };
 
 /** Updates the page's query parameters via `replaceState` without reloading. */
@@ -79,6 +83,7 @@ export function BuyBoxIsland({
   copy,
   ids,
   express,
+  compare,
 }: BuyBoxIslandProps) {
   const searchParams = useSearchParams();
   const fromUrl = searchParams.get("variant");
@@ -239,6 +244,20 @@ export function BuyBoxIsland({
         onQuantityChange={setQuantity}
         express={expressNode}
         {...(expressError === undefined ? {} : { expressError })}
+        {...(compare === undefined
+          ? {}
+          : {
+              actions: (
+                <ProductToggles
+                  market={market}
+                  locale={locale}
+                  item={compare.item}
+                  compare
+                  appearance="button"
+                  copy={compare.copy}
+                />
+              ),
+            })}
         status={pending ? "adding" : status}
         reviewsHref={`#${ids.reviews}`}
         formId={ids.form}

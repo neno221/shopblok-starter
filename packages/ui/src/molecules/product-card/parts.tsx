@@ -50,6 +50,8 @@ type ProductCardProps = Omit<React.ComponentProps<"article">, "children"> & {
    * so a long name is not cut after a few words (W7 review item 9).
    */
   titleLines?: 2 | 3;
+  /** Optional interactive action(s) (e.g. compare toggle) placed top-end over the card image. */
+  actions?: React.ReactNode;
 };
 
 type QuickAddStatus = "idle" | "adding" | "added" | "error";
@@ -165,7 +167,7 @@ function CardRoot({ product, variant, className, children, ...props }: CardRootP
       data-slot="product-card"
       data-variant={variant}
       data-sold-out={isSoldOut(product) ? "" : undefined}
-      className={cn("group/card relative min-w-0", className)}
+      className={cn("group/card relative isolate min-w-0", className)}
       {...props}
     >
       {children}
@@ -180,6 +182,8 @@ type CardMediaProps = {
   radius?: Radius;
   /** Over the picture, top-start. Nothing: none. */
   badges?: CardBadge[];
+  /** Optional interactive action(s) placed top-end over the picture. */
+  actions?: React.ReactNode;
   /** Layers over the first picture (the image-swap variant's second one). */
   children?: React.ReactNode;
   className?: string;
@@ -195,6 +199,7 @@ function CardMedia({
   aspect,
   radius = "md",
   badges = [],
+  actions,
   children,
   className,
 }: CardMediaProps) {
@@ -221,7 +226,18 @@ function CardMedia({
         )}
         {children}
       </div>
-      <CardBadges badges={badges} className="absolute inset-x-2 top-2" />
+      <CardBadges
+        badges={badges}
+        className={cn("absolute inset-x-2 top-2", actions !== undefined && "pe-14")}
+      />
+      {actions === undefined ? null : (
+        <div
+          data-slot="product-card-actions"
+          className="absolute end-1.5 top-1.5 z-20 flex items-center gap-1 empty:hidden"
+        >
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

@@ -91,6 +91,8 @@ type BuyBoxProps = BuyBoxContent & {
   express?: React.ReactNode;
   /** Failure announcement when returning from a declined/unpaid/rejected express buy now (M8 T121). */
   expressError?: string;
+  /** Optional interactive action(s) (e.g. compare toggle) placed below the cart/express stack. */
+  actions?: React.ReactNode;
   /** Where adding stands (M3's): `adding` while it is sent, then `added` or `error`. */
   status?: AddStatus;
   /** The size guide's trigger (SizeGuideDialog), drawn beside the size option. */
@@ -136,6 +138,7 @@ function BuyBox({
   onQuantityChange,
   express,
   expressError,
+  actions,
   status = "idle",
   sizeGuide,
   headingLevel = 1,
@@ -386,6 +389,14 @@ function BuyBox({
             className="mt-3 flex min-w-0 flex-col has-[[data-express=hidden]]:hidden"
           >
             {express}
+          </div>
+        )}
+        {actions === undefined ? null : (
+          <div
+            data-slot="buy-box-actions"
+            className="mt-3 flex flex-wrap items-center gap-2 empty:hidden"
+          >
+            {actions}
           </div>
         )}
       </div>

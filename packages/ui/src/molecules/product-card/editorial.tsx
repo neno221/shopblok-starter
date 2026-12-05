@@ -20,6 +20,7 @@ function ProductCardEditorial({
   sizes,
   heading,
   prefetch,
+  actions,
   className,
   ...props
 }: ProductCardProps) {
@@ -36,6 +37,7 @@ function ProductCardEditorial({
         aspect="editorial"
         radius="sm"
         badges={cardBadges(product, copy.card)}
+        {...(actions === undefined ? {} : { actions })}
       />
       <div className="flex min-w-0 flex-col gap-2 border-t pt-3">
         <CardTitle

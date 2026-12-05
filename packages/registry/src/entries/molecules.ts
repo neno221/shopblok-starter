@@ -5,6 +5,7 @@ import {
   AddressFormState,
   Breadcrumbs,
   CartLine,
+  CompareToggle,
   Countdown,
   DiscountCode,
   EmptyStateContent,
@@ -155,4 +156,6 @@ export const molecules = [
   molecule("stepper", "Stepper", "Stepper", StepperState),
   molecule("shipping-estimator", "ShippingEstimator", "ShippingEstimator", ShippingEstimate),
   molecule("verification-notice", "VerificationNotice", "VerificationNotice", VerificationRequest),
+  // M8 T123: shopper comparison toggle.
+  molecule("compare-toggle", "CompareToggle", "CompareToggle", CompareToggle),
 ] as const satisfies readonly EntryInput[];

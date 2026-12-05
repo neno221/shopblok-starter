@@ -5,6 +5,7 @@
 // taking no focus, keeping its height clear at the page's end, and gone with its button or Escape
 // (not an Escape a modal dialog takes) and on the next page.
 import { act, Suspense } from "react";
+import { reserveSpaceFor } from "@shopblok/ui/organisms/cookie-consent-reserve";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetPromoPopups } from "../../lib/visitor/promo-popups";
@@ -192,6 +193,42 @@ describe("the promo popup's island (T82)", () => {
       matchMedia.mockRestore();
     },
   );
+
+  it("waits while the bottom stack exceeds 30% of the viewport height, then opens when it drops", async () => {
+    const innerHeight = Object.getOwnPropertyDescriptor(window, "innerHeight");
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 360 });
+    const tray = document.createElement("div");
+    vi.spyOn(tray, "getBoundingClientRect").mockReturnValue({
+      height: 150,
+      width: 640,
+      top: 0,
+      left: 0,
+      right: 640,
+      bottom: 150,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    document.body.append(tray);
+    const release = reserveSpaceFor(tray, "tray");
+
+    try {
+      await mount();
+      await act(async () => setVisitor(answered));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+      expect(card()).toBeNull();
+
+      act(() => {
+        release();
+      });
+      await shows();
+    } finally {
+      tray.remove();
+      if (innerHeight) Object.defineProperty(window, "innerHeight", innerHeight);
+    }
+  });
 
   it("shows nothing when storage cannot be read", async () => {
     const getItem = vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
