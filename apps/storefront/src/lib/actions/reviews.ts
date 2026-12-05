@@ -43,6 +43,7 @@ export async function deleteReviewForm(
     const key = await leaveFlash(path, {
       ...(result.form === undefined ? {} : { form: result.form }),
       errors: {},
+      ...(result.retryAfter === undefined ? {} : { retryAfter: result.retryAfter }),
     });
     return go(`${path}?f=${key}`);
   }

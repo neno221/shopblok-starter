@@ -56,7 +56,37 @@ describe("WriteReviewTemplate", () => {
     );
     expect(screen.getByText("Pending review")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Delete my review" })).toBeTruthy();
+    expect(container.querySelector('input[name="status"]')).toBeNull();
     expect(container.querySelector('[data-slot="review-form"]')).toBeNull();
+  });
+
+  it("formats too-many {minutes} ICU placeholder on own-review error alert", () => {
+    render(
+      <WriteReviewTemplate
+        product={product}
+        screen={{
+          kind: "own-review",
+          review: {
+            id: "rev_1",
+            author: "Maria K.",
+            rating: 5,
+            title: "Warm fleece",
+            body: "Held up nicely through several washes already.",
+            createdAt: "2026-12-01T10:00:00.000Z",
+            verified: true,
+            language: "en",
+            status: "approved",
+          },
+        }}
+        errors={{ form: "too-many", retryAfter: 125 }}
+        copy={copy}
+        locale="en-US"
+        deleteAction="/us/products/heritage-hoodie/review"
+      />,
+    );
+    const alertText = screen.getByRole("alert").textContent ?? "";
+    expect(alertText).toContain("3 minutes");
+    expect(alertText).not.toContain("{minutes");
   });
 
   it("renders not-bought state with orders and guest order lookup links", () => {

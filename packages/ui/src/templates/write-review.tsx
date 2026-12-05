@@ -12,6 +12,7 @@ import { cn } from "@shopblok/ui/lib/utils";
 import { ReviewItem } from "@shopblok/ui/molecules/review-item";
 import {
   ReviewForm,
+  formatReviewFormError,
   reviewFormCopy,
   type ReviewFormCopy,
   type ReviewFormErrors,
@@ -86,6 +87,7 @@ function WriteReviewTemplate({
   className,
 }: WriteReviewTemplateProps) {
   const words = copy.page;
+  const ownReviewError = formatReviewFormError(errors, copy.reviewForm, locale);
 
   return (
     <Root
@@ -153,10 +155,8 @@ function WriteReviewTemplate({
           data-slot="write-review-own"
           className="flex min-w-0 flex-col gap-5 rounded-xl border bg-card p-5 text-card-foreground sm:p-6"
         >
-          {errors?.form === undefined ? null : (
-            <FormAlert slot="write-review-error">
-              {copy.reviewForm.reviewForm.formErrors[errors.form]}
-            </FormAlert>
+          {ownReviewError === undefined ? null : (
+            <FormAlert slot="write-review-error">{ownReviewError}</FormAlert>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg leading-snug font-semibold wrap-anywhere">
@@ -183,7 +183,6 @@ function WriteReviewTemplate({
             className="border-t pt-4"
           >
             <input type="hidden" name="reviewId" value={screen.review.id} />
-            <input type="hidden" name="status" value={screen.review.status} />
             <Button
               type="submit"
               variant="destructive"

@@ -126,29 +126,45 @@ describe("createReviewAction", () => {
 });
 
 describe("deleteReviewAction", () => {
-  it("deletes own review and revalidates tags only when approved", async () => {
+  it("deletes own review and revalidates product and reviews tags unconditionally", async () => {
     deleteOwnReview.mockResolvedValue(undefined);
     expect(
       await deleteReviewAction({
         market: "de-de",
         handle: "heritage-hoodie",
         reviewId: "rev_1",
-        status: "pending",
       }),
     ).toEqual({ ok: true, data: { deleted: true } });
     expect(deleteOwnReview).toHaveBeenCalledWith("rev_1");
-    expect(updateTag).not.toHaveBeenCalled();
+    expect(updateTag).toHaveBeenCalledTimes(2);
+    expect(updateTag).toHaveBeenCalledWith("product:heritage-hoodie");
+    expect(updateTag).toHaveBeenCalledWith("reviews");
+  });
 
+  it("does not revalidate tags when deletion fails or caller is signed out", async () => {
+    getCustomer.mockResolvedValue(null);
     expect(
       await deleteReviewAction({
         market: "de-de",
         handle: "heritage-hoodie",
-        reviewId: "rev_2",
-        status: "approved",
+        reviewId: "rev_1",
       }),
-    ).toEqual({ ok: true, data: { deleted: true } });
-    expect(updateTag).toHaveBeenCalledWith("product:heritage-hoodie");
-    expect(updateTag).toHaveBeenCalledWith("reviews");
+    ).toEqual({ ok: false, errors: {}, form: "unauthorized" });
+    expect(deleteOwnReview).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
+
+    getCustomer.mockResolvedValue({ id: "cust_1", email: "buyer@example.com" });
+    deleteOwnReview.mockRejectedValue(
+      new MedusaRequestError("Too many requests; retry after 120 s.", "rejected", 429),
+    );
+    expect(
+      await deleteReviewAction({
+        market: "de-de",
+        handle: "heritage-hoodie",
+        reviewId: "rev_1",
+      }),
+    ).toMatchObject({ ok: false, form: "too-many", retryAfter: 120 });
+    expect(updateTag).not.toHaveBeenCalled();
   });
 });
 

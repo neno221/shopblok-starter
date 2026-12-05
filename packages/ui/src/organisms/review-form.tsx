@@ -67,6 +67,24 @@ function reviewFormCopy(messages: Messages): ReviewFormCopy {
   };
 }
 
+/** Formats the form-level review error alert, interpolating `{minutes}` for `too-many`. */
+function formatReviewFormError(
+  errors: ReviewFormErrors | undefined,
+  copy: Pick<ReviewFormCopy, "reviewForm">,
+  locale: string,
+): string | undefined {
+  if (errors?.form === undefined) return undefined;
+  const formErrors = copy.reviewForm.formErrors;
+  if (errors.form === "too-many") {
+    return formatMessage(
+      formErrors["too-many"],
+      { minutes: minutesToWait(errors.retryAfter) },
+      locale,
+    );
+  }
+  return formErrors[errors.form];
+}
+
 function ReviewForm({
   productId,
   values,
@@ -86,6 +104,7 @@ function ReviewForm({
   const baseId = fieldIdPrefix ?? generatedId;
   const words = copy.reviewForm;
   const pending = status === "pending";
+  const formError = formatReviewFormError(errors, copy, locale);
 
   const ratingError = errors.fields?.rating === undefined ? undefined : words.errors.ratingRequired;
   const titleError =
@@ -122,17 +141,7 @@ function ReviewForm({
     >
       {pending ? <button type="submit" disabled hidden tabIndex={-1} aria-hidden="true" /> : null}
       <input type="hidden" name="productId" value={productId} />
-      {errors.form === undefined ? null : (
-        <FormAlert slot="review-form-error">
-          {errors.form === "too-many"
-            ? formatMessage(
-                words.formErrors["too-many"],
-                { minutes: minutesToWait(errors.retryAfter) },
-                locale,
-              )
-            : words.formErrors[errors.form]}
-        </FormAlert>
-      )}
+      {formError === undefined ? null : <FormAlert slot="review-form-error">{formError}</FormAlert>}
       <RatingInput
         id={`${baseId}-rating`}
         name={fieldIdPrefix === undefined ? "rating" : `${fieldIdPrefix}-rating`}
@@ -221,7 +230,7 @@ function ReviewForm({
   );
 }
 
-export { BODY_MAX, BODY_MIN, ReviewForm, TITLE_MAX, reviewFormCopy };
+export { BODY_MAX, BODY_MIN, ReviewForm, TITLE_MAX, formatReviewFormError, reviewFormCopy };
 export type {
   ReviewFormCopy,
   ReviewFormErrors,

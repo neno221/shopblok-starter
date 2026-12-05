@@ -121,7 +121,8 @@ export default async function WriteReviewPage({ params, searchParams }: Props) {
     } else if (
       flash === null &&
       param(query.sent) === "1" &&
-      (own.review === null || own.review.status === "pending")
+      own.review !== null &&
+      own.review.status === "pending"
     ) {
       screen = { kind: "thanks" };
     } else if (own.review !== null) {

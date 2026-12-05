@@ -25,7 +25,6 @@ export const deleteReviewSchema = z.object({
   market: marketKey,
   handle: z.string().trim().min(1).max(200),
   reviewId: z.string().trim().min(1).max(128),
-  status: z.enum(["pending", "approved", "rejected"]).optional(),
 });
 
 /**
@@ -59,16 +58,14 @@ export const createReviewAction = action(
   { auth: "customer" },
 );
 
-/** Soft-deletes the signed-in customer's own review and revalidates cached tags if it was public. */
+/** Soft-deletes the signed-in customer's own review and revalidates cached product and review tags. */
 export const deleteReviewAction = action(
   deleteReviewSchema,
-  async ({ market, handle, reviewId, status }) => {
+  async ({ market, handle, reviewId }) => {
     await contextFor(market);
     await deleteOwnReview(reviewId);
-    if (status === "approved") {
-      updateTag(`product:${handle}`);
-      updateTag("reviews");
-    }
+    updateTag(`product:${handle}`);
+    updateTag("reviews");
     return { deleted: true };
   },
   { auth: "customer" },
