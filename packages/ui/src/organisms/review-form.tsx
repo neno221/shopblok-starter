@@ -152,6 +152,7 @@ function ReviewForm({
         maxLength={TITLE_MAX}
         defaultValue={values?.title ?? ""}
         disabled={pending}
+        data-truncate=""
         hint={formatMessage(words.titleHint, { max: TITLE_MAX }, locale)}
         error={titleError}
       />

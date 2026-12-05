@@ -27,6 +27,7 @@ describe("ReviewForm", () => {
     const title = screen.getByLabelText(/Review title/) as HTMLInputElement;
     expect(title.maxLength).toBe(120);
     expect(title.required).toBe(false);
+    expect(title.hasAttribute("data-truncate")).toBe(true);
 
     const body = screen.getByLabelText("Your review") as HTMLTextAreaElement;
     expect(body.required).toBe(true);
@@ -40,7 +41,7 @@ describe("ReviewForm", () => {
     expect(screen.getByRole("button", { name: "Submit review" })).toBeTruthy();
   });
 
-  it("Wait: preserves flash values, field errors, and form-level rate-limit error", () => {
+  it("preserves flash values, field errors, and form-level rate-limit error", () => {
     render(
       <ReviewForm
         productId="prod_1"
