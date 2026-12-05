@@ -91,6 +91,7 @@ describe("batchesFor (the event-to-tags table)", () => {
       [{ tags: ["medusa:regions", "medusa:markets", "medusa:products", "search"], expire: 0 }],
     ],
     ["shopblok.markets.updated", [], [{ tags: ["medusa:markets"], expire: 0 }]],
+    ["shopblok.review.changed", ["tee"], [{ tags: ["product:tee", "reviews"], expire: "max" }]],
     ["order.placed", ["tee"], []],
   ])("%s with %j", (event, handles, expected) => {
     expect(batchesFor(event, handles)).toEqual(expected);
@@ -303,6 +304,11 @@ describe("idsFor", () => {
       }),
     ).toEqual(["pset_1", "pset_2"]);
     expect(idsFor("price-list.prices_removed", { id: "plist_1" })).toEqual([]);
+    expect(idsFor("shopblok.review.changed", { product_id: "prod_1" })).toEqual(["prod_1"]);
+    expect(idsFor("shopblok.review.changed", { product_id: ["prod_1", "prod_2"] })).toEqual([
+      "prod_1",
+      "prod_2",
+    ]);
     expect(idsFor("region.updated", undefined)).toEqual([]);
   });
 });

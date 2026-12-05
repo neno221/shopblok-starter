@@ -41,11 +41,15 @@ import {
 import {
   batchTranslationsWorkflow,
   createCollectionsWorkflow,
+  createCustomersWorkflow,
+  createOrderWorkflow,
   createProductCategoriesWorkflow,
   createProductOptionsWorkflow,
   createProductsWorkflow,
 } from "@medusajs/medusa/core-flows";
 
+import { formatAuthorName, hasPurchasedProduct, type OrderForPurchaseCheck } from "../lib/reviews";
+import { REVIEWS_MODULE, type ReviewsModuleService } from "../modules/reviews";
 import {
   buildVariants,
   DEMO_CATEGORIES,
@@ -55,6 +59,7 @@ import {
   demoPrices,
   PRODUCT_INDEX,
 } from "./lib/demo-catalog";
+import { DEMO_REVIEWERS, DEMO_REVIEWS } from "./lib/demo-reviews";
 import {
   DEFAULT_SHIPPING_PROFILE_TYPE,
   SUPPORTED_CURRENCIES,
@@ -281,7 +286,7 @@ export default async function seedDemoCatalog({ container, args }: ExecArgs) {
   const loadProducts = async () => {
     const { data } = await query.graph({
       entity: "product",
-      fields: ["id", "handle"],
+      fields: ["id", "handle", "title", "variants.id", "variants.title"],
       filters: { handle: DEMO_PRODUCTS.map((p) => p.handle) },
     });
 
@@ -420,5 +425,202 @@ export default async function seedDemoCatalog({ container, args }: ExecArgs) {
   }
 
   logger.info(`Indexed ${productIds.length} demo products for search (ingest).`);
+
+  // ---- Demo reviewers, orders, and reviews (M8 D158, T120) -------------------
+
+  const { data: regions } = (await query.graph({
+    entity: "region",
+    fields: ["id", "currency_code", "countries.iso_2"],
+    pagination: { take: 10 },
+  })) as {
+    data: {
+      id: string;
+      currency_code: string;
+      countries?: ({ iso_2?: string | null } | null)[] | null;
+    }[];
+  };
+  const demoRegion = regions.find((region) => region.currency_code === "eur") ?? regions[0];
+  if (!demoRegion) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      "No region exists for seeding demo review orders. Run seed-markets.ts first.",
+    );
+  }
+  const demoCountryCode = demoRegion.countries?.[0]?.iso_2 ?? "cy";
+
+  const loadReviewers = async () => {
+    const { data } = (await query.graph({
+      entity: "customer",
+      fields: ["id", "email", "first_name", "last_name"],
+      filters: { email: DEMO_REVIEWERS.map((r) => r.email) },
+    })) as {
+      data: { id: string; email: string; first_name?: string | null; last_name?: string | null }[];
+    };
+    return data;
+  };
+
+  let reviewers = await loadReviewers();
+  const missingReviewers = missingBy(
+    DEMO_REVIEWERS,
+    reviewers.map((r) => r.email),
+    (r) => r.email,
+  );
+  if (missingReviewers.length > 0) {
+    await createCustomersWorkflow(container).run({
+      input: {
+        customersData: missingReviewers.map((r) => ({
+          email: r.email,
+          first_name: r.first_name,
+          last_name: r.last_name,
+          metadata: { demo: true },
+        })),
+      },
+    });
+    reviewers = await loadReviewers();
+    logger.info(`Created demo reviewers: ${missingReviewers.map((r) => r.email).join(", ")}`);
+  } else {
+    logger.info(`All ${DEMO_REVIEWERS.length} demo reviewers exist`);
+  }
+
+  const reviewerByEmail = new Map(reviewers.map((r) => [r.email, r]));
+  const productByHandle = new Map(products.map((p) => [p.handle ?? "", p]));
+  const reviewerIds = reviewers.map((r) => r.id);
+
+  const { data: existingOrders } = (await query.graph({
+    entity: "order",
+    fields: [
+      "id",
+      "customer_id",
+      "status",
+      "is_draft_order",
+      "canceled_at",
+      "items.product_id",
+      "items.variant_id",
+    ],
+    filters: { customer_id: reviewerIds },
+  })) as { data: (OrderForPurchaseCheck & { customer_id?: string | null })[] };
+
+  const ordersByCustomer = new Map<string, OrderForPurchaseCheck[]>();
+  for (const order of existingOrders) {
+    if (!order.customer_id) continue;
+    const list = ordersByCustomer.get(order.customer_id) ?? [];
+    list.push(order);
+    ordersByCustomer.set(order.customer_id, list);
+  }
+
+  const neededHandlesByEmail = new Map<string, Set<string>>();
+  for (const spec of DEMO_REVIEWS) {
+    const handles = neededHandlesByEmail.get(spec.reviewerEmail) ?? new Set<string>();
+    handles.add(spec.productHandle);
+    neededHandlesByEmail.set(spec.reviewerEmail, handles);
+  }
+
+  let createdOrders = 0;
+  for (const [email, handles] of neededHandlesByEmail) {
+    const reviewer = required(reviewerByEmail.get(email), `Demo reviewer "${email}"`);
+    const customerOrders = ordersByCustomer.get(reviewer.id) ?? [];
+    const itemsToBuy: {
+      variant_id: string;
+      title: string;
+      quantity: number;
+      unit_price: number;
+    }[] = [];
+
+    for (const handle of handles) {
+      const product = required(productByHandle.get(handle), `Demo product "${handle}"`);
+      const variantIds = new Set(
+        (
+          (product as { variants?: ({ id?: string; title?: string } | null)[] }).variants ?? []
+        ).flatMap((v) => (v?.id ? [v.id] : [])),
+      );
+      if (hasPurchasedProduct(customerOrders, product.id, variantIds)) continue;
+      const firstVariant = (
+        product as { variants?: ({ id?: string; title?: string } | null)[] }
+      ).variants?.find((v) => Boolean(v?.id));
+      const variantId = required(firstVariant?.id, `First variant of "${handle}"`);
+      const demoSpec = DEMO_PRODUCTS.find((p) => p.handle === handle);
+      const unitPrice = demoSpec?.prices[demoRegion.currency_code] ?? demoSpec?.prices.eur ?? 25;
+      itemsToBuy.push({
+        variant_id: variantId,
+        title: `${(product as { title?: string }).title ?? handle}${firstVariant?.title ? ` - ${firstVariant.title}` : ""}`,
+        quantity: 1,
+        unit_price: unitPrice,
+      });
+    }
+
+    if (itemsToBuy.length > 0) {
+      await createOrderWorkflow(container).run({
+        input: {
+          region_id: demoRegion.id,
+          customer_id: reviewer.id,
+          email: reviewer.email,
+          currency_code: demoRegion.currency_code,
+          sales_channel_id: salesChannelId,
+          status: "completed",
+          metadata: { demo: true, demo_reviewer: reviewer.email },
+          items: itemsToBuy,
+          shipping_address: {
+            first_name: reviewer.first_name ?? "Demo",
+            last_name: reviewer.last_name ?? "Reviewer",
+            address_1: "Demo Street 1",
+            city: "Nicosia",
+            country_code: demoCountryCode,
+            postal_code: "1000",
+          },
+        },
+      });
+      createdOrders += 1;
+    }
+  }
+
+  if (createdOrders > 0) {
+    logger.info(`Created ${createdOrders} demo review orders`);
+  } else {
+    logger.info("All demo review orders exist");
+  }
+
+  const reviewsService = container.resolve<ReviewsModuleService>(REVIEWS_MODULE);
+  const existingReviews = await reviewsService.listReviews(
+    { product_id: productIds, customer_id: reviewerIds },
+    { take: null, select: ["id", "product_id", "customer_id"] },
+  );
+  const existingReviewKeys = new Set(
+    existingReviews.map((review) => `${review.product_id}|${review.customer_id}`),
+  );
+
+  const reviewsToCreate = DEMO_REVIEWS.flatMap((spec) => {
+    const reviewer = required(
+      reviewerByEmail.get(spec.reviewerEmail),
+      `Demo reviewer "${spec.reviewerEmail}"`,
+    );
+    const product = required(
+      productByHandle.get(spec.productHandle),
+      `Demo product "${spec.productHandle}"`,
+    );
+    const key = `${product.id}|${reviewer.id}`;
+    if (existingReviewKeys.has(key)) return [];
+    return [
+      {
+        product_id: product.id,
+        customer_id: reviewer.id,
+        rating: spec.rating,
+        title: spec.title,
+        body: spec.body,
+        language: spec.language,
+        author_name: formatAuthorName(reviewer.first_name, reviewer.last_name),
+        verified_purchase: true,
+        status: spec.status,
+        featured: spec.featured,
+      },
+    ];
+  });
+
+  if (reviewsToCreate.length > 0) {
+    await reviewsService.createReviews(reviewsToCreate);
+    logger.info(`Created ${reviewsToCreate.length} demo reviews`);
+  } else {
+    logger.info(`All ${DEMO_REVIEWS.length} demo reviews exist`);
+  }
+
   logger.info("Demo catalog is seeded.");
 }

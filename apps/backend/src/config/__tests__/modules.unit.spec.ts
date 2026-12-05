@@ -9,6 +9,7 @@ import {
 } from "../modules";
 
 const TRANSLATION = "@medusajs/medusa/translation";
+const REVIEWS = "./src/modules/reviews";
 const NOTIFICATION = "@medusajs/medusa/notification";
 const ANALYTICS = "@medusajs/medusa/analytics";
 const EVENT_BUS = "@medusajs/medusa/event-bus-redis";
@@ -37,13 +38,14 @@ const entry = (env: Env, resolve: string) => {
 
 describe("buildModules", () => {
   describe("env cases from the plan", () => {
-    it("registers translation, notification and analytics only when the env is empty", () => {
-      expect(resolves({})).toEqual([TRANSLATION, NOTIFICATION, ANALYTICS]);
+    it("registers translation, reviews, notification and analytics only when the env is empty", () => {
+      expect(resolves({})).toEqual([TRANSLATION, REVIEWS, NOTIFICATION, ANALYTICS]);
     });
 
     it("adds the three Redis modules when REDIS_URL is set", () => {
       expect(resolves({ REDIS_URL })).toEqual([
         TRANSLATION,
+        REVIEWS,
         NOTIFICATION,
         ANALYTICS,
         EVENT_BUS,
@@ -55,6 +57,7 @@ describe("buildModules", () => {
     it("adds caching when REDIS_URL and MEDUSA_FF_CACHING are both set", () => {
       expect(resolves({ REDIS_URL, MEDUSA_FF_CACHING: "true" })).toEqual([
         TRANSLATION,
+        REVIEWS,
         NOTIFICATION,
         ANALYTICS,
         EVENT_BUS,
@@ -67,8 +70,13 @@ describe("buildModules", () => {
 
   describe("Redis", () => {
     it("treats a blank REDIS_URL as unset", () => {
-      expect(resolves({ REDIS_URL: "" })).toEqual([TRANSLATION, NOTIFICATION, ANALYTICS]);
-      expect(resolves({ REDIS_URL: "   " })).toEqual([TRANSLATION, NOTIFICATION, ANALYTICS]);
+      expect(resolves({ REDIS_URL: "" })).toEqual([TRANSLATION, REVIEWS, NOTIFICATION, ANALYTICS]);
+      expect(resolves({ REDIS_URL: "   " })).toEqual([
+        TRANSLATION,
+        REVIEWS,
+        NOTIFICATION,
+        ANALYTICS,
+      ]);
     });
 
     it("passes the URL to every Redis module in the shape its module expects", () => {
@@ -105,6 +113,7 @@ describe("buildModules", () => {
     it("stays off without REDIS_URL, so it never registers without a provider", () => {
       expect(resolves({ MEDUSA_FF_CACHING: "true" })).toEqual([
         TRANSLATION,
+        REVIEWS,
         NOTIFICATION,
         ANALYTICS,
       ]);
@@ -248,7 +257,7 @@ describe("buildModules", () => {
     };
 
     it("registers the R2 provider only with every key, the private bucket among them", () => {
-      expect(resolves(R2)).toEqual([TRANSLATION, NOTIFICATION, FILE, ANALYTICS]);
+      expect(resolves(R2)).toEqual([TRANSLATION, REVIEWS, NOTIFICATION, FILE, ANALYTICS]);
       expect(r2Enabled(R2)).toBe(true);
       for (const key of R2_KEYS) {
         expect(resolves({ ...R2, [key]: " " })).not.toContain(FILE);
@@ -284,7 +293,13 @@ describe("buildModules", () => {
     const PAYLOAD_ENV = { PAYLOAD_SERVER_URL: " http://localhost:8000 ", PAYLOAD_API_KEY: "key-1" };
 
     it("registers the sync only with both the server URL and the API key", () => {
-      expect(resolves(PAYLOAD_ENV)).toEqual([TRANSLATION, PAYLOAD, NOTIFICATION, ANALYTICS]);
+      expect(resolves(PAYLOAD_ENV)).toEqual([
+        TRANSLATION,
+        REVIEWS,
+        PAYLOAD,
+        NOTIFICATION,
+        ANALYTICS,
+      ]);
       expect(resolves({ PAYLOAD_SERVER_URL: "http://localhost:8000" })).not.toContain(PAYLOAD);
       expect(resolves({ PAYLOAD_API_KEY: "key-1" })).not.toContain(PAYLOAD);
       expect(resolves({ ...PAYLOAD_ENV, PAYLOAD_API_KEY: " " })).not.toContain(PAYLOAD);
@@ -307,7 +322,7 @@ describe("buildModules", () => {
     const MEILI = { MEILISEARCH_HOST: " http://localhost:7701 ", MEILISEARCH_API_KEY: "test-key" };
 
     it("registers the Search Module only with both the host and the key", () => {
-      expect(resolves(MEILI)).toEqual([TRANSLATION, NOTIFICATION, SEARCH, ANALYTICS]);
+      expect(resolves(MEILI)).toEqual([TRANSLATION, REVIEWS, NOTIFICATION, SEARCH, ANALYTICS]);
       expect(resolves({ MEILISEARCH_HOST: "http://localhost:7701" })).not.toContain(SEARCH);
       expect(resolves({ MEILISEARCH_API_KEY: "test-key" })).not.toContain(SEARCH);
       expect(resolves({ ...MEILI, MEILISEARCH_API_KEY: " " })).not.toContain(SEARCH);
@@ -353,6 +368,7 @@ describe("buildModules", () => {
     it("ignores the prefix without the keys", () => {
       expect(resolves({ MEILISEARCH_INDEX_PREFIX: "Not Valid" })).toEqual([
         TRANSLATION,
+        REVIEWS,
         NOTIFICATION,
         ANALYTICS,
       ]);
@@ -364,7 +380,7 @@ describe("buildModules", () => {
       const before = process.env.REDIS_URL;
       process.env.REDIS_URL = REDIS_URL;
       try {
-        expect(resolves({})).toEqual([TRANSLATION, NOTIFICATION, ANALYTICS]);
+        expect(resolves({})).toEqual([TRANSLATION, REVIEWS, NOTIFICATION, ANALYTICS]);
       } finally {
         if (before === undefined) {
           delete process.env.REDIS_URL;

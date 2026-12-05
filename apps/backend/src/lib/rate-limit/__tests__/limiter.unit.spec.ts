@@ -41,6 +41,8 @@ describe("the limits table (D142)", () => {
       "cart-complete:cart": [10, 10, "key"],
       "cart-complete:address": [30, 10, "address"],
       "store:address": [600, 1, "address"],
+      "review-write:customer": [5, 1440, "key"],
+      "review-write:address": [20, 60, "address"],
       "form:address-form": [10, 60, "address-key"],
       "newsletter:address": [5, 60, "address"],
       "newsletter:email": [2, 1440, "key"],
@@ -208,7 +210,10 @@ describe("the Redis store, with Redis stopped", () => {
   it("throttles the warning to one per minute", () => {
     let now = 0;
     const said: string[] = [];
-    const warn = throttledWarn((message) => said.push(message), () => now);
+    const warn = throttledWarn(
+      (message) => said.push(message),
+      () => now,
+    );
     warn("a");
     now += WARN_EVERY_MS - 1;
     warn("b");

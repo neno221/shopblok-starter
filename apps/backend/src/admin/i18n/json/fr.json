@@ -1,0 +1,50 @@
+{
+  "title": "Avis",
+  "description": "Modérer les avis clients et mettre en avant les avis approuvés.",
+  "columns": {
+    "product": "Produit",
+    "author": "Auteur",
+    "rating": "Note",
+    "review": "Avis",
+    "language": "Langue",
+    "status": "Statut",
+    "featured": "Mis en avant",
+    "actions": "Actions"
+  },
+  "status": {
+    "pending": "En attente",
+    "approved": "Approuvé",
+    "rejected": "Rejeté"
+  },
+  "filters": {
+    "status": "Statut",
+    "rating": "Note",
+    "language": "Langue",
+    "featured": "Mis en avant",
+    "productId": "ID produit"
+  },
+  "actions": {
+    "approve": "Approuver",
+    "reject": "Rejeter",
+    "feature": "Mettre en avant",
+    "unfeature": "Retirer",
+    "previous": "Précédent",
+    "next": "Suivant"
+  },
+  "boolean": {
+    "yes": "Oui",
+    "no": "Non"
+  },
+  "messages": {
+    "updated": "Avis mis à jour.",
+    "batchUpdated": "{{count}} avis mis à jour.",
+    "selectedCount": "{{count}} sélectionné(s)",
+    "empty": "Aucun avis ne correspond aux filtres.",
+    "loadError": "Impossible de charger les avis."
+  },
+  "widget": {
+    "title": "Avis produit",
+    "summary": "{{average}} / 5 sur {{count}} avis approuvés",
+    "noReviews": "Aucun avis pour ce produit pour le moment."
+  }
+}

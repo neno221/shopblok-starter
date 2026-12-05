@@ -36,6 +36,7 @@ describe("storefront-revalidate subscriber", () => {
     expect(config.event).toContain("product-variant.updated");
     expect(config.event).toContain("inventory-level.updated");
     expect(config.event).toContain("shopblok.markets.updated");
+    expect(config.event).toContain("shopblok.review.changed");
     expect(config.event).toContain("region.updated");
     expect(config.event).toContain("price-list.prices_added");
   });
@@ -53,6 +54,24 @@ describe("storefront-revalidate subscriber", () => {
     expect(fetchMock.mock.calls[0][0].href).toBe("http://localhost:8000/api/revalidate");
     // No handles to read: the event names no product.
     expect(graph).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the reviewed product and reviews tag on shopblok.review.changed (D159)", async () => {
+    fetchMock.mockResolvedValue(new Response("{}"));
+    const graph = jest.fn().mockResolvedValue({ data: [{ handle: "heritage-hoodie" }] });
+    await storefrontRevalidate({
+      event: { name: "shopblok.review.changed", data: { product_id: "prod_1" } },
+      container: containerWith(graph),
+    } as never);
+    expect(graph).toHaveBeenCalledWith({
+      entity: "product",
+      fields: ["handle"],
+      filters: { id: ["prod_1"] },
+      withDeleted: true,
+    });
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([
+      { tags: ["product:heritage-hoodie", "reviews"], expire: "max" },
+    ]);
   });
 
   it("expires the market map, with the prices, when a region changes (D94)", async () => {

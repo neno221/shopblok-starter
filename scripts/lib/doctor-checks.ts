@@ -17,6 +17,10 @@ const MEDUSA_MARKETS = {
   id: "medusa-markets",
   title: "Medusa answers the storefront's key",
 } as const;
+const MEDUSA_REVIEWS = {
+  id: "medusa-reviews",
+  title: "Medusa reviews module",
+} as const;
 const MEDUSA_ORPHANS = { id: "medusa-orphans", title: "Medusa regions left over" } as const;
 const SEARCH_INDEX = { id: "search-index", title: "Search index currencies" } as const;
 const SEARCH_LOCALES = {
@@ -949,6 +953,48 @@ export function medusaMarketsCheck(
       message: `${regions.length} regions and ${locales.length} locales answer the storefront's key.`,
     }),
   };
+}
+
+/**
+ * Whether Medusa's reviews module and its `review` table are migrated and serving
+ * (`GET /store/reviews?limit=1`, M8 T120). Skipped on `--app=backend` (no storefront publishable key)
+ * and omitted when Medusa itself is unreachable or has no publishable key.
+ */
+export function medusaReviewsCheck(
+  medusaUrl: string,
+  answer: HttpResult | undefined,
+): Check | undefined {
+  if (answer === undefined) return undefined;
+  const check = (c: Omit<Check, "id" | "title">): Check => ({ ...MEDUSA_REVIEWS, ...c });
+  if (answer.kind !== "response") {
+    return check({
+      level: "warn",
+      message: `not checked: Medusa at ${medusaUrl} ${describeUnreachable(answer)}.`,
+      fix: "Start it with `pnpm dev`.",
+    });
+  }
+  const body = jsonOf(answer) as { reviews?: unknown; message?: unknown } | undefined;
+  if (answer.status === 200 && Array.isArray(body?.reviews)) {
+    return check({
+      level: "ok",
+      message: `GET /store/reviews?limit=1 answers (${body.reviews.length} featured; review table is migrated).`,
+    });
+  }
+  const message = typeof body?.message === "string" ? body.message : "";
+  if (answer.status === 500 || /relation "review" does not exist/i.test(message)) {
+    return check({
+      level: "error",
+      message: `GET /store/reviews?limit=1 failed (HTTP ${answer.status}): the \`review\` table is missing or Medusa's reviews module is not migrated.`,
+      ...(message ? { details: [message.slice(0, 200)] } : {}),
+      fix: "Run `pnpm bootstrap` (or `medusa db:migrate`) and restart the backend.",
+    });
+  }
+  return check({
+    level: "error",
+    message: `GET /store/reviews?limit=1 answered HTTP ${answer.status}, expected { reviews: [...] }.`,
+    ...(message ? { details: [message.slice(0, 200)] } : {}),
+    fix: "Ensure the reviews module (`apps/backend/src/modules/reviews`) is migrated and deployed.",
+  });
 }
 
 /** The leftover regions as one warning, or `undefined` when there are none. */

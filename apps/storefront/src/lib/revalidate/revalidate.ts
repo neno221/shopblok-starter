@@ -15,7 +15,7 @@ import { expireMarketMap } from "../markets/shared-source";
  * `medusa:regions`, but never write it: the next read asks Medusa again (D94).
  */
 const ALLOWED_TAG =
-  /^(?:medusa:(?:products|regions|markets|categories|collections)|search|navigation|(?:product|category|collection):[a-z0-9][\w-]*(?:\/[a-z0-9][\w-]*)*)$/;
+  /^(?:medusa:(?:products|regions|markets|categories|collections)|search|navigation|reviews|(?:product|category|collection):[a-z0-9][\w-]*(?:\/[a-z0-9][\w-]*)*)$/;
 
 const MARKETS_TAG = "medusa:markets";
 

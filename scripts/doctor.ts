@@ -22,6 +22,7 @@ import {
   configChecks,
   explainMedusaRun,
   medusaMarketsCheck,
+  medusaReviewsCheck,
   meilisearchLocalesCheck,
   MEDUSA_RUN_TIMEOUT_MS,
   orphanRegions,
@@ -445,6 +446,8 @@ type OnlineRequests = {
   /** `undefined` when there was no URL or key to ask with. */
   payload: Promise<HttpResult | undefined>;
   medusa: Promise<{ regions: HttpResult; locales: HttpResult } | undefined>;
+  /** `GET /store/reviews?limit=1` (M8 T120), skipped on `--app=backend`. */
+  reviews: Promise<HttpResult | undefined>;
   /** Meilisearch's `GET /stats`, when the backend searches with it (T94). */
   meilisearch: { host: string; prefix: string | undefined; stats: Promise<HttpResult> } | undefined;
   /** Resend's domains, per app whose Resend keys are set (T98); `undefined` for its test sender. */
@@ -508,6 +511,10 @@ function startOnlineRequests(
             }),
             request(`${medusaUrl}/store/locales`, { headers, timeoutMs: 15_000 }),
           ]).then(([regions, locales]) => ({ regions, locales })),
+    reviews:
+      key === "" || app === "backend"
+        ? Promise.resolve(undefined)
+        : request(`${medusaUrl}/store/reviews?limit=1`, { headers, timeoutMs: 15_000 }),
     resend: resendDomains(envs, statuses),
     sentry: sentryEnvelopes(envs),
     posthog: posthogFlags(envs),
@@ -822,9 +829,10 @@ async function onlineChecks(
   config: BackendMarkets | undefined,
   app: AppName | undefined,
 ): Promise<Check[]> {
-  const [payloadAnswer, medusaAnswers, meiliStats] = await Promise.all([
+  const [payloadAnswer, medusaAnswers, reviewsAnswer, meiliStats] = await Promise.all([
     online.payload,
     online.medusa,
+    online.reviews,
     online.meilisearch?.stats,
   ]);
   // `--app=backend`: the backend → Payload link only (Medusa's store API needs the storefront's
@@ -838,6 +846,8 @@ async function onlineChecks(
   if (app === "backend") return checks;
   const medusa = medusaMarketsCheck(medusaUrl, medusaAnswers);
   checks.push(medusa.check);
+  const reviewsCheck = medusaReviewsCheck(medusaUrl, reviewsAnswer);
+  if (reviewsCheck !== undefined) checks.push(reviewsCheck);
   if (online.meilisearch !== undefined && meiliStats !== undefined) {
     checks.push(
       meilisearchLocalesCheck({

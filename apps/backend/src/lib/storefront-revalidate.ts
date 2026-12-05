@@ -34,8 +34,8 @@ export const MAX_TAGS_PER_BATCH = 100;
 type Rule = {
   /** The entity whose handle the tags need, read by id, or none. */
   handlesOf?: HandleSource;
-  /** Where the event's data holds those ids: `id` (the default) or a price list's `price_set_ids`. */
-  idsIn?: "id" | "price_set_ids";
+  /** Where the event's data holds those ids: `id` (the default), `price_set_ids`, or `product_id`. */
+  idsIn?: "id" | "price_set_ids" | "product_id";
   batches: (handles: string[]) => Batch[];
 };
 
@@ -124,6 +124,15 @@ export const MARKETS_UPDATED = "shopblok.markets.updated";
 const MARKETS: Rule["batches"] = () => [{ tags: ["medusa:markets"], expire: 0 }];
 
 /**
+ * Review visibility changed (M8 D159, T120): refreshes only the affected product page(s) and the
+ * `reviews` tag (card ratings and `testimonials` blocks) with `"max"`, never `medusa:products`.
+ */
+export const REVIEW_CHANGED = "shopblok.review.changed";
+const REVIEW: Rule["batches"] = (handles) => [
+  { tags: [...productTags(handles), "reviews"], expire: "max" },
+];
+
+/**
  * The event-to-tags table. A `*.deleted` event's entity can no longer be read by id (a product's
  * or a group's), so its list tag stands in for the handle; a deleted variant's product is still
  * there (read `withDeleted`).
@@ -193,6 +202,7 @@ export const RULES: Record<string, Rule> = {
   "region.updated": { batches: REGION },
   "region.deleted": { batches: REGION },
   [MARKETS_UPDATED]: { batches: MARKETS },
+  [REVIEW_CHANGED]: { handlesOf: "product", idsIn: "product_id", batches: REVIEW },
 };
 
 export const REVALIDATE_EVENTS = Object.keys(RULES);
