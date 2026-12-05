@@ -10,9 +10,6 @@
 !pnpm-workspace.yaml
 !.npmrc
 !.nvmrc
-# pnpm-workspace.yaml's `patchedDependencies` (ADR 0004's expiry hang): the lockfile records each
-# patch's hash, so a frozen install needs the files even when it leaves the patched package out.
-!patches/**
 
 # pnpm checks every workspace project against the lockfile, so each one's package.json comes in,
 # and only the projects the image builds bring their sources.

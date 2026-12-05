@@ -154,4 +154,20 @@ describe("getShellData (D66)", () => {
     expect(shell.categories).toEqual([]);
     expect(shell.homes.length).toBeGreaterThan(1);
   });
+
+  it("has every shop feature on without a database (D73) and respects a saved switch turned off (D167)", async () => {
+    const standIn = await getShellData();
+    expect(standIn.features).toEqual({ reviews: true, wishlist: true, compare: true });
+    expect(standIn.reviewsPolicy).toBeUndefined();
+
+    reads.settings.mockResolvedValue({
+      updatedAt: "2026-12-05",
+      storeName: "Shopblok",
+      features: { reviews: true, wishlist: false, compare: true },
+      reviewsPolicy: { type: "custom", url: "/reviews-policy" },
+    });
+    const saved = await getShellData();
+    expect(saved.features).toEqual({ reviews: true, wishlist: false, compare: true });
+    expect(saved.reviewsPolicy).toEqual({ href: "/us/reviews-policy" });
+  });
 });

@@ -5,6 +5,8 @@
 export const COOKIE = {
   jwt: "_medusa_jwt",
   cartId: "_medusa_cart_id",
+  /** M8 D166: the product page's buy-now express cart, separate from the shopper's own cart. */
+  expressCartId: "_shopblok_express_cart",
   pendingCustomer: "_medusa_pending_customer",
   market: "_shopblok_market",
   receipt: "_shopblok_receipt",

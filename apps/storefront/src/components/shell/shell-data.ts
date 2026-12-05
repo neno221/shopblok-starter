@@ -2,9 +2,12 @@ import "server-only";
 import type { Category, MarketChoice } from "@shopblok/registry/contracts";
 import { draftMode } from "next/headers";
 import {
+  featuresFrom,
   footerFrom,
   headerFrom,
+  reviewsPolicyFrom,
   settingsFrom,
+  type ReviewsPolicyLink,
   type ShellFooter,
   type ShellHeader,
   type ShellSettings,
@@ -26,6 +29,7 @@ import { currencyForCountry, listRegions, type Region } from "../../lib/medusa/r
 import { env, EnvError, medusaEnv } from "../../lib/env";
 import { MedusaRequestError } from "../../lib/medusa/sdk";
 import { shareImageFor } from "../../lib/seo/og-image";
+import type { ShopFeatures } from "../../lib/site";
 import { toMarketChoice } from "../../lib/shell/market-choice";
 import { toCategories } from "../../lib/view-models/category";
 import { cache } from "react";
@@ -81,6 +85,13 @@ export type ShellData = {
    * every first variant until it is saved, or without a database (`TEMPLATE_DEFAULTS`).
    */
   templates: TemplateChoice;
+  /**
+   * M8 D167: optional shop feature switches (`site-settings.features`); all on until saved or
+   * without a database (D73's stand-in).
+   */
+  features: ShopFeatures;
+  /** M8 D160: the `reviewsPolicy` link from `site-settings`, resolved for the market when set. */
+  reviewsPolicy?: ReviewsPolicyLink;
 };
 
 const orNothing = async <T>(read: Promise<T>, nothing: T): Promise<T> => {
@@ -131,6 +142,7 @@ export const getShellData = cache(async (): Promise<ShellData> => {
   // market's generated one, with its title (`withSeo`).
   const share = shareImageFor(url, market.key, saved.storeName, env.STOREFRONT_SIGNING_SECRET);
   const settings = { ...saved, seo: { ...saved.seo, share } };
+  const reviewsPolicy = reviewsPolicyFrom(siteSettings, context);
   return {
     market,
     map,
@@ -143,6 +155,8 @@ export const getShellData = cache(async (): Promise<ShellData> => {
     header: headerFrom(header, context, settings),
     footer: footerFrom(footer, context, settings, YEAR),
     templates: templatesFrom(templates),
+    features: featuresFrom(siteSettings),
+    ...(reviewsPolicy === undefined ? {} : { reviewsPolicy }),
     homes: listMarkets(map).map((each) => ({
       key: each.key,
       home: buildPublicUrl(each, "/", map),

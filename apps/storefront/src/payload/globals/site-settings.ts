@@ -1,5 +1,6 @@
 import type { TextFieldSingleValidation } from "payload";
 import { text } from "payload/shared";
+import { link } from "../fields/link";
 import { contentGlobal } from "./content-global";
 
 /** A title template has one `%s`, where the page's own title goes (`%s | Shopblok`). */
@@ -13,8 +14,9 @@ export const titleTemplate: TextFieldSingleValidation = (value, options) => {
 /**
  * The `site-settings` global (D78, SPEC §7.3): the store's name, logo and icon, the homepage (T65
  * renders it), the SEO defaults (T68 reads them), the Organization data, the free-shipping message,
- * and the product page's shop texts that `site.ts` held (the product page reads them from T69 on).
- * The 404, error and cookie texts are `ui-strings`' (T62): one home for microcopy.
+ * the product page's shop texts that `site.ts` held (the product page reads them from T69 on), and
+ * M8's shop feature switches (D167) and reviews policy link (D160). The 404, error and cookie texts
+ * are `ui-strings`' (T62): one home for microcopy.
  */
 export const SiteSettings = contentGlobal({
   slug: "site-settings",
@@ -98,6 +100,39 @@ export const SiteSettings = contentGlobal({
               type: "richText",
               localized: true,
               admin: { description: "The product page's delivery and returns section." },
+            },
+          ],
+        },
+        {
+          label: "Shop features",
+          fields: [
+            // M8 D167: optional shop feature switches (all on by default).
+            {
+              name: "features",
+              label: "Shop features",
+              type: "group",
+              admin: {
+                description:
+                  "Turn a feature off to hide its controls and return 404 for its pages. Existing data in Medusa is kept.",
+              },
+              fields: [
+                { name: "reviews", label: "Reviews", type: "checkbox", defaultValue: true },
+                { name: "wishlist", label: "Wishlist", type: "checkbox", defaultValue: true },
+                { name: "compare", label: "Compare", type: "checkbox", defaultValue: true },
+              ],
+            },
+            // M8 D160: reviews authenticity policy page or path (empty until T122 seeds it).
+            {
+              ...link({
+                name: "reviewsPolicy",
+                relationTo: ["pages"],
+                label: false,
+                required: false,
+              }),
+              label: "Reviews policy",
+              admin: {
+                description: "The page or path “How we check reviews” links to. Empty until set.",
+              },
             },
           ],
         },

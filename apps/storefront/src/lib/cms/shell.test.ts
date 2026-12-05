@@ -9,11 +9,13 @@ import { announcementFor, footerColumns, SITE, siteText } from "../site";
 import { siteOrigin } from "../site-origin";
 import {
   copyrightLine,
+  featuresFrom,
   footerFrom,
   headerFrom,
   isSaved,
   mediaImage,
   mediaSrc,
+  reviewsPolicyFrom,
   settingsFrom,
   shellPaths,
   type ShellContext,
@@ -163,6 +165,78 @@ describe("settingsFrom", () => {
   it("builds the title template from the store's name when it has none, or a broken one", () => {
     const saved = { ...SAVED, storeName: "Kalimera", seo: { titleTemplate: "Kalimera" } };
     expect(settingsFrom(saved as SiteSetting).titleTemplate).toBe("%s | Kalimera");
+  });
+});
+
+describe("featuresFrom (M8 D167)", () => {
+  it("keeps every feature on for null, unsaved or missing-fields settings (D73 stand-in)", () => {
+    expect(featuresFrom(null)).toEqual({ reviews: true, wishlist: true, compare: true });
+    expect(featuresFrom({} as SiteSetting)).toEqual({
+      reviews: true,
+      wishlist: true,
+      compare: true,
+    });
+    expect(featuresFrom({ ...SAVED } as SiteSetting)).toEqual({
+      reviews: true,
+      wishlist: true,
+      compare: true,
+    });
+  });
+
+  it("turns off only switches explicitly saved as false", () => {
+    expect(
+      featuresFrom({
+        ...SAVED,
+        features: { reviews: true, wishlist: false, compare: true },
+      } as SiteSetting),
+    ).toEqual({ reviews: true, wishlist: false, compare: true });
+    expect(
+      featuresFrom({
+        ...SAVED,
+        features: { reviews: false, wishlist: null, compare: false },
+      } as SiteSetting),
+    ).toEqual({ reviews: false, wishlist: true, compare: false });
+  });
+});
+
+describe("reviewsPolicyFrom (M8 D160)", () => {
+  it("is undefined when unsaved or empty", () => {
+    expect(reviewsPolicyFrom(null, context())).toBeUndefined();
+    expect(reviewsPolicyFrom({ ...SAVED } as SiteSetting, context())).toBeUndefined();
+    expect(
+      reviewsPolicyFrom(
+        { ...SAVED, reviewsPolicy: { type: "reference", reference: null } } as SiteSetting,
+        context(),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("resolves a page reference or a custom path in the current market", () => {
+    const pages = {
+      byPath: { "/how-we-check-reviews": 9 },
+      byId: { "9": { path: "/how-we-check-reviews", title: "How we check reviews", parent: null } },
+    };
+    expect(
+      reviewsPolicyFrom(
+        {
+          ...SAVED,
+          reviewsPolicy: {
+            type: "reference",
+            reference: { relationTo: "pages", value: { id: 9, slug: "how-we-check-reviews" } },
+          },
+        } as SiteSetting,
+        { ...context(us), pages },
+      ),
+    ).toEqual({ href: "/us/how-we-check-reviews" });
+    expect(
+      reviewsPolicyFrom(
+        {
+          ...SAVED,
+          reviewsPolicy: { type: "custom", url: "/reviews-policy", newTab: true },
+        } as SiteSetting,
+        context(cy),
+      ),
+    ).toEqual({ href: "/reviews-policy", external: true });
   });
 });
 

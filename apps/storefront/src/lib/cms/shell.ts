@@ -25,6 +25,7 @@ import {
   SITE,
   type FooterVariant,
   type HeaderVariant,
+  type ShopFeatures,
 } from "../site";
 import { resolveLink, type InternalPaths, type LinkValue } from "./link";
 import { encodePagePath, type PagePaths } from "./page-path";
@@ -195,6 +196,44 @@ const linksOf = (
     const resolved = linkOf(row.link, context, paths);
     return resolved === undefined ? [] : [resolved];
   });
+
+/** The reviews policy link from `site-settings` (D160): the resolved href, optionally in a new tab. */
+export type ReviewsPolicyLink = { href: string; external?: boolean };
+
+/**
+ * M8 D167: optional shop features from `site-settings`. Before the global is saved or without a
+ * database (D73's stand-in), every feature is on (`SITE.features`); once saved, only an explicit
+ * `false` turns a switch off, so rows saved before T119 keep every feature on too.
+ */
+export function featuresFrom(
+  global: Pick<SiteSetting, "features" | "updatedAt"> | null | undefined,
+): ShopFeatures {
+  if (!isSaved(global) || global == null) return { ...SITE.features };
+  return {
+    reviews: global.features?.reviews !== false,
+    wishlist: global.features?.wishlist !== false,
+    compare: global.features?.compare !== false,
+  };
+}
+
+/**
+ * M8 D160: the `reviewsPolicy` link from `site-settings`, resolved in the market's language and
+ * path map (`shellPaths`), or `undefined` when unsaved, empty or unresolved.
+ */
+export function reviewsPolicyFrom(
+  global: Pick<SiteSetting, "reviewsPolicy" | "updatedAt"> | null | undefined,
+  context: ShellContext,
+): ReviewsPolicyLink | undefined {
+  if (!isSaved(global) || global == null) return undefined;
+  const paths = shellPaths(context.categories, context.pages);
+  const resolved = resolveLink(global.reviewsPolicy as LinkValue | null | undefined, {
+    market: context.market,
+    map: context.map,
+    paths,
+  });
+  if (resolved === null) return undefined;
+  return { href: resolved.href, ...(resolved.newTab ? { external: true } : {}) };
+}
 
 export function settingsFrom(global: SiteSetting | null | undefined): ShellSettings {
   const saved = isSaved(global);

@@ -42,6 +42,8 @@ export function cookieAttributes(name: CookieName): CookieAttributes {
     case COOKIE.jwt:
     case COOKIE.cartId:
       return { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 7 * DAY };
+    case COOKIE.expressCartId:
+      return { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 60 * 60 };
     case COOKIE.pendingCustomer:
       return { httpOnly: true, secure, sameSite: "strict", path: "/", maxAge: DAY };
     case COOKIE.market:
