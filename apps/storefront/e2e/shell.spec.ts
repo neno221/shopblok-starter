@@ -32,11 +32,12 @@ import { localStackOnly } from "./support/remote";
 const SEED_CATEGORIES = 3;
 
 /**
- * `/`'s HTML, in bytes: 167 to 175 KB when T48 measured it (the shell, the wiring page and the RSC
- * payload that hydrates them; the scripts are not counted). The ceiling leaves room for that
- * spread and a little more; a page that grows past it has started sending something new.
+ * `/`'s HTML, in bytes: 167 to 175 KB when T48 measured it without card ratings; M8 T122 adds
+ * batched approved-review ratings (`Rating`'s 5 empty + 5 filled star SVGs across the 7 reviewed
+ * New Arrivals cards on `/`, ~53 KB raw DOM HTML; measured ~217.8 KB in CI). The ceiling keeps ~22 KB
+ * of headroom above that so an unexpected payload jump still fails.
  */
-const HOME_HTML_CEILING = 200_000;
+const HOME_HTML_CEILING = 240_000;
 
 const SWITCHER_HOMES = ["/", "/us", "/gb", "/de", "/fr", "/ch", "/ch/fr"];
 

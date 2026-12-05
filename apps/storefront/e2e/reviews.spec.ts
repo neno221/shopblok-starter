@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { appEnv } from "./support/app-env";
 import { catalogs } from "./support/catalogs";
 import { expect, test } from "./support/csp";
@@ -25,6 +26,20 @@ let templatesBefore: GlobalData | undefined;
 let siteSettingsBefore: GlobalData | undefined;
 let createdReviewId: string | undefined;
 let customerToken = "";
+let hoodieStorePath = "/us/store";
+
+async function findStoreCard(page: Page, handle: string) {
+  for (let p = 1; p <= 8; p++) {
+    const path = p === 1 ? "/us/store" : `/us/store/page/${p}`;
+    const response = await page.goto(path);
+    if (response?.status() === 404) break;
+    const card = page
+      .locator('[data-slot="product-card"]')
+      .filter({ has: page.locator(`a[href$="/products/${handle}"]`) });
+    if ((await card.count()) > 0) return { path, card };
+  }
+  throw new Error(`Product ${handle} not found on /us/store pages 1..8`);
+}
 
 async function storeJson<T>(
   path: string,
@@ -81,7 +96,7 @@ test.afterAll(async () => {
           const [pdp, p2, store] = await Promise.all([
             fetch(`${base()}/us/products/${HOODIE_HANDLE}`),
             fetch(`${base()}/us/products/${HOODIE_HANDLE}/reviews/2`),
-            fetch(`${base()}/us/store`),
+            fetch(`${base()}${hoodieStorePath}`),
           ]);
           if (pdp.status !== 200 || p2.status !== 200 || store.status !== 200) return false;
           const [pdpHtml, p2Html, storeHtml] = await Promise.all([
@@ -218,18 +233,14 @@ test("review pagination routes handle bounds, 404s, noindex, and 0-review produc
 test("product cards on listings display batched ratings when approved reviews exist", async ({
   page,
 }) => {
-  await page.goto("/us/store");
-  const hoodieCard = page
-    .locator('[data-slot="product-card"]')
-    .filter({ has: page.getByRole("link", { name: /Heritage Hoodie/ }) });
-  await expect(hoodieCard).toHaveCount(1);
-  await expect(hoodieCard.locator('[data-slot="product-card-rating"]')).toContainText("(8)");
+  const hoodie = await findStoreCard(page, HOODIE_HANDLE);
+  hoodieStorePath = hoodie.path;
+  await expect(hoodie.card).toHaveCount(1);
+  await expect(hoodie.card.locator('[data-slot="product-card-rating"]')).toContainText("(8)");
 
-  const notebookCard = page
-    .locator('[data-slot="product-card"]')
-    .filter({ has: page.getByRole("link", { name: /Dotted Notebook/ }) });
-  await expect(notebookCard).toHaveCount(1);
-  await expect(notebookCard.locator('[data-slot="product-card-rating"]')).toHaveCount(0);
+  const notebook = await findStoreCard(page, NOTEBOOK_HANDLE);
+  await expect(notebook.card).toHaveCount(1);
+  await expect(notebook.card.locator('[data-slot="product-card-rating"]')).toHaveCount(0);
 });
 
 test("a review written by a buyer appears on PDP only after Medusa Admin approval and revalidation", async ({
@@ -392,13 +403,13 @@ test("site-settings.features.reviews = false hides PDP reviews, BuyBox stars, ca
   await expect
     .poll(
       async () => {
-        const response = await page.request.get("/us/store");
+        const response = await page.request.get(hoodieStorePath);
         if (response.status() !== 200) return true;
         return (await response.text()).includes('data-slot="product-card-rating"');
       },
       { timeout: 60_000, intervals: [1_000] },
     )
     .toBe(false);
-  await page.goto("/us/store");
+  await page.goto(hoodieStorePath);
   await expect(page.locator('[data-slot="product-card-rating"]')).toHaveCount(0);
 });
