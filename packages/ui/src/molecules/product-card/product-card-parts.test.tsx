@@ -8,6 +8,7 @@ import { CLIPPING_CLASSES } from "../../test-support/long-labels";
 import { CardBadges } from "./parts";
 import { ProductCardCompact } from "./compact";
 import { ProductCardImageSwap } from "./image-swap";
+import { ProductCardOverlay } from "./overlay";
 import { ProductCardQuickAdd } from "./quick-add";
 import { ProductCardStandard } from "./standard";
 import { ProductCardSwatches } from "./swatches";
@@ -545,5 +546,22 @@ describe("the image-swap variant", () => {
     ) as HTMLElement;
     expect(compactActions).not.toBeNull();
     expect(compactActions.closest("[data-slot=product-card-media]")).toBeNull();
+    expect(compactActions.className.split(/\s+/)).toContain("z-20");
+    compact.unmount();
+
+    const overlay = render(
+      <ProductCardOverlay
+        {...setup("en", hoodie)}
+        actions={<button type="button">Compare</button>}
+      />,
+    );
+    const root = overlay.container.querySelector("article") as HTMLElement;
+    const panel = overlay.container.querySelector("[data-slot=product-card-panel]") as HTMLElement;
+    const overlayActions = overlay.container.querySelector(
+      "[data-slot=product-card-actions]",
+    ) as HTMLElement;
+    expect(root.className.split(/\s+/)).toContain("isolate");
+    expect(panel.className.split(/\s+/)).toContain("z-10");
+    expect(overlayActions.className.split(/\s+/)).toContain("z-20");
   });
 });

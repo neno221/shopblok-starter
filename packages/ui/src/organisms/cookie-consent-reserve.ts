@@ -52,7 +52,10 @@ function apply() {
   let connectedCount = 0;
 
   for (const [el, kind] of entries) {
-    if (!el.isConnected) continue;
+    if (!el.isConnected) {
+      entries.delete(el);
+      continue;
+    }
     connectedCount += 1;
     const height = Math.ceil(el.getBoundingClientRect().height);
     if (kind === "banner") {

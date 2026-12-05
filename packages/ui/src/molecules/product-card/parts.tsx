@@ -167,7 +167,7 @@ function CardRoot({ product, variant, className, children, ...props }: CardRootP
       data-slot="product-card"
       data-variant={variant}
       data-sold-out={isSoldOut(product) ? "" : undefined}
-      className={cn("group/card relative min-w-0", className)}
+      className={cn("group/card relative isolate min-w-0", className)}
       {...props}
     >
       {children}
@@ -233,7 +233,7 @@ function CardMedia({
       {actions === undefined ? null : (
         <div
           data-slot="product-card-actions"
-          className="absolute end-1.5 top-1.5 z-10 flex items-center gap-1 empty:hidden"
+          className="absolute end-1.5 top-1.5 z-20 flex items-center gap-1 empty:hidden"
         >
           {actions}
         </div>

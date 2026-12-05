@@ -26,6 +26,7 @@ vi.mock("./medusa/reviews", () => ({
 
 import { COMPARISON_DEFAULTS } from "./cms/templates";
 import { buildComparePage, parseCompareIds, readComparePage } from "./compare";
+import type { MarketContext } from "./market-context";
 import type { ProductDto } from "./medusa/products";
 
 function dto(id: string, handle: string, available = true, variants = 1): ProductDto {
@@ -77,7 +78,7 @@ const context = {
     cart: "/en-us/cart",
   },
   url: (path: string) => `/en-us${path === "/" ? "" : path}`,
-} as never;
+} as unknown as MarketContext;
 
 describe("compare query & page builder (T123)", () => {
   beforeEach(() => {
@@ -165,5 +166,37 @@ describe("compare query & page builder (T123)", () => {
     });
     expect(getProductRatings).not.toHaveBeenCalled();
     expect(withoutReviews.rows).toEqual([{ label: "Size", values: ["S", "S"] }]);
+  });
+
+  it("sorts product ids for listProductMetadata cache keys while preserving URL order, and forwards draft mode", async () => {
+    readComparisonTemplate.mockResolvedValue({
+      id: 1,
+      updatedAt: "2026-12-05T12:00:00Z",
+      comparison: {
+        showOptions: false,
+        showRating: false,
+        rows: [{ key: "fabric", label: "Fabric" }],
+      },
+    });
+    readProductsByIds.mockResolvedValue([
+      dto("prod_2", "jacket", true, 1),
+      dto("prod_1", "shirt", true, 1),
+    ]);
+    listProductMetadata.mockResolvedValue({
+      prod_1: { fabric: "Linen" },
+      prod_2: { fabric: "Wool" },
+    });
+
+    const page = await readComparePage(context, catalogs.en, "prod_2,prod_1", {
+      draft: true,
+    });
+
+    expect(readComparisonTemplate).toHaveBeenCalledWith({
+      market: context.market,
+      draft: true,
+    });
+    expect(listProductMetadata).toHaveBeenCalledWith(["prod_1", "prod_2"], ["fabric"]);
+    expect(page.products.map((p) => p.id)).toEqual(["prod_2", "prod_1"]);
+    expect(page.rows).toEqual([{ label: "Fabric", values: ["Wool", "Linen"] }]);
   });
 });

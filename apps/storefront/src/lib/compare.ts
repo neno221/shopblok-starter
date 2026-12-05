@@ -170,7 +170,7 @@ export async function readComparePage(
   context: MarketContext,
   messages: Messages,
   idsParam: string | string[] | undefined,
-  options: { reviewsEnabled?: boolean } = {},
+  options: { reviewsEnabled?: boolean; draft?: boolean } = {},
 ): Promise<ComparePage> {
   const ids = parseCompareIds(idsParam);
   if (ids.length < 2) {
@@ -183,7 +183,7 @@ export async function readComparePage(
   }
 
   const [templateDoc, products] = await Promise.all([
-    readComparisonTemplate({ market: context.market, draft: false }),
+    readComparisonTemplate({ market: context.market, draft: options.draft ?? false }),
     readProductsByIds(ids, {
       regionId: context.region.id,
       locale: context.market.medusaLocale,
@@ -193,10 +193,11 @@ export async function readComparePage(
   const config = comparisonFrom(templateDoc);
   const keys = config.rows.map((row) => row.key);
   const productIds = products.map((product) => product.id);
+  const sortedProductIds = [...productIds].sort();
   const [metadata, ratings] =
     products.length >= 2
       ? await Promise.all([
-          keys.length > 0 ? listProductMetadata(productIds, keys) : Promise.resolve({}),
+          keys.length > 0 ? listProductMetadata(sortedProductIds, keys) : Promise.resolve({}),
           options.reviewsEnabled && config.showRating
             ? getProductRatings(productIds)
             : Promise.resolve({}),

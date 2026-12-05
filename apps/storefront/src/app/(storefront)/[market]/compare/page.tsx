@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ComparePage({ searchParams }: Props) {
   await connection();
-  const [raw, market, messages, { features, url }] = await Promise.all([
+  const [raw, market, messages, { features, url, draft }] = await Promise.all([
     searchParams,
     getCurrentMarket(),
     getMessages(),
@@ -47,6 +47,7 @@ export default async function ComparePage({ searchParams }: Props) {
         }
       : await readComparePage(context, messages, raw.ids, {
           reviewsEnabled: features.reviews,
+          draft,
         });
 
   return (

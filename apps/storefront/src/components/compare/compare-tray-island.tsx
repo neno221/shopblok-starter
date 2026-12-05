@@ -1,7 +1,8 @@
 // M8 T123 (D165, D171): Site-wide sticky CompareTray island.
-// Hidden on `/compare` and when zero items are chosen; lazy-loads `@shopblok/ui/organisms/compare-tray`
-// only once a shopper selects at least one product so routes without active comparisons pay zero tray
-// bundle cost on first load.
+// Hidden on `/compare`, transactional/account routes (`/cart`, `/checkout`, `/account`), and when
+// zero items are chosen; lazy-loads `@shopblok/ui/organisms/compare-tray` only once a shopper
+// selects at least one product so routes without active comparisons pay zero tray bundle cost on
+// first load.
 "use client";
 
 import type { Messages } from "@shopblok/i18n";
@@ -28,9 +29,28 @@ export type CompareTrayIslandProps = {
   prefetch?: boolean | null;
 };
 
-function isCompareRoute(pathname: string | null, comparePath: string): boolean {
+const SUPPRESSED_SEGMENTS = ["cart", "checkout", "account"] as const;
+
+function normalizePathname(path: string): string {
+  const pathname = /^https?:\/\//i.test(path) ? new URL(path).pathname : path;
+  if (pathname.length <= 1) return pathname;
+  return pathname.replace(/\/+$/, "");
+}
+
+export function isCompareTrayHidden(pathname: string | null, comparePath: string): boolean {
   if (pathname === null) return false;
-  return pathname === comparePath || pathname === "/compare" || pathname.endsWith("/compare");
+  const normalizedPath = normalizePathname(pathname);
+  const normalizedCompare = normalizePathname(comparePath);
+  if (normalizedPath === normalizedCompare || normalizedPath.startsWith(`${normalizedCompare}/`)) {
+    return true;
+  }
+  const prefix = normalizedCompare.endsWith("/compare")
+    ? normalizedCompare.slice(0, -"/compare".length)
+    : "";
+  return SUPPRESSED_SEGMENTS.some((segment) => {
+    const base = `${prefix}/${segment}`;
+    return normalizedPath === base || normalizedPath.startsWith(`${base}/`);
+  });
 }
 
 export function CompareTrayIsland({
@@ -54,7 +74,7 @@ export function CompareTrayIsland({
     clearCompareItems(market);
   }, [market]);
 
-  if (items.length === 0 || isCompareRoute(pathname, comparePath)) return null;
+  if (items.length === 0 || isCompareTrayHidden(pathname, comparePath)) return null;
 
   const ids = items.map((item) => encodeURIComponent(item.id)).join(",");
   const compareHref = `${comparePath}?ids=${ids}`;

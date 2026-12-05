@@ -54,7 +54,7 @@ function ProductCardCompact({
       {actions === undefined ? null : (
         <div
           data-slot="product-card-actions"
-          className="relative z-10 flex shrink-0 items-center gap-1 empty:hidden"
+          className="relative z-20 flex shrink-0 items-center gap-1 empty:hidden"
         >
           {actions}
         </div>

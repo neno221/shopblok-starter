@@ -5,7 +5,7 @@ import { act, Suspense } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getCompareItems, resetCompareStore, toggleCompareItem } from "../../lib/visitor/compare";
-import { CompareTrayIsland } from "./compare-tray-island";
+import { CompareTrayIsland, isCompareTrayHidden } from "./compare-tray-island";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -128,5 +128,35 @@ describe("CompareTrayIsland", () => {
       host.querySelector<HTMLButtonElement>("[data-slot=compare-tray-clear]")!.click();
     });
     expect(getCompareItems("en-us")).toEqual([]);
+  });
+
+  it("hides on normalized /compare and transactional/account routes while keeping catalog and CMS routes active", () => {
+    expect(isCompareTrayHidden(null, "/en/compare")).toBe(false);
+    // Normalized compare route & subpaths (including trailing slashes and custom domains)
+    expect(isCompareTrayHidden("/en/compare", "/en/compare")).toBe(true);
+    expect(isCompareTrayHidden("/en/compare/", "/en/compare")).toBe(true);
+    expect(isCompareTrayHidden("/en/compare", "/en/compare/")).toBe(true);
+    expect(isCompareTrayHidden("/en/compare/print", "/en/compare")).toBe(true);
+    expect(isCompareTrayHidden("/compare/", "https://shop.example.com/compare")).toBe(true);
+
+    // Transactional & account routes under market prefix and root market
+    expect(isCompareTrayHidden("/en/cart", "/en/compare")).toBe(true);
+    expect(isCompareTrayHidden("/en/cart/", "/en/compare")).toBe(true);
+    expect(isCompareTrayHidden("/en/checkout/shipping", "/en/compare")).toBe(true);
+    expect(isCompareTrayHidden("/en/account", "/en/compare")).toBe(true);
+    expect(isCompareTrayHidden("/en/account/orders/ord_1", "/en/compare")).toBe(true);
+    expect(isCompareTrayHidden("/cart", "/compare")).toBe(true);
+    expect(isCompareTrayHidden("/checkout/payment", "/compare")).toBe(true);
+    expect(isCompareTrayHidden("/account/profile", "/compare")).toBe(true);
+
+    // Active routes: home, catalog, PDP, search, CMS pages (including /e2e-cms/* and pages ending in /compare)
+    expect(isCompareTrayHidden("/en", "/en/compare")).toBe(false);
+    expect(isCompareTrayHidden("/", "/compare")).toBe(false);
+    expect(isCompareTrayHidden("/en/store", "/en/compare")).toBe(false);
+    expect(isCompareTrayHidden("/en/search", "/en/compare")).toBe(false);
+    expect(isCompareTrayHidden("/en/products/heritage-hoodie", "/en/compare")).toBe(false);
+    expect(isCompareTrayHidden("/en/e2e-cms/promo-popup", "/en/compare")).toBe(false);
+    expect(isCompareTrayHidden("/en/guides/compare", "/en/compare")).toBe(false);
+    expect(isCompareTrayHidden("/en/cart-guide", "/en/compare")).toBe(false);
   });
 });

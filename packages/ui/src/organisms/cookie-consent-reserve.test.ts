@@ -126,4 +126,25 @@ describe("cookie-consent-reserve bottom stack", () => {
     root.style.removeProperty("padding-block-end");
     root.style.removeProperty("--bottom-bar-max");
   });
+
+  it("prunes disconnected elements from entries so uncleaned mounts do not leak or contribute height", () => {
+    const root = document.documentElement;
+    const staleBanner = makeEl(120);
+    // Intentionally do not call the returned cleanup callback to simulate an unmounted node.
+    reserveSpaceFor(staleBanner, "banner");
+    expect(getBottomStackHeight()).toBe(120);
+
+    staleBanner.remove();
+    const tray = makeEl(80);
+    const releaseTray = reserveSpaceFor(tray, "tray");
+    expect(tray.style.getPropertyValue("--bar-offset")).toBe("0px");
+    expect(getBottomStackHeight()).toBe(80);
+    expect(root.style.getPropertyValue("--bottom-bar-max")).toBe("");
+
+    // Re-attaching the previously pruned element must not resurrect its reservation.
+    document.body.append(staleBanner);
+    releaseTray();
+    expect(getBottomStackHeight()).toBe(0);
+    expect(root.style.getPropertyValue("--bottom-stack")).toBe("");
+  });
 });
