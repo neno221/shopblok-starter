@@ -53,6 +53,7 @@ export const en = {
     reviewItem: {
       rating: "Rated {value} out of {max}",
       verified: "Verified purchase",
+      writtenIn: "Written in {language}",
     },
     mediaFigure: {
       credit: "Photo: {credit}",
@@ -608,6 +609,9 @@ export const en = {
       list: "Reviews",
       showing:
         "{count, plural, one {Showing # review} other {Showing {from, number} to {to, number} of # reviews}}",
+      policyNotice:
+        "Only customers who bought this product here can review it, and our team checks every review before it is published.",
+      policyLink: "How we check reviews",
     },
     quickViewDialog: {
       // The button on a card, and its name, which says which product (it contains the button's words).
@@ -901,6 +905,8 @@ export const en = {
       recentlyViewed: "Recently viewed",
       description: "Description",
       delivery: "Delivery and returns",
+      reviewsPageTitle: "{title} · Reviews (page {page, number})",
+      backToProduct: "Back to product",
     },
     productListing: {
       // The listing pages (T50): the breadcrumbs' first step, the store's name, the filters' group

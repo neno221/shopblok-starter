@@ -46,6 +46,7 @@ export const de: Messages = {
     reviewItem: {
       rating: "Bewertet mit {value} von {max}",
       verified: "Verifizierter Kauf",
+      writtenIn: "Verfasst auf {language}",
     },
     mediaFigure: {
       credit: "Foto: {credit}",
@@ -522,6 +523,9 @@ export const de: Messages = {
       list: "Bewertungen",
       showing:
         "{count, plural, one {# Bewertung} other {{from, number} bis {to, number} von # Bewertungen}}",
+      policyNotice:
+        "Nur Kundinnen und Kunden, die dieses Produkt hier gekauft haben, können es bewerten, und unser Team prüft jede Bewertung vor der Veröffentlichung.",
+      policyLink: "Wie wir Bewertungen prüfen",
     },
     quickViewDialog: {
       open: "Schnellansicht",
@@ -616,7 +620,8 @@ export const de: Messages = {
     expressCheckout: {
       title: "Express-Kasse",
       errors: {
-        address: "Die Adresse aus der Wallet können wir hier nicht verwenden. Wählen Sie eine andere.",
+        address:
+          "Die Adresse aus der Wallet können wir hier nicht verwenden. Wählen Sie eine andere.",
         changed:
           "Der Gesamtbetrag hat sich geändert. Prüfen Sie ihn in der Wallet und zahlen Sie erneut.",
         failed: "Die Express-Zahlung hat nicht geklappt. Bitte versuchen Sie es erneut.",
@@ -799,6 +804,8 @@ export const de: Messages = {
       recentlyViewed: "Zuletzt angesehen",
       description: "Beschreibung",
       delivery: "Versand und Rückgabe",
+      reviewsPageTitle: "{title} · Bewertungen (Seite {page, number})",
+      backToProduct: "Zurück zum Produkt",
     },
     productListing: {
       // The listing pages (T50): the breadcrumbs' first step, the store's name, the filters' group

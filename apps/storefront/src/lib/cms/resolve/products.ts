@@ -3,6 +3,7 @@ import type { ProductDto } from "../../medusa/products";
 import type { SearchFilters, SearchSort } from "../../medusa/search";
 import type { Hrefs } from "../../view-models/common";
 import { toProductCard } from "../../view-models/product";
+import { withCardRatings } from "../../view-models/reviews";
 import { flattenCategories, type CategoryNode } from "../../medusa/categories";
 import type { CatalogReads } from "./catalog";
 
@@ -71,14 +72,20 @@ function limitOf(value: number | null | undefined, max: number, fallback: number
 const emptyOf = (value: string | null | undefined): EmptyBehavior =>
   value === "message" || value === "newest" ? value : "hide";
 
-/** The DTOs as cards, without the products that have no price in the region. */
-function cards(products: readonly ProductDto[], hrefs: Pick<Hrefs, "product">): ProductCard[] {
+/** The DTOs as cards with batched ratings, without products that have no price in the region. */
+async function cards(
+  products: readonly ProductDto[],
+  hrefs: Pick<Hrefs, "product">,
+  reads: Pick<CatalogReads, "ratings">,
+): Promise<ProductCard[]> {
   const seen = new Set<string>();
-  return products.flatMap((product) => {
+  const list = products.flatMap((product) => {
     if (seen.has(product.id)) return [];
     seen.add(product.id);
     return toProductCard(product, hrefs) ?? [];
   });
+  if (list.length === 0) return [];
+  return withCardRatings(list, await reads.ratings(list.map((card) => card.id)));
 }
 
 /**
@@ -101,7 +108,7 @@ export async function handpickedCards(
   hrefs: Pick<Hrefs, "product">,
   max = 24,
 ): Promise<ProductCard[]> {
-  return cards(await handpickedProducts(references, reads, max), hrefs);
+  return cards(await handpickedProducts(references, reads, max), hrefs, reads);
 }
 
 /**
@@ -187,9 +194,9 @@ export async function resolveProductSource(
   if (value == null || value.mode == null || value.mode === "none") return null;
   const limit = limitOf(value.limit, max, defaultLimit);
   const empty = emptyOf(value.emptyBehavior);
-  const found = cards(await readSource(value, reads, { limit, max }), hrefs);
+  const found = await cards(await readSource(value, reads, { limit, max }), hrefs, reads);
   if (found.length > 0 || empty !== "newest" || value.mode === "newest")
     return { products: found, empty };
   const newest = await reads.products(await reads.search({ filters: {}, sort: "newest", limit }));
-  return { products: cards(newest, hrefs), empty };
+  return { products: await cards(newest, hrefs, reads), empty };
 }

@@ -136,6 +136,7 @@ function productDetailCopy(messages: Messages): ProductDetailCopy {
       reviewItem: molecules.reviewItem,
       pagination: molecules.pagination,
       rating: atoms.rating,
+      link: atoms.link,
     },
     carousel: {
       card: molecules.productCard,
@@ -151,6 +152,8 @@ type ProductDetailTemplateProps = ProductDetailPage & {
   locale: string;
   /** The address of a page of reviews, as ReviewsSection takes it. */
   reviewsHrefFor: (page: number) => string;
+  /** The `templates` global's reviews layout (`standard` or `cards`, M8 D162). */
+  reviewsVariant?: VariantOf<"reviews-section">;
   /** The page's parts that follow the visitor; each one drawn from the values when left out. */
   slots?: {
     /** The buy box and the sticky bar: the shop's island in its `Suspense`. */
@@ -303,6 +306,7 @@ function DetailRest({
 }: ProductDetailTemplateProps & { withInfo?: boolean }) {
   const {
     reviews,
+    reviewsVariant,
     related,
     copy,
     locale,
@@ -315,14 +319,17 @@ function DetailRest({
     <>
       {withInfo ? <DetailInfo {...props} /> : null}
       {slots.sections == null ? null : <DetailSections>{slots.sections}</DetailSections>}
-      <ReviewsSection
-        {...reviews}
-        id={ids.reviews}
-        copy={copy.reviews}
-        locale={locale}
-        hrefFor={reviewsHrefFor}
-        prefetch={prefetch}
-      />
+      {reviews === undefined ? null : (
+        <ReviewsSection
+          {...reviews}
+          {...(reviewsVariant === undefined ? {} : { variant: reviewsVariant })}
+          id={ids.reviews}
+          copy={copy.reviews}
+          locale={locale}
+          hrefFor={reviewsHrefFor}
+          prefetch={prefetch}
+        />
+      )}
       {related === undefined ? null : (
         <ProductCarousel {...related} copy={copy.carousel} locale={locale} prefetch={prefetch} />
       )}

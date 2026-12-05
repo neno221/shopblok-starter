@@ -79,6 +79,8 @@ export const VARIANTS = {
   // T86: the checkout's and the receipt's layouts (M5 plan §1a).
   checkout: ["default", "one-page", "summary-first", "focused", "express-rail"],
   receipt: ["default", "statement", "timeline-first", "split", "compact", "next-steps"],
+  // M8 T122: ReviewsSection's two layouts (D162).
+  "reviews-section": ["standard", "cards"],
 } as const satisfies Record<string, readonly [string, ...string[]]>;
 
 /** A family of the registry: a key of `VARIANTS`. */

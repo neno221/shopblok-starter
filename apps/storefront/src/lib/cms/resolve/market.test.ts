@@ -25,6 +25,10 @@ vi.mock("../../medusa/product-groups", () => ({
   findProductTagId: vi.fn(async () => null),
   listProductIdsOfType: vi.fn(async () => []),
 }));
+const getProductRatings = vi.fn(async () => ({}));
+vi.mock("../../medusa/reviews", () => ({ getProductRatings }));
+const features = vi.fn(async () => ({ reviews: true, wishlist: true, compare: true }));
+vi.mock("../features", () => ({ features }));
 
 const { catalogReads } = await import("./market");
 const { listProductMetadata } = await import("../../medusa/products");
@@ -70,5 +74,17 @@ describe("catalogReads (T64)", () => {
     await reads.metadata(["b", "a"], ["fit", "material", "fit"]);
     expect(listProductMetadata).toHaveBeenCalledWith(["a", "b"], ["fit", "material"]);
     expect(await reads.metadata([], ["fit"])).toEqual({});
+  });
+
+  it("reads batched ratings when features.reviews is on and skips when off (M8 T122)", async () => {
+    const reads = catalogReads({ market, region });
+    features.mockResolvedValueOnce({ reviews: true, wishlist: true, compare: true });
+    getProductRatings.mockResolvedValueOnce({ prod_1: { average: 4.5, count: 8 } });
+    expect(await reads.ratings(["prod_1"])).toEqual({ prod_1: { average: 4.5, count: 8 } });
+
+    getProductRatings.mockClear();
+    features.mockResolvedValueOnce({ reviews: false, wishlist: true, compare: true });
+    expect(await reads.ratings(["prod_1"])).toEqual({});
+    expect(getProductRatings).not.toHaveBeenCalled();
   });
 });

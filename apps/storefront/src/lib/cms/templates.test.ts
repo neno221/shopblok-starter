@@ -35,6 +35,7 @@ describe("templatesFrom", () => {
   it("is every first variant, the quick view off, the drawer and the quick cart, until it is saved", () => {
     expect(TEMPLATE_DEFAULTS).toEqual({
       productPage: "default",
+      reviewsSection: "standard",
       productPageExpress: true,
       listing: "default",
       card: "standard",
@@ -87,11 +88,16 @@ describe("templatesFrom", () => {
     expect(
       templatesFrom(
         saved({
-          productPage: { variant: "default", express: false } as never,
-          cart: { variant: "default", miniCart: "drawer", quickCart: "dropdown", express: false } as never,
+          productPage: { variant: "default", reviews: "cards", express: false } as never,
+          cart: {
+            variant: "default",
+            miniCart: "drawer",
+            quickCart: "dropdown",
+            express: false,
+          } as never,
         }),
       ),
-    ).toMatchObject({ productPageExpress: false, cartExpress: false });
+    ).toMatchObject({ reviewsSection: "cards", productPageExpress: false, cartExpress: false });
   });
 });
 
@@ -119,7 +125,7 @@ describe("readTemplates", () => {
       "receipt",
       "updatedAt",
     ]);
-    expect(select.productPage).toEqual({ variant: true, express: true });
+    expect(select.productPage).toEqual({ variant: true, reviews: true, express: true });
     expect(select.cart).toEqual({ variant: true, express: true, miniCart: true, quickCart: true });
     expect(JSON.stringify(select)).not.toContain("sections");
     expect(cacheTag.mock.calls).toEqual([["global:templates:el"]]);

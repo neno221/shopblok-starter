@@ -284,6 +284,25 @@ describe("ReviewsSection's stories, rendered", () => {
       expect(duplicateIds(document)).toEqual([]);
     },
   );
+
+  it.each(LOCALES)(
+    "name each cards state's section apart and draw D160 policy notice, in %s",
+    async (locale) => {
+      const container = await mount("organisms/reviews-section-cards", locale);
+      const sections = [
+        liveOf(container),
+        ...stateIds("organisms/reviews-section-cards").map((id) => stateOf(container, id)),
+      ];
+      const names = sections.map((section) =>
+        nameOf(slot(section, "reviews-section") as HTMLElement),
+      );
+      expect(names.every((name) => name !== "")).toBe(true);
+      expect(new Set(names).size).toBe(names.length);
+      expect(slot(liveOf(container), "reviews-section-policy")).not.toBeNull();
+      expect(slot(stateOf(container, "other-language"), "review-language")).not.toBeNull();
+      expect(duplicateIds(document)).toEqual([]);
+    },
+  );
 });
 
 describe("SizeGuideDialog's stories, rendered", () => {

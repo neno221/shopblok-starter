@@ -4,6 +4,7 @@ import { catalogs, LOCALES, type Locale } from "@shopblok/i18n";
 import { ProductGallery } from "@shopblok/ui/organisms/product-gallery";
 import { ProductInfoAccordions } from "@shopblok/ui/organisms/product-info-accordions";
 import { ReviewsSection } from "@shopblok/ui/organisms/reviews-section";
+import { ReviewsSectionCards } from "@shopblok/ui/organisms/reviews-section/cards";
 import { SizeGuideDialog } from "@shopblok/ui/organisms/size-guide-dialog";
 import {
   Children,
@@ -37,6 +38,7 @@ type Id = keyof typeof productPageOrganismStories;
 const gallery = "organisms/product-gallery" as const;
 const info = "organisms/product-info-accordions" as const;
 const reviews = "organisms/reviews-section" as const;
+const reviewsCards = "organisms/reviews-section-cards" as const;
 const guide = "organisms/size-guide-dialog" as const;
 
 const story = (id: Id) => productPageOrganismStories[id];
@@ -118,13 +120,14 @@ const reviewsStateIds = [
   "no-write-link",
   "long-review",
 ];
+const reviewsCardsStateIds = [...reviewsStateIds, "other-language"];
 const guideStateIds = ["button", "open-cm", "open-in", "open-long"];
 const guideOpenIds = guideStateIds.filter((stateId) => stateId !== "button");
 
 describe("the product-page organisms' stories", () => {
-  it("are one for each of the four entries, each with a summary and a11y notes", () => {
+  it("are one for each of the five entries, each with a summary and a11y notes", () => {
     expect(Object.keys(productPageOrganismStories).sort()).toEqual(
-      [gallery, info, reviews, guide].sort(),
+      [gallery, info, reviews, reviewsCards, guide].sort(),
     );
     for (const [id, each] of Object.entries(productPageOrganismStories)) {
       expect(each.summary.trim(), id).not.toBe("");
@@ -143,6 +146,7 @@ describe("the product-page organisms' stories", () => {
     expect(ids(gallery)).toEqual(galleryStateIds);
     expect(ids(info)).toEqual(infoStateIds);
     expect(ids(reviews)).toEqual(reviewsStateIds);
+    expect(ids(reviewsCards)).toEqual(reviewsCardsStateIds);
     expect(ids(guide)).toEqual(guideStateIds);
   });
 
@@ -715,6 +719,25 @@ describe("ReviewsSection's stories", () => {
       expect(props.reviews.slice(1)).toEqual(page(locale).reviews.first.reviews.slice(1));
       expect(html(reviews, "long-review", locale)).toContain(long.author);
     });
+  });
+
+  describe("ReviewsSectionCards' stories (M8 T122)", () => {
+    it.each(LOCALES)(
+      "renders the cards layout with D160 policy notice and other-language state, in %s",
+      (locale) => {
+        const liveMarkup = live(reviewsCards, locale);
+        expect(liveMarkup).toContain('data-variant="cards"');
+        expect(liveMarkup).toContain('data-slot="reviews-section-policy"');
+        expect(liveMarkup).toContain(organisms(locale).reviewsSection.policyLink);
+        const cardsProps = propsOf<ComponentProps<typeof ReviewsSectionCards>>(
+          nodeOf(reviewsCards, undefined, locale),
+          ReviewsSectionCards,
+        );
+        expect(cardsProps.variant).toBe("cards");
+        const otherMarkup = html(reviewsCards, "other-language", locale);
+        expect(otherMarkup).toContain('data-slot="review-language"');
+      },
+    );
   });
 
   describe("the pager's addresses", () => {

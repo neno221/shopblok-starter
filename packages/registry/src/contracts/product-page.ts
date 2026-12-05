@@ -4,6 +4,7 @@ import { Image } from "./image";
 import { PageState } from "./listing";
 import { PriceSummary, ProductDetail, ProductMedia } from "./product";
 import { RatingSummary, Review } from "./review";
+import { variantEnum } from "./variants";
 
 // T38: what a product page's organisms show (SPEC §8.4: the gallery with zoom, the variants with the
 // URL, add to cart disabled until every option is chosen, quantity, stock, delivery and returns, the
@@ -131,18 +132,26 @@ export const ProductInfo = z
   .object({ sections: z.array(ProductInfoSection).min(1).max(8) })
   .refine((info) => uniqueIds(info.sections), "a section is listed twice");
 
+/** D160: where "How we check reviews" links (from `site-settings.reviewsPolicy`). */
+export const ReviewsPolicy = z.object({
+  href: Href,
+  external: z.boolean().optional(),
+});
+
 /**
- * A product's reviews (ReviewsSection): the ratings, one page of reviews, where that page is, and
- * where to write one. M8 brings the data; until then a page passes what it has.
+ * A product's reviews (ReviewsSection): the ratings, one page of reviews, where that page is,
+ * where to write one, and the D160 policy notice link.
  */
 export const ReviewsSection = z
   .object({
+    variant: variantEnum("reviews-section").optional(),
     summary: RatingSummary.describe(
       "The ratings; its count is the number of written reviews the pages hold (the last page's range is counted back from it), so a source that also counts star-only ratings passes the written ones here",
     ),
     reviews: z.array(Review).max(24).describe("This page's reviews, newest first"),
     page: PageState,
     writeHref: Href.optional().describe("Where a reviewer writes one"),
+    policy: ReviewsPolicy.optional().describe("D160: how reviews are checked (the policy page)"),
   })
   .refine((section) => uniqueIds(section.reviews), "a review is listed twice")
   .refine(
@@ -184,6 +193,7 @@ export type MobileStickyATC = z.infer<typeof MobileStickyATC>;
 export type ProductInfoBlock = z.infer<typeof ProductInfoBlock>;
 export type ProductInfoSection = z.infer<typeof ProductInfoSection>;
 export type ProductInfo = z.infer<typeof ProductInfo>;
+export type ReviewsPolicy = z.infer<typeof ReviewsPolicy>;
 export type ReviewsSection = z.infer<typeof ReviewsSection>;
 export type SizeMeasure = z.infer<typeof SizeMeasure>;
 export type SizeGuide = z.infer<typeof SizeGuide>;

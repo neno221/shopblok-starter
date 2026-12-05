@@ -112,7 +112,7 @@ export const ProductDetailPage = z
     buyBox: BuyBox,
     sticky: MobileStickyATC,
     info: ProductInfo,
-    reviews: ReviewsSection,
+    reviews: ReviewsSection.optional(),
     related: ProductCarousel.optional().describe("The same category's products, when it has some"),
   })
   .refine(

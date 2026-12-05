@@ -2,7 +2,7 @@
 // priced per region (EUR in Cyprus, USD in the US) and named per language (Greek, English), a
 // category tree, two collections, a tag and a type, and metadata. Each market gets its own reads,
 // as `catalogReads` makes them, and each read is recorded. Not a test file.
-import type { Image } from "@shopblok/registry/contracts";
+import type { Image, RatingOverview } from "@shopblok/registry/contracts";
 import type { CatalogReads } from "../lib/cms/resolve/catalog";
 import type { CategoryNode } from "../lib/medusa/categories";
 import type { ProductDto } from "../lib/medusa/products";
@@ -170,6 +170,8 @@ export type FakeCatalog = {
   deleted: Set<string>;
   /** The categories' own pictures (their Payload documents' `image`, T69), by handle. */
   categoryImages: Map<string, Image>;
+  /** Product rating overviews by product id (M8 T122). */
+  productRatings: Map<string, RatingOverview>;
 };
 
 /** One market's reads of the fake shop: its region's prices, its language's names. */
@@ -177,6 +179,7 @@ export function fakeCatalog(market: FakeMarket): FakeCatalog {
   const calls: FakeCatalog["calls"] = [];
   const deleted = new Set<string>();
   const categoryImages = new Map<string, Image>();
+  const productRatings = new Map<string, RatingOverview>();
   // The Store API's rule: only products with a price in the region, and not deleted.
   const live = () =>
     fakeProducts.filter((each) => !deleted.has(each.id) && each.price[market.currency] !== null);
@@ -235,8 +238,16 @@ export function fakeCatalog(market: FakeMarket): FakeCatalog {
       fakeProducts.filter((each) => each.typeId === `type_${value}`).map((each) => each.id),
     ),
     categoryImage: record("categoryImage", async (handle) => categoryImages.get(handle)),
+    ratings: record("ratings", async (ids) =>
+      Object.fromEntries(
+        ids.flatMap((id) => {
+          const rating = productRatings.get(id);
+          return rating === undefined ? [] : [[id, rating]];
+        }),
+      ),
+    ),
   };
-  return { reads, calls, deleted, categoryImages };
+  return { reads, calls, deleted, categoryImages, productRatings };
 }
 
 /** A synced document as a reference populates it (D75): its Medusa id, deleted or not. */

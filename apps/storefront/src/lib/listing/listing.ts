@@ -13,15 +13,18 @@ import {
   type SortState,
   type VariantOf,
 } from "@shopblok/registry/contracts";
+import { features } from "../cms/features";
 import { QUICK_VIEW_OFF } from "../cms/template-options";
 import { env, type RawEnv } from "../env";
 import type { MarketContext } from "../market-context";
 import { flattenCategories, listCategories, type CategoryNode } from "../medusa/categories";
 import { listCollections } from "../medusa/collections";
 import { listOptionValueLabels, listProductsByIds } from "../medusa/products";
+import { getProductRatings } from "../medusa/reviews";
 import { searchProducts, type SearchFilters, type SearchSort } from "../medusa/search";
 import { FACET_PARAM, toFacetGroups } from "../view-models/facets";
 import { toProductCard } from "../view-models/product";
+import { withCardRatings } from "../view-models/reviews";
 import {
   filterCount,
   filterParams,
@@ -228,15 +231,21 @@ export async function readListing(input: ReadListingInput): Promise<ListingResul
     pageSize: input.pageSize,
   });
   if (page > result.pageCount) return null;
-  const [products, categories, collections, optionValues] = await Promise.all([
+  const [products, categories, collections, optionValues, shopFeatures] = await Promise.all([
     result.ids.length === 0
       ? Promise.resolve([])
       : listProductsByIds(result.ids, { regionId: region.id, locale }),
     listCategories(locale),
     listCollections(locale),
     listOptionValueLabels(locale),
+    features({ market, draft: false }),
   ]);
-  const cards = products.flatMap((product) => toProductCard(product, context.hrefs) ?? []);
+  const rawCards = products.flatMap((product) => toProductCard(product, context.hrefs) ?? []);
+  const ratings =
+    shopFeatures.reviews && rawCards.length > 0
+      ? await getProductRatings(rawCards.map((card) => card.id))
+      : {};
+  const cards = withCardRatings(rawCards, ratings);
 
   // The group the scope fixes is not offered: a category's page filters by its own categories.
   const fixed: string | null =

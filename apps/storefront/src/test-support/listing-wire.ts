@@ -81,6 +81,7 @@ export function wireSearch(overrides: WireSearchResult = {}): WireSearchResult {
 export function stubListingMedusa(
   search: (body: Record<string, unknown>, call: MedusaCall) => WireSearchResult | Error = () =>
     wireSearch(),
+  ratings: Record<string, { average: number; count: number }> = {},
 ): MedusaCall[] {
   return stubMedusaFetch((call) => {
     const path = call.url.pathname;
@@ -111,6 +112,9 @@ export function stubListingMedusa(
     if (path === "/store/search") {
       const answer = search(call.body as Record<string, unknown>, call);
       return answer instanceof Error ? answer : { body: { results: [answer] } };
+    }
+    if (path === "/store/reviews/ratings") {
+      return { body: { ratings } };
     }
     return { status: 404, body: { message: `no route ${path}` } };
   });

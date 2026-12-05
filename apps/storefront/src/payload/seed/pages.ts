@@ -222,11 +222,60 @@ const PRIVACY: Record<Locale, { title: string; text: string[]; cookies: CookieTe
   },
 };
 
+/** The "How we check reviews" policy page's placeholder in four languages (M8 D160, T122). */
+const REVIEWS_POLICY: Record<Locale, { title: string; slug: string; text: string[] }> = {
+  en: {
+    title: "How we check reviews",
+    slug: "how-we-check-reviews",
+    text: [
+      "This is a placeholder. Replace or adapt it with your shop's review policy before you open the shop.",
+      "Only customers who bought the product in this shop can write a review for it (one review per product), so every published review comes from a verified purchase.",
+      "Our team checks every submitted review before it is published to make sure it is a real product review and contains no spam or abusive language. Reviews are shown newest first across all languages, and every approved review counts toward the product's average rating.",
+    ],
+  },
+  el: {
+    title: "Πώς ελέγχουμε τις αξιολογήσεις",
+    slug: "pos-elegxoume-tis-axiologiseis",
+    text: [
+      "Αυτό είναι ένα προσωρινό κείμενο. Αντικαταστήστε το ή προσαρμόστε το με την πολιτική αξιολογήσεων του καταστήματός σας πριν ανοίξετε το κατάστημα.",
+      "Μόνο πελάτες που αγόρασαν το προϊόν από αυτό το κατάστημα μπορούν να γράψουν κριτική γι' αυτό (μία κριτική ανά προϊόν), ώστε κάθε δημοσιευμένη κριτική να προέρχεται από επαληθευμένη αγορά.",
+      "Η ομάδα μας ελέγχει κάθε υποβληθείσα κριτική πριν δημοσιευτεί, ώστε να διασφαλίζεται ότι αφορά πραγματική εμπειρία προϊόντος και δεν περιέχει ανεπιθύμητο ή προσβλητικό περιεχόμενο. Οι κριτικές εμφανίζονται από τη νεότερη προς την παλαιότερη σε όλες τις γλώσσες και κάθε εγκεκριμένη κριτική συνυπολογίζεται στη μέση βαθμολογία του προϊόντος.",
+    ],
+  },
+  de: {
+    title: "Wie wir Bewertungen prüfen",
+    slug: "wie-wir-bewertungen-pruefen",
+    text: [
+      "Dies ist ein Platzhalter. Ersetzen oder passen Sie ihn vor der Shop-Eröffnung an Ihre eigene Bewertungsrichtlinie an.",
+      "Nur Kundinnen und Kunden, die das Produkt in diesem Shop gekauft haben, können eine Bewertung dafür schreiben (eine Bewertung pro Produkt). Jede veröffentlichte Bewertung stammt daher aus einem verifizierten Kauf.",
+      "Unser Team prüft jede eingereichte Bewertung vor der Veröffentlichung, um sicherzustellen, dass es sich um eine echte Produktbewertung ohne Spam oder beleidigende Inhalte handelt. Bewertungen werden über alle Sprachen hinweg nach Aktualität sortiert angezeigt, und jede freigegebene Bewertung fließt in die Gesamtnote des Produkts ein.",
+    ],
+  },
+  fr: {
+    title: "Comment nous vérifions les avis",
+    slug: "comment-nous-verifions-les-avis",
+    text: [
+      "Ceci est un texte provisoire. Remplacez-le ou adaptez-le avec la politique d’avis de votre boutique avant son ouverture.",
+      "Seules les personnes ayant acheté le produit dans cette boutique peuvent publier un avis à son sujet (un avis par produit), afin que chaque avis publié provienne d’un achat vérifié.",
+      "Notre équipe vérifie chaque avis soumis avant sa publication pour s’assurer qu’il concerne bien le produit et ne contient ni spam ni propos injurieux. Les avis sont affichés du plus récent au plus ancien dans toutes les langues, et chaque avis approuvé est pris en compte dans la note moyenne du produit.",
+    ],
+  },
+};
+
+/** The "How we check reviews" page's layout: one rich text block (M8 D160, T122). */
+export const reviewsPolicyLayout = () => [
+  {
+    id: "seed-reviews-policy-text",
+    blockType: "richText",
+    ...BLOCK,
+    content: each((language) => lexicalParagraphs(REVIEWS_POLICY[language].text)),
+  },
+];
+
 /**
  * The shop's pages (D80, T65): the Home, which `site-settings.homepage` names, with M3's home as
- * blocks; and the privacy policy the footer's consent sentence links (`/privacy`), placeholder
- * text in four languages, at `/privacy` in every market. Since T97 it is the cookie policy too (the
- * banner's link, `COOKIE_POLICY_PATH`), with its own "Cookie settings" link.
+ * blocks; the privacy policy (`/privacy`), placeholder text in four languages; and (M8 D160, T122)
+ * the "How we check reviews" page linked from `site-settings.reviewsPolicy`.
  */
 export const pagesSeed: SeedModule = {
   collection: "pages",
@@ -260,6 +309,17 @@ export const pagesSeed: SeedModule = {
       allLanguages: {
         // T65's layout is `before`: a shop that still has it gets the cookies paragraph (T97).
         layout: { value: privacyLayout(true), before: [privacyLayout(false)] },
+      },
+    },
+    {
+      key: "reviews-policy",
+      publish: true,
+      localized: {
+        title: localized(each((language) => REVIEWS_POLICY[language].title)),
+        slug: localized(each((language) => REVIEWS_POLICY[language].slug)),
+      },
+      allLanguages: {
+        layout: seeded(reviewsPolicyLayout()),
       },
     },
   ],

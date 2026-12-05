@@ -4004,6 +4004,10 @@ export interface Template {
      */
     variant: "default" | "thumbnails-below" | "grid" | "stacked" | "wide" | "centered";
     /**
+     * How approved customer reviews are laid out on the product page and its review pages.
+     */
+    reviews: "standard" | "cards";
+    /**
      * With Stripe on, show express wallet buttons (Link, Apple Pay, Google Pay) in the buy box for buying the product on its own.
      */
     express?: boolean | null;
@@ -4367,6 +4371,7 @@ export interface TemplatesSelect<T extends boolean = true> {
     | T
     | {
         variant?: T;
+        reviews?: T;
         express?: T;
         sections?: T | {};
       };

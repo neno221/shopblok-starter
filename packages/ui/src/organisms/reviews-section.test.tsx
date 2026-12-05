@@ -412,21 +412,64 @@ describe("ReviewsSection", () => {
   });
 
   describe("the file", () => {
+    const files = [
+      "reviews-section.tsx",
+      "reviews-section/parts.tsx",
+      "reviews-section/standard.tsx",
+      "reviews-section/cards.tsx",
+    ];
     const text = source("reviews-section.tsx");
 
     it("keeps the class rules: tokens, logical properties, light only", () => {
-      expect(findViolations(text)).toEqual([]);
+      for (const file of files) expect(findViolations(source(file)), file).toEqual([]);
     });
 
     it("opens with the T38 header, uses no em dash and cuts nothing", () => {
       expect(text.startsWith('// Ours (T38, SETUP.md "Product-page organisms (T38)"')).toBe(true);
-      expect(text).not.toContain(EM_DASH);
-      expect(text).not.toMatch(CLIPPING_CLASSES);
+      for (const file of files) {
+        const body = source(file);
+        expect(body, file).not.toContain(EM_DASH);
+        expect(body, file).not.toMatch(CLIPPING_CLASSES);
+      }
     });
 
     it("is a server component: no directive and no hook, so the reviews are in the HTML", () => {
-      expect(text).not.toMatch(/^"use client";?$/m);
-      expect(text).not.toMatch(/\buse(?:State|Effect|Ref|Reducer|Memo|Callback)\b/);
+      for (const file of files) {
+        const body = source(file);
+        expect(body, file).not.toMatch(/^"use client";?$/m);
+        expect(body, file).not.toMatch(/\buse(?:State|Effect|Ref|Reducer|Memo|Callback)\b/);
+      }
+    });
+  });
+
+  describe("the cards variant and D160 policy notice (M8 T122)", () => {
+    it("renders the cards grid and top summary band when variant is cards", () => {
+      setup("en", "first", {
+        variant: "cards",
+        policy: { href: "/us/how-we-check-reviews" },
+      });
+      const section = slot("reviews-section") as HTMLElement;
+      expect(section.getAttribute("data-variant")).toBe("cards");
+      const list = screen.getByRole("list", { name: words("en").list });
+      expect(tokens(list)).toEqual(
+        expect.arrayContaining(["grid", "grid-cols-1", "md:grid-cols-2", "lg:grid-cols-3"]),
+      );
+      const policy = slot("reviews-section-policy") as HTMLElement;
+      expect(policy.textContent).toContain(words("en").policyNotice);
+      const policyLink = within(policy).getByRole("link", { name: words("en").policyLink });
+      expect(policyLink.getAttribute("href")).toBe("/us/how-we-check-reviews");
+    });
+
+    it("renders the D160 policy notice in standard too when policy is passed, and omits it when absent", () => {
+      const { unmount } = setup("en", "first");
+      expect(slot("reviews-section-policy")).toBeNull();
+      unmount();
+      setup("en", "first", { policy: { href: "/how-we-check-reviews", external: true } });
+      const policy = slot("reviews-section-policy") as HTMLElement;
+      expect(policy.textContent).toContain(words("en").policyNotice);
+      const link = within(policy).getByRole("link");
+      expect(link.getAttribute("target")).toBe("_blank");
+      expect(link.getAttribute("rel")).toContain("noopener");
     });
   });
 });

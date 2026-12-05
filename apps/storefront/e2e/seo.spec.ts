@@ -395,6 +395,50 @@ test("the JSON-LD parses, with Google's required properties", async () => {
   });
 });
 
+test("AggregateRating and Review JSON-LD match the page's 1-decimal rating on reviewed products only (M8 D161)", async () => {
+  // demo-heritage-hoodie has 8 approved seeded reviews (4.375 -> 4.4 1-decimal on page).
+  const reviewedHtml = await text("/us/products/demo-heritage-hoodie");
+  const reviewedNodes = jsonLdOf(reviewedHtml);
+  const [reviewedProduct] = nodesOfType(reviewedNodes, "Product");
+  expect(reviewedProduct).toBeDefined();
+  const pageAverageMatch = /data-slot="rating-summary-average"[^>]*>([^<]+)</.exec(reviewedHtml);
+  expect(pageAverageMatch?.[1], "1-decimal rating displayed on PDP").toBeDefined();
+  const pageAverage = Number((pageAverageMatch?.[1] ?? "").trim().replace(",", "."));
+  expect(reviewedProduct?.["aggregateRating"]).toEqual({
+    "@type": "AggregateRating",
+    ratingValue: pageAverage,
+    reviewCount: 8,
+    bestRating: 5,
+    worstRating: 1,
+  });
+  const schemaReviews = reviewedProduct?.["review"] as Record<string, unknown>[] | undefined;
+  expect(schemaReviews).toHaveLength(6);
+  expect(schemaReviews?.[0]).toMatchObject({
+    "@type": "Review",
+    author: { "@type": "Person", name: expect.any(String) },
+    datePublished: expect.any(String),
+    reviewRating: {
+      "@type": "Rating",
+      ratingValue: expect.any(Number),
+      bestRating: 5,
+      worstRating: 1,
+    },
+    reviewBody: expect.any(String),
+  });
+
+  // demo-dotted-notebook has 0 reviews: no AggregateRating and no Review[] in JSON-LD.
+  const emptyNodes = jsonLdOf(await text("/us/products/demo-dotted-notebook"));
+  const [emptyProduct] = nodesOfType(emptyNodes, "Product");
+  expect(emptyProduct).toBeDefined();
+  expect(emptyProduct?.["aggregateRating"]).toBeUndefined();
+  expect(emptyProduct?.["review"]).toBeUndefined();
+
+  // CMS pages never emit AggregateRating or Product.
+  const cmsNodes = jsonLdOf(await text("/us/privacy"));
+  expect(nodesOfType(cmsNodes, "Product")).toHaveLength(0);
+  expect(cmsNodes.some((node) => node["aggregateRating"] !== undefined)).toBe(false);
+});
+
 test("a sale with an end gives the product's offers priceValidUntil", async () => {
   localStackOnly(test, "Medusa's Admin API (a sale with an end)");
   const gb = market("en-gb");

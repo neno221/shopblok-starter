@@ -10,6 +10,7 @@ export const Review = z.object({
   body: z.string().min(1),
   createdAt: IsoDateTime,
   verified: z.boolean().describe("Bought by the reviewer (the verified mark)"),
+  language: z.string().min(2).max(16).optional(),
 });
 
 /** The average and count a product card shows. */

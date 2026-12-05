@@ -153,4 +153,20 @@ describe("ProductDetailTemplate", () => {
     expect(slot("product-info-accordions")).toBeNull();
     expect(slot("reviews-section")).not.toBeNull();
   });
+
+  it("omits ReviewsSection when reviews is undefined, and forwards reviewsVariant (M8 D162, D167)", () => {
+    const { reviews: _none, ...withoutReviews } = pageFixtures.en.productDetail;
+    const { unmount } = render(
+      <ProductDetailTemplate
+        {...withoutReviews}
+        copy={productDetailCopy(catalogs.en)}
+        locale="en-US"
+        reviewsHrefFor={() => "/"}
+      />,
+    );
+    expect(slot("reviews-section")).toBeNull();
+    unmount();
+    renderPage("en", { reviewsVariant: "cards" });
+    expect(slot("reviews-section")?.getAttribute("data-variant")).toBe("cards");
+  });
 });

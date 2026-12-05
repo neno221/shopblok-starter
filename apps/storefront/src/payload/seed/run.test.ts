@@ -476,6 +476,7 @@ describe("the globals' seed (T61 step 6)", () => {
     const { ["productPage.sections"]: sections, ...pickers } = values;
     expect(pickers).toEqual({
       "productPage.variant": d.productPage,
+      "productPage.reviews": d.reviewsSection,
       "listing.variant": d.listing,
       "listing.card": d.card,
       "quickView.variant": d.quickView,
@@ -497,7 +498,12 @@ describe("the globals' seed (T61 step 6)", () => {
     const [bar] = fields["productPage.sections"]?.value as {
       id: string;
       blockType: string;
-      items: { id: string; icon: string; title: Record<string, string>; text: Record<string, string> }[];
+      items: {
+        id: string;
+        icon: string;
+        title: Record<string, string>;
+        text: Record<string, string>;
+      }[];
     }[];
     expect(bar?.id).toBe("seed-product-usps");
     const items = bar?.items ?? [];

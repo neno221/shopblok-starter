@@ -52,6 +52,7 @@ import {
   type ProductInfoAccordionsProps,
 } from "@shopblok/ui/organisms/product-info-accordions";
 import { ReviewsSection, type ReviewsSectionProps } from "@shopblok/ui/organisms/reviews-section";
+import { ReviewsSectionCards } from "@shopblok/ui/organisms/reviews-section/cards";
 import {
   SizeGuideDialog,
   type SizeGuideDialogProps,
@@ -338,6 +339,7 @@ function reviewsCopy(ctx: DsContext, state?: string): ReviewsSectionProps["copy"
         ? molecules.pagination
         : { ...molecules.pagination, label: `${molecules.pagination.label} (${state})` },
     rating: atoms.rating,
+    link: atoms.link,
   };
 }
 
@@ -415,6 +417,112 @@ const reviewsSectionStates: readonly DsState[] = [
     content: (ctx) => {
       const first = page(ctx).reviews.first;
       return { ...first, reviews: [fixtures(ctx).long.review, ...first.reviews.slice(1)] };
+    },
+  }),
+];
+
+// --- ReviewsSection · Cards (M8 T122, D160, D162) ---
+
+const reviewsPolicy = (ctx: DsContext) => ({
+  href: `${fixtures(ctx).prefix}/how-we-check-reviews`,
+});
+
+function reviewsCardsState(spec: {
+  id: string;
+  label: string;
+  description: string;
+  content?: (ctx: DsContext) => ReviewsSectionContent;
+}): DsState {
+  const { id, label, description, content = (ctx) => page(ctx).reviews.first } = spec;
+  return {
+    id,
+    label,
+    description,
+    render: (ctx) => (
+      <ReviewsSectionCards
+        {...content(ctx)}
+        variant="cards"
+        policy={reviewsPolicy(ctx)}
+        copy={reviewsCopy(ctx, label)}
+        locale={lang(ctx)}
+        hrefFor={reviewsHref(ctx)}
+        id={`reviews-cards-${id}`}
+        headingLevel={4}
+        prefetch={false}
+      />
+    ),
+  };
+}
+
+const reviewsCardsStates: readonly DsState[] = [
+  reviewsCardsState({
+    id: "first-page",
+    label: "First page",
+    description:
+      "Top summary band with the average and star bars side by side and the write link at its end, D160 policy notice with link, and six review cards in two columns from 768 px and three from 1024 px.",
+  }),
+  reviewsCardsState({
+    id: "later-page",
+    label: "A later page",
+    description: "Page 8 of 22: the line reads 43 to 48 of 128.",
+    content: (ctx) => ({ ...page(ctx).reviews.first, page: { page: 8, pageCount: 22 } }),
+  }),
+  reviewsCardsState({
+    id: "last-page",
+    label: "Last page",
+    description: "The last page holds two cards, ending at 128.",
+    content: (ctx) => ({
+      ...page(ctx).reviews.first,
+      reviews: page(ctx).reviews.first.reviews.slice(0, 2),
+      page: { page: 22, pageCount: 22 },
+    }),
+  }),
+  reviewsCardsState({
+    id: "none",
+    label: "No reviews",
+    description:
+      "Empty state with D160 policy notice, no summary band, no stars, and the write link.",
+    content: (ctx) => page(ctx).reviews.none,
+  }),
+  reviewsCardsState({
+    id: "no-write-link",
+    label: "No link to write a review",
+    description: "Summary band without a write link.",
+    content: (ctx) => ({ ...page(ctx).reviews.first, writeHref: undefined }),
+  }),
+  reviewsCardsState({
+    id: "long-review",
+    label: "Long review",
+    description:
+      "The first card has the longest title, author and text: every word wraps inside its card.",
+    content: (ctx) => {
+      const first = page(ctx).reviews.first;
+      return { ...first, reviews: [fixtures(ctx).long.review, ...first.reviews.slice(1)] };
+    },
+  }),
+  reviewsCardsState({
+    id: "other-language",
+    label: "Other language",
+    description:
+      "Includes a review written in another language than the page's, marked with its language and `lang` attribute (WCAG 3.1.2).",
+    content: (ctx) => {
+      const first = page(ctx).reviews.first;
+      const sample = first.reviews[0];
+      const foreign =
+        sample === undefined
+          ? undefined
+          : {
+              ...sample,
+              language: ctx.locale === "de" ? "fr" : "de",
+              title: ctx.locale === "de" ? "Très bon pull" : "Sehr angenehmer Stoff",
+              body:
+                ctx.locale === "de"
+                  ? "Matière épaisse et douce, coupe confortable au quotidien."
+                  : "Der Hoodie sitzt locker und bleibt auch nach dem Waschen weich.",
+            };
+      return foreign === undefined
+        ? first
+        : { ...first, reviews: [foreign, ...first.reviews.slice(1)] };
     },
   }),
 ];
@@ -577,6 +685,30 @@ export const productPageOrganismStories = {
       />
     ),
     states: reviewsSectionStates,
+    statesLayout: "stack",
+  },
+  "organisms/reviews-section-cards": {
+    summary:
+      "Cards layout for product reviews: a top summary band above a multi-column card grid, with the D160 review-checking policy notice.",
+    a11y: [
+      "The section is a region named by its own heading, an h2 on the product page, with each review card's heading one level deeper.",
+      "The top summary band shows the average, the 5-star breakdown and the write link before the review cards in DOM and reading order.",
+      "The D160 policy notice uses an inline link inside running text to the shop's review-checking policy page.",
+      "Reviews written in another language carry a visible language notice in the page's language and `lang` on the review title and body (WCAG 3.1.2).",
+    ],
+    live: (ctx) => (
+      <ReviewsSectionCards
+        {...page(ctx).reviews.first}
+        variant="cards"
+        policy={reviewsPolicy(ctx)}
+        copy={reviewsCopy(ctx)}
+        locale={lang(ctx)}
+        hrefFor={reviewsHref(ctx)}
+        headingLevel={3}
+        prefetch={false}
+      />
+    ),
+    states: reviewsCardsStates,
     statesLayout: "stack",
   },
   "organisms/size-guide-dialog": {

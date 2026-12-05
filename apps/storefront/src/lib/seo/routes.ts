@@ -43,6 +43,7 @@ export const INDEXABLE_ROUTES: readonly IndexableRoute[] = [
  * page answers it with its not-found state, `noindex` too.
  */
 export const NOINDEX_ROUTES: Readonly<Record<string, string>> = {
+  "products/[handle]/reviews/[page]": "/products/demo-heritage-hoodie/reviews/2",
   search: "/search?q=tee",
   cart: "/cart",
   "checkout/[step]": "/checkout/address",

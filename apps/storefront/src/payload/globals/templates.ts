@@ -67,6 +67,13 @@ export const Templates = contentGlobal({
               label: "Layout",
               description: "Where the pictures, the buy box and the product's information go.",
             }),
+            variantField({
+              family: "reviews-section",
+              name: "reviews",
+              label: "Reviews section",
+              description:
+                "How approved customer reviews are laid out on the product page and its review pages.",
+            }),
             {
               name: "express",
               type: "checkbox",

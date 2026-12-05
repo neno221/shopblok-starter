@@ -18,6 +18,7 @@ import {
 import type { ProductDto } from "../../medusa/products";
 import type { Hrefs } from "../../view-models/common";
 import { toImages, toProductCard } from "../../view-models/product";
+import { withCardRatings } from "../../view-models/reviews";
 import type { LinkValue } from "../link";
 import { mediaImage } from "../shell";
 import type { CatalogReads } from "./catalog";
@@ -296,7 +297,12 @@ export async function resolveCommerceBlock(
       // T81: `gallery` draws the product's own pictures after the editor's, so it reads them.
       const variant = storedVariant("featured-product", block.variant);
       const [product] = await handpickedProducts([block.product], reads);
-      const card = product === undefined ? undefined : (toProductCard(product, hrefs) ?? undefined);
+      const rawCard =
+        product === undefined ? undefined : (toProductCard(product, hrefs) ?? undefined);
+      const card =
+        rawCard === undefined
+          ? undefined
+          : withCardRatings([rawCard], await reads.ratings([rawCard.id]))[0];
       const editors = mediaImage(block.media);
       const image = editors ?? card?.images[0];
       const section = parsed(FeaturedProductSection, {

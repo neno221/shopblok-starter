@@ -1,4 +1,4 @@
-import type { Image } from "@shopblok/registry/contracts";
+import type { Image, RatingOverview } from "@shopblok/registry/contracts";
 import { flattenCategories, type CategoryNode } from "../../medusa/categories";
 import type { CollectionDto } from "../../medusa/collections";
 import type { ProductDto } from "../../medusa/products";
@@ -39,6 +39,8 @@ export type CatalogReads = {
    * (T69, D83), or `undefined`. Not Medusa's, which has no picture for a category.
    */
   categoryImage: (handle: string) => Promise<Image | undefined>;
+  /** Batched product rating overviews by product id (M8 D159), empty when `features.reviews` is off. */
+  ratings: (ids: readonly string[]) => Promise<Record<string, RatingOverview>>;
 };
 
 /** How many of a category's newest products are looked at for a picture (M3's home, T51). */

@@ -264,6 +264,22 @@ const reviewItemStates: readonly DsState[] = [
     description: "A long title and five paragraphs: the review wraps and keeps its paragraphs.",
     render: (ctx) => review(ctx, fixtures(ctx).long.review),
   },
+  {
+    id: "other-language",
+    label: "Other language",
+    description:
+      "A review written in another language than the page's: marked with its language in the page's words, with `lang` on the review's title and text (WCAG 3.1.2).",
+    render: (ctx) =>
+      review(ctx, {
+        ...required(fixtures(ctx).reviews[0], "review"),
+        language: ctx.locale === "de" ? "fr" : "de",
+        title: ctx.locale === "de" ? "Très bon pull" : "Sehr angenehmer Stoff",
+        body:
+          ctx.locale === "de"
+            ? "Matière épaisse et douce, coupe confortable au quotidien."
+            : "Der Hoodie sitzt locker und bleibt auch nach dem Waschen weich.",
+      }),
+  },
 ];
 
 // --- MediaFigure ---
