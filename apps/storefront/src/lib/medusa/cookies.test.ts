@@ -59,6 +59,12 @@ describe("the cookies' attributes (D60)", () => {
       sameSite: "lax",
       maxAge: 31_536_000,
     });
+    expect(cookies.cookieAttributes("_shopblok_express_cart")).toMatchObject({
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 3_600,
+    });
   });
 
   it("clears a cookie with the same attributes and no life left", async () => {

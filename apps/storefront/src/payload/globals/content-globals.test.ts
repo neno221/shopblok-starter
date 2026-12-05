@@ -198,7 +198,8 @@ describe("the templates global's pickers (D101)", () => {
     expect(picks.fields.find((field) => field.name === "mode")?.defaultValue).toBe("newest");
     const shows = (miniCart: unknown) => picks.admin.condition({}, { miniCart }, {});
     expect(shows("drawer-picks")).toBe(true);
-    for (const other of ["drawer", "page", undefined]) expect(shows(other), String(other)).toBe(false);
+    for (const other of ["drawer", "page", undefined])
+      expect(shows(other), String(other)).toBe(false);
   });
 
   it("draws every family picker with the registry's thumbnails, none for an option with no member", () => {
@@ -243,5 +244,38 @@ describe("the site settings' title template", () => {
     expect(titleTemplate("", args)).toBe(true);
     expect(titleTemplate("Shopblok", args)).toBe("Put %s, once, where the page's title goes.");
     expect(titleTemplate("%s %s", args)).toBe("Put %s, once, where the page's title goes.");
+  });
+});
+
+describe("the site settings' shop features and reviews policy (M8 D160, D167)", () => {
+  it("defines reviews, wishlist and compare checkboxes on by default", () => {
+    const group = field(SiteSettings, "features") as
+      | { type: string; fields: { name?: string; type?: string; defaultValue?: unknown }[] }
+      | undefined;
+    expect(group?.type).toBe("group");
+    for (const name of ["reviews", "wishlist", "compare"]) {
+      expect(group?.fields.find((each) => each.name === name)).toMatchObject({
+        type: "checkbox",
+        defaultValue: true,
+      });
+    }
+  });
+
+  it("defines reviewsPolicy as an optional link to pages or a path, with no label", () => {
+    const policy = field(SiteSettings, "reviewsPolicy") as
+      | {
+          type: string;
+          fields: { name?: string; required?: boolean; relationTo?: string[] }[];
+        }
+      | undefined;
+    expect(policy?.type).toBe("group");
+    expect(policy?.fields.find((each) => each.name === "label")).toBeUndefined();
+    expect(policy?.fields.find((each) => each.name === "reference")).toMatchObject({
+      relationTo: ["pages"],
+      required: false,
+    });
+    expect(policy?.fields.find((each) => each.name === "url")).toMatchObject({
+      required: false,
+    });
   });
 });

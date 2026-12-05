@@ -57,7 +57,6 @@ export const WATCH_PATTERNS = [
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
-  "patches/**",
   ".dockerignore",
   ".npmrc",
   ".nvmrc",

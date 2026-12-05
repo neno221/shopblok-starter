@@ -18,7 +18,7 @@
     "generate:importmap": "payload generate:importmap"
   },
   "dependencies": {
-    "@medusajs/js-sdk": "2.23.0",
+    "@medusajs/js-sdk": "2.23.2",
     "@payloadcms/db-postgres": "3.94.2",
     "@payloadcms/email-nodemailer": "3.94.2",
     "@payloadcms/email-resend": "3.94.2",
@@ -39,12 +39,12 @@
     "@shopblok/integrations": "workspace:*",
     "@shopblok/registry": "workspace:*",
     "@shopblok/ui": "workspace:*",
-    "@stripe/stripe-js": "10.2.1",
+    "@stripe/stripe-js": "10.5.0",
     "@tailwindcss/postcss": "4.3.3",
     "@vercel/functions": "3.11.3",
     "graphql": "16.14.2",
     "lucide-react": "1.56.0",
-    "next": "16.4.6",
+    "next": "16.5.0",
     "next-intl": "4.14.9",
     "payload": "3.94.2",
     "posthog-js": "1.447.12",

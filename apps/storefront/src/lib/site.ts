@@ -13,12 +13,29 @@ export type HeaderVariant =
 export type FooterVariant =
   "multi-column" | "newsletter-first" | "minimal" | "wordmark" | "two-tier";
 
+/**
+ * M8 D167: optional shop features, controlled in `site-settings`' "Shop features" group and on by
+ * default until the settings are saved or a switch is turned off.
+ */
+export type ShopFeatures = {
+  reviews: boolean;
+  wishlist: boolean;
+  compare: boolean;
+};
+
+export const DEFAULT_SHOP_FEATURES: ShopFeatures = {
+  reviews: true,
+  wishlist: true,
+  compare: true,
+};
+
 export const SITE = {
   storeName: "Shopblok",
   header: "classic" as HeaderVariant,
   footer: "multi-column" as FooterVariant,
   /** The header stays at the top while the page scrolls. */
   stickyHeader: true,
+  features: DEFAULT_SHOP_FEATURES,
 };
 
 /**

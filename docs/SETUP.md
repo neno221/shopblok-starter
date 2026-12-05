@@ -12174,3 +12174,116 @@ Both overrides name the checked parent version so a newer parent release falls o
 - `pnpm build`: `@shopblok/backend:build` (`medusa build`, including Vite admin bundling of `@medusajs/cloud`) succeeds (`Backend build completed successfully`, `Frontend build completed successfully`); `@shopblok/storefront:build` compiles (`42s`) and passes TypeScript (`89s`), then fails in `Collecting page data` for `/sitemap/[__metadata_id__]` (`ECONNREFUSED`) because no Medusa server is running on `localhost:9000`.
 - Not run here: e2e and `backend-integration` (no compose stack), and full test verification on Node `22.23.5` (for CI on PR push).
 
+## Versions and switches for M8 (T119)
+
+**Result: Next moves from `16.4.6` to `16.5.0` (with `patches/next@16.4.6.patch` and its `patchedDependencies` entry removed; ADR 0004's expiry check and recovery pass unpatched and fail under the mutation), Medusa and every `@medusajs/*` move from `2.23.0` to `2.23.2` (`@medusajs/ui` `4.3.0` → `4.3.2` to match `@medusajs/dashboard@2.23.2`), and `@stripe/stripe-js` moves from `10.2.1` to `10.5.0`. `site-settings` gains the `"Shop features"` group (`reviews`, `wishlist`, `compare`, on by default; D167) and `reviewsPolicy` link field (empty by default; D160) in one Payload migration, read in `getShellData()` and `lib/cms/features.ts`; `_shopblok_express_cart` is named in `cookie-names.ts` with its 1-hour `cookieAttributes` in `lib/medusa/cookies.ts` (D166). `pnpm audit --prod` prints `No known vulnerabilities found`; full `pnpm audit` lists one moderate dev-only `glob@7.2.3` advisory published 2026-12-04. The "before M8" CI times, keyed first-load JS (330.2 KB product / 331.0 KB listings; 8.8 and 9.0 KB headroom), and pictures history (172.75 MB unique blobs, 27.25 MB left under D51's 200 MB) are recorded below.** plans/M8.md §5, T119.
+
+| | |
+|---|---|
+| Date | 2026-12-05 |
+| Branch | `m8/t119-versions-and-switches`, from `f8e3296b` |
+| Environment | Windows PC, Node `v22.23.5`, pnpm `12.10.1`, local Docker Compose stack (`postgres:15432`, `redis:6380`, `meilisearch:7701`, `mailpit:1025/8025`) |
+
+### Next.js 16.5.0 (D156)
+
+`next` `16.4.6` → `16.5.0` (published `2026-12-02T16:09:24Z`, > 1 day old) in `apps/storefront/package.json` and `packages/ui/package.json` (`peerDependencies.next`), plus `eslint-config-next` `16.4.6` → `16.5.0` (`2026-12-02T15:57:23Z`) in `packages/config/package.json`.
+
+- **Release notes read (`vercel/next.js` `v16.5.0`):** includes `#100673` (`[PPF] Fix hanging HTML response after a 'use cache' error`), `#100956` (`Fix prerendering of caught 'use cache' errors`), `#100622` (`End the cache-signal read when encryptActionBoundArgs hits the RDC`), `turbopackMinifyBeforeChunking` enabled by default (`#102520`), `durableUseCacheEntries` enabled by default (`#101922`), Turbopack GC enabled by default (`#101591`), Windows root params fix (`#100065`), and CSP nonce on PPR shared-runtime bootstrap (`#100102`, `#101953`). Verified Next 16.5.0's `createTrackedReadableStream` in both `dist/esm/server/use-cache/use-cache-wrapper.js` and `dist/server/use-cache/use-cache-wrapper.js` matches our removed 16.4.6 backport.
+- **Patch removal:** deleted `patches/next@16.4.6.patch`, removed `patchedDependencies` from `pnpm-workspace.yaml`, removed `!patches/**` from `.dockerignore` and `"patches/**"` from `WATCH_PATTERNS` in `.railway/railway.ts` (`docker build -f apps/backend/Dockerfile` and `railway-config.test.ts` both pass), and updated patch comments in `renovate.json`, `.github/workflows/ci.yml`, `apps/storefront/e2e/outage.spec.ts`, and `apps/storefront/src/lib/next-use-cache-patch.test.ts` (which continues to verify Next 16.5.0's built-in `createTrackedReadableStream` in both ESM and CJS builds).
+- **Route table unchanged in kind:** CI-state keyless `next build` keeps every catalog route static (`○`/`◐` with 30 s / 1 h revalidate/expire; zero catalog pages turned dynamic).
+- **Outage expiry check, recovery, and mutation (ADR 0004, unpatched Next 16.5.0):**
+  - Fresh `E2E_SHELL_EXPIRE_SECONDS=300` build against Medusa `2.23.2` container (`.github/scripts/e2e-backend.sh`): `e2e/outage.spec.ts` **3/3 passed (5.5 m)** — O2–O4, status route, form submission during outage, and expiry check (`/us/privacy` waited 286 s past 300 s expire, answered **500 in 590 ms**, then **200** with its cached title).
+  - Medusa started again without restarting `next start`: `e2e/outage-recovery.spec.ts` **1/1 passed (2.1 s)** (O5 and `/us/privacy` 200).
+  - **Mutation check:** unlinked pnpm hardlinks first (leaving the pnpm store untouched) and reverted `createTrackedReadableStream` in both `next/dist/esm/server/use-cache/use-cache-wrapper.js` and `next/dist/server/use-cache/use-cache-wrapper.js` to 16.4.6's unfixed form:
+    - `vitest run src/lib/next-use-cache-patch.test.ts`: **4 failed / 2 passed** (`endRead` called 0 times on error and cancel in both builds).
+    - Rebuilt storefront with the mutated Next 16.5.0 and ran `e2e/outage.spec.ts`: **expiry check failed** (`expiry check: /us/privacy gave no answer in 30005 ms`, `expect(first).toBeDefined()` failed; O2–O4 and form submission still passed).
+    - Unlinked and restored exact original Next 16.5.0 files (SHA-256 verified byte-for-byte), confirmed `next-use-cache-patch.test.ts` **6/6 passed**, and refreshed hardlinks with `pnpm install --frozen-lockfile`.
+
+### Medusa 2.23.2 and `@stripe/stripe-js` 10.5.0 (D156)
+
+- **Medusa `2.23.0` → `2.23.2`** (`2026-12-03T14:52:07Z`) across every `@medusajs/*` in `apps/backend/package.json`, `packages/medusa-markets/package.json` (both `peerDependencies` and `devDependencies`), and `apps/storefront/package.json` (`@medusajs/js-sdk`).
+- **Dashboard dependencies checked (T105 rule):** `@medusajs/dashboard@2.23.2` bumped `@medusajs/ui` to `4.3.2` (`2026-12-03T14:51:00Z`), so `apps/backend/package.json` and `packages/medusa-markets/package.json` (`peerDependencies` and `devDependencies`) move `@medusajs/ui` `4.3.0` → `4.3.2`. Every other dashboard pin already matched (`react` / `react-dom` `19.3.1`, `@tanstack/react-query` `5.107.1`, `react-i18next` `18.0.1`, `i18next` `27.1.1`, `react-router-dom` `7.18.5`). Lockfile holds one snapshot each of `@medusajs/framework@2.23.2`, `@medusajs/medusa@2.23.2`, `@medusajs/ui@4.3.2`, `@medusajs/icons@2.23.2`, `@medusajs/cloud@2.23.2`, `@medusajs/bundler@2.23.2`, `@tanstack/react-query@5.107.1`, `react-i18next@18.0.1`, `react-router-dom@7.18.5`, `dompurify@3.5.1`, and `@opentelemetry/api@1.10.0`.
+- **Medusa `2.23.1` & `2.23.2` changelogs read (`medusajs/medusa` releases):**
+  - `2.23.1`: require shipping option on cart completion (`#17936`), password-update timestamp for refresh/MFA (`#17779`), S3 signed upload size (`#17923`).
+  - `2.23.2`: add `@medusajs/bundler` to `@medusajs/medusa` (`#18095`), constant-time login refusal for unknown emails (`#18036`), publishable-key sales-channel check on cart updates (`#18067`), return shipping-option validation (`#18066`), session validation in authenticate middleware (`#18075`), UGX two-decimal Stripe fix (`#18069`), `admin.htmlHeaders` (`#18023`). No changes to our middlewares, the Translation Module, or Medusa Admin widget zones.
+  - **One small test fix from `#18036`:** Medusa `2.23.2`'s constant-time scrypt hashing on unknown-email login refusals makes 10 refusals in `apps/backend/integration-tests/http/rate-limit.spec.ts` take slightly over 1 s, crossing a second boundary in the 900 s window (`Retry-After: "899"` instead of `"900"`). Updated lines 77–83 of `rate-limit.spec.ts` to assert `retryAfter` is within `[885, 900]` and agrees between the `retry-after` header and response body; `backend-integration` passed **16/16 suites (132 passed, 5 skipped for live Stripe keys)**.
+- **`@stripe/stripe-js` `10.2.1` → `10.5.0`** (`2026-12-01T21:44:00Z`) in `apps/storefront/package.json`. Changelogs `10.3.0`–`10.5.0` read: purely additive TypeScript definitions (`fieldchange`, billing name on Payment Element change, `availablepaymentmethodschange` on ECE in EwCS, `PaymentMethod.Card.wallet`, Checkout Form amount summary); zero breaking changes to T100–T102. **Live Stripe specs note:** local `.env` holds no Stripe test keys (same as GitHub CI), so every Stripe unit test ran and passed while live Stripe e2e specs (`e2e/integrations/stripe-*.spec.ts`) were skipped locally; T121 runs the live Stripe specs against `@stripe/stripe-js@10.5.0` and Medusa `2.23.2` with test keys.
+
+### Overrides and `pnpm audit`
+
+| Override in `pnpm-workspace.yaml` | Change | Why |
+|---|---|---|
+| `"@medusajs/cloud@2.23.2>dompurify": "^3.5.1"` | Moved from `2.23.0` | `@medusajs/cloud@2.23.2` still pins `dompurify@3.4.17` with the same `src/admin/lib/sanitize.ts` calls verified in PR 166; scoped to `2.23.2` |
+| `"glob@14.0.2": "14.0.7"` | Kept (comment updated) | Medusa `2.23.2`'s `framework`, `cli`, and `admin-bundler` still pin `glob@14.0.2` exactly |
+| `"@mapbox/node-pre-gyp@2.0.3>tar": "-"` | **Added** | Medusa `2.23.2` (`#18095`) added `@medusajs/bundler` > `@vercel/nft@1.11.18` > `@mapbox/node-pre-gyp@2.0.3` > `tar@7.5.24` (20 advisories: 19 high, 1 moderate, fixed in `>=8.0.2`). `@vercel/nft` only calls `@mapbox/node-pre-gyp`'s main entry (`find` → `lib/pre-binding.js` and `lib/util/{versioning,napi}.js`); `tar` is only lazy-required by node-pre-gyp's CLI subcommands (`install`, `package`, `testpackage`), which nothing here invokes. Verified `@vercel/nft` loads cleanly without `tar`; scoped to `2.0.3` per PR 163's rule |
+
+- **`pnpm audit --prod`:** `No known vulnerabilities found` (0 advisories).
+- **Full `pnpm audit` (including devDependencies):** **1 moderate dev-only advisory**, `GHSA-c6wh-w8c3-cv3g` (`glob <=14.0.5`, published `2026-12-04T21:47:55Z`, after PR 166 merged), solely on `glob@7.2.3` under dev tools (`jest@29.7.0`, `@lhci/cli@0.16.1 > chrome-launcher > rimraf@3.0.2`, `yalc@1.0.0-pre.53`). `glob@7` exposes a callback API incompatible with `glob@14`, so it cannot be overridden to `14.0.7` without breaking Jest and Lighthouse; CI gates on `pnpm audit --prod --audit-level=high` (0 advisories).
+
+### Shop features switches (D167), `reviewsPolicy` (D160) and `_shopblok_express_cart` (D166)
+
+- **`apps/storefront/src/payload/globals/site-settings.ts`:** added an unnamed `"Shop features"` tab holding the `features` group (`label: "Shop features"`, checkboxes `reviews`, `wishlist`, `compare`, each `defaultValue: true`) and `reviewsPolicy` (`link({ name: "reviewsPolicy", relationTo: ["pages"], label: false, required: false })`, `label: "Reviews policy"`, empty by default until T122 seeds the policy page).
+- **One Payload migration:** `apps/storefront/src/migrations/20261205_083256_shop_features_and_reviews_policy.{ts,json}` (registered in `migrations/index.ts`), applied cleanly (`59 ms`), followed by `payload migrate:create --skip-empty` (wrote nothing), `generate:types` (`apps/storefront/src/payload-types.ts`), and `generate:importmap` (unchanged). `pnpm bootstrap` passed 12/12 (0 errors).
+- **Defaults and reads:**
+  - `apps/storefront/src/lib/site.ts`: `ShopFeatures`, `DEFAULT_SHOP_FEATURES` (`{ reviews: true, wishlist: true, compare: true }`), `SITE.features`.
+  - `apps/storefront/src/lib/cms/shell.ts`: pure helpers `featuresFrom()` (missing/null fields default to `true`, explicit `false` respected) and `reviewsPolicyFrom()` (`ReviewsPolicyLink`).
+  - `apps/storefront/src/lib/cms/features.ts`: server helper `features(reader?)` sharing the cached `readSiteSettings` (`global:site-settings:<locale>`), returning all-`true` defaults when `PAYLOAD_DATABASE_URL` is unset (D73) or the global is unsaved, and falling back cleanly on read error.
+  - `apps/storefront/src/components/shell/shell-data.ts`: `getShellData()` exposes `features: ShopFeatures` and optional `reviewsPolicy?: ReviewsPolicyLink` from the single `readSiteSettings` read already made.
+  - Unit tests (`features.test.ts`, `shell.test.ts`, `shell-data.test.ts`, `content-globals.test.ts`) verify that D73's stand-in without a database has every feature on and that a saved `site-settings` with `wishlist: false` reads `wishlist: false` (with `reviews: true`, `compare: true`).
+- **Express cart cookie (D166):** added `COOKIE.expressCartId = "_shopblok_express_cart"` in `apps/storefront/src/lib/cookie-names.ts` and its 1-hour `cookieAttributes` (`httpOnly: true`, `secure: isProduction()`, `sameSite: "lax"`, `path: "/"`, `maxAge: 3600`) in `apps/storefront/src/lib/medusa/cookies.ts` (tested in `cookies.test.ts`); T121 adds the read/write/clear helpers and wires `expressStartAction` and `/api/payment-return`.
+
+### Before M8: CI times, first load (D168) and pictures history (D169)
+
+#### CI times before M8
+
+From the latest full green CI run on `main` (PR 166, `750bf05c`, run [47413065926](https://github.com/neno221/shopblok-starter/actions/runs/47413065926), `2026-12-04T19:54:05Z` to `20:15:10Z`, wall clock **21.1 min / 1,265 s**):
+
+| Job | Before M8 (run `47413065926`) |
+|---|---|
+| `gate` | 0:16 (16 s) |
+| `check (Node 22)` | 9:47 (587 s) |
+| `check (Node 24)` | 7:59 (479 s, informational) |
+| `backend-integration` | 8:00 (480 s) |
+| `deploy-config` | 3:36 (216 s) |
+| `e2e-smoke (part 1/3)` / `(2/3)` / `(3/3)` | 13:04 (784 s), 17:32 (1,052 s), 15:40 (940 s); rollup `e2e-smoke` 0:04 |
+| `e2e-remote (part-1-outage)` / `(parts-2-3)` | 20:10 (1,210 s), 13:28 (808 s); rollup `e2e-remote` 0:04 |
+| `integrations-live` | 6:07 (367 s) |
+| `design-system` shards `(1/3)` / `(2/3)` / `(3/3)` | 12:42 (762 s), 13:32 (812 s), 12:37 (757 s); merge `design-system` 0:58 (58 s) |
+| `dev-console-ds` | 10:24 (624 s) |
+| `windows-smoke` | 14:33 (873 s) |
+| Run wall clock | **21.1 min** (`e2e-remote (part-1-outage)` longest at 20:10) |
+
+#### First load on Next 16.5.0 (D168 starting point)
+
+Measured with `pnpm --filter @shopblok/storefront check:first-load` on both the **keyed build** (CI `integrations-live` stand-in values for `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`) and the **keyless build** (`e2e-smoke`), gzipped KB:
+
+| Route | End of M7 (16.4.6, keyed) | Before M8 (16.5.0, keyless) | Before M8 (16.5.0, keyed) | Budget (headroom on keyed) |
+|---|---|---|---|---|
+| Product page (`/[market]/products/[handle]`) | 329.6 KB | 330.9 KB (23 chunks, 1,013.8 KB raw) | **330.2 KB** (22 chunks, 1,013.0 KB raw) | 339 KB (**8.8 KB left**) |
+| Five listing routes (`store`, `store/page/[n]`, `categories/[...handle]`, `collections/[handle]`, `collections/[handle]/page/[n]`) | 330.4 KB | 331.6 KB (23 chunks, 1,019.9 KB raw) | **331.0 KB** (22 chunks, 1,019.2 KB raw) | 340 KB (**9.0 KB left**) |
+
+Next 16.5.0 adds 0.6 KB on the keyed build; both budgets keep well over D168's 3 KB minimum headroom, and all kept-out modules remain kept out (0 violations in both builds).
+
+#### Pictures history (D169 starting point)
+
+Measured on the full non-shallow repository (`git rev-parse --is-shallow-repository` = `false`, `f8e3296b`, 1,041 commits), matching T117's methodology:
+
+| Measure | Before M8 (`f8e3296b`) |
+|---|---|
+| Working-tree DS baselines + thumbnails | **795 PNGs, 98,930,112 bytes (98.93 MB)** (`apps/storefront/e2e`: 681 PNGs, 97,412,529 bytes; `apps/storefront/public/registry`: 114 PNGs, 1,517,583 bytes) |
+| Unique historical baseline + thumbnail PNG blobs across full history | **1,077 blobs, 172,751,588 bytes (172.75 MB)** (unchanged since T117) |
+| Room left under D51's 200 MB (`200,000,000 - 172,751,588`) | **27,248,412 bytes (27.25 MB)** |
+| Bare clone `git count-objects -vH` `size-pack` | **156.39 MiB** |
+
+### Verification (Windows PC, Node 22.23.5, compose stack)
+
+- Clean reinstall (`node_modules/.pnpm` removed, `pnpm install`), then `pnpm install --frozen-lockfile`, `pnpm check:workspace` (`React per app: ok`, `Payload versions: ok`, `Workspace packages: ok`), `pnpm check:keys` (`no key in 2124 files`), and `pnpm audit --prod` (`No known vulnerabilities found`).
+- `pnpm typecheck` (**12/12 passed**), `pnpm lint` (**13/13 passed**, 0 errors; 3 pre-existing warnings in `@shopblok/backend`).
+- Unit tests across all 10 workspaces: `@shopblok/storefront` **5,103 passed** (251 files, including `next-use-cache-patch.test.ts` 6/6, `features.test.ts`, `shell.test.ts`, `shell-data.test.ts`, `content-globals.test.ts`, `cookies.test.ts`, `config-outside-next.test.ts`, and all Stripe unit tests), `@shopblok/ui` **6,183 passed** (187 files), `@shopblok/backend` **411 passed** (38 suites), `@shopblok/scripts` **700 passed** (33 files, including `railway-config.test.ts`), `@shopblok/fixtures` **480 passed** (5 files), `@shopblok/registry` **237 passed** (13 files), `@shopblok/i18n` **111 passed** (6 files), `@shopblok/medusa-markets` **57 passed** (4 suites), `@shopblok/emails` **43 passed** (4 files), `@shopblok/integrations` **31 passed** (1 file).
+- `pnpm --filter @shopblok/backend test:integration:http`: **16/16 suites passed (132 passed, 5 skipped for live Stripe keys, 0 failed)**.
+- CI-state keyless `pnpm build` (no `.env`): passed; Next 16.5.0 route table verified all static for catalog routes.
+- `docker build -f apps/backend/Dockerfile -t shopblok-backend:dev .`: built cleanly without `patches/**` in `.dockerignore`.
+- E2E smoke subset against Next 16.5.0 + Medusa 2.23.2 container: `catalog.spec.ts` **19/19 passed**, `checkout-cy.spec.ts` passed, `payload-admin.spec.ts` 30/31 functional tests passed (the 1 console warning on local Postgres was Payload's `IframeLoader` live-preview pane left open in local `payload_preferences`, emitting Chromium's `allow-scripts and allow-same-origin` sandbox notice; zero Next 16.5 errors).
+- `outage.spec.ts` **3/3 passed**, `outage-recovery.spec.ts` **1/1 passed**, and the mutation check failed both `next-use-cache-patch.test.ts` (4/6) and `outage.spec.ts` expiry check (no answer in 30,005 ms), then restored cleanly.
+- Not run locally: full CI matrix and `windows-smoke` workflow dispatch (run on PR push), and live Stripe e2e specs (no Stripe test keys in local `.env`).
+

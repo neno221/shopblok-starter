@@ -75,8 +75,9 @@ const ROUTE_REVALIDATE_MS = 30_000;
  * policy page), and the address stayed without an answer after Medusa was back, until a restart.
  * The cause was Next's (ADR 0004, "The expiry hang"): a second read of a `"use cache"` entry that
  * had failed in the same render never ended, so the render waited forever and every later request
- * joined it. `patches/next@16.4.6.patch` backports Next 16.5.0's fix, and the page now answers 500
- * once, then the last good page. `outage-recovery.spec.ts` checks the address once Medusa is back.
+ * joined it. Next 16.5.0 carries the fix upstream (previously backported to 16.4.6 by
+ * `patches/next@16.4.6.patch`, dropped in M8 T119), and the page now answers 500 once, then the
+ * last good page. `outage-recovery.spec.ts` checks the address once Medusa is back.
  * Its subject is the US policy page, which no check after this spec asks for until then (the bypass
  * run that follows in CI asks for `/us`).
  */

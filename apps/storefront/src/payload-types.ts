@@ -3966,6 +3966,26 @@ export interface SiteSetting {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Turn a feature off to hide its controls and return 404 for its pages (D167). Existing data in Medusa is kept.
+   */
+  features?: {
+    reviews?: boolean | null;
+    wishlist?: boolean | null;
+    compare?: boolean | null;
+  };
+  /**
+   * The page or path “How we check reviews” links to (D160). Empty until set.
+   */
+  reviewsPolicy?: {
+    type?: ("reference" | "custom") | null;
+    reference?: {
+      relationTo: "pages";
+      value: number | Page;
+    } | null;
+    url?: string | null;
+    newTab?: boolean | null;
+  };
   _status?: ("draft" | "published") | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -4310,6 +4330,21 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         id?: T;
       };
   deliveryAndReturns?: T;
+  features?:
+    | T
+    | {
+        reviews?: T;
+        wishlist?: T;
+        compare?: T;
+      };
+  reviewsPolicy?:
+    | T
+    | {
+        type?: T;
+        reference?: T;
+        url?: T;
+        newTab?: T;
+      };
   _status?: T;
   updatedAt?: T;
   createdAt?: T;

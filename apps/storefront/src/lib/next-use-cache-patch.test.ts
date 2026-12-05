@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
 
-// ADR 0004's expiry hang (fixed by `patches/next@16.4.6.patch`, a backport of Next 16.5.0's fix).
-// When a prerender reads a `"use cache"` entry from the Resume Data Cache, Next wraps the entry's
-// stream so the prerender's cache signal counts the read as open until the stream is read to its
-// end. In Next 16.4.6 the read ended only on the stream's end, never on an error or a cancel, so an
-// entry whose function had thrown (Medusa down) kept the count above zero: `cacheReady()` never
-// resolved, the page's regeneration never finished, and every later request for that page joined
-// it, until a restart. This test runs the installed Next's own function, so it fails if the patch
-// is not applied, and it keeps checking the fix when Next is upgraded (16.5.0 has it).
+// ADR 0004's expiry hang (fixed upstream in Next 16.5.0; previously backported to 16.4.6 via
+// `patches/next@16.4.6.patch`, dropped in M8 T119). When a prerender reads a `"use cache"` entry
+// from the Resume Data Cache, Next wraps the entry's stream so the prerender's cache signal counts
+// the read as open until the stream is read to its end. In Next 16.4.6 the read ended only on the
+// stream's end, never on an error or a cancel, so an entry whose function had thrown (Medusa down)
+// kept the count above zero: `cacheReady()` never resolved, the page's regeneration never finished,
+// and every later request for that page joined it, until a restart. This test runs the installed
+// Next's own function, so a regression in a future Next release fails fast.
 //
 // If Next renames or drops `createTrackedReadableStream`, the extraction below fails: check the
 // expiry check in `e2e/outage.spec.ts` (e2e-remote runs it) and delete this file or point it at the
