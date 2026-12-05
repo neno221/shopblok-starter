@@ -254,6 +254,41 @@ describe("toAccountOrder", () => {
       ),
     ).toBeNull();
   });
+
+  it("populates reviewHref on lines and summary items only when reviews are enabled and order is not canceled", () => {
+    const active = toAccountOrder(
+      order(),
+      hrefs,
+      { system: "Pay later", stripe: "Pay online" },
+      "/us/account/orders",
+      "/r",
+      { reviewsOn: true },
+    );
+    expect(active?.order.lines[0]?.reviewHref).toBe("/us/products/demo-ceramic-mug/review");
+    expect(active?.summary.items[0]?.reviewHref).toBe("/us/products/demo-ceramic-mug/review");
+    expect(page(active).error?.issues ?? []).toEqual([]);
+
+    const canceled = toAccountOrder(
+      order({ status: "canceled" }),
+      hrefs,
+      { system: "Pay later", stripe: "Pay online" },
+      "/us/account/orders",
+      "/r",
+      { reviewsOn: true },
+    );
+    expect(canceled?.order.lines[0]?.reviewHref).toBeUndefined();
+    expect(canceled?.summary.items[0]?.reviewHref).toBeUndefined();
+
+    const off = toAccountOrder(
+      order(),
+      hrefs,
+      { system: "Pay later", stripe: "Pay online" },
+      "/us/account/orders",
+      "/r",
+      { reviewsOn: false },
+    );
+    expect(off?.order.lines[0]?.reviewHref).toBeUndefined();
+  });
 });
 
 describe("toReturnRequest", () => {

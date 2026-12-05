@@ -5,14 +5,16 @@ import { listCategories } from "../../medusa/categories";
 import { listCollections } from "../../medusa/collections";
 import { findProductTagId, listProductIdsOfType } from "../../medusa/product-groups";
 import { listProductMetadata, listProductsByIds } from "../../medusa/products";
-import { getProductRatings } from "../../medusa/reviews";
+import { getFeaturedReviews, getProductRatings } from "../../medusa/reviews";
 import { searchProducts } from "../../medusa/search";
 import { readCategoryContent } from "../catalog";
 import { features } from "../features";
 import { renderTime } from "../now";
 import { CMS_FALLBACK_LOCALE, cmsOrNull } from "../read";
+import type { ReviewsPolicyLink } from "../shell";
 import type { CatalogReads } from "./catalog";
 import type { CommerceContext } from "./commerce";
+import type { ReviewsContext } from "./sections";
 
 /**
  * The catalog reads of one market (T64): every search in the market's language and its region's
@@ -82,5 +84,30 @@ export async function commerceContext(
       empty: { title: words.emptyTitle, text: words.emptyText, action: words.emptyAction },
       recentlyViewed: messages.templates.productDetail.recentlyViewed,
     },
+  };
+}
+
+/** M8 D163: featured review reads and copy for `testimonials` (`source: "reviews"`). */
+export function reviewsContext(
+  context: Pick<MarketContext, "market" | "region">,
+  messages: Messages,
+  policy?: ReviewsPolicyLink,
+): ReviewsContext {
+  const locale = context.market.medusaLocale;
+  const words = messages.sections.testimonials;
+  return {
+    featured: (filter) => getFeaturedReviews(filter),
+    productTitles: async (ids) => {
+      if (ids.length === 0) return {};
+      const products = await listProductsByIds([...ids], { regionId: context.region.id, locale });
+      return Object.fromEntries(products.map((product) => [product.id, product.title]));
+    },
+    words: {
+      verifiedRole: words.verifiedRole,
+      verifiedFallback: words.verifiedFallback,
+      policyNotice: words.policyNotice,
+      policyLink: words.policyLink,
+    },
+    ...(policy === undefined ? {} : { policy }),
   };
 }

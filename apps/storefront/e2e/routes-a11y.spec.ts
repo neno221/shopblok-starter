@@ -239,6 +239,7 @@ for (const market of MARKETS) {
       await visit("not-found", "/no-such-page-for-axe", 404);
       for (const route of [
         "products/[handle]/reviews/[page]",
+        "products/[handle]/review",
         "login",
         "register",
         "forgot-password",

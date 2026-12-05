@@ -17,7 +17,18 @@ import {
 } from "./parts";
 
 function OrderConfirmationTimelineFirst(props: OrderConfirmationTemplateProps) {
-  const { order, summary, copy, locale, timeZone = "UTC", mainId, as, account, className } = props;
+  const {
+    order,
+    summary,
+    copy,
+    locale,
+    timeZone = "UTC",
+    prefetch,
+    mainId,
+    as,
+    account,
+    className,
+  } = props;
   const part = { order, copy, locale, timeZone };
   return (
     <ReceiptRoot
@@ -48,6 +59,7 @@ function OrderConfirmationTimelineFirst(props: OrderConfirmationTemplateProps) {
           rowCopy={copy.rows}
           locale={locale}
           defaultOpen
+          prefetch={prefetch}
         />
         <ReceiptEnd props={props} />
       </div>

@@ -8,6 +8,8 @@ import { formatMessage } from "@shopblok/i18n";
 import { Price } from "@shopblok/ui/atoms/price";
 import { cn } from "@shopblok/ui/lib/utils";
 import { OrderSummaryRow } from "@shopblok/ui/molecules/order-summary-row";
+import NextLink from "next/link";
+import type * as React from "react";
 import {
   ReceiptDelivery,
   ReceiptEnd,
@@ -18,8 +20,11 @@ import {
   type OrderConfirmationTemplateProps,
 } from "./parts";
 
+type LinkHref = React.ComponentProps<typeof NextLink>["href"];
+
 function OrderConfirmationStatement(props: OrderConfirmationTemplateProps) {
-  const { order, summary, copy, locale, timeZone, mainId, as, account, className } = props;
+  const { order, summary, copy, locale, timeZone, prefetch, mainId, as, account, className } =
+    props;
   const words = copy.page.statement;
   const part = { order, copy, locale, timeZone };
   const cell = "px-2 py-3 align-top first:ps-0 last:pe-0";
@@ -73,6 +78,17 @@ function OrderConfirmationStatement(props: OrderConfirmationTemplateProps) {
                     <span className="block text-muted-foreground @md:hidden">
                       {formatMessage(copy.summary.quantity, { count: line.quantity }, locale)}
                     </span>
+                    {line.reviewHref === undefined ? null : (
+                      <NextLink
+                        href={line.reviewHref as LinkHref}
+                        prefetch={prefetch}
+                        data-slot="order-line-review"
+                        className="mt-1 inline-flex min-h-11 w-fit max-w-full items-center text-sm font-medium text-foreground underline underline-offset-4 outline-none hover:no-underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring print:hidden"
+                      >
+                        {copy.summary.writeReview}
+                        <span className="sr-only">, {line.title}</span>
+                      </NextLink>
+                    )}
                   </th>
                   <td className={cn(cell, "hidden text-end tabular-nums @md:table-cell")}>
                     {line.quantity}

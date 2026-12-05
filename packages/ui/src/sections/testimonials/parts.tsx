@@ -7,17 +7,22 @@ import type {
   Testimonial,
   TestimonialsSection as TestimonialsSectionData,
 } from "@shopblok/registry/contracts";
+import { Link } from "@shopblok/ui/atoms/link";
 import { Rating } from "@shopblok/ui/atoms/rating";
 import { cn } from "@shopblok/ui/lib/utils";
 import type { SectionsCopy } from "@shopblok/ui/sections/section-copy";
 import NextImage from "next/image";
+import type * as React from "react";
 
 const MAX_STARS = 5;
 
+type LinkHref = React.ComponentProps<typeof Link>["href"];
+
 type TestimonialsSectionProps = TestimonialsSectionData & {
-  copy: Pick<SectionsCopy, "rating" | "testimonials" | "products">;
+  copy: Pick<SectionsCopy, "rating" | "testimonials" | "products"> & { newTab?: string };
   /** A BCP 47 tag such as `el-CY`: the market's `<html lang>`. */
   locale: string;
+  prefetch?: boolean | null;
   className?: string;
 };
 
@@ -81,5 +86,41 @@ function TestimonialCard({ quote, copy, locale, className, quoteClassName }: Tes
   );
 }
 
-export { TestimonialCard };
+/** D160: honesty disclosure under testimonials sourced from customer reviews. */
+function TestimonialsPolicyNote({
+  note,
+  newTabLabel,
+  prefetch,
+  className,
+}: {
+  note: TestimonialsSectionData["note"];
+  newTabLabel?: string;
+  prefetch?: boolean | null;
+  className?: string;
+}) {
+  if (note === undefined) return null;
+  return (
+    <p
+      data-slot="testimonials-policy"
+      className={cn("max-w-prose text-sm text-muted-foreground wrap-anywhere", className)}
+    >
+      {note.text}
+      {note.link === undefined ? null : (
+        <>
+          {" "}
+          <Link
+            href={note.link.href as LinkHref}
+            prefetch={prefetch}
+            target={note.link.external ? "_blank" : undefined}
+            newTabLabel={note.link.external ? newTabLabel : undefined}
+          >
+            {note.link.label}
+          </Link>
+        </>
+      )}
+    </p>
+  );
+}
+
+export { TestimonialCard, TestimonialsPolicyNote };
 export type { TestimonialsSectionProps };

@@ -649,6 +649,7 @@ function OrderScreen({
         rowCopy={copy.rows}
         locale={locale}
         defaultOpen
+        prefetch={prefetch}
       />
       {actions}
     </>

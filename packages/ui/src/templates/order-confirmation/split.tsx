@@ -17,7 +17,18 @@ import {
 } from "./parts";
 
 function OrderConfirmationSplit(props: OrderConfirmationTemplateProps) {
-  const { order, summary, copy, locale, timeZone = "UTC", mainId, as, account, className } = props;
+  const {
+    order,
+    summary,
+    copy,
+    locale,
+    timeZone = "UTC",
+    prefetch,
+    mainId,
+    as,
+    account,
+    className,
+  } = props;
   const part = { order, copy, locale, timeZone };
   return (
     <ReceiptRoot variant="split" mainId={mainId} as={as} account={account} className={className}>
@@ -30,6 +41,7 @@ function OrderConfirmationSplit(props: OrderConfirmationTemplateProps) {
             rowCopy={copy.rows}
             locale={locale}
             defaultOpen
+            prefetch={prefetch}
           />
           <div
             data-slot="order-confirmation-details"

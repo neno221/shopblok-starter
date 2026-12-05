@@ -671,23 +671,46 @@ export interface FaqBlock {
 export interface TestimonialsBlock {
   variant: "standard" | "single" | "carousel" | "wall";
   heading?: string | null;
-  quotes: {
-    quote: string;
-    author: string;
-    /**
-     * Where they are from, or what they bought.
-     */
-    role?: string | null;
-    /**
-     * Stars, from 1 to 5; none leaves them out.
-     */
-    rating?: number | null;
-    /**
-     * Drawn small beside the name.
-     */
-    avatar?: (number | null) | Media;
-    id?: string | null;
-  }[];
+  source: "manual" | "reviews";
+  quotes?:
+    | {
+        quote: string;
+        author: string;
+        /**
+         * Where they are from, or what they bought.
+         */
+        role?: string | null;
+        /**
+         * Stars, from 1 to 5; none leaves them out.
+         */
+        rating?: number | null;
+        /**
+         * Drawn small beside the name.
+         */
+        avatar?: (number | null) | Media;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Optional: only featured reviews of this product.
+   */
+  product?: (number | null) | Product;
+  /**
+   * Optional: only featured reviews in this category.
+   */
+  category?: (number | null) | Category;
+  /**
+   * Optional: only featured reviews in this collection.
+   */
+  collection?: (number | null) | ProductCollection;
+  /**
+   * Lowest star rating to show (1 to 5).
+   */
+  minRating?: number | null;
+  /**
+   * Maximum number of featured reviews to show (1 to 12).
+   */
+  limit?: number | null;
   sectionSettings?: {
     anchor?: string | null;
     spacing?: ("none" | "small" | "medium" | "large") | null;
@@ -698,6 +721,85 @@ export interface TestimonialsBlock {
   id?: string | null;
   blockName?: string | null;
   blockType: "testimonials";
+}
+/**
+ * Follows Medusa: its name, handle and the other greyed-out fields are edited in Medusa Admin, and the sync writes them here. The fields below them are the shop's own content, and a save shows on the shop at once.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "products".
+ */
+export interface Product {
+  id: number;
+  medusaId: string;
+  title: string;
+  handle: string;
+  thumbnail?: string | null;
+  /**
+   * Shown on the product page instead of Medusa's description. Empty: Medusa's description.
+   */
+  richDescription?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ("ltr" | "rtl") | null;
+      format: "left" | "start" | "center" | "right" | "end" | "justify" | "";
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * More pictures, shown after Medusa's in the product page's gallery.
+   */
+  gallery?: (number | Media)[] | null;
+  /**
+   * Sections shown after the product's information, before the reviews. The default sections are the Templates' (its Product page tab).
+   */
+  sectionsMode?: ("default" | "own" | "none") | null;
+  /**
+   * Shown after the product's information, before the reviews, in every language; each block's texts are translated.
+   */
+  sections?:
+    | (
+        | RichTextBlock
+        | MediaWithTextBlock
+        | UspBarBlock
+        | LogoCloudBlock
+        | FaqBlock
+        | TestimonialsBlock
+        | VideoBlock
+        | SpacerBlock
+        | CategoryShowcaseBlock
+        | ProductCollectionBlock
+        | FeaturedProductBlock
+        | BundleBlock
+        | PromoBannerBlock
+        | ComparisonBlock
+        | CollectionSpotlightBlock
+        | NewsletterBlock
+        | FormBlockBlock
+      )[]
+    | null;
+  /**
+   * The title, description and picture search engines and shared links show. Empty: the page's own.
+   */
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+    /**
+     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     */
+    image?: (number | null) | Media;
+  };
+  deletedInMedusa?: boolean | null;
+  medusaUpdatedAt?: string | null;
+  syncedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1067,85 +1169,6 @@ export interface ProductCollectionBlock {
   id?: string | null;
   blockName?: string | null;
   blockType: "productCollection";
-}
-/**
- * Follows Medusa: its name, handle and the other greyed-out fields are edited in Medusa Admin, and the sync writes them here. The fields below them are the shop's own content, and a save shows on the shop at once.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "products".
- */
-export interface Product {
-  id: number;
-  medusaId: string;
-  title: string;
-  handle: string;
-  thumbnail?: string | null;
-  /**
-   * Shown on the product page instead of Medusa's description. Empty: Medusa's description.
-   */
-  richDescription?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ("ltr" | "rtl") | null;
-      format: "left" | "start" | "center" | "right" | "end" | "justify" | "";
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  /**
-   * More pictures, shown after Medusa's in the product page's gallery.
-   */
-  gallery?: (number | Media)[] | null;
-  /**
-   * Sections shown after the product's information, before the reviews. The default sections are the Templates' (its Product page tab).
-   */
-  sectionsMode?: ("default" | "own" | "none") | null;
-  /**
-   * Shown after the product's information, before the reviews, in every language; each block's texts are translated.
-   */
-  sections?:
-    | (
-        | RichTextBlock
-        | MediaWithTextBlock
-        | UspBarBlock
-        | LogoCloudBlock
-        | FaqBlock
-        | TestimonialsBlock
-        | VideoBlock
-        | SpacerBlock
-        | CategoryShowcaseBlock
-        | ProductCollectionBlock
-        | FeaturedProductBlock
-        | BundleBlock
-        | PromoBannerBlock
-        | ComparisonBlock
-        | CollectionSpotlightBlock
-        | NewsletterBlock
-        | FormBlockBlock
-      )[]
-    | null;
-  /**
-   * The title, description and picture search engines and shared links show. Empty: the page's own.
-   */
-  meta?: {
-    title?: string | null;
-    description?: string | null;
-    /**
-     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
-     */
-    image?: (number | null) | Media;
-  };
-  deletedInMedusa?: boolean | null;
-  medusaUpdatedAt?: string | null;
-  syncedAt?: string | null;
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2715,6 +2738,7 @@ export interface FaqBlockSelect<T extends boolean = true> {
 export interface TestimonialsBlockSelect<T extends boolean = true> {
   variant?: T;
   heading?: T;
+  source?: T;
   quotes?:
     | T
     | {
@@ -2725,6 +2749,11 @@ export interface TestimonialsBlockSelect<T extends boolean = true> {
         avatar?: T;
         id?: T;
       };
+  product?: T;
+  category?: T;
+  collection?: T;
+  minRating?: T;
+  limit?: T;
   sectionSettings?:
     | T
     | {

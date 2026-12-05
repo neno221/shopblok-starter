@@ -29,7 +29,7 @@ export default async function AccountOrderPage({ params }: Props) {
   const { customer, context, market, messages } = page;
   const path = `/account/orders/${encodeURIComponent(id)}`;
   if (customer === null) return <SignInFirst page={page} path={path} />;
-  const [{ signOut, ...common }, order, { templates }] = await Promise.all([
+  const [{ signOut, ...common }, order, { templates, features }] = await Promise.all([
     accountProps(page, "orders"),
     getOrder(id, market.medusaLocale),
     getShellData(),
@@ -41,6 +41,7 @@ export default async function AccountOrderPage({ params }: Props) {
     paymentNames(messages),
     context.url("/account/orders"),
     context.url(`/account/returns/${encodeURIComponent(order.id)}`),
+    { reviewsOn: features.reviews },
   );
   if (screen === null) notFound();
   // D101: the order's page takes the receipt's variant from the `templates` global.

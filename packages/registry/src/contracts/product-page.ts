@@ -3,7 +3,7 @@ import { Href, Id, Link } from "./content";
 import { Image } from "./image";
 import { PageState } from "./listing";
 import { PriceSummary, ProductDetail, ProductMedia } from "./product";
-import { RatingSummary, Review } from "./review";
+import { RatingSummary, Review, ReviewsPolicy } from "./review";
 import { variantEnum } from "./variants";
 
 // T38: what a product page's organisms show (SPEC §8.4: the gallery with zoom, the variants with the
@@ -132,11 +132,7 @@ export const ProductInfo = z
   .object({ sections: z.array(ProductInfoSection).min(1).max(8) })
   .refine((info) => uniqueIds(info.sections), "a section is listed twice");
 
-/** D160: where "How we check reviews" links (from `site-settings.reviewsPolicy`). */
-export const ReviewsPolicy = z.object({
-  href: Href,
-  external: z.boolean().optional(),
-});
+export { ReviewsPolicy };
 
 /**
  * A product's reviews (ReviewsSection): the ratings, one page of reviews, where that page is,
@@ -193,7 +189,6 @@ export type MobileStickyATC = z.infer<typeof MobileStickyATC>;
 export type ProductInfoBlock = z.infer<typeof ProductInfoBlock>;
 export type ProductInfoSection = z.infer<typeof ProductInfoSection>;
 export type ProductInfo = z.infer<typeof ProductInfo>;
-export type ReviewsPolicy = z.infer<typeof ReviewsPolicy>;
 export type ReviewsSection = z.infer<typeof ReviewsSection>;
 export type SizeMeasure = z.infer<typeof SizeMeasure>;
 export type SizeGuide = z.infer<typeof SizeGuide>;

@@ -18,10 +18,12 @@ import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
 import { cn } from "@shopblok/ui/lib/utils";
 import { OrderSummaryRow } from "@shopblok/ui/molecules/order-summary-row";
 import { ImageOffIcon } from "lucide-react";
+import NextLink from "next/link";
 import { useId } from "react";
 import type * as React from "react";
 import { OrderSummaryLines } from "./order-summary-lines";
 
+type LinkHref = React.ComponentProps<typeof NextLink>["href"];
 type HeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 type OrderSummaryProps = Omit<React.ComponentProps<"section">, "children"> &
@@ -41,6 +43,8 @@ type OrderSummaryProps = Omit<React.ComponentProps<"section">, "children"> &
      * own, the focused checkout's bar and the compact receipt's details). `toggle` unless given.
      */
     lines?: "toggle" | "open";
+    /** `next/link` prefetch flag for optional per-line review links (`false` in DS). */
+    prefetch?: boolean | null;
   };
 
 function OrderSummary({
@@ -54,6 +58,7 @@ function OrderSummary({
   headingLevel = 2,
   defaultOpen,
   lines = "toggle",
+  prefetch,
   className,
   ...props
 }: OrderSummaryProps) {
@@ -98,6 +103,17 @@ function OrderSummary({
               <p className="text-muted-foreground">
                 {formatMessage(copy.quantity, { count: item.quantity }, locale)}
               </p>
+              {item.reviewHref === undefined ? null : (
+                <NextLink
+                  href={item.reviewHref as LinkHref}
+                  prefetch={prefetch}
+                  data-slot="order-line-review"
+                  className="mt-1 inline-flex min-h-11 w-fit max-w-full items-center text-sm font-medium text-foreground underline underline-offset-4 outline-none hover:no-underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring"
+                >
+                  {copy.writeReview}
+                  <span className="sr-only">, {item.title}</span>
+                </NextLink>
+              )}
             </div>
             <p className="ms-auto text-sm font-medium">
               <VisuallyHidden>{copy.lineTotal} </VisuallyHidden>

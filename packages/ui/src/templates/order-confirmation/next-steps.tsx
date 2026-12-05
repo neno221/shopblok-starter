@@ -136,6 +136,7 @@ function OrderConfirmationNextSteps(props: OrderConfirmationTemplateProps) {
             rowCopy={copy.rows}
             locale={locale}
             defaultOpen
+            prefetch={prefetch}
           />
         </div>
       </div>

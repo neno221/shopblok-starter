@@ -11,6 +11,10 @@ export const en = {
     link: { newTab: "Opens in a new tab" },
     price: { sale: "Sale price", original: "Original price" },
     rating: { label: "{value} out of {max}" },
+    ratingInput: {
+      legend: "Rating",
+      star: "{stars, plural, one {# star} other {# stars}}",
+    },
     quantityStepper: {
       label: "Quantity",
       decrease: "Decrease quantity",
@@ -622,6 +626,35 @@ export const en = {
         "Only customers who bought this product here can review it, and our team checks every review before it is published.",
       policyLink: "How we check reviews",
     },
+    reviewForm: {
+      ratingLabel: "Overall rating",
+      titleLabel: "Review title",
+      optional: "(optional)",
+      titleHint: "Up to {max, number} characters.",
+      bodyLabel: "Your review",
+      bodyHint: "{min, number} to {max, number} characters.",
+      submit: "Submit review",
+      submitting: "Submitting…",
+      noScript: "Without JavaScript, this form can be sent once an hour.",
+      errors: {
+        ratingRequired: "Choose a rating from 1 to 5 stars.",
+        titleTooLong: "Use at most {max, number} characters.",
+        bodyRequired: "Write your review.",
+        bodyTooShort: "Use at least {min, number} characters.",
+        bodyTooLong: "Use at most {max, number} characters.",
+        invalid: "{field} is not valid.",
+      },
+      formErrors: {
+        "not-bought": "Only customers who bought this product can review it.",
+        duplicate: "You have already reviewed this product.",
+        rejected: "Your review could not be saved. Check what you entered and try again.",
+        unavailable: "The store could not be reached. Please try again in a moment.",
+        unauthorized: "Your session has ended. Sign in again.",
+        "too-many":
+          "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+        challenge: "We could not confirm that you are not a robot. Please try again.",
+      },
+    },
     quickViewDialog: {
       // The button on a card, and its name, which says which product (it contains the button's words).
       open: "Quick view",
@@ -695,6 +728,7 @@ export const en = {
       option: "{option}: {value}",
       quantity: "Quantity: {count, number}",
       lineTotal: "Line total",
+      writeReview: "Write a review",
     },
     paymentStep: {
       legend: "Payment",
@@ -865,6 +899,11 @@ export const en = {
       label: "What our customers say",
       previous: "Previous quotes",
       next: "Next quotes",
+      verifiedRole: "Verified purchase · {product}",
+      verifiedFallback: "Verified purchase",
+      policyNotice:
+        "Only customers who bought this product here can review it, and our team checks every review before it is published.",
+      policyLink: "How we check reviews",
     },
     uspBar: { label: "What we promise" },
     collectionSpotlight: { shop: "Shop the collection" },
@@ -1353,6 +1392,36 @@ export const en = {
         text: "Choose two to four products on a listing or product page to compare them side by side.",
         action: "Shop all products",
       },
+    },
+    writeReview: {
+      title: "Write a review",
+      pageTitle: "Write a review · {title}",
+      backToProduct: "Back to product",
+      signedOut: {
+        lead: "Sign in with the account you used to buy this product to write a review.",
+        login: "Sign in",
+      },
+      notBought: {
+        message: "Only customers who bought this product can review it.",
+        orders: "View your orders",
+        guestLead: "Bought as a guest?",
+        lookup: "Add the order to your account",
+      },
+      ownReview: {
+        title: "Your review",
+        statuses: {
+          pending: "Pending review",
+          approved: "Published",
+          rejected: "Not published",
+        },
+        delete: "Delete my review",
+        deleting: "Deleting…",
+      },
+      thanks: {
+        message: "Thanks. Your review will appear once our team has checked it.",
+        backToProduct: "Back to product",
+      },
+      deleted: "Your review has been deleted.",
     },
   },
 };

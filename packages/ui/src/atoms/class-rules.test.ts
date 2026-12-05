@@ -68,6 +68,7 @@ describe("every file in src/atoms/", () => {
       "price",
       "quantity-stepper",
       "rating",
+      "rating-input",
       "size-pill",
       "stock-indicator",
       "swatch",

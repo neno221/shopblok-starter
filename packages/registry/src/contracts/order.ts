@@ -12,6 +12,7 @@ export const OrderLine = z.object({
   id: Id,
   title: z.string().min(1),
   href: Href.optional(),
+  reviewHref: Href.optional(),
   image: Image.optional(),
   options: z.array(LineOption),
   quantity: z.int().positive(),

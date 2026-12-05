@@ -10,6 +10,10 @@ export const fr: Messages = {
     link: { newTab: "S’ouvre dans un nouvel onglet" },
     price: { sale: "Prix soldé", original: "Prix initial" },
     rating: { label: "{value} sur {max}" },
+    ratingInput: {
+      legend: "Note",
+      star: "{stars, plural, one {# étoile} other {# étoiles}}",
+    },
     quantityStepper: {
       label: "Quantité",
       decrease: "Diminuer la quantité",
@@ -545,6 +549,36 @@ export const fr: Messages = {
         "Seules les personnes ayant acheté ce produit ici peuvent laisser un avis, et notre équipe vérifie chaque avis avant sa publication.",
       policyLink: "Comment nous vérifions les avis",
     },
+    reviewForm: {
+      ratingLabel: "Note globale",
+      titleLabel: "Titre de l’avis",
+      optional: "(facultatif)",
+      titleHint: "Jusqu’à {max, number} caractères.",
+      bodyLabel: "Votre avis",
+      bodyHint: "De {min, number} à {max, number} caractères.",
+      submit: "Publier l’avis",
+      submitting: "Envoi en cours…",
+      noScript: "Sans JavaScript, ce formulaire peut être envoyé une fois par heure.",
+      errors: {
+        ratingRequired: "Choisissez une note de 1 à 5 étoiles.",
+        titleTooLong: "Utilisez au maximum {max, number} caractères.",
+        bodyRequired: "Rédigez votre avis.",
+        bodyTooShort: "Utilisez au moins {min, number} caractères.",
+        bodyTooLong: "Utilisez au maximum {max, number} caractères.",
+        invalid: "{field} n’est pas valide.",
+      },
+      formErrors: {
+        "not-bought": "Seuls les clients ayant acheté ce produit peuvent laisser un avis.",
+        duplicate: "Vous avez déjà laissé un avis sur ce produit.",
+        rejected: "Votre avis n’a pas pu être enregistré. Vérifiez votre saisie et réessayez.",
+        unavailable: "La boutique n’a pas pu être jointe. Réessayez dans un instant.",
+        unauthorized: "Votre session a expiré. Reconnectez-vous.",
+        "too-many":
+          "Trop de tentatives. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
+        challenge:
+          "Nous n’avons pas pu confirmer que vous n’êtes pas un robot. Veuillez réessayer.",
+      },
+    },
     quickViewDialog: {
       open: "Aperçu rapide",
       openLabel: "Aperçu rapide : {title}",
@@ -608,6 +642,7 @@ export const fr: Messages = {
       option: "{option} : {value}",
       quantity: "Quantité : {count, number}",
       lineTotal: "Total de la ligne",
+      writeReview: "Rédiger un avis",
     },
     paymentStep: {
       legend: "Paiement",
@@ -769,6 +804,11 @@ export const fr: Messages = {
       label: "Ce que disent nos clients",
       previous: "Avis précédents",
       next: "Avis suivants",
+      verifiedRole: "Achat vérifié · {product}",
+      verifiedFallback: "Achat vérifié",
+      policyNotice:
+        "Seuls les clients ayant acheté ce produit ici peuvent laisser un avis, et notre équipe vérifie chaque avis avant sa publication.",
+      policyLink: "Comment nous vérifions les avis",
     },
     uspBar: { label: "Nos engagements" },
     collectionSpotlight: { shop: "Découvrir la collection" },
@@ -1234,6 +1274,36 @@ export const fr: Messages = {
         text: "Sélectionnez deux à quatre produits sur une page de liste ou de produit pour les comparer côte à côte.",
         action: "Voir tous les produits",
       },
+    },
+    writeReview: {
+      title: "Rédiger un avis",
+      pageTitle: "Rédiger un avis · {title}",
+      backToProduct: "Retour au produit",
+      signedOut: {
+        lead: "Connectez-vous avec le compte utilisé pour acheter ce produit afin de rédiger un avis.",
+        login: "Se connecter",
+      },
+      notBought: {
+        message: "Seuls les clients ayant acheté ce produit peuvent laisser un avis.",
+        orders: "Voir vos commandes",
+        guestLead: "Acheté en tant qu’invité ?",
+        lookup: "Ajouter la commande à votre compte",
+      },
+      ownReview: {
+        title: "Votre avis",
+        statuses: {
+          pending: "En attente de vérification",
+          approved: "Publié",
+          rejected: "Non publié",
+        },
+        delete: "Supprimer mon avis",
+        deleting: "Suppression…",
+      },
+      thanks: {
+        message: "Merci. Votre avis apparaîtra dès que notre équipe l’aura vérifié.",
+        backToProduct: "Retour au produit",
+      },
+      deleted: "Votre avis a été supprimé.",
     },
   },
 };

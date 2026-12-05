@@ -124,6 +124,7 @@ export const QuickCart = z
 export const SummaryItem = z.object({
   id: Id,
   title: z.string().min(1),
+  reviewHref: Href.optional(),
   image: Image.optional(),
   options: z.array(LineOption),
   quantity: z.int().positive(),

@@ -110,20 +110,39 @@ export function toOrderTable(
 export const canReturn = (order: OrderDto) =>
   order.status !== "canceled" && order.lines.some((line) => returnableOf(line) > 0);
 
-/** One order's page: the receipt's parts with its real history, and the return when there is one. */
+/** One order's page: the receipt's parts with its real history, and the return / review links when available. */
 export function toAccountOrder(
   order: OrderDto,
   hrefs: Pick<Hrefs, "product">,
   names: PaymentNames,
   backHref: string,
   returnHref: string,
+  options?: { reviewsOn?: boolean },
 ): AccountOrderScreen | null {
   const receipt = toOrderConfirmation(order, hrefs, names, backHref);
   if (receipt === null) return null;
+  const allowReview = options?.reviewsOn === true && order.status !== "canceled";
+  const reviewHrefByLine = new Map(
+    allowReview
+      ? order.lines.flatMap((line) =>
+          line.productHandle === null
+            ? []
+            : [[line.id, `${hrefs.product(line.productHandle)}/review`]],
+        )
+      : [],
+  );
+  const lines = receipt.order.lines.map((line) => {
+    const reviewHref = reviewHrefByLine.get(line.id);
+    return reviewHref === undefined ? line : { ...line, reviewHref };
+  });
+  const items = receipt.summary.items.map((item) => {
+    const reviewHref = reviewHrefByLine.get(item.id);
+    return reviewHref === undefined ? item : { ...item, reviewHref };
+  });
   return {
     kind: "order",
-    order: { ...receipt.order, events: orderEvents(order) },
-    summary: receipt.summary,
+    order: { ...receipt.order, lines, events: orderEvents(order) },
+    summary: { ...receipt.summary, items },
     backHref,
     ...(canReturn(order) ? { returnHref } : {}),
   };

@@ -138,12 +138,18 @@ export const Testimonial = z.object({
   avatar: Image.optional(),
 });
 
-/** `testimonials`: quotes from customers, written in Payload until M8's reviews. */
+/** `testimonials`: quotes from customers, written in Payload or drawn from featured reviews (M8 D163). */
 export const TestimonialsSection = z.object({
   settings,
   variant: variant("testimonials"),
   heading,
   quotes: z.array(Testimonial).min(1).max(12),
+  note: z
+    .object({
+      text: z.string().min(1),
+      link: Link.optional(),
+    })
+    .optional(),
 });
 
 /**

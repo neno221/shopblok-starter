@@ -4,8 +4,9 @@ import { connection } from "next/server";
 import { getMessages } from "next-intl/server";
 import { RefreshOnSave } from "../../../../../components/cms/refresh-on-save";
 import { RenderBlocks } from "../../../../../components/cms/render-blocks";
+import { getShellData } from "../../../../../components/shell/shell-data";
 import { readPageBySlug } from "../../../../../lib/cms/pages";
-import { commerceContext } from "../../../../../lib/cms/resolve/market";
+import { commerceContext, reviewsContext } from "../../../../../lib/cms/resolve/market";
 import { postsContext } from "../../../../../lib/cms/resolve/posts";
 import { getCurrentMarket } from "../../../../../lib/current-market";
 import { e2eRoutesEnabled } from "../../../../../lib/env";
@@ -29,12 +30,16 @@ export default async function E2eCmsPage({ params }: PageProps<"/[market]/e2e-cm
     draftMode(),
     getMessages(),
   ]);
-  const [page, context] = await Promise.all([
+  const [page, context, shell] = await Promise.all([
     readPageBySlug({ market, draft }, slug),
     getMarketContext(market.key),
+    getShellData(),
   ]);
   if (page === null || context === null) notFound();
   const commerce = await commerceContext(context, messages);
+  const reviews = shell.features.reviews
+    ? reviewsContext(context, messages, shell.reviewsPolicy)
+    : undefined;
   return (
     <main id="main" className="py-12">
       <div className="mx-auto max-w-3xl px-4">
@@ -49,6 +54,7 @@ export default async function E2eCmsPage({ params }: PageProps<"/[market]/e2e-cm
           market,
           map: context.map,
           commerce,
+          ...(reviews === undefined ? {} : { reviews }),
           posts: postsContext({ market, draft }, messages),
           // T81: the `tabs` collections' other tabs are read from the published page.
           ...(draft ? {} : { document: { kind: "page" as const, id: page.id } }),

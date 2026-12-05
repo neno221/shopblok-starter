@@ -53,6 +53,7 @@ import {
 } from "@shopblok/ui/organisms/product-info-accordions";
 import { ReviewsSection, type ReviewsSectionProps } from "@shopblok/ui/organisms/reviews-section";
 import { ReviewsSectionCards } from "@shopblok/ui/organisms/reviews-section/cards";
+import { ReviewForm, reviewFormCopy } from "@shopblok/ui/organisms/review-form";
 import {
   SizeGuideDialog,
   type SizeGuideDialogProps,
@@ -726,6 +727,122 @@ export const productPageOrganismStories = {
       <SizeGuideDialog {...page(ctx).sizeGuide} copy={guideCopy(ctx)} locale={lang(ctx)} />
     ),
     states: sizeGuideStates,
+    statesLayout: "stack",
+  },
+  "organisms/review-form": {
+    summary:
+      "Plain `<form>` for submitting a product review without JavaScript: star rating input, optional title, body with upfront length hint, and D160 policy notice (D160, D162).",
+    a11y: [
+      "Posts natively as a `<form>` without JavaScript; flash values and errors preserve the shopper's input across 303 redirects.",
+      "Fieldset legend, labels, limits, and inline error alerts are wired via `aria-invalid` and `aria-describedby`.",
+      "Includes the D160 Omnibus policy notice and inline link to the review-checking policy page.",
+    ],
+    live: (ctx) => (
+      <div className="max-w-xl">
+        <ReviewForm
+          productId={page(ctx).buyBox.empty.product.id}
+          policy={reviewsPolicy(ctx)}
+          copy={reviewFormCopy(messages(ctx))}
+          locale={lang(ctx)}
+          action="/us/products/demo-heritage-hoodie/review"
+          prefetch={false}
+          fieldIdPrefix="review-form-live"
+        />
+      </div>
+    ),
+    states: [
+      {
+        id: "empty",
+        label: "Empty",
+        description:
+          "Initial blank form with rating radios, optional title, body, and D160 policy notice.",
+        render: (ctx) => (
+          <div className="max-w-xl">
+            <ReviewForm
+              productId={page(ctx).buyBox.empty.product.id}
+              policy={reviewsPolicy(ctx)}
+              copy={reviewFormCopy(messages(ctx))}
+              locale={lang(ctx)}
+              action="/us/products/demo-heritage-hoodie/review"
+              prefetch={false}
+              fieldIdPrefix="review-form-empty"
+            />
+          </div>
+        ),
+      },
+      {
+        id: "errors",
+        label: "With errors",
+        description:
+          "Preserves draft inputs after redirect while highlighting field errors and form alerts.",
+        render: (ctx) => (
+          <div className="max-w-xl">
+            <ReviewForm
+              productId={page(ctx).buyBox.empty.product.id}
+              values={{ rating: 4, title: "Too brief", body: "Short" }}
+              errors={{
+                form: "too-many",
+                retryAfter: 180,
+                fields: { body: "short" },
+              }}
+              policy={reviewsPolicy(ctx)}
+              copy={reviewFormCopy(messages(ctx))}
+              locale={lang(ctx)}
+              action="/us/products/demo-heritage-hoodie/review"
+              prefetch={false}
+              fieldIdPrefix="review-form-errors"
+            />
+          </div>
+        ),
+      },
+      {
+        id: "sending",
+        label: "Sending",
+        description: "Disables fields and shows the submitting button state while posting.",
+        render: (ctx) => (
+          <div className="max-w-xl">
+            <ReviewForm
+              productId={page(ctx).buyBox.empty.product.id}
+              values={{
+                rating: 5,
+                title: page(ctx).reviews.first.reviews[0]?.title,
+                body: page(ctx).reviews.first.reviews[0]?.body,
+              }}
+              status="pending"
+              policy={reviewsPolicy(ctx)}
+              copy={reviewFormCopy(messages(ctx))}
+              locale={lang(ctx)}
+              action="/us/products/demo-heritage-hoodie/review"
+              prefetch={false}
+              fieldIdPrefix="review-form-sending"
+            />
+          </div>
+        ),
+      },
+      {
+        id: "long-labels",
+        label: "Long labels",
+        description: "Shows the form populated with longer localized sample text and policy link.",
+        render: (ctx) => (
+          <div className="max-w-xl">
+            <ReviewForm
+              productId={page(ctx).buyBox.empty.product.id}
+              values={{
+                rating: 4,
+                title: ctx.fixture.long.productName,
+                body: page(ctx).reviews.first.reviews[0]?.body,
+              }}
+              policy={reviewsPolicy(ctx)}
+              copy={reviewFormCopy(messages(ctx))}
+              locale={lang(ctx)}
+              action="/us/products/demo-heritage-hoodie/review"
+              prefetch={false}
+              fieldIdPrefix="review-form-long"
+            />
+          </div>
+        ),
+      },
+    ],
     statesLayout: "stack",
   },
 } satisfies Partial<Record<EntryId, DsStory>>;

@@ -26,6 +26,7 @@ import {
   ProductToolbar,
   QuickCart,
   ReturnRequest,
+  ReviewForm,
   ReviewsSection,
   SearchOverlay,
   SizeGuide,
@@ -175,4 +176,6 @@ export const organisms = [
   organism("return-request-form", "ReturnRequestForm", "ReturnRequestForm", ReturnRequest),
   // M8 T121: express checkout box (checkout rail, cart summary, PDP buy box).
   organism("express-checkout", "ExpressCheckout", "ExpressCheckout", ExpressCheckout),
+  // M8 T124: writing a product review (D162).
+  organism("review-form", "ReviewForm", "ReviewForm", ReviewForm),
 ] as const satisfies readonly EntryInput[];

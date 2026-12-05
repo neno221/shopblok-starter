@@ -557,6 +557,27 @@ export const sectionStories = {
           />
         ),
       },
+      {
+        id: "from-reviews",
+        label: "From reviews",
+        description:
+          "Featured verified reviews in the page's language with the D160 policy notice.",
+        render: (ctx) => (
+          <TestimonialsSection
+            {...fixtures(ctx).testimonials.section}
+            note={{
+              text: copy(ctx).testimonials.policyNotice,
+              link: {
+                label: copy(ctx).testimonials.policyLink,
+                href: "/us/how-we-check-reviews",
+              },
+            }}
+            copy={copy(ctx)}
+            locale={lang(ctx)}
+            prefetch={false}
+          />
+        ),
+      },
     ],
   },
   "sections/video": {
