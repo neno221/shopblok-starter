@@ -2,7 +2,7 @@
 
 A global Antigravity plugin for a **Claude Projects + zero-context-rot** workflow:
 
-1. **Subagent-first coordinator rule (`rules/AGENTS.md`)** — keeps your main thread thin by delegating heavy exploration, multi-file edits, debugging, and test runs to fresh `invoke_subagent` calls or `run_workflow` pipelines.
+1. **Subagent-first coordinator rule (`rules/AGENTS.md`)** — keeps your main thread thin by delegating heavy exploration, multi-file edits, debugging, and test runs to fresh `invoke_subagent` calls (or `run_workflow` pipelines when available).
 2. **File-backed workspace memory (`.agents/memory/`)** — durable project context (`PROJECT.md`) and live task state (`STATUS.md`) stored right in your workspace.
 3. **Automatic lifecycle hooks (`hooks.json`)** — injects capped memory on `SessionStart` and triggers a clean fresh-thread handoff via `ConversationService/CreateConversation` when context grows heavy.
 
@@ -39,7 +39,7 @@ Default thresholds live in `thresholds.json` at the plugin root:
   "maxSteps": 45,
   "maxTranscriptKb": 350,
   "maxTranscriptLines": 120,
-  "sessionMaxChars": 6000,
+  "sessionMaxChars": 10000,
   "oncePerConversation": false
 }
 ```
@@ -52,7 +52,7 @@ You can tune thresholds in any of three ways (in increasing order of precedence)
    - `ZERO_ROT_MAX_STEPS` — `initialNumSteps` threshold (set `0` to disable this check).
    - `ZERO_ROT_MAX_TRANSCRIPT_KB` — `transcriptPath` file size threshold in KB (`0` to disable).
    - `ZERO_ROT_MAX_TRANSCRIPT_LINES` — `transcriptPath` line count threshold (`0` to disable).
-   - `ZERO_ROT_SESSION_MAX_CHARS` — maximum characters injected by `SessionStart`.
+   - `ZERO_ROT_SESSION_MAX_CHARS` — maximum characters injected by `SessionStart` (redistributed across memory files so smaller files don't waste budget).
    - `ZERO_ROT_ONCE_PER_CONVERSATION` — set `true`/`1` to fire only once per conversation instead of once per threshold band (`1x`, `2x`, ...).
 
 ### Anti-Loop & Subagent Safety
@@ -67,23 +67,25 @@ In `hooks.json`, `zero-rot-session-memory` and `zero-rot-handoff-guard` are sepa
 
 ## Using with Antigravity Remote Agents (Cloud Sandboxes)
 
-Because Google-managed Remote Agent sandboxes start from a clean Linux container cloned from your repository, global desktop plugins under `~/.gemini/config/plugins/` are not present there. To use **Zero-Rot Projects** in Remote Agents:
+Because Google-managed Remote Agent sandboxes start from a clean Linux container cloned from your repository and do not automatically load desktop plugins under `~/.gemini/config/plugins/` or `.agents/plugins/`:
 
-1. **Vendor the plugin into your repository:**
-   Copy this plugin directory into `<repo>/.agents/plugins/zero-rot-projects/` and commit it. Antigravity automatically discovers repo-local plugins under `.agents/plugins/`.
-2. **Commit `.agents/memory/` to your working branch:**
+1. **Add a concise Zero-Rot section to the repository's root `AGENTS.md`:**
+   Root `AGENTS.md` is auto-loaded into every Remote Agent session and instructs the agent to read `.agents/memory/PROJECT.md` + `STATUS.md` at startup, delegate heavy work via `invoke_subagent`, update & commit memory at milestones, and run `create_handoff.py` when handing off.
+2. **Register `handoff` and `project-init` as synced cloud skills (and keep the plugin vendored under `.agents/plugins/zero-rot-projects/`):**
+   Saving both skills to your account skill library (`~/.gemini/skills/`) makes them directly discoverable via `list_skills` / `lookup_skill` in cloud runs, while the vendored plugin keeps `hooks.json` and scripts available locally and in-repo.
+3. **Commit `.agents/memory/` to your working branch:**
    Keep `.agents/memory/PROJECT.md` and `.agents/memory/STATUS.md` tracked in Git (not `.gitignore`d) so project memory persists across ephemeral cloud sandboxes.
-3. **Automatic cloud-aware behavior:**
-   - `hooks.json` falls back cleanly from `uv` to `python3` / `python` on Linux containers without `uv`.
+4. **Automatic cloud-aware behavior:**
+   - `hooks.json` passes `-B` (no `__pycache__`) and falls back cleanly from `uv` to `python3` / `python` on Linux containers without `uv`.
    - `SessionStart` falls back to `cwd` if `workspacePaths` is empty in a cloud payload.
    - When `ANTIGRAVITY_LS_ADDRESS` is unavailable, context-guard hooks and `create_handoff.py` automatically switch to **cloud fallback mode**: prompting the agent to commit updated `.agents/memory/` files to the active branch and output a paste-ready resume prompt for your next Remote Agent task.
 
 ## Python Runner Note (Windows & Cross-Platform)
 
-`hooks.json` invokes the Python 3 scripts via a cross-platform fallback chain:
+`hooks.json` invokes the Python 3 scripts via a cross-platform fallback chain with `-B` (avoiding `__pycache__` writes inside tracked repos):
 
 ```text
-uv run --no-project --offline --quiet python scripts/<script>.py || python3 scripts/<script>.py || python scripts/<script>.py
+uv run --no-project --offline --quiet python -B scripts/<script>.py || python3 -B scripts/<script>.py || python -B scripts/<script>.py
 ```
 
 - On Windows machines with `uv`, this runs first and avoids the Microsoft Store `WindowsApps\python.exe` App Execution Alias shadowing a real Python installation.

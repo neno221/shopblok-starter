@@ -52,7 +52,7 @@ def build_prompt(
     lines.extend(
         [
             "",
-            "Keep this main thread lean by delegating heavy exploration, multi-file edits, and test runs to subagents (`invoke_subagent` or `run_workflow`). Update `.agents/memory/STATUS.md` as milestones complete.",
+            "Keep this main thread lean by delegating heavy exploration, multi-file edits, and test runs to subagents (`invoke_subagent`, or `run_workflow` when available). Update `.agents/memory/STATUS.md` as milestones complete.",
         ]
     )
     return "\n".join(lines).strip()

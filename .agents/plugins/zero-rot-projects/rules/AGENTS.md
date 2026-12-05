@@ -8,7 +8,7 @@ Keep the main conversation lean and durable across sessions by combining subagen
 - Delegate heavy work instead of pulling raw noise into the main thread:
   - Use `invoke_subagent` (`research`) for broad codebase exploration, log/doc surveys, and multi-file lookups.
   - Use `invoke_subagent` (`self`) for multi-file edits, debugging loops, builds, and test runs.
-  - Use `run_workflow` when work fans out across independent files/modules or runs as a multi-stage pipeline.
+  - Use `run_workflow` (when available) when work fans out across independent files/modules or runs as a multi-stage pipeline.
 - Instruct subagents to return concise, structured summaries (changed files, verification results, blockers, next steps) rather than raw logs or full file dumps.
 - Handle tiny 1–2 file lookups or trivial edits directly only when delegation would add unnecessary overhead.
 

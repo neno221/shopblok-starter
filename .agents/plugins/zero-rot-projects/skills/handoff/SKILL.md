@@ -34,31 +34,36 @@ stays sharp and fast.
    - Run the bundled cross-platform helper script
      [create_handoff.py](./scripts/create_handoff.py) (Python 3 stdlib; handles
      JSON escaping cleanly on Windows, macOS, and Linux). Resolve its path from
-     either the vendored workspace plugin
-     `.agents/plugins/zero-rot-projects/skills/handoff/scripts/create_handoff.py`
-     or the global install
+     the vendored workspace plugin
+     `.agents/plugins/zero-rot-projects/skills/handoff/scripts/create_handoff.py`,
+     the synced cloud skill directory
+     `~/.gemini/skills/handoff/scripts/create_handoff.py`, or the global
+     desktop install
      `~/.gemini/config/plugins/zero-rot-projects/skills/handoff/scripts/create_handoff.py`.
 
      **Linux / macOS / Cloud Sandboxes:**
      ```bash
-     python3 .agents/plugins/zero-rot-projects/skills/handoff/scripts/create_handoff.py \
+     python3 -B .agents/plugins/zero-rot-projects/skills/handoff/scripts/create_handoff.py \
        --title "<Project/Topic> - <Next Milestone> (handoff)" \
        --next-step "<1-sentence summary of Step 1 in STATUS.md>" \
        --workspace "<active-workspace-path-or-omit>" \
+       --branch "$(git branch --show-current 2>/dev/null || true)" \
        --tags "handoff"
      ```
-     *(If installed globally instead of vendored, use
-     `~/.gemini/config/plugins/zero-rot-projects/skills/handoff/scripts/create_handoff.py`.)*
+     *(If not vendored in the workspace, use
+     `~/.gemini/skills/handoff/scripts/create_handoff.py` in cloud sandboxes or
+     `~/.gemini/config/plugins/zero-rot-projects/skills/handoff/scripts/create_handoff.py`
+     on desktop.)*
 
      **Windows (PowerShell):**
      ```powershell
-     uv run --no-project --offline --quiet python "$HOME/.gemini/config/plugins/zero-rot-projects/skills/handoff/scripts/create_handoff.py" `
+     uv run --no-project --offline --quiet python -B "$HOME/.gemini/config/plugins/zero-rot-projects/skills/handoff/scripts/create_handoff.py" `
        --title "<Project/Topic> - <Next Milestone> (handoff)" `
        --next-step "<1-sentence summary of Step 1 in STATUS.md>" `
        --workspace "<active-workspace-path-or-omit>" `
        --tags "handoff"
      ```
-     *(Or point to `.agents/plugins/zero-rot-projects/skills/handoff/scripts/create_handoff.py` if vendored in the workspace; `python` also works directly if Python 3 is on `PATH`.)*
+     *(Or point to `.agents/plugins/zero-rot-projects/skills/handoff/scripts/create_handoff.py` if vendored in the workspace; `python -B` also works directly if Python 3 is on `PATH`.)*
 
    - **What the helper sends to `ConversationService/CreateConversation`:**
      - Endpoint: `POST http://$ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/CreateConversation`

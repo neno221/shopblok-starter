@@ -19,7 +19,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "maxSteps": 45,
     "maxTranscriptKb": 350,
     "maxTranscriptLines": 120,
-    "sessionMaxChars": 6000,
+    "sessionMaxChars": 10000,
     "oncePerConversation": False,
 }
 

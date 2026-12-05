@@ -43,3 +43,7 @@ blob-report/
 all-blob-reports/
 baselines-manifest-*.txt
 playwright/.cache/
+
+# Python bytecode (e.g. from .agents/plugins/ hook scripts)
+__pycache__/
+*.py[cod]
