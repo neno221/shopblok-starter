@@ -10,6 +10,7 @@ import {
 
 const TRANSLATION = "@medusajs/medusa/translation";
 const REVIEWS = "./src/modules/reviews";
+const WISHLIST = "./src/modules/wishlist";
 const NOTIFICATION = "@medusajs/medusa/notification";
 const ANALYTICS = "@medusajs/medusa/analytics";
 const EVENT_BUS = "@medusajs/medusa/event-bus-redis";
@@ -38,14 +39,15 @@ const entry = (env: Env, resolve: string) => {
 
 describe("buildModules", () => {
   describe("env cases from the plan", () => {
-    it("registers translation, reviews, notification and analytics only when the env is empty", () => {
-      expect(resolves({})).toEqual([TRANSLATION, REVIEWS, NOTIFICATION, ANALYTICS]);
+    it("registers translation, reviews, wishlist, notification and analytics only when the env is empty", () => {
+      expect(resolves({})).toEqual([TRANSLATION, REVIEWS, WISHLIST, NOTIFICATION, ANALYTICS]);
     });
 
     it("adds the three Redis modules when REDIS_URL is set", () => {
       expect(resolves({ REDIS_URL })).toEqual([
         TRANSLATION,
         REVIEWS,
+        WISHLIST,
         NOTIFICATION,
         ANALYTICS,
         EVENT_BUS,
@@ -58,6 +60,7 @@ describe("buildModules", () => {
       expect(resolves({ REDIS_URL, MEDUSA_FF_CACHING: "true" })).toEqual([
         TRANSLATION,
         REVIEWS,
+        WISHLIST,
         NOTIFICATION,
         ANALYTICS,
         EVENT_BUS,
@@ -70,10 +73,17 @@ describe("buildModules", () => {
 
   describe("Redis", () => {
     it("treats a blank REDIS_URL as unset", () => {
-      expect(resolves({ REDIS_URL: "" })).toEqual([TRANSLATION, REVIEWS, NOTIFICATION, ANALYTICS]);
+      expect(resolves({ REDIS_URL: "" })).toEqual([
+        TRANSLATION,
+        REVIEWS,
+        WISHLIST,
+        NOTIFICATION,
+        ANALYTICS,
+      ]);
       expect(resolves({ REDIS_URL: "   " })).toEqual([
         TRANSLATION,
         REVIEWS,
+        WISHLIST,
         NOTIFICATION,
         ANALYTICS,
       ]);
@@ -114,6 +124,7 @@ describe("buildModules", () => {
       expect(resolves({ MEDUSA_FF_CACHING: "true" })).toEqual([
         TRANSLATION,
         REVIEWS,
+        WISHLIST,
         NOTIFICATION,
         ANALYTICS,
       ]);
@@ -257,7 +268,7 @@ describe("buildModules", () => {
     };
 
     it("registers the R2 provider only with every key, the private bucket among them", () => {
-      expect(resolves(R2)).toEqual([TRANSLATION, REVIEWS, NOTIFICATION, FILE, ANALYTICS]);
+      expect(resolves(R2)).toEqual([TRANSLATION, REVIEWS, WISHLIST, NOTIFICATION, FILE, ANALYTICS]);
       expect(r2Enabled(R2)).toBe(true);
       for (const key of R2_KEYS) {
         expect(resolves({ ...R2, [key]: " " })).not.toContain(FILE);
@@ -296,6 +307,7 @@ describe("buildModules", () => {
       expect(resolves(PAYLOAD_ENV)).toEqual([
         TRANSLATION,
         REVIEWS,
+        WISHLIST,
         PAYLOAD,
         NOTIFICATION,
         ANALYTICS,
@@ -322,7 +334,14 @@ describe("buildModules", () => {
     const MEILI = { MEILISEARCH_HOST: " http://localhost:7701 ", MEILISEARCH_API_KEY: "test-key" };
 
     it("registers the Search Module only with both the host and the key", () => {
-      expect(resolves(MEILI)).toEqual([TRANSLATION, REVIEWS, NOTIFICATION, SEARCH, ANALYTICS]);
+      expect(resolves(MEILI)).toEqual([
+        TRANSLATION,
+        REVIEWS,
+        WISHLIST,
+        NOTIFICATION,
+        SEARCH,
+        ANALYTICS,
+      ]);
       expect(resolves({ MEILISEARCH_HOST: "http://localhost:7701" })).not.toContain(SEARCH);
       expect(resolves({ MEILISEARCH_API_KEY: "test-key" })).not.toContain(SEARCH);
       expect(resolves({ ...MEILI, MEILISEARCH_API_KEY: " " })).not.toContain(SEARCH);
@@ -369,6 +388,7 @@ describe("buildModules", () => {
       expect(resolves({ MEILISEARCH_INDEX_PREFIX: "Not Valid" })).toEqual([
         TRANSLATION,
         REVIEWS,
+        WISHLIST,
         NOTIFICATION,
         ANALYTICS,
       ]);
@@ -380,7 +400,7 @@ describe("buildModules", () => {
       const before = process.env.REDIS_URL;
       process.env.REDIS_URL = REDIS_URL;
       try {
-        expect(resolves({})).toEqual([TRANSLATION, REVIEWS, NOTIFICATION, ANALYTICS]);
+        expect(resolves({})).toEqual([TRANSLATION, REVIEWS, WISHLIST, NOTIFICATION, ANALYTICS]);
       } finally {
         if (before === undefined) {
           delete process.env.REDIS_URL;

@@ -9,7 +9,18 @@ import { EmptyCollection, ProductCollectionIntro, ProductCollectionLink } from "
 import type { ProductCollectionSectionProps } from "./standard";
 
 function ProductCollectionEditorial(props: ProductCollectionSectionProps) {
-  const { settings, heading, intro, link, products, copy, locale, prefetch, className } = props;
+  const {
+    settings,
+    heading,
+    intro,
+    link,
+    products,
+    copy,
+    locale,
+    prefetch,
+    cardActions,
+    className,
+  } = props;
   if (products.length === 0) return <EmptyCollection {...props} variant="editorial" />;
   return (
     <SectionFrame
@@ -36,6 +47,7 @@ function ProductCollectionEditorial(props: ProductCollectionSectionProps) {
               locale={locale}
               sizes="(min-width: 1024px) 33vw, 50vw"
               prefetch={prefetch}
+              {...(cardActions === undefined ? {} : { actions: cardActions(product) })}
             />
           </li>
         ))}

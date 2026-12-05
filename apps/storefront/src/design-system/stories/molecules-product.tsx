@@ -10,7 +10,9 @@ import { MediaFigure } from "@shopblok/ui/molecules/media-figure";
 import { RatingSummary } from "@shopblok/ui/molecules/rating-summary";
 import { ReviewItem } from "@shopblok/ui/molecules/review-item";
 import { VariantSelector } from "@shopblok/ui/molecules/variant-selector";
+import { WishlistToggle } from "@shopblok/ui/molecules/wishlist-toggle";
 import { CompareToggleDemo } from "../components/compare-toggle-demo";
+import { WishlistToggleDemo } from "../components/wishlist-toggle-demo";
 import type { DsContext, DsState, DsStory } from "../types";
 
 // The stories of VariantSelector, RatingSummary, ReviewItem and MediaFigure (T32, SETUP.md "Product
@@ -425,6 +427,131 @@ const compareToggleStates: readonly DsState[] = [
   },
 ];
 
+// --- WishlistToggle ---
+
+const wishlistToggleStates: readonly DsState[] = [
+  {
+    id: "off",
+    label: "Off (unpressed)",
+    description: "Unselected heart chip and BuyBox button.",
+    render: (ctx) => (
+      <div className="flex flex-wrap items-center gap-4">
+        <WishlistToggle
+          productTitle={fixtures(ctx).product.title}
+          pressed={false}
+          appearance="chip"
+          copy={copy(ctx).wishlistToggle}
+          locale={lang(ctx)}
+        />
+        <WishlistToggle
+          productTitle={fixtures(ctx).product.title}
+          pressed={false}
+          appearance="button"
+          copy={copy(ctx).wishlistToggle}
+          locale={lang(ctx)}
+        />
+      </div>
+    ),
+  },
+  {
+    id: "on",
+    label: "On (saved)",
+    description: "Saved state (aria-pressed true) with filled heart icon.",
+    render: (ctx) => (
+      <div className="flex flex-wrap items-center gap-4">
+        <WishlistToggle
+          productTitle={fixtures(ctx).product.title}
+          pressed
+          appearance="chip"
+          initialStatus="added"
+          copy={copy(ctx).wishlistToggle}
+          locale={lang(ctx)}
+        />
+        <WishlistToggle
+          productTitle={fixtures(ctx).product.title}
+          pressed
+          appearance="button"
+          copy={copy(ctx).wishlistToggle}
+          locale={lang(ctx)}
+        />
+      </div>
+    ),
+  },
+  {
+    id: "busy",
+    label: "Busy",
+    description: "Pending server request: focusable disabled state while saving.",
+    render: (ctx) => (
+      <div className="flex flex-wrap items-center gap-4">
+        <WishlistToggle
+          productTitle={fixtures(ctx).product.title}
+          pressed={false}
+          busy
+          appearance="chip"
+          initialStatus="busy"
+          copy={copy(ctx).wishlistToggle}
+          locale={lang(ctx)}
+        />
+        <WishlistToggle
+          productTitle={fixtures(ctx).product.title}
+          pressed={false}
+          busy
+          appearance="button"
+          copy={copy(ctx).wishlistToggle}
+          locale={lang(ctx)}
+        />
+      </div>
+    ),
+  },
+  {
+    id: "over-picture",
+    label: "Over a picture",
+    description: "High-contrast chip placed at the top-end corner over a product image.",
+    render: (ctx) => (
+      <div className="relative size-44 overflow-hidden rounded-lg bg-foreground/80">
+        <div className="absolute end-1.5 top-1.5 flex items-center gap-1">
+          <WishlistToggle
+            productTitle={fixtures(ctx).product.title}
+            pressed={false}
+            appearance="chip"
+            overPicture
+            copy={copy(ctx).wishlistToggle}
+            locale={lang(ctx)}
+          />
+          <WishlistToggle
+            productTitle={fixtures(ctx).product.title}
+            pressed
+            appearance="chip"
+            overPicture
+            copy={copy(ctx).wishlistToggle}
+            locale={lang(ctx)}
+          />
+        </div>
+      </div>
+    ),
+  },
+  {
+    id: "long-labels",
+    label: "Long labels",
+    description: "Long product title and narrow container wrapping cleanly.",
+    render: (ctx) => (
+      <div className="max-w-56">
+        <WishlistToggle
+          productTitle={fixtures(ctx).product.title}
+          pressed={false}
+          appearance="button"
+          initialStatus="full"
+          copy={{
+            ...copy(ctx).wishlistToggle,
+            save: `${copy(ctx).wishlistToggle.save}, ${fixtures(ctx).long.cartLine.title}`,
+          }}
+          locale={lang(ctx)}
+        />
+      </div>
+    ),
+  },
+];
+
 export const productMoleculeStories = {
   "molecules/variant-selector": {
     summary:
@@ -504,5 +631,22 @@ export const productMoleculeStories = {
       />
     ),
     states: compareToggleStates,
+  },
+  "molecules/wishlist-toggle": {
+    summary:
+      "A 44 × 44 px heart toggle button (`aria-pressed`) that saves or removes a product in the shopper's wishlist, rendered as a high-contrast chip over card corners or a labeled button in the BuyBox.",
+    a11y: [
+      'Minimum 44 × 44 px target in both chip and button appearances (`size="icon"` / `min-h-11`).',
+      "Uses `aria-pressed` and fills the heart icon when saved; uses `focusableWhenDisabled` (`aria-disabled`) while busy so keyboard focus is preserved.",
+      'Polite `role="status"` live region announces saves, removals, 100-item cap, and request errors.',
+    ],
+    live: (ctx) => (
+      <WishlistToggleDemo
+        productTitle={fixtures(ctx).product.title}
+        copy={copy(ctx).wishlistToggle}
+        locale={lang(ctx)}
+      />
+    ),
+    states: wishlistToggleStates,
   },
 } satisfies Partial<Record<EntryId, DsStory>>;

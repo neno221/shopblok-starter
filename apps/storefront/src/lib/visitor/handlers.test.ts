@@ -30,7 +30,7 @@ const regions = {
   limit: 100,
 };
 
-function medusa(options: { customer?: object } = {}) {
+function medusa(options: { customer?: object; wishlist?: string[] } = {}) {
   return stubMedusaFetch((call) => {
     const path = call.url.pathname;
     if (path === "/store/regions") return { body: regions };
@@ -41,6 +41,19 @@ function medusa(options: { customer?: object } = {}) {
       return options.customer === undefined
         ? { status: 401, body: { message: "Unauthorized" } }
         : { body: { customer: options.customer } };
+    if (path === "/store/customers/me/wishlist")
+      return options.customer === undefined
+        ? { status: 401, body: { message: "Unauthorized" } }
+        : {
+            body: {
+              items: (options.wishlist ?? []).map((product_id) => ({
+                product_id,
+                variant_id: null,
+                created_at: "2026-12-05T12:00:00.000Z",
+              })),
+              product_ids: options.wishlist ?? [],
+            },
+          };
     return { status: 404, body: { message: `no route ${path}` } };
   });
 }
@@ -77,19 +90,29 @@ describe("GET /next/visitor (D60)", () => {
     const calls = medusa();
     const { visitorResponse } = await import("./handlers");
     const response = await visitorResponse(get("/next/visitor?market=el-cy"));
-    expect(await response.json()).toEqual({ cartCount: 0, customer: null, suggestion: null });
+    expect(await response.json()).toEqual({
+      cartCount: 0,
+      customer: null,
+      suggestion: null,
+      wishlist: null,
+    });
     // No cookie, no token: neither the cart nor the customer is asked for.
     expect(calls.filter((call) => call.url.pathname !== "/store/regions")).toEqual([]);
   });
 
-  it("follows the cart cookie, and names the signed-in customer", async () => {
+  it("follows the cart cookie, and names the signed-in customer and wishlist", async () => {
     jar.reset({ _medusa_cart_id: "cart_1", _medusa_jwt: "jwt" });
     medusa({
       customer: { id: "cus_1", email: "a@example.com", first_name: "Άννα", addresses: [] },
+      wishlist: ["prod_1", "prod_2"],
     });
     const { visitorResponse } = await import("./handlers");
     const body = await (await visitorResponse(get("/next/visitor?market=el-cy"))).json();
-    expect(body).toMatchObject({ cartCount: 3, customer: { firstName: "Άννα" } });
+    expect(body).toMatchObject({
+      cartCount: 3,
+      customer: { firstName: "Άννα" },
+      wishlist: ["prod_1", "prod_2"],
+    });
   });
 
   it("suggests the visitor's country on the same page, in their language among its own (SPEC §8.5)", async () => {

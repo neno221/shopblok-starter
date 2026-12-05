@@ -33,15 +33,21 @@ function ProductCardHorizontal({
       className={cn("flex items-start gap-3", className)}
       {...props}
     >
-      <CardMedia
-        product={product}
-        sizes={sizes}
-        aspect="tall"
-        {...(actions === undefined ? {} : { actions })}
-        className="w-24 shrink-0"
-      />
+      <CardMedia product={product} sizes={sizes} aspect="tall" className="w-24 shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <CardBadges badges={cardBadges(product, copy.card)} />
+        {actions === undefined ? (
+          <CardBadges badges={cardBadges(product, copy.card)} />
+        ) : (
+          <div className="flex items-start justify-between gap-2">
+            <CardBadges badges={cardBadges(product, copy.card)} />
+            <div
+              data-slot="product-card-actions"
+              className="relative z-20 ms-auto flex shrink-0 items-center gap-1 empty:hidden"
+            >
+              {actions}
+            </div>
+          </div>
+        )}
         <CardTitle product={product} heading={heading} prefetch={prefetch} />
         <CardPrice product={product} copy={copy} locale={locale} />
         <CardRating product={product} copy={copy} locale={locale} />

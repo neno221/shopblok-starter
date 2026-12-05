@@ -14,8 +14,19 @@ import { EmptyCollection, ProductCollectionLink } from "./parts";
 import type { ProductCollectionSectionProps } from "./standard";
 
 function ProductCollectionWithBanner(props: ProductCollectionSectionProps) {
-  const { settings, heading, intro, link, image, products, copy, locale, prefetch, className } =
-    props;
+  const {
+    settings,
+    heading,
+    intro,
+    link,
+    image,
+    products,
+    copy,
+    locale,
+    prefetch,
+    cardActions,
+    className,
+  } = props;
   if (products.length === 0 || image === undefined)
     return <EmptyCollection {...props} variant="with-banner" />;
   return (
@@ -62,6 +73,7 @@ function ProductCollectionWithBanner(props: ProductCollectionSectionProps) {
           copy={copy.products}
           locale={locale}
           prefetch={prefetch}
+          {...(cardActions === undefined ? {} : { cardActions })}
           // Two across beside the picture: the listing's columns would be four half-width ones.
           className="md:grid-cols-2 lg:grid-cols-2"
         />

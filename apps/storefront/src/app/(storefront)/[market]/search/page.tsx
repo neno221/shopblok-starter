@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { getMessages } from "next-intl/server";
 import { QuickViewOpener } from "../../../../components/listing/quick-view-opener";
 import { RememberSearch } from "../../../../components/listing/remember-search";
-import { compareCardActions } from "../../../../components/visitor/compare-card-action";
+import { productCardActions } from "../../../../components/visitor/compare-card-action";
 import { TrackOnView } from "../../../../lib/analytics/track-on-view";
 import { getShellData } from "../../../../components/shell/shell-data";
 import { getCurrentMarket } from "../../../../lib/current-market";
@@ -146,13 +146,16 @@ export default async function SearchPage({ searchParams }: Props) {
         results={results}
         copy={searchResultsCopy(messages)}
         locale={market.htmlLang}
-        {...(features.compare
+        {...(features.compare || features.wishlist
           ? {
-              cardActions: compareCardActions(
-                market.key,
-                market.htmlLang,
-                messages.molecules.compareToggle,
-              ),
+              cardActions: productCardActions({
+                market: market.key,
+                locale: market.htmlLang,
+                compare: features.compare,
+                wishlist: features.wishlist,
+                compareCopy: messages.molecules.compareToggle,
+                wishlistCopy: messages.molecules.wishlistToggle,
+              }),
             }
           : {})}
         hrefFor={(n) =>

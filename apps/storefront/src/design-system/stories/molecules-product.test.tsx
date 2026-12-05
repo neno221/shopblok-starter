@@ -35,6 +35,7 @@ describe("the product molecules' stories", () => {
       "molecules/rating-summary",
       "molecules/review-item",
       "molecules/variant-selector",
+      "molecules/wishlist-toggle",
     ]);
     for (const [id, each] of Object.entries(productMoleculeStories)) {
       expect(each.summary.trim(), id).not.toBe("");
@@ -68,6 +69,13 @@ describe("the product molecules' stories", () => {
       "credit",
       "none",
       "long",
+    ]);
+    expect(ids("molecules/wishlist-toggle")).toEqual([
+      "off",
+      "on",
+      "busy",
+      "over-picture",
+      "long-labels",
     ]);
   });
 

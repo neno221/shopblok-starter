@@ -145,6 +145,13 @@ export const CompareToggle = z.object({
   max: z.int().min(2).max(4),
 });
 
+/** A toggle button for saving or removing a product from the shopper's wishlist (M8 T125). */
+export const WishlistToggle = z.object({
+  productTitle: z.string().min(1),
+  pressed: z.boolean(),
+  busy: z.boolean().optional(),
+});
+
 export type ProductCardVariant = z.infer<typeof ProductCardVariant>;
 export type SearchOverlay = z.infer<typeof SearchOverlay>;
 export type FilterPanel = z.infer<typeof FilterPanel>;
@@ -154,3 +161,4 @@ export type ProductCarousel = z.infer<typeof ProductCarousel>;
 export type CompareItem = z.infer<typeof CompareItem>;
 export type CompareTray = z.infer<typeof CompareTray>;
 export type CompareToggle = z.infer<typeof CompareToggle>;
+export type WishlistToggle = z.infer<typeof WishlistToggle>;

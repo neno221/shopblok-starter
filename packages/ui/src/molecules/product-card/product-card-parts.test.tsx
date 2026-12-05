@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CLIPPING_CLASSES } from "../../test-support/long-labels";
 import { CardBadges } from "./parts";
 import { ProductCardCompact } from "./compact";
+import { ProductCardHorizontal } from "./horizontal";
 import { ProductCardImageSwap } from "./image-swap";
 import { ProductCardOverlay } from "./overlay";
 import { ProductCardQuickAdd } from "./quick-add";
@@ -533,7 +534,29 @@ describe("the image-swap variant", () => {
       "[data-slot=product-card-badges]",
     ) as HTMLElement;
     expect(clearedBadges.className.split(/\s+/)).toContain("pe-14");
+    expect(clearedBadges.className.split(/\s+/)).toContain(
+      "group-has-[[data-slot=product-card-actions]>*:nth-child(2)]/media:pe-26",
+    );
     withActions.unmount();
+
+    const horizontal = render(
+      <ProductCardHorizontal
+        {...setup("en", badgeProduct)}
+        actions={
+          <>
+            <button type="button">Wishlist</button>
+            <button type="button">Compare</button>
+          </>
+        }
+      />,
+    );
+    const horizontalActions = horizontal.container.querySelector(
+      "[data-slot=product-card-actions]",
+    ) as HTMLElement;
+    expect(horizontalActions).not.toBeNull();
+    expect(horizontalActions.closest("[data-slot=product-card-media]")).toBeNull();
+    expect(horizontalActions.className.split(/\s+/)).toContain("z-20");
+    horizontal.unmount();
 
     const compact = render(
       <ProductCardCompact

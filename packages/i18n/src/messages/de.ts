@@ -359,6 +359,17 @@ export const de: Messages = {
       removed: "Aus dem Vergleich entfernt",
       full: "Vergleichsliste ist voll (max. {max, number})",
     },
+    wishlistToggle: {
+      save: "Auf die Wunschliste",
+      saved: "Gespeichert",
+      saveLabel: "{title} auf die Wunschliste setzen",
+      removeLabel: "{title} von der Wunschliste entfernen",
+      added: "Zur Wunschliste hinzugefügt",
+      removed: "Von der Wunschliste entfernt",
+      busy: "Wunschliste wird aktualisiert…",
+      full: "Wunschliste ist voll (max. {max, number})",
+      error: "Wunschliste konnte nicht aktualisiert werden",
+    },
   },
   organisms: {
     announcementBar: {

@@ -77,6 +77,8 @@ type ProductCarouselProps = ProductCarouselContent & {
    * `false`, because its pages answer 404 until M3.
    */
   prefetch?: boolean | null;
+  /** Optional card action elements, parallel to `products`, rendered on each card. */
+  cardActions?: readonly React.ReactNode[];
   className?: string;
 };
 
@@ -113,6 +115,7 @@ function ProductCarousel({
   headingLevel = 2,
   quickAdd,
   prefetch,
+  cardActions,
   className,
 }: ProductCarouselProps) {
   const headingId = useId();
@@ -186,6 +189,7 @@ function ProductCarousel({
               sizes={SIZES}
               heading={cardHeading}
               prefetch={prefetch}
+              {...(cardActions?.[index] === undefined ? {} : { actions: cardActions[index] })}
             />
           </CarouselItem>
         ))}

@@ -21,12 +21,15 @@ import { Button } from "@shopblok/ui/atoms/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@shopblok/ui/primitives/tabs";
 import type { SectionProductsCopy, SectionsCopy } from "@shopblok/ui/sections/section-copy";
 import { useEffect, useRef, useState } from "react";
+import type * as React from "react";
 import { ProductGrid } from "@shopblok/ui/organisms/product-grid";
 
 type ProductCollectionTabsPanelsProps = {
   tabs: readonly ProductCollectionTab[];
   /** The first tab's products: the section's, in the page. */
   first: readonly ProductCard[];
+  /** Optional card action elements, parallel to `first`, rendered on the first tab's cards. */
+  firstActions?: readonly React.ReactNode[];
   /** The section heading's id: the tab list's name. */
   labelledBy: string;
   copy: { products: SectionProductsCopy; tabs: SectionsCopy["tabs"] };
@@ -52,6 +55,7 @@ function isAnswer(body: unknown): body is { products: ProductCard[] } {
 function ProductCollectionTabsPanels({
   tabs,
   first,
+  firstActions,
   labelledBy,
   copy,
   locale,
@@ -162,6 +166,14 @@ function ProductCollectionTabsPanels({
                 copy={copy.products}
                 locale={locale}
                 prefetch={prefetch}
+                {...(index === 0 && firstActions !== undefined
+                  ? {
+                      cardActions: (product: ProductCard) => {
+                        const pos = each.products.indexOf(product);
+                        return pos >= 0 ? firstActions[pos] : undefined;
+                      },
+                    }
+                  : {})}
               />
             ) : each?.state === "failed" ? (
               <div role="alert" className="flex flex-col items-start gap-3 py-8 text-base">

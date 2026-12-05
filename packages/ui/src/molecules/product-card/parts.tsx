@@ -206,7 +206,7 @@ function CardMedia({
   const image = product.images[0];
   const shape = ASPECTS[aspect];
   return (
-    <div data-slot="product-card-media" className={cn("relative min-w-0", className)}>
+    <div data-slot="product-card-media" className={cn("group/media relative min-w-0", className)}>
       <div className={cn("relative", isSoldOut(product) && "opacity-60")}>
         {image === undefined ? (
           <div
@@ -228,7 +228,11 @@ function CardMedia({
       </div>
       <CardBadges
         badges={badges}
-        className={cn("absolute inset-x-2 top-2", actions !== undefined && "pe-14")}
+        className={cn(
+          "absolute inset-x-2 top-2",
+          actions !== undefined &&
+            "pe-14 group-has-[[data-slot=product-card-actions]>*:nth-child(2)]/media:pe-26",
+        )}
       />
       {actions === undefined ? null : (
         <div

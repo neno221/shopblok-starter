@@ -403,6 +403,17 @@ export const en = {
       removed: "Removed from compare",
       full: "Compare list is full ({max, number} max)",
     },
+    wishlistToggle: {
+      save: "Save to wishlist",
+      saved: "Saved",
+      saveLabel: "Save {title} to wishlist",
+      removeLabel: "Remove {title} from wishlist",
+      added: "Saved to wishlist",
+      removed: "Removed from wishlist",
+      busy: "Updating wishlist…",
+      full: "Wishlist is full ({max, number} max)",
+      error: "Could not update wishlist",
+    },
   },
   // T35: navigation and the headers. A component takes its part (`organisms.megaMenu`) as `copy`.
   organisms: {

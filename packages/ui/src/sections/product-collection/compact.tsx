@@ -8,7 +8,18 @@ import { EmptyCollection, ProductCollectionIntro, ProductCollectionLink } from "
 import type { ProductCollectionSectionProps } from "./standard";
 
 function ProductCollectionCompact(props: ProductCollectionSectionProps) {
-  const { settings, heading, intro, link, products, copy, locale, prefetch, className } = props;
+  const {
+    settings,
+    heading,
+    intro,
+    link,
+    products,
+    copy,
+    locale,
+    prefetch,
+    cardActions,
+    className,
+  } = props;
   if (products.length === 0) return <EmptyCollection {...props} variant="compact" />;
   return (
     <SectionFrame
@@ -36,6 +47,7 @@ function ProductCollectionCompact(props: ProductCollectionSectionProps) {
               locale={locale}
               sizes="96px"
               prefetch={prefetch}
+              {...(cardActions === undefined ? {} : { actions: cardActions(product) })}
             />
           </li>
         ))}

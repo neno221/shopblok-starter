@@ -10,7 +10,18 @@ import { EmptyCollection, ProductCollectionIntro, ProductCollectionLink } from "
 import type { ProductCollectionSectionProps } from "./standard";
 
 function ProductCollectionFeaturedFirst(props: ProductCollectionSectionProps) {
-  const { settings, heading, intro, link, products, copy, locale, prefetch, className } = props;
+  const {
+    settings,
+    heading,
+    intro,
+    link,
+    products,
+    copy,
+    locale,
+    prefetch,
+    cardActions,
+    className,
+  } = props;
   if (products.length === 0) return <EmptyCollection {...props} variant="featured-first" />;
   return (
     <SectionFrame
@@ -43,6 +54,7 @@ function ProductCollectionFeaturedFirst(props: ProductCollectionSectionProps) {
                   : "(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
               }
               prefetch={prefetch}
+              {...(cardActions === undefined ? {} : { actions: cardActions(product) })}
               // The small cards are half a phone wide: three lines keep the names apart (W7
               // review item 9).
               titleLines={index === 0 ? 2 : 3}

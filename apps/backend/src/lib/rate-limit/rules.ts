@@ -108,6 +108,15 @@ export const RULES = {
     ],
     storefront: false,
   },
+  // M8 D170 (T125): customer wishlist item writes (300/hour per customer) and guest merge (10/hour per customer).
+  "wishlist-write": {
+    counters: [counter("wishlist-write:customer", 300, HOUR, "key")],
+    storefront: false,
+  },
+  "wishlist-merge": {
+    counters: [counter("wishlist-merge:customer", 10, HOUR, "key")],
+    storefront: false,
+  },
   // The storefront's, through `POST /shopblok/rate-limit`.
   form: {
     counters: [counter("form:address-form", 10, HOUR, "address-key")],

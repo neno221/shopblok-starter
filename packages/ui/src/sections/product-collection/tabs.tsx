@@ -32,6 +32,7 @@ function ProductCollectionTabs(props: ProductCollectionSectionProps) {
     copy,
     locale,
     prefetch,
+    cardActions,
     className,
   } = props;
   const headingId = useId();
@@ -46,6 +47,7 @@ function ProductCollectionTabs(props: ProductCollectionSectionProps) {
       copy={copy.products}
       locale={locale}
       prefetch={prefetch}
+      {...(cardActions === undefined ? {} : { cardActions })}
     />
   );
   return (
@@ -67,6 +69,7 @@ function ProductCollectionTabs(props: ProductCollectionSectionProps) {
           <ProductCollectionTabsIsland
             tabs={tabs}
             first={products}
+            {...(cardActions === undefined ? {} : { firstActions: products.map(cardActions) })}
             labelledBy={headingId}
             copy={{ products: copy.products, tabs: copy.tabs }}
             locale={locale}

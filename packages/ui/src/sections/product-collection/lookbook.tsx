@@ -15,8 +15,19 @@ import type { ProductCollectionSectionProps } from "./standard";
 const LOOKBOOK_PRODUCTS = 4;
 
 function ProductCollectionLookbook(props: ProductCollectionSectionProps) {
-  const { settings, heading, intro, link, image, products, copy, locale, prefetch, className } =
-    props;
+  const {
+    settings,
+    heading,
+    intro,
+    link,
+    image,
+    products,
+    copy,
+    locale,
+    prefetch,
+    cardActions,
+    className,
+  } = props;
   if (products.length === 0 || image === undefined)
     return <EmptyCollection {...props} variant="lookbook" />;
   return (
@@ -55,6 +66,7 @@ function ProductCollectionLookbook(props: ProductCollectionSectionProps) {
                 locale={locale}
                 sizes="96px"
                 prefetch={prefetch}
+                {...(cardActions === undefined ? {} : { actions: cardActions(product) })}
               />
             </li>
           ))}

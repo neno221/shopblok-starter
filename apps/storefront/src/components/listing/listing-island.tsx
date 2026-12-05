@@ -33,7 +33,7 @@ import {
   withQuery,
 } from "../../lib/listing/query";
 import { LayoutResults } from "./listing-layouts";
-import { compareCardActions } from "../visitor/compare-card-action";
+import { productCardActions } from "../visitor/compare-card-action";
 import { QuickViewOpener } from "./quick-view-opener";
 import { RobotsMeta } from "./robots-meta";
 
@@ -67,6 +67,9 @@ export type ListingIslandProps = {
   /** Present when `features.compare` is on (M8 T123). */
   compare?: boolean;
   compareCopy?: Messages["molecules"]["compareToggle"];
+  /** Present when `features.wishlist` is on (M8 T125). */
+  wishlist?: boolean;
+  wishlistCopy?: Messages["molecules"]["wishlistToggle"];
 };
 
 /** What `/next/listing` gave for a URL: results, no such page (404), or no answer at all. */
@@ -116,6 +119,8 @@ export function ListingIsland({
   fetcher,
   compare = false,
   compareCopy,
+  wishlist = false,
+  wishlistCopy,
 }: ListingIslandProps) {
   const router = useRouter();
   const search = useSearchParams();
@@ -216,8 +221,17 @@ export function ListingIsland({
             locale={locale}
             hrefFor={hrefFor}
             prefetch={prefetch}
-            {...(compare && compareCopy !== undefined
-              ? { cardActions: compareCardActions(market, locale, compareCopy) }
+            {...((compare && compareCopy !== undefined) || (wishlist && wishlistCopy !== undefined)
+              ? {
+                  cardActions: productCardActions({
+                    market,
+                    locale,
+                    compare,
+                    wishlist,
+                    compareCopy,
+                    wishlistCopy,
+                  }),
+                }
               : {})}
           />
         </Suspense>

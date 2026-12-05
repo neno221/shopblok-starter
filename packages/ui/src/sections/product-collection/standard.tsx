@@ -5,7 +5,11 @@
 // asked to say so, the heading stands over EmptyState with the catalog's words and the way to every
 // product; when the editor asked to hide it, the storefront leaves the block out. A server
 // component; the carousel's primitive is the only island.
-import type { ProductCollectionSection as ProductCollectionSectionData } from "@shopblok/registry/contracts";
+import type {
+  ProductCard,
+  ProductCollectionSection as ProductCollectionSectionData,
+} from "@shopblok/registry/contracts";
+import type * as React from "react";
 import { ProductCarousel } from "@shopblok/ui/organisms/product-carousel-island";
 import { ProductGrid } from "@shopblok/ui/organisms/product-grid";
 import type { SectionsCopy } from "@shopblok/ui/sections/section-copy";
@@ -18,6 +22,8 @@ type ProductCollectionSectionProps = ProductCollectionSectionData & {
   locale: string;
   /** next/link's `prefetch`; the design system passes `false`. */
   prefetch?: boolean | null;
+  /** Optional interactive card action(s) per product (e.g. wishlist toggle). */
+  cardActions?: (product: ProductCard) => React.ReactNode;
   className?: string;
 };
 
@@ -32,6 +38,7 @@ function ProductCollectionStandard({
   copy,
   locale,
   prefetch,
+  cardActions,
   className,
 }: ProductCollectionSectionProps) {
   if (display === "carousel" && products.length > 0)
@@ -52,6 +59,7 @@ function ProductCollectionStandard({
           copy={copy.products}
           locale={locale}
           prefetch={prefetch}
+          {...(cardActions === undefined ? {} : { cardActions: products.map(cardActions) })}
         />
       </SectionFrame>
     );
@@ -78,6 +86,7 @@ function ProductCollectionStandard({
             copy={copy.products}
             locale={locale}
             prefetch={prefetch}
+            {...(cardActions === undefined ? {} : { cardActions })}
           />
           <ProductCollectionLink link={link} copy={copy} prefetch={prefetch} />
         </>

@@ -8,6 +8,7 @@ import {
   CompareToggle,
   Countdown,
   DiscountCode,
+  WishlistToggle,
   EmptyStateContent,
   FacetGroup,
   FreeShipping,
@@ -158,4 +159,6 @@ export const molecules = [
   molecule("verification-notice", "VerificationNotice", "VerificationNotice", VerificationRequest),
   // M8 T123: shopper comparison toggle.
   molecule("compare-toggle", "CompareToggle", "CompareToggle", CompareToggle),
+  // M8 T125: shopper wishlist toggle.
+  molecule("wishlist-toggle", "WishlistToggle", "WishlistToggle", WishlistToggle),
 ] as const satisfies readonly EntryInput[];

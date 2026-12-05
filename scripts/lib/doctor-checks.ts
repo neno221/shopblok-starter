@@ -21,6 +21,10 @@ const MEDUSA_REVIEWS = {
   id: "medusa-reviews",
   title: "Medusa reviews module",
 } as const;
+const MEDUSA_WISHLIST = {
+  id: "medusa-wishlist",
+  title: "Medusa wishlist module",
+} as const;
 const MEDUSA_ORPHANS = { id: "medusa-orphans", title: "Medusa regions left over" } as const;
 const SEARCH_INDEX = { id: "search-index", title: "Search index currencies" } as const;
 const SEARCH_LOCALES = {
@@ -994,6 +998,51 @@ export function medusaReviewsCheck(
     message: `GET /store/reviews?limit=1 answered HTTP ${answer.status}, expected { reviews: [...] }.`,
     ...(message ? { details: [message.slice(0, 200)] } : {}),
     fix: "Ensure the reviews module (`apps/backend/src/modules/reviews`) is migrated and deployed.",
+  });
+}
+
+/**
+ * Whether Medusa's wishlist module and its `wishlist` / `wishlist_item` tables are migrated and
+ * serving (`GET /shopblok/wishlist-health`, M8 T125). Skipped on `--app=backend` or when
+ * `STOREFRONT_SIGNING_SECRET` is blank.
+ */
+export function medusaWishlistCheck(
+  medusaUrl: string,
+  answer: HttpResult | undefined,
+): Check | undefined {
+  if (answer === undefined) return undefined;
+  const check = (c: Omit<Check, "id" | "title">): Check => ({ ...MEDUSA_WISHLIST, ...c });
+  if (answer.kind !== "response") {
+    return check({
+      level: "warn",
+      message: `not checked: Medusa at ${medusaUrl} ${describeUnreachable(answer)}.`,
+      fix: "Start it with `pnpm dev`.",
+    });
+  }
+  const body = jsonOf(answer) as { ok?: unknown; tables?: unknown; message?: unknown } | undefined;
+  if (answer.status === 200 && body?.ok === true && Array.isArray(body.tables)) {
+    return check({
+      level: "ok",
+      message: `GET /shopblok/wishlist-health answers (wishlist and wishlist_item tables are migrated).`,
+    });
+  }
+  const message = typeof body?.message === "string" ? body.message : "";
+  if (
+    answer.status === 500 ||
+    /relation "(?:wishlist|wishlist_item)" does not exist/i.test(message)
+  ) {
+    return check({
+      level: "error",
+      message: `GET /shopblok/wishlist-health failed (HTTP ${answer.status}): a wishlist table is missing or Medusa's wishlist module is not migrated.`,
+      ...(message ? { details: [message.slice(0, 200)] } : {}),
+      fix: "Run `pnpm bootstrap` (or `medusa db:migrate`) and restart the backend.",
+    });
+  }
+  return check({
+    level: "error",
+    message: `GET /shopblok/wishlist-health answered HTTP ${answer.status}, expected { ok: true, tables: [...] }.`,
+    ...(message ? { details: [message.slice(0, 200)] } : {}),
+    fix: "Ensure the wishlist module (`apps/backend/src/modules/wishlist`) is migrated and deployed.",
   });
 }
 

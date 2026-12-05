@@ -24,6 +24,7 @@ import { SHELL_PREFETCH } from "../../lib/site";
 import { submitForm } from "../../lib/actions/form";
 import { subscribeNewsletter } from "../../lib/actions/newsletter";
 import { challengeFor } from "../security/challenge";
+import { productCardActions } from "../visitor/compare-card-action";
 import { FormHoneypot } from "./form-honeypot";
 // T87 (D102): the islands load with the blocks that draw them (`lazy-islands.tsx`).
 import { FormBlockIsland, NewsletterSectionIsland, OfferEnd, PromoPopup } from "./lazy-islands";
@@ -44,9 +45,16 @@ export type BlockEnv = {
   prefetch: typeof SHELL_PREFETCH;
   /** The page has no `<h1>` of its own, so a band that opens it takes the page's heading. */
   heroTitle: boolean;
+  /** Present when `features.wishlist` is on, so `productCollection` cards show hearts (D164). */
+  wishlistCopy?: Messages["molecules"]["wishlistToggle"];
 };
 
-export function blockEnv(context: ResolveContext, messages: Messages, heroTitle = false): BlockEnv {
+export function blockEnv(
+  context: ResolveContext,
+  messages: Messages,
+  heroTitle = false,
+  wishlist = false,
+): BlockEnv {
   return {
     context,
     copy: sectionsCopy(messages),
@@ -54,6 +62,7 @@ export function blockEnv(context: ResolveContext, messages: Messages, heroTitle 
     timeZone: context.market.timeZone,
     prefetch: SHELL_PREFETCH,
     heroTitle,
+    ...(wishlist ? { wishlistCopy: messages.molecules.wishlistToggle } : {}),
   };
 }
 
@@ -64,7 +73,7 @@ export function blockEnv(context: ResolveContext, messages: Messages, heroTitle 
 export function sectionBlock(
   block: ResolvedBlock,
   index: number,
-  { context, copy, locale, timeZone, prefetch, heroTitle }: BlockEnv,
+  { context, copy, locale, timeZone, prefetch, heroTitle, wishlistCopy }: BlockEnv,
 ): React.ReactNode {
   switch (block.blockType) {
     case "richText":
@@ -124,6 +133,16 @@ export function sectionBlock(
           copy={copy}
           locale={locale}
           prefetch={prefetch}
+          {...(wishlistCopy === undefined
+            ? {}
+            : {
+                cardActions: productCardActions({
+                  market: context.market.key,
+                  locale,
+                  wishlist: true,
+                  wishlistCopy,
+                }),
+              })}
         />
       );
     case "featuredProduct":
@@ -270,12 +289,14 @@ export function SectionBlocks({
   resolved,
   context,
   messages,
+  wishlist = false,
 }: {
   resolved: ResolvedBlock[];
   context: ResolveContext;
   messages: Messages;
+  wishlist?: boolean;
 }) {
-  const env = blockEnv(context, messages);
+  const env = blockEnv(context, messages, false, wishlist);
   return (
     <>
       {resolved.map((block, index) => sectionBlock(block, index, env))}

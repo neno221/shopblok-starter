@@ -21,6 +21,7 @@ import { reportRequestError } from "../lib/sentry";
 import { securityHeaders } from "./security-headers";
 import { confirmVerificationAgain } from "./auth/verification-again";
 import { StoreCreateCustomerReturn, StoreRequestOrderClaim } from "./store/customers/me/validators";
+import { StoreAddWishlistItem, StoreMergeWishlist } from "./store/customers/me/wishlist/validators";
 import { requireVerifiedCustomer } from "./store/customers/verified";
 import { StorePaymentToken } from "./store/carts/[id]/payment-token/route";
 import { guardPaymentSession } from "./store/payment-sessions/guard";
@@ -199,6 +200,28 @@ export default defineMiddlewares({
       middlewares: [
         rateLimit("review-write", customerSubject),
         validateAndTransformBody(StoreCreateReview),
+      ],
+    },
+    // M8 D164, D170 (T125): customer-scoped wishlist writes and guest merge.
+    {
+      method: ["POST"],
+      matcher: "/store/customers/me/wishlist/items",
+      middlewares: [
+        rateLimit("wishlist-write", customerSubject),
+        validateAndTransformBody(StoreAddWishlistItem),
+      ],
+    },
+    {
+      method: ["DELETE"],
+      matcher: "/store/customers/me/wishlist/items/:product_id",
+      middlewares: [rateLimit("wishlist-write", customerSubject)],
+    },
+    {
+      method: ["POST"],
+      matcher: "/store/customers/me/wishlist/merge",
+      middlewares: [
+        rateLimit("wishlist-merge", customerSubject),
+        validateAndTransformBody(StoreMergeWishlist),
       ],
     },
     {

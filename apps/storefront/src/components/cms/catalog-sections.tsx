@@ -60,5 +60,12 @@ export async function catalogSections({
   };
   const blocks = await resolveLayout(chosen.blocks, resolveContext);
   if (blocks.length === 0) return undefined;
-  return <SectionBlocks resolved={blocks} context={resolveContext} messages={messages} />;
+  return (
+    <SectionBlocks
+      resolved={blocks}
+      context={resolveContext}
+      messages={messages}
+      wishlist={shell.features.wishlist}
+    />
+  );
 }

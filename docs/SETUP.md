@@ -12535,3 +12535,26 @@ Measured with `pnpm -C apps/storefront check:first-load` on both **keyless** and
 
 
 
+
+---
+
+## The wishlist in Medusa and the hearts (T125)
+
+|---|---|
+| Branch | `m8/t125-wishlist-hearts` |
+| Key decisions | D157 (`wishlist` local Medusa module), D164 (`wishlist` + `wishlist_item`, guest `shopblok:wishlist` merge on sign-in, hearts in `ProductToggles`), D167 (`features.wishlist`), D168 (shared `ProductToggles` module), D169 (0 redrawn card/buy-box PNGs), D170 (`wishlist-write` 300/hour, `wishlist-merge` 10/hour) |
+
+### Phase 1 implementation summary
+
+- **Medusa `wishlist` module & API (`apps/backend/src/modules/wishlist/`, `links/`, `workflows/wishlist/`, `subscribers/customer-deleted-wishlist.ts`, `api/store/customers/me/wishlist/`, `api/shopblok/wishlist-health/`):**
+  - `Wishlist` (`wish_` IDs, partial unique `(customer_id, sales_channel_id) WHERE deleted_at IS NULL`) and `WishlistItem` (`witem_` IDs, partial unique `(wishlist_id, product_id) WHERE deleted_at IS NULL`), read-only links `wishlist-customer.ts` and `wishlist-item-product.ts`, registered unconditionally in `config/modules.ts`.
+  - Workflows `addWishlistItemWorkflow` (published + in key's `sales_channel_ids`, idempotent on `product_id`, 100-item cap), `removeWishlistItemWorkflow`, `mergeWishlistWorkflow` (filters to published products in key's `sales_channel_ids`, deduplicates newest-first, caps at 100), and `deleteCustomerWishlistWorkflow` (`customer.deleted` subscriber).
+  - Rate-limit rules `"wishlist-write"` (`300/hour` per customer) and `"wishlist-merge"` (`10/hour` per customer) enforced in `api/middlewares.ts`; `GET /shopblok/wishlist-health` (signed) + `medusaWishlistCheck` in `scripts/lib/doctor-checks.ts`.
+- **Storefront data layer, visitor store & actions (`apps/storefront/src/lib/medusa/wishlist.ts`, `lib/visitor/wishlist.ts`, `handlers.ts`, `store.ts`, `source.ts`, `lib/actions/wishlist.ts`):**
+  - `VisitorAnswer` adds `wishlist: string[] | null` (`null` for guests so `localStorage["shopblok:wishlist"]` stays authoritative with 0 extra Medusa calls; 1 Medusa read for signed-in customers).
+  - `source.ts` protects in-flight wishlist edits via `getWishlistChanges()` and performs a one-shot in-flight-locked `mergeWishlistAction` on sign-in, clearing `shopblok:wishlist` **only** on `result.ok === true`.
+- **WishlistToggle & shared `ProductToggles` (`packages/ui/src/molecules/wishlist-toggle.tsx`, `product-card/`, `sections/product-collection/`, `apps/storefront/src/components/visitor/product-toggles.tsx`):**
+  - `WishlistToggle` (`44 × 44` px target, `aria-pressed`, filled `HeartIcon`, `overPicture` high-contrast chip, `focusableWhenDisabled` while busy, polite `role="status"` announcements) hosted inside T123's single `ProductToggles` client wrapper alongside `CompareToggle`.
+  - Updated `CardBadges` in `packages/ui/src/molecules/product-card/parts.tsx` with `group-has-[[data-slot=product-card-actions]>*:nth-child(2)]/media:pe-26` for 2-chip clearance and moved `ProductCardHorizontal` `actions` into the text column header row so two 44 px chips never overflow the `96 px` image while keeping `actions === undefined` DOM/DS baselines unchanged.
+  - Threaded `features.wishlist` into `BuyBoxIsland`, `ListingPage`, `ListingIsland`, `SearchPage`, and `ProductCollectionSection` blocks.
+- **Phase 2 pending (after T124 merges & branch rebase):** Reconcile shared files (`registry`, `i18n`, `ui-strings`), generate Medusa `wishlist` migration (`medusa db:generate wishlist`), run backend integration/module suites, `doctor --online`, Playwright `e2e/wishlist.spec.ts`, merge mutation check, `check:first-load`, and `update-baselines` for `molecules/wishlist-toggle`.
