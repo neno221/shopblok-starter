@@ -128,5 +128,15 @@ describe("the product page's SEO (T49, SPEC §12)", () => {
     ) as unknown as { "@graph": [Record<string, unknown>] };
     expect(zeroReviews["@graph"][0]["aggregateRating"]).toBeUndefined();
     expect(zeroReviews["@graph"][0]["review"]).toBeUndefined();
+
+    // Binary `(4.35).toFixed(1)` gives "4.3", while RatingSummary's Intl formatter gives "4.4".
+    const midpointReviews = {
+      ...sampleReviews,
+      summary: { ...sampleReviews.summary, average: 4.35 },
+    };
+    const midpoint = productJsonLd(detail, base, {}, midpointReviews) as unknown as {
+      "@graph": [{ aggregateRating?: Record<string, unknown> }];
+    };
+    expect(midpoint["@graph"][0].aggregateRating?.["ratingValue"]).toBe(4.4);
   });
 });

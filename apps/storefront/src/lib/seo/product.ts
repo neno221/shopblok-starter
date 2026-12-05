@@ -21,6 +21,12 @@ import { env, type RawEnv } from "../env";
 
 const LOCAL_BASE = "http://localhost:8000";
 
+const JSON_LD_RATING_FORMAT = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  useGrouping: false,
+});
+
 let warnedLocal = false;
 
 /**
@@ -138,8 +144,8 @@ export function productJsonLd(
       ? {
           aggregateRating: {
             "@type": "AggregateRating",
-            // D161: 1 decimal matching RatingSummary on the page.
-            ratingValue: Number(reviews.summary.average.toFixed(1)),
+            // D161: 1 decimal matching RatingSummary (Intl half-expand, not binary toFixed).
+            ratingValue: Number(JSON_LD_RATING_FORMAT.format(reviews.summary.average)),
             reviewCount: reviews.summary.count,
             bestRating: 5,
             worstRating: 1,
