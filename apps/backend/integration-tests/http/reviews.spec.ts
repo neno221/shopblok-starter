@@ -227,7 +227,7 @@ medusaIntegrationTestRunner({
               country_code: "cy",
               postal_code: "1000",
             },
-          });
+          } as Parameters<typeof orders.createOrders>[0]);
         }
 
         const { result: order } = await createOrderWorkflow(container).run({
@@ -448,6 +448,52 @@ medusaIntegrationTestRunner({
         const featuredPending = await api.get("/store/reviews", asStore());
         expect(featuredPending.status).toBe(200);
         expect(featuredPending.data.reviews).toEqual([]);
+
+        // Validation errors (400) and unpublished/missing product checks (404).
+        const badRating = await api.post(
+          "/store/customers/me/reviews",
+          { product_id: productId, rating: 6, body: bodyText, language: "en" },
+          asStore(nonBuyer.token, signed("198.51.100.12", "POST", "/store/customers/me/reviews")),
+        );
+        expect(badRating.status).toBe(400);
+
+        const shortBody = await api.post(
+          "/store/customers/me/reviews",
+          { product_id: productId, rating: 5, body: "Too short", language: "en" },
+          asStore(nonBuyer.token, signed("198.51.100.12", "POST", "/store/customers/me/reviews")),
+        );
+        expect(shortBody.status).toBe(400);
+
+        const badLang = await api.post(
+          "/store/customers/me/reviews",
+          { product_id: productId, rating: 5, body: bodyText, language: "zz" },
+          asStore(realBuyer.token, signed("198.51.100.13", "POST", "/store/customers/me/reviews")),
+        );
+        expect(badLang.status).toBe(400);
+
+        expect(
+          (await api.get("/store/products/prod_does_not_exist/reviews", asStore())).status,
+        ).toBe(404);
+        expect(
+          (
+            await api.get(
+              "/store/customers/me/reviews?product_id=prod_does_not_exist",
+              asStore(realBuyer.token),
+            )
+          ).status,
+        ).toBe(404);
+        expect(
+          (
+            await api.post(
+              "/store/customers/me/reviews",
+              { product_id: "prod_does_not_exist", rating: 5, body: bodyText, language: "en" },
+              asStore(
+                nonBuyer.token,
+                signed("198.51.100.12", "POST", "/store/customers/me/reviews"),
+              ),
+            )
+          ).status,
+        ).toBe(404);
       });
 
       it("moderates, paginates, computes summary/ratings/featured, revalidates, deletes, and cascades", async () => {
@@ -524,13 +570,14 @@ medusaIntegrationTestRunner({
         );
         const revB = createdB.data.review.id as string;
 
-        // Admin filters pending reviews.
+        // Admin filters pending reviews (+ server-side summary when product_id is specified).
         const adminList = await api.get(
           `/admin/reviews?status=pending&product_id=${prodA}`,
           asAdmin(),
         );
         expect(adminList.status).toBe(200);
         expect(adminList.data.count).toBe(7);
+        expect(adminList.data.summary).toMatchObject({ count: 0, average: 0 });
 
         // Reject revB first -> pending -> rejected must NOT emit storefront revalidation.
         const postCountBeforeReject = fakeStorefront.posts.length;
@@ -541,6 +588,20 @@ medusaIntegrationTestRunner({
         expect(
           fakeStorefront.posts.slice(postCountBeforeReject).some((b) => b.tags.includes("reviews")),
         ).toBe(false);
+
+        // Featuring a non-approved (rejected/pending) review is rejected with 400.
+        const featRejected = await api.post(
+          `/admin/reviews/${revB}`,
+          { featured: true },
+          asAdmin(),
+        );
+        expect(featRejected.status).toBe(400);
+        const featWithReject = await api.post(
+          `/admin/reviews/${revB}`,
+          { status: "rejected", featured: true },
+          asAdmin(),
+        );
+        expect(featWithReject.status).toBe(400);
 
         // Batch approve all 7 for prodA -> emits shopblok.review.changed -> revalidates product:rev-shirt-a + reviews.
         const fromBatch = fakeStorefront.posts.length;
@@ -569,6 +630,33 @@ medusaIntegrationTestRunner({
         ).toBe(200);
         expect(
           (await api.post(`/admin/reviews/${reviewIdsA[6]}`, { featured: true }, asAdmin())).status,
+        ).toBe(200);
+
+        // Admin filters: rating, language, featured, and product summary.
+        const adminFeaturedDe = await api.get(
+          `/admin/reviews?product_id=${prodA}&rating=5&language=de&featured=true`,
+          asAdmin(),
+        );
+        expect(adminFeaturedDe.status).toBe(200);
+        expect(adminFeaturedDe.data.count).toBe(1);
+        expect(adminFeaturedDe.data.reviews[0].id).toBe(reviewIdsA[0]);
+        expect(adminFeaturedDe.data.summary).toMatchObject({ count: 7, average: 4.71 });
+
+        // Moving an approved+featured review to rejected clears featured=false.
+        expect(
+          (await api.post(`/admin/reviews/${reviewIdsA[5]}`, { featured: true }, asAdmin())).status,
+        ).toBe(200);
+        const demoted = await api.post(
+          `/admin/reviews/${reviewIdsA[5]}`,
+          { status: "rejected" },
+          asAdmin(),
+        );
+        expect(demoted.status).toBe(200);
+        expect(demoted.data.review).toMatchObject({ status: "rejected", featured: false });
+        // Restore reviewIdsA[5] to approved so the 7-review assertions below remain exact.
+        expect(
+          (await api.post(`/admin/reviews/${reviewIdsA[5]}`, { status: "approved" }, asAdmin()))
+            .status,
         ).toBe(200);
 
         // Page 1 (6 reviews, newest first) & Page 2 (1 review).

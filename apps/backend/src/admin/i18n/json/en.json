@@ -9,7 +9,6 @@
     "language": "Language",
     "status": "Status",
     "featured": "Featured",
-    "createdAt": "Created",
     "actions": "Actions"
   },
   "status": {
@@ -28,7 +27,9 @@
     "approve": "Approve",
     "reject": "Reject",
     "feature": "Feature",
-    "unfeature": "Unfeature"
+    "unfeature": "Unfeature",
+    "previous": "Previous",
+    "next": "Next"
   },
   "boolean": {
     "yes": "Yes",
@@ -37,6 +38,7 @@
   "messages": {
     "updated": "Review updated.",
     "batchUpdated": "Updated {{count}} reviews.",
+    "selectedCount": "{{count}} selected",
     "empty": "No reviews match the current filters.",
     "loadError": "Could not load reviews."
   },

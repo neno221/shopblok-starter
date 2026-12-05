@@ -64,7 +64,7 @@ export async function GET(
         (collection_id === undefined || product?.collection_id === collection_id),
     );
     productIds = products.map((product) => product.id);
-  } else if (collection_id !== undefined || product_id !== undefined) {
+  } else {
     const { data: products } = (await query.graph({
       entity: "product",
       fields: ["id", "status", "sales_channels.id"],
@@ -83,30 +83,12 @@ export async function GET(
   const reviewsService = req.scope.resolve<ReviewsModuleService>(REVIEWS_MODULE);
   const effectiveLimit = Math.min(limit ?? MAX_FEATURED_REVIEWS, MAX_FEATURED_REVIEWS);
 
-  // When no product/category/collection scope was requested and a publishable key limits sales
-  // channels, verify the returned featured reviews belong to published products in the channel.
-  let reviews = await reviewsService.featured({
+  const reviews = await reviewsService.featured({
     product_ids: productIds,
     min_rating,
     language,
     limit: effectiveLimit,
   });
-
-  if (productIds === undefined && reviews.length > 0 && channelIds.length > 0) {
-    const { data: products } = (await query.graph({
-      entity: "product",
-      fields: ["id", "status", "sales_channels.id"],
-      filters: {
-        id: [...new Set(reviews.map((r) => r.product_id))],
-        status: "published",
-      },
-    })) as { data: ProductStub[] };
-
-    const visibleIds = new Set(
-      products.filter((product) => isVisibleProduct(product, channelIds)).map((p) => p.id),
-    );
-    reviews = reviews.filter((review) => visibleIds.has(review.product_id));
-  }
 
   res.json({ reviews, count: reviews.length });
 }

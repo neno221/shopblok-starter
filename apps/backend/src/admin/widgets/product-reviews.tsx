@@ -2,7 +2,7 @@ import { defineWidgetConfig } from "@medusajs/admin-sdk";
 import type { AdminProduct, DetailWidgetProps } from "@medusajs/framework/types";
 import { Badge, Button, Container, Heading, StatusBadge, Table, Text, toast } from "@medusajs/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { sdk } from "../lib/sdk";
@@ -24,7 +24,13 @@ type ProductReviewRow = {
 type ProductReviewsResponse = {
   reviews: ProductReviewRow[];
   count: number;
+  summary?: {
+    average: number;
+    count: number;
+  };
 };
+
+const PAGE_SIZE = 20;
 
 const statusColor = (status: ReviewStatus): "green" | "orange" | "red" => {
   if (status === "approved") return "green";
@@ -35,13 +41,14 @@ const statusColor = (status: ReviewStatus): "green" | "orange" | "red" => {
 const ProductReviewsWidget = ({ data: product }: DetailWidgetProps<AdminProduct>) => {
   const { t } = useTranslation("reviews");
   const queryClient = useQueryClient();
-  const queryKey = ["product-reviews-widget", product.id];
+  const [pageIndex, setPageIndex] = useState(0);
+  const queryKey = ["product-reviews-widget", product.id, pageIndex];
 
   const { data, isLoading, isError } = useQuery({
     queryKey,
     queryFn: () =>
       sdk.client.fetch<ProductReviewsResponse>(
-        `/admin/reviews?product_id=${encodeURIComponent(product.id)}&limit=100`,
+        `/admin/reviews?product_id=${encodeURIComponent(product.id)}&limit=${PAGE_SIZE}&offset=${pageIndex * PAGE_SIZE}`,
       ),
   });
 
@@ -63,7 +70,7 @@ const ProductReviewsWidget = ({ data: product }: DetailWidgetProps<AdminProduct>
         },
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ["product-reviews-widget", product.id] });
       void queryClient.invalidateQueries({ queryKey: ["admin-reviews"] });
       toast.success(t("messages.updated"));
     },
@@ -72,17 +79,14 @@ const ProductReviewsWidget = ({ data: product }: DetailWidgetProps<AdminProduct>
     },
   });
 
-  const summary = useMemo(() => {
-    const approved = (data?.reviews ?? []).filter((review) => review.status === "approved");
-    if (approved.length === 0) return { average: "0.00", count: 0 };
-    const total = approved.reduce((sum, review) => sum + review.rating, 0);
-    return {
-      average: (total / approved.length).toFixed(2),
-      count: approved.length,
-    };
-  }, [data?.reviews]);
+  const summary = {
+    average: (data?.summary?.average ?? 0).toFixed(2),
+    count: data?.summary?.count ?? 0,
+  };
 
   const reviews = data?.reviews ?? [];
+  const totalCount = data?.count ?? 0;
+  const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   return (
     <Container className="divide-y p-0">
@@ -180,22 +184,47 @@ const ProductReviewsWidget = ({ data: product }: DetailWidgetProps<AdminProduct>
                           {t("actions.reject")}
                         </Button>
                       )}
-                      <Button
-                        size="small"
-                        variant="transparent"
-                        disabled={moderate.isPending}
-                        onClick={() =>
-                          moderate.mutate({ id: review.id, featured: !review.featured })
-                        }
-                      >
-                        {review.featured ? t("actions.unfeature") : t("actions.feature")}
-                      </Button>
+                      {(review.status === "approved" || review.featured) && (
+                        <Button
+                          size="small"
+                          variant="transparent"
+                          disabled={moderate.isPending}
+                          onClick={() =>
+                            moderate.mutate({ id: review.id, featured: !review.featured })
+                          }
+                        >
+                          {review.featured ? t("actions.unfeature") : t("actions.feature")}
+                        </Button>
+                      )}
                     </div>
                   </Table.Cell>
                 </Table.Row>
               ))}
             </Table.Body>
           </Table>
+          {pageCount > 1 && (
+            <div className="flex items-center justify-end gap-x-2 border-t px-6 py-3">
+              <Button
+                size="small"
+                variant="secondary"
+                disabled={pageIndex === 0}
+                onClick={() => setPageIndex((prev) => Math.max(0, prev - 1))}
+              >
+                {t("actions.previous")}
+              </Button>
+              <Text size="xsmall" className="text-ui-fg-subtle">
+                {`${pageIndex + 1} / ${pageCount}`}
+              </Text>
+              <Button
+                size="small"
+                variant="secondary"
+                disabled={pageIndex + 1 >= pageCount}
+                onClick={() => setPageIndex((prev) => prev + 1)}
+              >
+                {t("actions.next")}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </Container>

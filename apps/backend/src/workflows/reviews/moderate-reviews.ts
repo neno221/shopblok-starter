@@ -51,26 +51,43 @@ const moderateReviewsStep = createStep(
       featured: Boolean(review.featured),
     }));
 
-    const updates = snapshots.map((snap) => ({
+    const planned = snapshots.map((snap) => {
+      const nextStatus = input.status ?? snap.status;
+      if (input.featured === true && nextStatus !== "approved") {
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          "Only approved reviews can be featured.",
+        );
+      }
+      const nextFeatured =
+        input.featured !== undefined
+          ? input.featured
+          : nextStatus !== "approved"
+            ? false
+            : snap.featured;
+
+      return { snap, nextStatus, nextFeatured };
+    });
+
+    const updates = planned.map(({ snap, nextStatus, nextFeatured }) => ({
       id: snap.id,
-      ...(input.status !== undefined ? { status: input.status } : {}),
-      ...(input.featured !== undefined ? { featured: input.featured } : {}),
+      ...(input.status !== undefined ? { status: nextStatus } : {}),
+      ...(nextFeatured !== snap.featured || input.featured !== undefined
+        ? { featured: nextFeatured }
+        : {}),
     }));
 
     const updated = await reviewsService.updateReviews(updates);
     const changedProductIds = [
       ...new Set(
-        snapshots
-          .filter((snap) =>
+        planned
+          .filter(({ snap, nextStatus, nextFeatured }) =>
             shouldEmitReviewChanged(
               { status: snap.status, featured: snap.featured },
-              {
-                status: input.status ?? snap.status,
-                featured: input.featured ?? snap.featured,
-              },
+              { status: nextStatus, featured: nextFeatured },
             ),
           )
-          .map((snap) => snap.product_id),
+          .map(({ snap }) => snap.product_id),
       ),
     ];
 

@@ -233,14 +233,16 @@ const ReviewsPage = () => {
                   {t("actions.reject")}
                 </Button>
               )}
-              <Button
-                size="small"
-                variant="transparent"
-                disabled={moderateOne.isPending}
-                onClick={() => moderateOne.mutate({ id: item.id, featured: !item.featured })}
-              >
-                {item.featured ? t("actions.unfeature") : t("actions.feature")}
-              </Button>
+              {(item.status === "approved" || item.featured) && (
+                <Button
+                  size="small"
+                  variant="transparent"
+                  disabled={moderateOne.isPending}
+                  onClick={() => moderateOne.mutate({ id: item.id, featured: !item.featured })}
+                >
+                  {item.featured ? t("actions.unfeature") : t("actions.feature")}
+                </Button>
+              )}
             </div>
           );
         },
@@ -252,7 +254,7 @@ const ReviewsPage = () => {
   const filters = useMemo(
     () => [
       filterHelper.accessor("status", {
-        type: "select",
+        type: "radio",
         label: t("filters.status"),
         options: [
           { label: t("status.pending"), value: "pending" },
@@ -261,7 +263,7 @@ const ReviewsPage = () => {
         ],
       }),
       filterHelper.accessor("rating", {
-        type: "select",
+        type: "radio",
         label: t("filters.rating"),
         options: ["5", "4", "3", "2", "1"].map((value) => ({
           label: `${value} / 5`,
@@ -269,7 +271,7 @@ const ReviewsPage = () => {
         })),
       }),
       filterHelper.accessor("language", {
-        type: "select",
+        type: "radio",
         label: t("filters.language"),
         options: [
           { label: "EN", value: "en" },
@@ -279,7 +281,7 @@ const ReviewsPage = () => {
         ],
       }),
       filterHelper.accessor("featured", {
-        type: "select",
+        type: "radio",
         label: t("filters.featured"),
         options: [
           { label: t("boolean.yes"), value: "true" },
@@ -377,7 +379,7 @@ const ReviewsPage = () => {
             }}
           />
           <DataTable.Pagination />
-          <DataTable.CommandBar selectedLabel={(count) => `${count}`} />
+          <DataTable.CommandBar selectedLabel={(count) => t("messages.selectedCount", { count })} />
         </DataTable>
       )}
     </Container>

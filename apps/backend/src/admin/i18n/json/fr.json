@@ -9,7 +9,6 @@
     "language": "Langue",
     "status": "Statut",
     "featured": "Mis en avant",
-    "createdAt": "Créé le",
     "actions": "Actions"
   },
   "status": {
@@ -28,7 +27,9 @@
     "approve": "Approuver",
     "reject": "Rejeter",
     "feature": "Mettre en avant",
-    "unfeature": "Retirer"
+    "unfeature": "Retirer",
+    "previous": "Précédent",
+    "next": "Suivant"
   },
   "boolean": {
     "yes": "Oui",
@@ -37,6 +38,7 @@
   "messages": {
     "updated": "Avis mis à jour.",
     "batchUpdated": "{{count}} avis mis à jour.",
+    "selectedCount": "{{count}} sélectionné(s)",
     "empty": "Aucun avis ne correspond aux filtres.",
     "loadError": "Impossible de charger les avis."
   },

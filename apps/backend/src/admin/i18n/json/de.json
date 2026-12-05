@@ -9,7 +9,6 @@
     "language": "Sprache",
     "status": "Status",
     "featured": "Hervorgehoben",
-    "createdAt": "Erstellt",
     "actions": "Aktionen"
   },
   "status": {
@@ -28,7 +27,9 @@
     "approve": "Freigeben",
     "reject": "Ablehnen",
     "feature": "Hervorheben",
-    "unfeature": "Nicht hervorheben"
+    "unfeature": "Nicht hervorheben",
+    "previous": "Zurück",
+    "next": "Weiter"
   },
   "boolean": {
     "yes": "Ja",
@@ -37,6 +38,7 @@
   "messages": {
     "updated": "Bewertung aktualisiert.",
     "batchUpdated": "{{count}} Bewertungen aktualisiert.",
+    "selectedCount": "{{count}} ausgewählt",
     "empty": "Keine Bewertungen für die aktuellen Filter.",
     "loadError": "Bewertungen konnten nicht geladen werden."
   },
