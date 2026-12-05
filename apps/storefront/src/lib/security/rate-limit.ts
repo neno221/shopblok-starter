@@ -18,7 +18,13 @@ import { CLIENT_HEADER, signedClientHeader, visitorHeaders } from "./client-sign
 
 /** The storefront's rules in Medusa's table (`apps/backend/src/lib/rate-limit/rules.ts`). */
 export type StorefrontRule =
-  "form" | "newsletter" | "consent" | "payload-login" | "payload-reset" | "form-no-script";
+  | "form"
+  | "newsletter"
+  | "consent"
+  | "payload-login"
+  | "payload-reset"
+  | "form-no-script"
+  | "express-cart";
 
 export type LimitAnswer = { allowed: true } | { allowed: false; retryAfter: number };
 

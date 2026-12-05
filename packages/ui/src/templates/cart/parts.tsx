@@ -71,6 +71,12 @@ type CartTemplateProps = CartPage & {
   mainId?: string;
   /** `div` where the page has its `<main>` already (the design system's frame). */
   as?: "main" | "div";
+  /**
+   * The parts a provider fills (D42's per-visitor parts): `express` in the summary above the
+   * checkout link (M8 T121). A provider that has no wallet to show marks its root
+   * `data-express="hidden"`, which hides the wrapper.
+   */
+  slots?: { express?: React.ReactNode };
   className?: string;
 };
 
@@ -278,6 +284,14 @@ function CartSummary({
         <OrderSummaryRow kind="total" amount={cart.total} copy={copy.rows} locale={locale} />
       </dl>
       <p className="text-sm leading-snug text-muted-foreground">{words.note}</p>
+      {props.slots?.express === undefined || props.slots.express === null ? null : (
+        <div
+          data-slot="cart-express"
+          className="flex min-w-0 flex-col has-[[data-express=hidden]]:hidden"
+        >
+          {props.slots.express}
+        </div>
+      )}
       <CartCheckoutLink props={props} />
       <NextLink
         href={continueHref as LinkHref}

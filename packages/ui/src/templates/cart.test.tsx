@@ -308,4 +308,19 @@ describe("CartTemplate's members (T85)", () => {
     // It comes right after the heading, before the lines.
     expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toBe(top);
   });
+
+  it.each(["default", "table", "sticky-summary", "focused"] as const)(
+    "%s: renders slots.express above the checkout link with hidden-provider class",
+    (variant) => {
+      const { unmount } = renderCart("en", "full", {
+        variant,
+        slots: { express: <div data-slot="express-checkout" data-express="hidden" /> },
+      });
+      const expressSlot = slot("cart-express") as HTMLElement;
+      expect(expressSlot).not.toBeNull();
+      expect(expressSlot.className).toContain("has-[[data-express=hidden]]:hidden");
+      expect(expressSlot.nextElementSibling).toBe(slot("cart-checkout"));
+      unmount();
+    },
+  );
 });

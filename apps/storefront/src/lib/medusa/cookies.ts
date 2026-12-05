@@ -88,6 +88,11 @@ export const getCartId = () => read(COOKIE.cartId);
 export const setCartId = (id: string) => write(COOKIE.cartId, id);
 export const removeCartId = () => clear(COOKIE.cartId);
 
+/** The product page's buy-now express cart id (M8 D166): kept apart from the visitor's cart. */
+export const getExpressCartId = () => read(COOKIE.expressCartId);
+export const setExpressCartId = (id: string) => write(COOKIE.expressCartId, id);
+export const removeExpressCartId = () => clear(COOKIE.expressCartId);
+
 /**
  * What a registration keeps until the e-mail is verified and the customer signs in (T53), and what
  * a login that Medusa answered `verification_required` leaves for the "send a new link" form: the

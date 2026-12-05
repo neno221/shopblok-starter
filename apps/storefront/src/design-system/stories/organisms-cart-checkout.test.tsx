@@ -30,6 +30,7 @@ const quickId = "organisms/quick-cart-dropdown" as const;
 const stepsId = "organisms/checkout-steps" as const;
 const paymentId = "organisms/payment-step" as const;
 const summaryId = "organisms/order-summary" as const;
+const expressId = "organisms/express-checkout" as const;
 
 const story = (id: Id) => cartCheckoutOrganismStories[id];
 const state = (id: Id, stateId: string) => {
@@ -78,6 +79,7 @@ const stateIds = {
     "long",
   ],
   [summaryId]: ["collapsed", "open", "order", "long"],
+  [expressId]: ["checkout", "cart", "buy-box", "declined", "hidden"],
 } as const;
 const ids = Object.keys(stateIds) as Id[];
 

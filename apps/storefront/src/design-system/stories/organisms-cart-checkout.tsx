@@ -35,6 +35,10 @@ import type {
 } from "@shopblok/registry/contracts";
 import { CartDrawer, type CartDrawerProps } from "@shopblok/ui/organisms/cart-drawer";
 import { CheckoutSteps, type CheckoutStepsProps } from "@shopblok/ui/organisms/checkout-steps";
+import {
+  ExpressCheckout,
+  type ExpressCheckoutProps,
+} from "@shopblok/ui/organisms/express-checkout";
 import { OrderSummary, type OrderSummaryProps } from "@shopblok/ui/organisms/order-summary";
 import { PaymentStep, type PaymentStepProps } from "@shopblok/ui/organisms/payment-step";
 import {
@@ -664,6 +668,71 @@ const checkoutStepsStates: readonly DsState[] = [
   },
 ];
 
+// --- ExpressCheckout ---
+
+const EXPRESS_BRANDS = ["applepay", "googlepay", "paypal"] as const;
+
+function expressBox(
+  ctx: DsContext,
+  props: Partial<ExpressCheckoutProps> = {},
+) {
+  const m = messages(ctx);
+  return (
+    <ExpressCheckout
+      placement="checkout"
+      methods={[...EXPRESS_BRANDS]}
+      copy={{ expressCheckout: m.organisms.expressCheckout, payment: m.atoms.payment }}
+      {...props}
+    />
+  );
+}
+
+const expressCheckoutStates: readonly DsState[] = [
+  {
+    id: "checkout",
+    label: "Checkout rail",
+    description:
+      "As the express-rail checkout places it: buttons arranged in a responsive grid without a duplicate heading.",
+    render: (ctx) => <div className="max-w-xl">{expressBox(ctx, { placement: "checkout" })}</div>,
+  },
+  {
+    id: "cart",
+    label: "Cart summary",
+    description:
+      "As the cart page's summary places it: stacked 44 px buttons under the Express checkout label above the checkout link.",
+    render: (ctx) => <div className="max-w-sm">{expressBox(ctx, { placement: "cart" })}</div>,
+  },
+  {
+    id: "buy-box",
+    label: "Buy box",
+    description:
+      "As the product page's buy box places it: stacked 44 px buttons for buying one variant on its own express cart.",
+    render: (ctx) => <div className="max-w-md">{expressBox(ctx, { placement: "buy-box" })}</div>,
+  },
+  {
+    id: "declined",
+    label: "Declined",
+    description:
+      "When a wallet payment stops or returns declined: the polite status region announces the message under the buttons.",
+    render: (ctx) => (
+      <div className="max-w-md">
+        {expressBox(ctx, { placement: "buy-box", error: "declined" })}
+      </div>
+    ),
+  },
+  {
+    id: "hidden",
+    label: "Hidden",
+    description:
+      "Before Stripe reports an available wallet or without JavaScript: data-express=hidden collapses the surrounding slot.",
+    render: (ctx) => (
+      <div className="has-[[data-express=hidden]]:hidden">
+        {expressBox(ctx, { placement: "cart", state: "hidden" })}
+      </div>
+    ),
+  },
+];
+
 export const cartCheckoutOrganismStories = {
   "organisms/cart-drawer": {
     summary:
@@ -751,5 +820,17 @@ export const cartCheckoutOrganismStories = {
     ],
     live: (ctx) => summary(ctx, samples(ctx).summary.cart),
     states: orderSummaryStates,
+  },
+  "organisms/express-checkout": {
+    summary:
+      "The express wallet buttons' frame for the checkout's rail, the cart page's summary and the product page's buy box.",
+    a11y: [
+      "Every button is at least 44 px tall and spans its grid column so touch and keyboard targets never shrink below WCAG 2.5.8.",
+      "Before Stripe reports an available wallet on the device, data-express=hidden lets the surrounding checkout rail, cart summary or buy box slot collapse completely without leaving an empty frame.",
+      "A wallet failure or a declined buy-now return renders in a polite status region already present in the box so screen readers hear the announcement.",
+    ],
+    live: (ctx) => expressBox(ctx, { placement: "checkout" }),
+    states: expressCheckoutStates,
+    statesLayout: "stack",
   },
 } satisfies Partial<Record<EntryId, DsStory>>;

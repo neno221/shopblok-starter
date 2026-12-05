@@ -5,8 +5,11 @@ import {
   getAnalyticsConsent,
   getAuthHeaders,
   getCartId,
+  getExpressCartId,
   removeCartId,
+  removeExpressCartId,
   setCartId,
+  setExpressCartId,
   type AnalyticsConsent,
 } from "./cookies";
 import { localeHeaders, medusaRequest, MedusaRequestError } from "./sdk";
@@ -428,13 +431,22 @@ async function syncConsentOf(
 const isMissing = (error: unknown) =>
   error instanceof MedusaRequestError && error.kind === "rejected" && error.status === 404;
 
+/** Which cart cookie a read or write operates on: the shopper's cart or the PDP express cart (M8 D166). */
+export type CartSource = "visitor" | "express";
+
+const cartIdOf = (source: CartSource = "visitor") =>
+  source === "express" ? getExpressCartId() : getCartId();
+
 /**
  * The cart the cookie names, or `null`: no cookie, a cart Medusa no longer has, or one that is
  * completed (its order is placed; the next add starts a new cart). `locale` is the market's, for
  * the texts Medusa translates on the way.
  */
-export async function getCart(locale?: string): Promise<CartDto | null> {
-  return (await readCart(locale)).cart;
+export async function getCart(
+  locale?: string,
+  source: CartSource = "visitor",
+): Promise<CartDto | null> {
+  return (await readCart(locale, source)).cart;
 }
 
 /**
@@ -445,8 +457,11 @@ export async function getCart(locale?: string): Promise<CartDto | null> {
  * cookie stays until then, so signing in as that customer goes on with the cart, and signing in as
  * someone else drops it (`login`'s transfer is refused).
  */
-export async function readCart(locale?: string): Promise<{ cart: CartDto | null; held: boolean }> {
-  const id = await getCartId();
+export async function readCart(
+  locale?: string,
+  source: CartSource = "visitor",
+): Promise<{ cart: CartDto | null; held: boolean }> {
+  const id = await cartIdOf(source);
   if (id === undefined) return { cart: null, held: false };
   try {
     const { cart } = await medusaRequest(async (sdk) =>
@@ -524,10 +539,48 @@ export async function moveCart(
 }
 
 /** The cart the cookie names, for a write: an error when there is none (the action answers it). */
-async function requireCartId(): Promise<string> {
-  const id = await getCartId();
+async function requireCartId(source: CartSource = "visitor"): Promise<string> {
+  const id = await cartIdOf(source);
   if (id === undefined) throw new MedusaRequestError("There is no cart to change", "rejected", 404);
   return id;
+}
+
+/**
+ * Creates a dedicated express cart for the product page's buy now (M8 D166): in the market's
+ * region and locale, belonging to the signed-in customer if any, holding only the chosen variant and
+ * quantity, and saved in `_shopblok_express_cart`. Never reads or writes the visitor's own cart
+ * cookie.
+ */
+export async function createExpressCart(
+  context: CartContext,
+  variantId: string,
+  quantity: number,
+): Promise<CartDto> {
+  const headers = await headersFor(context.locale);
+  const base = context.market === undefined ? {} : { [MARKET_KEY_KEY]: context.market };
+  const consented = { ...base, ...consentKeys(await getAnalyticsConsent()) };
+  const metadata = Object.keys(consented).length === 0 ? null : consented;
+  const { cart: created } = await medusaRequest((sdk) =>
+    sdk.store.cart.create(
+      {
+        region_id: context.regionId,
+        locale: context.locale,
+        ...(metadata === null ? {} : { metadata }),
+      },
+      { fields: CART_FIELDS },
+      headers,
+    ),
+  );
+  const { cart: withLine } = await medusaRequest((sdk) =>
+    sdk.store.cart.createLineItem(
+      created.id,
+      { variant_id: variantId, quantity },
+      { fields: CART_FIELDS },
+      headers,
+    ),
+  );
+  await setExpressCartId(created.id);
+  return withConsent(withLine, headers);
 }
 
 export async function addLine(
@@ -642,8 +695,12 @@ export type AddressInput = {
   phone?: string;
 };
 
-export async function setEmail(email: string, locale?: string): Promise<CartDto> {
-  const id = await requireCartId();
+export async function setEmail(
+  email: string,
+  locale?: string,
+  source: CartSource = "visitor",
+): Promise<CartDto> {
+  const id = await requireCartId(source);
   const headers = await headersFor(locale);
   const { cart } = await medusaRequest((sdk) =>
     sdk.store.cart.update(id, { email }, { fields: CART_FIELDS }, headers),
@@ -655,8 +712,9 @@ export async function setAddresses(
   shipping: AddressInput,
   billing: AddressInput = shipping,
   locale?: string,
+  source: CartSource = "visitor",
 ): Promise<CartDto> {
-  const id = await requireCartId();
+  const id = await requireCartId(source);
   const headers = await headersFor(locale);
   const { cart } = await medusaRequest((sdk) =>
     sdk.store.cart.update(
@@ -781,8 +839,12 @@ export async function restoreExpressBefore(
   return setShippingMethod(before.option, locale);
 }
 
-export async function setShippingMethod(optionId: string, locale?: string): Promise<CartDto> {
-  const id = await requireCartId();
+export async function setShippingMethod(
+  optionId: string,
+  locale?: string,
+  source: CartSource = "visitor",
+): Promise<CartDto> {
+  const id = await requireCartId(source);
   const headers = await headersFor(locale);
   const { cart } = await medusaRequest((sdk) =>
     sdk.store.cart.addShippingMethod(id, { option_id: optionId }, { fields: CART_FIELDS }, headers),
@@ -814,8 +876,9 @@ export async function initiatePayment(
   providerId: string,
   locale?: string,
   data: SessionData = {},
+  source: CartSource = "visitor",
 ): Promise<{ sessionId: string; providerId: string; status: string; clientSecret?: string }> {
-  const id = await requireCartId();
+  const id = await requireCartId(source);
   const headers = await headersFor(locale);
   const { payment_collection: collection } = await medusaRequest(async (sdk) => {
     const { cart } = await sdk.store.cart.retrieve(
@@ -852,8 +915,9 @@ export async function initiatePayment(
 export async function keepPaymentToken(
   token: string,
   locale?: string,
+  source: CartSource = "visitor",
 ): Promise<{ preview: PaymentPreview; save: boolean }> {
-  const id = await requireCartId();
+  const id = await requireCartId(source);
   const headers = await headersFor(locale);
   const { preview, save } = await medusaRequest((sdk) =>
     sdk.client.fetch<{ preview: PaymentPreview; save?: boolean }>(
@@ -947,8 +1011,11 @@ export function sessionMatches(session: WireSession, data: SessionData): boolean
 }
 
 /** The cookie's cart's payment, for the return from Stripe (M6 D117); `null` without a cart. */
-export async function readCartPayment(providerId: string): Promise<CartPayment | null> {
-  const id = await getCartId();
+export async function readCartPayment(
+  providerId: string,
+  source: CartSource = "visitor",
+): Promise<CartPayment | null> {
+  const id = await cartIdOf(source);
   if (id === undefined) return null;
   try {
     const { cart } = await medusaRequest(async (sdk) =>
@@ -989,8 +1056,9 @@ export async function ensurePaymentSession(
   providerId: string,
   locale?: string,
   data: SessionData = {},
+  source: CartSource = "visitor",
 ): Promise<{ clientSecret: string; intentId: string; amount: number }> {
-  const id = await requireCartId();
+  const id = await requireCartId(source);
   const headers = await headersFor(locale);
   const { cart } = await medusaRequest((sdk) =>
     sdk.store.cart.retrieve(
@@ -1022,8 +1090,8 @@ export async function ensurePaymentSession(
       intentId: current.data.id as string,
       amount: total,
     };
-  const started = await initiatePayment(providerId, locale, data);
-  const again = await readCartPayment(providerId);
+  const started = await initiatePayment(providerId, locale, data, source);
+  const again = await readCartPayment(providerId, source);
   if (started.clientSecret === undefined || again?.intentId == null)
     throw new MedusaRequestError(
       `Medusa started no ${providerId} session with a secret`,
@@ -1053,13 +1121,21 @@ export type CompletedCart =
  * complete the cart without the shop (M6 D117: Stripe's webhook completes it when the payment is
  * authorised, before the shopper is back).
  */
-export async function prepareCompletion(locale?: string, target?: MailTarget): Promise<void> {
-  const id = await requireCartId();
+export async function prepareCompletion(
+  locale?: string,
+  target?: MailTarget,
+  source: CartSource = "visitor",
+): Promise<void> {
+  const id = await requireCartId(source);
   await syncConsentOf(id, await headersFor(locale), target);
 }
 
-export async function completeCart(locale?: string, target?: MailTarget): Promise<CompletedCart> {
-  const id = await requireCartId();
+export async function completeCart(
+  locale?: string,
+  target?: MailTarget,
+  source: CartSource = "visitor",
+): Promise<CompletedCart> {
+  const id = await requireCartId(source);
   const headers = await headersFor(locale);
   // The order is made from the cart's metadata, so first, in one write: where its e-mails point
   // (T99), and the analytics consent the cookies say now (D124: a withdrawal on the review page
@@ -1067,7 +1143,8 @@ export async function completeCart(locale?: string, target?: MailTarget): Promis
   await syncConsentOf(id, headers, target);
   const answer = await medusaRequest((sdk) => sdk.store.cart.complete(id, {}, headers));
   if (answer.type === "order") {
-    await removeCartId();
+    if (source === "express") await removeExpressCartId();
+    else await removeCartId();
     return {
       kind: "order",
       orderId: answer.order.id,

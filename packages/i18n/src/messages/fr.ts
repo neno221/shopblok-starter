@@ -621,6 +621,20 @@ export const fr: Messages = {
         failed: "Nous n’avons pas pu enregistrer votre moyen de paiement. Veuillez réessayer.",
       },
     },
+    expressCheckout: {
+      title: "Paiement express",
+      errors: {
+        address: "L’adresse du portefeuille ne peut pas être utilisée ici. Choisissez-en une autre.",
+        changed: "Le total a changé. Vérifiez-le dans le portefeuille et payez à nouveau.",
+        failed: "Le paiement express n’a pas abouti. Veuillez réessayer.",
+        declined: "Votre paiement express a été refusé. Veuillez réessayer.",
+        unpaid: "Votre paiement express n’a pas abouti. Veuillez réessayer.",
+        rejected:
+          "La commande n’a pas pu être passée. Vérifiez le produit et réessayez.",
+        tooMany:
+          "Trop de tentatives de paiement express. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
+      },
+    },
     accountNav: {
       label: "Compte",
       signOut: "Se déconnecter",

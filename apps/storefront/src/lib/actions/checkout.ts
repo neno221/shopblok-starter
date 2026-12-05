@@ -13,9 +13,11 @@ import {
 import { preparePaymentAction } from "./checkout-handlers";
 import {
   expressAddressAction,
+  expressCancelAction,
   expressConfirmAction,
   expressRateAction,
   expressRestoreAction,
+  expressStartAction,
   expressTotalAction,
 } from "./checkout-express";
 
@@ -64,10 +66,15 @@ export async function preparePayment(market: string) {
 }
 
 /**
- * The express rail's wallet events (M6 T102, D120), each on the visitor's own cart: the address the
- * wallet shows, the shipping option picked in it, the payment, the total after a refused one, and
- * the cart as it was when the sheet closes without a payment. Each answers the action's result; none redirects.
+ * The express checkout's wallet events (M6 T102, M8 T121), each on the visitor's or the product
+ * page's express cart: starting an express cart, the address the wallet shows, the shipping option
+ * picked in it, the payment, the total after a refused one, and restoring or dropping the cart
+ * when the sheet closes without paying. Each answers the action's result; none redirects.
  */
+export async function expressStart(input: unknown) {
+  return expressStartAction(input);
+}
+
 export async function expressAddress(input: unknown) {
   return expressAddressAction(input);
 }
@@ -80,10 +87,14 @@ export async function expressConfirm(input: unknown) {
   return expressConfirmAction(input);
 }
 
-export async function expressTotal(market: string) {
-  return expressTotalAction({ market });
+export async function expressTotal(market: string, source: "visitor" | "express" = "visitor") {
+  return expressTotalAction({ market, source });
 }
 
 export async function expressRestore(market: string) {
   return expressRestoreAction({ market });
+}
+
+export async function expressCancel(market: string) {
+  return expressCancelAction({ market });
 }

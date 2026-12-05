@@ -21,6 +21,17 @@ vi.mock("../../lib/actions/cart", () => ({
   }),
 }));
 
+vi.mock("../checkout/stripe/express", () => ({
+  ExpressCheckoutIsland: (props: Record<string, unknown>) => (
+    <div
+      data-slot="express-checkout"
+      data-express="shown"
+      data-placement={String(props.placement)}
+      data-amount={String(props.amount)}
+    />
+  ),
+}));
+
 import { onAdded } from "../../lib/visitor/cart-events";
 import { getSnapshot, resetVisitor } from "../../lib/visitor/store";
 import { BuyBoxIsland } from "./buy-box-island";
@@ -167,5 +178,152 @@ describe("BuyBoxIsland (D61)", () => {
     // The header's quick cart opens on it (T52).
     expect(lines).toEqual(["line_1"]);
     stop();
+  });
+
+  it("mounts express buy-now only when in view, full choice in stock, and express enabled; announces ?express= errors", async () => {
+    let observerCallback: ((entries: { isIntersecting: boolean }[]) => void) | undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: (entries: { isIntersecting: boolean }[]) => void) {
+          observerCallback = cb;
+        }
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+    const expressConfig = {
+      publishableKey: "pk_test_x",
+      countries: ["us"],
+      words: {
+        title: catalogs.en.organisms.expressCheckout.title,
+        ...catalogs.en.organisms.expressCheckout.errors,
+      },
+    };
+    window.history.replaceState(
+      null,
+      "",
+      `/us/products/hoodie?variant=${target.id}&express=declined`,
+    );
+    await act(async () => {
+      root.render(
+        <BuyBoxIsland
+          product={product}
+          notes={[]}
+          maxQuantity={99}
+          market="en-us"
+          locale="en-US"
+          copy={{ buyBox: copy.buyBox, sticky: copy.sticky }}
+          ids={PRODUCT_DETAIL_IDS}
+          express={expressConfig}
+        />,
+      );
+    });
+    // Announces ?express=declined immediately in role="status" even before in-view triggers mount.
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      catalogs.en.organisms.expressCheckout.errors.declined,
+    );
+    expect(container.querySelector('[data-slot="express-checkout"]')).toBeNull();
+
+    // Once IntersectionObserver fires, LazyExpressCheckout mounts.
+    await act(async () => {
+      observerCallback?.([{ isIntersecting: true }]);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    const mounted = container.querySelector('[data-slot="express-checkout"]');
+    expect(mounted?.getAttribute("data-placement")).toBe("buy-box");
+    expect(mounted?.getAttribute("data-amount")).toBe(String(target.price.amount));
+
+    // Selecting a sold-out variant hides/unmounts express buy-now.
+    const soldOut = product.variants.find((variant) => !variant.available);
+    if (soldOut) {
+      window.history.replaceState(null, "", `/us/products/hoodie?variant=${soldOut.id}`);
+      await act(async () => {
+        root.render(
+          <BuyBoxIsland
+            product={product}
+            notes={[]}
+            maxQuantity={99}
+            market="en-us"
+            locale="en-US"
+            copy={{ buyBox: copy.buyBox, sticky: copy.sticky }}
+            ids={PRODUCT_DETAIL_IDS}
+            express={expressConfig}
+          />,
+        );
+      });
+      expect(container.querySelector('[data-slot="express-checkout"]')).toBeNull();
+    }
+  });
+
+  it("clears ?express= and dismisses expressError on variant change or add-to-cart", async () => {
+    const expressConfig = {
+      publishableKey: "pk_test_x",
+      countries: ["us"],
+      words: {
+        title: catalogs.en.organisms.expressCheckout.title,
+        ...catalogs.en.organisms.expressCheckout.errors,
+      },
+    };
+    const renderWithExpress = async () => {
+      await act(async () => {
+        root.render(
+          <BuyBoxIsland
+            product={product}
+            notes={[]}
+            maxQuantity={99}
+            market="en-us"
+            locale="en-US"
+            copy={{ buyBox: copy.buyBox, sticky: copy.sticky }}
+            ids={PRODUCT_DETAIL_IDS}
+            express={expressConfig}
+          />,
+        );
+      });
+    };
+
+    // 1. Add-to-cart dismisses ?express=declined and removes it from the URL.
+    window.history.replaceState(
+      null,
+      "",
+      `/us/products/hoodie?variant=${target.id}&express=declined`,
+    );
+    await renderWithExpress();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      catalogs.en.organisms.expressCheckout.errors.declined,
+    );
+
+    const button = container.querySelector<HTMLElement>('[data-slot="buy-box-add"]') as HTMLElement;
+    await act(async () => button.click());
+    expect(new URL(window.location.href).searchParams.has("express")).toBe(false);
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      copy.buyBox.buyBox.added,
+    );
+    expect(container.querySelector('[role="status"]')?.textContent).not.toContain(
+      catalogs.en.organisms.expressCheckout.errors.declined,
+    );
+
+    // 2. Variant change also dismisses ?express=declined and removes it from the URL.
+    const other = product.variants.find(
+      (variant) =>
+        variant.available &&
+        variant.id !== target.id &&
+        variant.options[colour?.id as string] === target.options[colour?.id as string],
+    ) as (typeof product.variants)[number];
+    window.history.replaceState(
+      null,
+      "",
+      `/us/products/hoodie?variant=${target.id}&express=declined`,
+    );
+    await renderWithExpress();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      catalogs.en.organisms.expressCheckout.errors.declined,
+    );
+
+    await act(async () => press(radio(1, other.options[size?.id as string] as string)));
+    expect(new URL(window.location.href).searchParams.get("variant")).toBe(other.id);
+    expect(new URL(window.location.href).searchParams.has("express")).toBe(false);
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("");
   });
 });

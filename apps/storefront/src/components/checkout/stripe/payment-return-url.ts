@@ -4,9 +4,11 @@
 export function paymentReturnUrl(
   market: string,
   intent?: { id: string; secret: string; reason?: string | undefined },
+  expressHandle?: string,
 ): string {
   const url = new URL("/api/payment-return", window.location.origin);
   url.searchParams.set("market", market);
+  if (expressHandle !== undefined) url.searchParams.set("express", expressHandle);
   if (intent !== undefined) {
     url.searchParams.set("payment_intent", intent.id);
     url.searchParams.set("payment_intent_client_secret", intent.secret);

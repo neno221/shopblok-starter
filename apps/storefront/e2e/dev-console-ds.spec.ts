@@ -91,6 +91,7 @@ checkRoutesInDev([
   { path: "/design-system/de/organisms/checkout-steps", status: 200 },
   { path: "/design-system/fr/organisms/payment-step", status: 200 },
   { path: "/design-system/en/organisms/order-summary", status: 200 },
+  { path: "/design-system/en/organisms/express-checkout", status: 200 },
   { path: "/design-system/el/organisms/payment-methods-manager", status: 200 },
   { path: "/design-system/de/organisms/return-request-form", status: 200 },
 ]);

@@ -925,4 +925,23 @@ describe("BuyBox: nothing happens by itself", () => {
     });
     expect(onSelectionChange).not.toHaveBeenCalled();
   });
+
+  it("calls onQuantityChange when quantity changes and renders express slot and expressError", async () => {
+    const user = userEvent.setup();
+    const onQuantityChange = vi.fn();
+    render(
+      element("en", "ready", {
+        onQuantityChange,
+        express: <div data-slot="express-checkout" data-express="hidden" />,
+        expressError: "Your express payment was declined.",
+      }),
+    );
+    expect(onQuantityChange).not.toHaveBeenCalled();
+    await user.click(slot("quantity-stepper-increment") as HTMLButtonElement);
+    expect(onQuantityChange).toHaveBeenCalledWith(2);
+    const expressSlot = slot("buy-box-express") as HTMLElement;
+    expect(expressSlot).not.toBeNull();
+    expect(expressSlot.className).toContain("has-[[data-express=hidden]]:hidden");
+    expect(screen.getByRole("status").textContent).toContain("Your express payment was declined.");
+  });
 });

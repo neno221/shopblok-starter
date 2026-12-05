@@ -22,11 +22,13 @@ import { cmsRead, type CmsQuery } from "./read";
  */
 export type TemplateChoice = {
   productPage: VariantOf<"product-detail">;
+  productPageExpress: boolean;
   listing: VariantOf<"product-listing">;
   /** The listing's grid's card (T84): one of ProductCard's ten. */
   card: VariantOf<"product-card">;
   quickView: typeof QUICK_VIEW_OFF | VariantOf<"quick-view">;
   cart: VariantOf<"cart">;
+  cartExpress: boolean;
   miniCart: typeof MINI_CART_PAGE | VariantOf<"mini-cart">;
   quickCart: (typeof QUICK_CART_OPTIONS)[number];
   checkout: VariantOf<"checkout">;
@@ -40,10 +42,12 @@ export type TemplateChoice = {
  */
 export const TEMPLATE_DEFAULTS: TemplateChoice = {
   productPage: firstVariant("product-detail"),
+  productPageExpress: true,
   listing: firstVariant("product-listing"),
   card: firstVariant("product-card"),
   quickView: QUICK_VIEW_OFF,
   cart: firstVariant("cart"),
+  cartExpress: true,
   miniCart: firstVariant("mini-cart"),
   quickCart: QUICK_CART_OPTIONS[0],
   checkout: firstVariant("checkout"),
@@ -62,10 +66,12 @@ export function templatesFrom(doc: Partial<Template> | null): TemplateChoice {
   const card = doc.listing?.card ?? d.card;
   return {
     productPage: doc.productPage?.variant ?? d.productPage,
+    productPageExpress: doc.productPage?.express ?? d.productPageExpress,
     listing: doc.listing?.variant ?? d.listing,
     card,
     quickView: card === QUICK_VIEW_CARD ? (doc.quickView?.variant ?? d.quickView) : QUICK_VIEW_OFF,
     cart: doc.cart?.variant ?? d.cart,
+    cartExpress: doc.cart?.express ?? d.cartExpress,
     miniCart: doc.cart?.miniCart ?? d.miniCart,
     quickCart: doc.cart?.quickCart ?? d.quickCart,
     checkout: doc.checkout?.variant ?? d.checkout,
@@ -75,10 +81,10 @@ export function templatesFrom(doc: Partial<Template> | null): TemplateChoice {
 
 /** What `templatesFrom` takes of the global: its pickers, never the sections. */
 const TEMPLATE_PICKERS = {
-  productPage: { variant: true },
+  productPage: { variant: true, express: true },
   listing: { variant: true, card: true },
   quickView: { variant: true },
-  cart: { variant: true, miniCart: true, quickCart: true },
+  cart: { variant: true, express: true, miniCart: true, quickCart: true },
   checkout: { variant: true },
   receipt: { variant: true },
   updatedAt: true,

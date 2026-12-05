@@ -77,6 +77,25 @@ describe("the cookies' attributes (D60)", () => {
     });
     expect(await cookies.getCartId()).toBeUndefined();
   });
+
+  it("reads, writes, and clears the express cart cookie with 1h httpOnly lax attributes", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await cookies.getExpressCartId()).toBeUndefined();
+    await cookies.setExpressCartId("cart_express_1");
+    expect(jar.writes[0]).toEqual({
+      name: "_shopblok_express_cart",
+      value: "cart_express_1",
+      options: { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 3_600 },
+    });
+    expect(await cookies.getExpressCartId()).toBe("cart_express_1");
+    await cookies.removeExpressCartId();
+    expect(jar.writes[1]).toEqual({
+      name: "_shopblok_express_cart",
+      value: "",
+      options: { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 },
+    });
+    expect(await cookies.getExpressCartId()).toBeUndefined();
+  });
 });
 
 describe("the pending customer (signed, PR 81 review)", () => {

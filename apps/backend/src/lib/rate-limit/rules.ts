@@ -142,6 +142,11 @@ export const RULES = {
     counters: [counter("form-no-script:address", 1, HOUR, "address")],
     storefront: true,
   },
+  // M8 D170 (T121): creating an express cart on the product page, 10 an hour per address.
+  "express-cart": {
+    counters: [counter("express-cart:address", 10, HOUR, "address")],
+    storefront: true,
+  },
 } as const satisfies Record<string, Rule>;
 
 export type RuleName = keyof typeof RULES;

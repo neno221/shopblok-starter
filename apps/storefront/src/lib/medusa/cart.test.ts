@@ -580,3 +580,92 @@ describe("the analytics keys agree with the backend's (D124)", () => {
     expect(backend).toContain(`DISTINCT_ID = ${String(DISTINCT_ID)}`);
   });
 });
+
+describe("the express cart (M8 D166)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    jar.reset();
+    vi.stubEnv("MEDUSA_BACKEND_URL", "http://medusa.test:9000");
+    vi.stubEnv("NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY", PUBLISHABLE_KEY);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("creates an express cart with region, locale, customer token, and single line without touching the visitor cart", async () => {
+    jar.reset({ _medusa_cart_id: "cart_visitor", _medusa_jwt: "jwt_customer" });
+    const calls = stubMedusaFetch((call) =>
+      call.url.pathname === "/store/carts"
+        ? { body: { cart: { ...wireCart, id: "cart_express", items: [] } } }
+        : { body: { cart: { ...wireCart, id: "cart_express" } } },
+    );
+    const { createExpressCart } = await import("./cart");
+    const created = await createExpressCart(
+      { regionId: "reg_us", locale: "en-US", market: "en-us" },
+      "variant_black_m",
+      2,
+    );
+    expect(created.id).toBe("cart_express");
+    expect(calls.map((call) => [call.method, call.url.pathname])).toEqual([
+      ["POST", "/store/carts"],
+      ["POST", "/store/carts/cart_express/line-items"],
+    ]);
+    expect(calls[0]?.body).toEqual({
+      region_id: "reg_us",
+      locale: "en-US",
+      metadata: { market_key: "en-us" },
+    });
+    expect(calls[0]?.headers.get("authorization")).toBe("Bearer jwt_customer");
+    expect(calls[1]?.body).toEqual({ variant_id: "variant_black_m", quantity: 2 });
+    expect(jar.writes.map((write) => [write.name, write.value])).toEqual([
+      ["_shopblok_express_cart", "cart_express"],
+    ]);
+    expect(jar.values.get("_medusa_cart_id")).toBe("cart_visitor");
+  });
+
+  it("completes the express cart and clears ONLY _shopblok_express_cart, leaving _medusa_cart_id intact", async () => {
+    jar.reset({ _medusa_cart_id: "cart_visitor", _shopblok_express_cart: "cart_express" });
+    const calls = stubMedusaFetch((call) =>
+      call.method === "GET"
+        ? { body: { cart: { id: "cart_express", metadata: {} } } }
+        : {
+            body: {
+              type: "order",
+              order: { id: "order_express", shipping_address: { country_code: "US" } },
+            },
+          },
+    );
+    const { completeCart } = await import("./cart");
+    const result = await completeCart(
+      "en-US",
+      { market: "/us", language: "en", key: "en-us" },
+      "express",
+    );
+    expect(result).toEqual({ kind: "order", orderId: "order_express", countryCode: "us" });
+    expect(calls.every((call) => call.url.pathname.includes("cart_express"))).toBe(true);
+    expect(jar.writes.map((write) => [write.name, write.options.maxAge])).toEqual([
+      ["_shopblok_express_cart", 0],
+    ]);
+    expect(jar.values.get("_medusa_cart_id")).toBe("cart_visitor");
+  });
+
+  it("reads payment session from the express cart when source is express", async () => {
+    jar.reset({ _medusa_cart_id: "cart_visitor", _shopblok_express_cart: "cart_express" });
+    const calls = stubMedusaFetch(() => ({
+      body: {
+        cart: {
+          id: "cart_express",
+          completed_at: null,
+          payment_collection: {
+            payment_sessions: [{ provider_id: "pp_stripe_stripe", data: { id: "pi_exp" } }],
+          },
+        },
+      },
+    }));
+    const { readCartPayment } = await import("./cart");
+    const payment = await readCartPayment("pp_stripe_stripe", "express");
+    expect(calls[0]?.url.pathname).toBe("/store/carts/cart_express");
+    expect(payment).toEqual({ cartId: "cart_express", completed: false, intentId: "pi_exp" });
+  });
+});

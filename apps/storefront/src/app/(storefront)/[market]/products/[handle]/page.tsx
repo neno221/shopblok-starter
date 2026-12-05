@@ -29,6 +29,7 @@ import { getCurrentMarket } from "../../../../../lib/current-market";
 import { getMarketContext, type MarketContext } from "../../../../../lib/market-context";
 import { hreflangAlternates } from "../../../../../lib/markets/hreflang";
 import { listProductHandles, listProductsByIds } from "../../../../../lib/medusa/products";
+import { regionStripeKey } from "../../../../../lib/medusa/payment";
 import { searchProducts } from "../../../../../lib/medusa/search";
 import { PLACEHOLDER_HANDLE, productHandlesToPrerender } from "../../../../../lib/prerender";
 import {
@@ -187,6 +188,9 @@ export default async function ProductPage({ params }: Props) {
       // M7 D147 (T110): the day each sale price ends, the offers' `priceValidUntil`.
       priceValidUntil(product),
     ]);
+  const stripeKey = templates.productPageExpress
+    ? await regionStripeKey(context.region.id)
+    : null;
   const shop = productPageShopText(settings, market.language);
   const description = page.content?.description ?? null;
   const headings = messages.templates.productDetail;
@@ -284,6 +288,18 @@ export default async function ProductPage({ params }: Props) {
                 locale={locale}
                 copy={{ buyBox: copy.buyBox, sticky: copy.sticky }}
                 ids={ids}
+                {...(stripeKey === null
+                  ? {}
+                  : {
+                      express: {
+                        publishableKey: stripeKey,
+                        countries: [...context.region.countries],
+                        words: {
+                          title: messages.organisms.expressCheckout.title,
+                          ...messages.organisms.expressCheckout.errors,
+                        },
+                      },
+                    })}
               />
             </Suspense>
           ),

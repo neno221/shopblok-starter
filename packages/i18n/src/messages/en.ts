@@ -713,6 +713,19 @@ export const en = {
         failed: "We could not save your payment choice. Please try again.",
       },
     },
+    expressCheckout: {
+      title: "Express checkout",
+      errors: {
+        address: "The wallet's address cannot be used here. Choose another one.",
+        changed: "The total has changed. Check it in the wallet and pay again.",
+        failed: "The express payment did not go through. Please try again.",
+        declined: "Your express payment was declined. Please try again.",
+        unpaid: "Your express payment did not go through. Please try again.",
+        rejected: "The order could not be placed. Please check the product and try again.",
+        tooMany:
+          "Too many express checkout attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+      },
+    },
     accountNav: {
       label: "Account",
       signOut: "Sign out",

@@ -141,6 +141,7 @@ describe("every T39 story, rendered with all its states", () => {
     "organisms/checkout-steps",
     "organisms/payment-step",
     "organisms/order-summary",
+    "organisms/express-checkout",
     "organisms/account-nav",
     "organisms/order-timeline",
     "organisms/order-table",

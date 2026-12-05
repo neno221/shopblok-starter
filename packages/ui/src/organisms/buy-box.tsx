@@ -85,6 +85,12 @@ type BuyBoxProps = BuyBoxContent & {
   action?: string | ((formData: FormData) => void | Promise<void>);
   /** Called with the whole choice when the visitor changes it (M3 writes it into the URL, SPEC §8.4). */
   onSelectionChange?: (selection: VariantSelection) => void;
+  /** Called with the clamped quantity when the visitor changes it (M8 T121). */
+  onQuantityChange?: (quantity: number) => void;
+  /** Express buy-now buttons under Add to cart (M8 T121); hidden while `data-express="hidden"`. */
+  express?: React.ReactNode;
+  /** Failure announcement when returning from a declined/unpaid/rejected express buy now (M8 T121). */
+  expressError?: string;
   /** Where adding stands (M3's): `adding` while it is sent, then `added` or `error`. */
   status?: AddStatus;
   /** The size guide's trigger (SizeGuideDialog), drawn beside the size option. */
@@ -127,6 +133,9 @@ function BuyBox({
   locale,
   action,
   onSelectionChange,
+  onQuantityChange,
+  express,
+  expressError,
   status = "idle",
   sizeGuide,
   headingLevel = 1,
@@ -295,10 +304,17 @@ function BuyBox({
           id={ids.quantity}
           name="quantity"
           value={shownQuantity}
-          onValueChange={setAmount}
+          onValueChange={(next) => {
+            setAmount(next);
+            if (next !== null) onQuantityChange?.(Math.min(next, maxQuantity));
+          }}
           // An emptied field is not a quantity: leaving it puts the starting number back.
           onValueCommitted={(next) => {
-            if (next === null) setAmount(Math.min(quantity, maxQuantity));
+            if (next === null) {
+              const restored = Math.min(quantity, maxQuantity);
+              setAmount(restored);
+              onQuantityChange?.(restored);
+            }
           }}
           min={1}
           max={maxQuantity}
@@ -357,7 +373,21 @@ function BuyBox({
               <span className="wrap-anywhere">{copy.buyBox.error}</span>
             </p>
           ) : null}
+          {expressError !== undefined && expressError !== "" ? (
+            <p className="mt-2 flex items-start gap-1.5 text-sm text-destructive">
+              <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <span className="wrap-anywhere">{expressError}</span>
+            </p>
+          ) : null}
         </div>
+        {express === undefined || express === null ? null : (
+          <div
+            data-slot="buy-box-express"
+            className="mt-3 flex min-w-0 flex-col has-[[data-express=hidden]]:hidden"
+          >
+            {express}
+          </div>
+        )}
       </div>
       {notes.length === 0 ? null : (
         <ul

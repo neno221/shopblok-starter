@@ -4,11 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Stripe.js is a stand-in: these tests are about what the Element group is asked for (D119), not
 // about Stripe. The Element's `change` handler is kept, to choose a tab as the shopper would.
 let change: ((event: { value: { type: string } }) => void) | undefined;
+const handlers = new Map<string, (event: unknown) => void>();
 const update = vi.fn();
 const elementsOf = vi.fn();
+const createOf = vi.fn();
 const element = {
-  on: vi.fn((name: string, handler: (event: { value: { type: string } }) => void) => {
-    if (name === "change") change = handler;
+  on: vi.fn((name: string, handler: (event: unknown) => void) => {
+    handlers.set(name, handler);
+    if (name === "change") change = handler as (event: { value: { type: string } }) => void;
   }),
   mount: vi.fn(),
   destroy: vi.fn(),
@@ -17,12 +20,19 @@ vi.mock("@stripe/stripe-js", () => ({
   loadStripe: vi.fn(async () => ({
     elements: (options: unknown) => {
       elementsOf(options);
-      return { create: () => element, update };
+      return {
+        create: (type: string, opts: unknown) => {
+          createOf(type, opts);
+          return element;
+        },
+        update,
+      };
     },
   })),
 }));
 
-const { mountPaymentElement } = await import("./stripe-client");
+const { mountExpressCheckout, mountPaymentElement } = await import("./stripe-client");
+const { expressLineItemsFor } = await import("./stripe-options");
 
 const mount = (saving: boolean) =>
   mountPaymentElement({
@@ -79,5 +89,75 @@ describe("mountPaymentElement's saving (M6 D119)", () => {
     change?.({ value: { type: "apple_pay" } });
     change?.({ value: { type: "card" } });
     expect(lastSaving()).toBeUndefined();
+  });
+});
+
+describe("expressLineItemsFor and mountExpressCheckout (M8 T121)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    handlers.clear();
+  });
+
+  it("builds lineItems only when sum matches total in smallest units", () => {
+    expect(
+      expressLineItemsFor(
+        [
+          { name: "Hoodie", amount: 49 },
+          { name: "Mug", amount: 14 },
+        ],
+        "eur",
+        63,
+      ),
+    ).toEqual([
+      { name: "Hoodie", amount: 4900 },
+      { name: "Mug", amount: 1400 },
+    ]);
+    expect(expressLineItemsFor([{ name: "Hoodie", amount: 49 }], "eur", 40)).toBeUndefined();
+  });
+
+  it("mounts without shippingRates in deferred PDP mode, resolves click synchronously with lineItems, and updates amount without remounting", async () => {
+    const mounted = await mountExpressCheckout({
+      publishableKey: "pk_test_x",
+      locale: "en-US",
+      currency: "eur",
+      amount: 59,
+      host: document.createElement("div"),
+      countries: ["de", "fr"],
+      lineItems: [{ name: "Heritage Hoodie", amount: 5900 }],
+      onShown: vi.fn(),
+      onAddress: vi.fn(async () => null),
+      onRate: vi.fn(async () => null),
+      onPay: vi.fn(async () => ({ error: "failed" as const })),
+      onTotal: vi.fn(async () => null),
+      onCancel: vi.fn(async () => null),
+      returnUrl: "https://shop.test/api/payment-return?market=en-de&express=hoodie",
+      onConfirmed: vi.fn(),
+      onFailed: vi.fn(),
+    });
+
+    expect(createOf).toHaveBeenCalledWith(
+      "expressCheckout",
+      expect.not.objectContaining({ shippingRates: expect.anything() }),
+    );
+    expect(element.mount).toHaveBeenCalledTimes(1);
+
+    const resolve = vi.fn();
+    handlers.get("click")?.({ resolve });
+    expect(resolve).toHaveBeenCalledWith({
+      lineItems: [{ name: "Heritage Hoodie", amount: 5900 }],
+    });
+
+    mounted.update({
+      amount: 118,
+      lineItems: [{ name: "Heritage Hoodie × 2", amount: 11800 }],
+    });
+    expect(update).toHaveBeenCalledWith({ amount: 11800 });
+    expect(element.mount).toHaveBeenCalledTimes(1);
+
+    const resolveUpdated = vi.fn();
+    handlers.get("click")?.({ resolve: resolveUpdated });
+    expect(resolveUpdated).toHaveBeenCalledWith({
+      lineItems: [{ name: "Heritage Hoodie × 2", amount: 11800 }],
+    });
   });
 });
