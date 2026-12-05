@@ -17,7 +17,7 @@ from common import (
 
 
 def clip_text(text: str, path: Path, max_chars: int) -> str:
-    if not text:
+    if not text or max_chars <= 0:
         return ""
     if len(text) <= max_chars:
         return text
@@ -109,11 +109,12 @@ def main() -> int:
 
         sections: list[str] = [header]
         for (_, path, heading, raw), file_budget in zip(loaded, budgets):
-            content = clip_text(raw, path, file_budget)
-            if content:
-                sections.append(f"{heading}{content}")
-            else:
+            if not raw:
                 sections.append(f"{heading}(file is currently empty)")
+            elif file_budget <= 0:
+                sections.append(f"{heading}[... omitted to stay lean; read full file at {path} ...]")
+            else:
+                sections.append(f"{heading}{clip_text(raw, path, file_budget)}")
 
         message = "\n\n".join(sections)
         if len(message) > total_budget:
