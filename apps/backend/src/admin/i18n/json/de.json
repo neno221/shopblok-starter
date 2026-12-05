@@ -1,0 +1,48 @@
+{
+  "title": "Bewertungen",
+  "description": "Kundenbewertungen moderieren und freigegebene Bewertungen hervorheben.",
+  "columns": {
+    "product": "Produkt",
+    "author": "Autor",
+    "rating": "Bewertung",
+    "review": "Text",
+    "language": "Sprache",
+    "status": "Status",
+    "featured": "Hervorgehoben",
+    "createdAt": "Erstellt",
+    "actions": "Aktionen"
+  },
+  "status": {
+    "pending": "Ausstehend",
+    "approved": "Freigegeben",
+    "rejected": "Abgelehnt"
+  },
+  "filters": {
+    "status": "Status",
+    "rating": "Sterne",
+    "language": "Sprache",
+    "featured": "Hervorgehoben",
+    "productId": "Produkt-ID"
+  },
+  "actions": {
+    "approve": "Freigeben",
+    "reject": "Ablehnen",
+    "feature": "Hervorheben",
+    "unfeature": "Nicht hervorheben"
+  },
+  "boolean": {
+    "yes": "Ja",
+    "no": "Nein"
+  },
+  "messages": {
+    "updated": "Bewertung aktualisiert.",
+    "batchUpdated": "{{count}} Bewertungen aktualisiert.",
+    "empty": "Keine Bewertungen für die aktuellen Filter.",
+    "loadError": "Bewertungen konnten nicht geladen werden."
+  },
+  "widget": {
+    "title": "Produktbewertungen",
+    "summary": "{{average}} / 5 aus {{count}} freigegebenen Bewertungen",
+    "noReviews": "Für dieses Produkt gibt es noch keine Bewertungen."
+  }
+}

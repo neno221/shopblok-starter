@@ -162,6 +162,7 @@ describe("/api/revalidate", () => {
       "medusa:collections",
       "search",
       "navigation",
+      "reviews",
       "product:t-shirt_2",
       "category:men/shirts",
       "collection:summer-2026",

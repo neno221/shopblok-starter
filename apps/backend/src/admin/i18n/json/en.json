@@ -1,0 +1,48 @@
+{
+  "title": "Reviews",
+  "description": "Moderate customer product reviews and mark approved reviews as featured.",
+  "columns": {
+    "product": "Product",
+    "author": "Author",
+    "rating": "Rating",
+    "review": "Review",
+    "language": "Language",
+    "status": "Status",
+    "featured": "Featured",
+    "createdAt": "Created",
+    "actions": "Actions"
+  },
+  "status": {
+    "pending": "Pending",
+    "approved": "Approved",
+    "rejected": "Rejected"
+  },
+  "filters": {
+    "status": "Status",
+    "rating": "Rating",
+    "language": "Language",
+    "featured": "Featured",
+    "productId": "Product ID"
+  },
+  "actions": {
+    "approve": "Approve",
+    "reject": "Reject",
+    "feature": "Feature",
+    "unfeature": "Unfeature"
+  },
+  "boolean": {
+    "yes": "Yes",
+    "no": "No"
+  },
+  "messages": {
+    "updated": "Review updated.",
+    "batchUpdated": "Updated {{count}} reviews.",
+    "empty": "No reviews match the current filters.",
+    "loadError": "Could not load reviews."
+  },
+  "widget": {
+    "title": "Product reviews",
+    "summary": "{{average}} / 5 from {{count}} approved reviews",
+    "noReviews": "No reviews for this product yet."
+  }
+}

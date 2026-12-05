@@ -100,6 +100,14 @@ export const RULES = {
     counters: [counter("store:address", 600, MINUTE, "address")],
     storefront: false,
   },
+  // M8 D170 (T120): customer review submission, middleware-enforced on POST /store/customers/me/reviews.
+  "review-write": {
+    counters: [
+      counter("review-write:customer", 5, DAY, "key"),
+      counter("review-write:address", 20, HOUR, "address"),
+    ],
+    storefront: false,
+  },
   // The storefront's, through `POST /shopblok/rate-limit`.
   form: {
     counters: [counter("form:address-form", 10, HOUR, "address-key")],

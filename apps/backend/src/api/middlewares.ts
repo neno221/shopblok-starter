@@ -5,6 +5,7 @@ import {
   defineMiddlewares,
   errorHandler,
   validateAndTransformBody,
+  validateAndTransformQuery,
   type MedusaNextFunction,
   type MedusaRequest,
   type MedusaResponse,
@@ -24,6 +25,20 @@ import { requireVerifiedCustomer } from "./store/customers/verified";
 import { StorePaymentToken } from "./store/carts/[id]/payment-token/route";
 import { guardPaymentSession } from "./store/payment-sessions/guard";
 import { localizeStoreSearch } from "./store/search/locale";
+import {
+  StoreCreateReview,
+  StoreGetOwnReview,
+  StoreGetRatings,
+  StoreListFeaturedReviews,
+  StoreListProductReviews,
+  storeProductReviewsQueryConfig,
+} from "./store/reviews/validators";
+import {
+  AdminBatchModerateReviews,
+  AdminListReviews,
+  AdminModerateReview,
+  adminReviewsQueryConfig,
+} from "./admin/reviews/validators";
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
@@ -155,6 +170,52 @@ export default defineMiddlewares({
       matcher: "/store/customers/me/returns",
       middlewares: [validateAndTransformBody(StoreCreateCustomerReturn)],
     },
+    // M8 D159, D170 (T120): product & featured reviews, batched ratings, and buyer-only writes.
+    {
+      method: ["GET"],
+      matcher: "/store/products/:id/reviews",
+      middlewares: [
+        validateAndTransformQuery(StoreListProductReviews, storeProductReviewsQueryConfig),
+      ],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/reviews/ratings",
+      middlewares: [validateAndTransformQuery(StoreGetRatings, {})],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/reviews",
+      middlewares: [validateAndTransformQuery(StoreListFeaturedReviews, {})],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/customers/me/reviews",
+      middlewares: [validateAndTransformQuery(StoreGetOwnReview, {})],
+    },
+    {
+      method: ["POST"],
+      matcher: "/store/customers/me/reviews",
+      middlewares: [
+        rateLimit("review-write", customerSubject),
+        validateAndTransformBody(StoreCreateReview),
+      ],
+    },
+    {
+      method: ["GET"],
+      matcher: "/admin/reviews",
+      middlewares: [validateAndTransformQuery(AdminListReviews, adminReviewsQueryConfig)],
+    },
+    {
+      method: ["POST"],
+      matcher: "/admin/reviews/batch",
+      middlewares: [validateAndTransformBody(AdminBatchModerateReviews)],
+    },
+    {
+      method: ["POST"],
+      matcher: "/admin/reviews/:id",
+      middlewares: [validateAndTransformBody(AdminModerateReview)],
+    },
     // T60 (D75): Settings → Payload's bulk sync. Medusa's own `/admin` middleware also takes a
     // secret API key; this one asks again for an admin's session or token only.
     {
@@ -208,6 +269,11 @@ function mfaSubject(req: MedusaRequest): string | undefined {
   return typeof authorization === "string"
     ? createHash("sha256").update(authorization).digest("hex")
     : undefined;
+}
+
+function customerSubject(req: MedusaRequest): string | undefined {
+  const actorId = (req as AuthenticatedMedusaRequest).auth_context?.actor_id;
+  return typeof actorId === "string" && actorId !== "" ? actorId : undefined;
 }
 
 function closedRoute(_req: MedusaRequest, _res: MedusaResponse, _next: MedusaNextFunction) {

@@ -12295,3 +12295,54 @@ Independent review of PR 168: **0 must-fix**, **4 confirmed optional findings**,
 3. Updated present-tense active-patch references to `patches/next@16.4.6.patch` in `docs/GO-LIVE.md` and `docs/adr/0004-catalog-data-in-the-shell.md` to record that Next `16.5.0` carries the fix upstream and the patch has been removed.
 4. Added `expect(Number.isInteger(retryAfter)).toBe(true)` in `apps/backend/integration-tests/http/rate-limit.spec.ts` to enforce RFC 9110 integer delta-seconds.
 
+## Reviews in Medusa (T120)
+
+Built the Medusa `reviews` module (`apps/backend/src/modules/reviews/`), read-only product link, buyer-verified workflows, store/admin routes, rate limit rule (`review-write`), storefront revalidation subscriber, Medusa Admin moderation UI, `SEED_DEMO` reviewers/orders/reviews, and `doctor --online` check (`D157`, `D158`, `D159`, `D170`).
+
+### Module, link, workflows, and API shape
+
+- **Data model & migration (`apps/backend/src/modules/reviews/models/review.ts`, `Migration20261205112033`)**: `review` table (`rev_` prefix via Medusa `model.define`) with `product_id`, `customer_id`, `rating` (`int` + SQL `CHECK (rating >= 1 AND rating <= 5)`), `title` (nullable, `<= 120` chars), `body` (`20..4000` chars plain text), `language` (2-letter ISO matching store locales), `author_name` (`"First L."` snapshot at write time), `verified_purchase` (`boolean`, always `true`), `status` (`"pending" | "approved" | "rejected"`, default `"pending"`), `featured` (`boolean`, default `false`). Includes partial unique index `IDX_review_product_id_customer_id_unique` on `(product_id, customer_id) WHERE deleted_at IS NULL` and composite index `IDX_review_product_id_status` on `(product_id, status) WHERE deleted_at IS NULL`.
+- **Service SQL reads (`apps/backend/src/modules/reviews/service.ts`)**: `summary(productId)` returns `{ average, count, distribution }` (2-decimal average, 5-row `5 -> 1` distribution matching `packages/registry/src/contracts/review.ts`); `ratings(productIds)` batches up to 100 product IDs (`GROUP BY product_id`, omitting 0-review products); `featured(filters)` queries approved + featured rows with `product_id`, `category_id` (via `product_category_product`), `collection_id`, `min_rating`, `language`, and `limit <= 12`.
+- **Link & config (`apps/backend/src/links/review-product.ts`, `apps/backend/src/config/modules.ts`)**: Read-only `defineLink` from `reviews` (`isList: true`) to `ProductModule.linkable.product`, registered unconditionally.
+- **Workflows & cascade (`apps/backend/src/workflows/reviews/`, `apps/backend/src/subscribers/review-cascade-delete.ts`)**:
+  - `createReviewWorkflow`: checks product published + in publishable key's sales channel (`404`), validates language against `storeLocales`, checks non-canceled non-draft order containing any variant of the product (`403` `"Only customers who bought this product can review it."`), enforces single active review (`409` + catches SQL `23505`), snapshots `author_name`.
+  - `moderateReviewsWorkflow`: supports batch/single `approve`, `reject`, `feature`, `unfeature` (`featured: true` rejected with `400` if effective status is not `"approved"`), emitting `shopblok.review.changed` with `{ product_id }` only when storefront-visible state changes.
+  - `deleteOwnReviewWorkflow`: enforces `customer_id` ownership (`404` if missing or another customer's), emits `shopblok.review.changed` if the deleted review was `"approved"`.
+  - `deleteReviewsByScopeWorkflow` + subscriber: handles `customer.deleted` and `product.deleted` for both `string` and `string[]` `data.id` payloads, emitting `shopblok.review.changed` for deleted approved reviews.
+- **Routes & middlewares (`apps/backend/src/api/`)**:
+  - Store: `GET /store/products/:id/reviews` (6/page, newest first, approved only + `summary`), `GET /store/reviews/ratings?product_id[]=...` (up to 100 IDs), `GET /store/reviews` (approved + featured), `GET /store/customers/me/reviews?product_id=...` (`{ review, bought }`), `POST /store/customers/me/reviews` (`201`), `DELETE /store/customers/me/reviews/:id` (`200`). Query configs (`req.queryConfig`) and `toPublicReview`/`toOwnReview` projections guarantee `email` and `customer_id` never leave any store endpoint.
+  - Admin: `GET /admin/reviews` (filters: `status`, `rating`, `product_id`, `language`, `featured`), `POST /admin/reviews/:id`, `POST /admin/reviews/batch`.
+- **Rate limit & revalidation**:
+  - `review-write` rule in `apps/backend/src/lib/rate-limit/rules.ts` (`5/day` per `key` + `20/hour` per `address`, enforced on `POST /store/customers/me/reviews` before workflow execution).
+  - `REVIEW_CHANGED = "shopblok.review.changed"` in `apps/backend/src/lib/storefront-revalidate.ts` expands to `product:{handle}` and `"reviews"` with `expire: "max"`; `"reviews"` added to `ALLOWED_TAG` in `apps/storefront/src/lib/revalidate/revalidate.ts`.
+- **Medusa Admin (`apps/backend/src/admin/`)**: Added `/reviews` `DataTable` moderation route (`routes/reviews/page.tsx`) and `product.details.after` widget (`widgets/product-reviews.tsx`) with `en`, `el`, `de`, and `fr` translations (`i18n/`). Verified with `tsc --noEmit -p src/admin/tsconfig.json`, `medusa lint`, and Vite Admin bundling inside `medusa build`.
+- **Demo seeding & Doctor (`apps/backend/src/scripts/lib/demo-reviews.ts`, `scripts/lib/doctor-checks.ts`)**: `SEED_DEMO` creates 12 demo customers (`demo-reviewer-01..12@shopblok.test`), 12 real orders (`metadata: { demo: true }`), and 26 deterministic reviews across `en`/`el`/`de`/`fr` (8 approved + 1 pending + 1 rejected on `demo-heritage-hoodie`, 0 reviews on `demo-dotted-notebook`). Second run logs `"All 12 demo reviewers exist"`, `"All demo review orders exist"`, `"All 26 demo reviews exist"` (`classifySeed` reports unchanged). `doctor --online` probes `GET /store/reviews?limit=1` (skipped under `--app=backend`).
+
+### Differences from Medusa's product reviews tutorial
+
+1. **Verified buyers only (`D158`)**: `createReviewWorkflow` queries `order` (excluding canceled orders and draft orders, matching any variant of the product) and returns `403` for non-buyers instead of allowing unverified reviews; every stored review sets `verified_purchase: true`.
+2. **One active review per `(product_id, customer_id)` with `409 Conflict`**: Added partial unique index `WHERE deleted_at IS NULL` (allowing rewrites after deletion) and mapped duplicates + Postgres `23505` to `MedusaError.Types.CONFLICT` (`409`) instead of `DUPLICATE_ERROR` (`422` in Medusa's error handler).
+3. **Author snapshot, language allowlist, and PII stripping (`D158`, `D159`)**: Stored `"First L."` in `author_name` at write time (falling back to `"First"` or `"Customer"`, never an email), restricted `language` to 2-letter codes from `storeLocales`, omitted `customer_id`/`email` from every store query config and serializer, and added `DELETE /store/customers/me/reviews/:id` + `customer.deleted`/`product.deleted` cascade deletion.
+4. **Separate SQL aggregates + featured/moderation fields (`D159`)**: Added `featured`, `summary()`, `ratings()`, and `featured()` SQL queries on `ReviewsModuleService`, conditional `shopblok.review.changed` emission on storefront-visible transitions only, and `review-write` rate limiting.
+
+### Ratings query timing spike (§6)
+
+Measured in `apps/backend/src/modules/reviews/__tests__/reviews.module.spec.ts` (`TEST_TYPE=integration:modules`) over **5,000 approved reviews across 100 products** (50 reviews per product, 1 warm-up + 5 timed `service.ratings(productIds)` calls on local Docker Postgres):
+
+- **Median: 6.30 ms** (`runs=[5.67, 6.15, 6.53, 6.30, 6.90] ms`), well below the `50 ms` target. Kept the live SQL `GROUP BY` query over `IDX_review_product_id_status` rather than adding a summary table.
+
+### Mutations verified against `integration-tests/http/reviews.spec.ts`
+
+1. Removed `status: "approved"` filter in `GET /store/products/:id/reviews` -> failed `expect(listPending.data.reviews).toEqual([])` (pending review appeared in store listing); reverted.
+2. Bypassed `hasPurchasedProduct(...)` in `createReviewWorkflow` -> failed `expect(res.status).toBe(403)` (non-buyer received `201`); reverted.
+3. Leaked `customer_id` in `GET /store/products/:id/reviews` -> failed `assertNoPii` (`expect(key).not.toBe("customer_id")`); reverted.
+
+### Verification
+
+- `medusa db:migrate --execute-safe-links --execute-safe-search`: applied `MODULE: reviews` (`Migration20261205112033`).
+- `medusa exec ./src/scripts/seed-demo-catalog.ts` (run twice): run 1 created 12 demo reviewers, 12 demo review orders, and 26 demo reviews; run 2 logged `All ... exist` with zero writes (`classifySeed` unchanged).
+- `doctor --online` (against `medusa develop`): passed `Medusa reviews module: GET /store/reviews?limit=1 answers (1 featured; review table is migrated)`; `--app=backend` skipped it cleanly (`EXIT=0`).
+- `node scripts/check-workspace.ts` (`ok`), `node scripts/check-no-keys.ts` (`no key in 2128 files`), `pnpm typecheck` (**12/12**), `pnpm lint` (**13/13**, 0 errors; 3 pre-existing warnings in `@shopblok/backend`), and CI-mode keyless `pnpm build` (**4/4**, including `@shopblok/backend` Admin Vite bundle).
+- Unit tests: `@shopblok/backend` **422 passed** (40 suites), `@shopblok/storefront` **5,103 passed** (251 files), `@shopblok/scripts` **704 passed** (33 files, including `doctor-checks.test.ts` 152/152), `@shopblok/ui` **6,183 passed** (187 files, `--maxWorkers=2`; note under unconstrained turbo + 187-worker parallel contention on Windows 3 focus-trap timer tests timed out, passing 80/80 uncontended), `@shopblok/fixtures` **480 passed**, `@shopblok/registry` **237 passed**, `@shopblok/i18n` **111 passed**, `@shopblok/medusa-markets` **57 passed**, `@shopblok/emails` **43 passed**, `@shopblok/integrations` **31 passed**.
+- Backend integration tests: `TEST_TYPE=integration:http` **17/17 suites passed (137 passed, 5 skipped for live Stripe keys, 0 failed)**, including `reviews.spec.ts` **5/5**; `reviews.module.spec.ts` **3/3 passed**.
+

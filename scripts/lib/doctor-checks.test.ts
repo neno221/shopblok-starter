@@ -6,6 +6,7 @@ import {
   explainMedusaFailure,
   explainMedusaRun,
   medusaMarketsCheck,
+  medusaReviewsCheck,
   meilisearchLocalesCheck,
   orphanRegions,
   orphanRegionsCheck,
@@ -1607,5 +1608,44 @@ describe("configChecks: Payload's files on a deployment (M7 D148, 2; T111)", () 
       storefront: { ...bootstrapped.storefront, ...r2, S3_PRIVATE_BUCKET: "p" },
     };
     expect(find(run(all, { ...dev, deployed: true }), "vercel-storage")?.level).toBe("ok");
+  });
+});
+
+describe("medusaReviewsCheck (M8 T120)", () => {
+  const url = "http://localhost:9000";
+  const ok = (body: unknown, status = 200): HttpResult => ({
+    kind: "response",
+    status,
+    text: JSON.stringify(body),
+  });
+
+  it("returns undefined when skipped (no publishable key or --app=backend)", () => {
+    expect(medusaReviewsCheck(url, undefined)).toBeUndefined();
+  });
+
+  it("is ok when GET /store/reviews?limit=1 answers 200 with a reviews array", () => {
+    const check = medusaReviewsCheck(url, ok({ reviews: [{ id: "rev_1" }], count: 1 }));
+    expect(check?.id).toBe("medusa-reviews");
+    expect(check?.level).toBe("ok");
+    expect(check?.message).toContain("1 featured");
+  });
+
+  it("warns when Medusa is unreachable", () => {
+    const check = medusaReviewsCheck(url, { kind: "refused" });
+    expect(check?.level).toBe("warn");
+    expect(check?.message).toContain("not checked");
+  });
+
+  it("errors when the review table is missing (500) or the route is absent (404)", () => {
+    const missingTable = medusaReviewsCheck(
+      url,
+      ok({ message: 'relation "review" does not exist' }, 500),
+    );
+    expect(missingTable?.level).toBe("error");
+    expect(missingTable?.message).toContain("table is missing");
+
+    const missingRoute = medusaReviewsCheck(url, ok({ message: "Not Found" }, 404));
+    expect(missingRoute?.level).toBe("error");
+    expect(missingRoute?.message).toContain("HTTP 404");
   });
 });
