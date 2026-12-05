@@ -506,13 +506,21 @@ test.describe("writing a review and testimonials from reviews (T124)", () => {
     await expect
       .poll(
         async () => {
-          const res = await fetch(`${base()}${DE_PREFIX}/products/${FIRST_HANDLE}`);
-          return res.ok ? await res.text() : "";
+          const [deRes, usRes] = await Promise.all([
+            fetch(`${base()}${DE_PREFIX}/products/${FIRST_HANDLE}`),
+            fetch(`${base()}${US_PREFIX}/products/${FIRST_HANDLE}`),
+          ]);
+          if (!deRes.ok || !usRes.ok) return false;
+          const [deHtml, usHtml] = await Promise.all([deRes.text(), usRes.text()]);
+          return !deHtml.includes(hoodieBody) && !usHtml.includes(hoodieBody);
         },
         { timeout: 30_000 },
       )
-      .not.toContain(hoodieBody);
+      .toBe(true);
     await page.goto(`${DE_PREFIX}/products/${FIRST_HANDLE}`);
+    await page.reload();
+    await expect(page.locator('[data-slot="reviews-section"]')).not.toContainText(hoodieBody);
+    await page.goto(`${US_PREFIX}/products/${FIRST_HANDLE}`);
     await page.reload();
     await expect(page.locator('[data-slot="reviews-section"]')).not.toContainText(hoodieBody);
   });
@@ -640,10 +648,24 @@ test.describe("writing a review and testimonials from reviews (T124)", () => {
       await expect
         .poll(
           async () => {
-            const response = await fetch(`${base()}${DE_PREFIX}/products/${FIRST_HANDLE}/review`);
+            const [reviewRes, usPdpRes, elPdpRes] = await Promise.all([
+              fetch(`${base()}${DE_PREFIX}/products/${FIRST_HANDLE}/review`),
+              fetch(`${base()}${US_PREFIX}/products/${FIRST_HANDLE}`),
+              fetch(`${base()}/products/${FIRST_HANDLE}`),
+            ]);
+            if (reviewRes.status !== 200 || usPdpRes.status !== 200 || elPdpRes.status !== 200) {
+              return false;
+            }
+            const [reviewHtml, usHtml, elHtml] = await Promise.all([
+              reviewRes.text(),
+              usPdpRes.text(),
+              elPdpRes.text(),
+            ]);
             return (
-              response.status === 200 &&
-              (await response.text()).includes('data-slot="write-review-template"')
+              reviewHtml.includes('data-slot="write-review-template"') &&
+              usHtml.includes('data-slot="reviews-section"') &&
+              !usHtml.includes(hoodieBody) &&
+              elHtml.includes('data-slot="reviews-section"')
             );
           },
           { timeout: 30_000 },
