@@ -64,18 +64,16 @@ export function templatesFrom(doc: Partial<Template> | null): TemplateChoice {
   if (doc === null || !doc.updatedAt) return TEMPLATE_DEFAULTS;
   const d = TEMPLATE_DEFAULTS;
   const card = doc.listing?.card ?? d.card;
-  const productPage = doc.productPage as (Template["productPage"] & { express?: boolean | null }) | undefined;
-  const cart = doc.cart as (Template["cart"] & { express?: boolean | null }) | undefined;
   return {
-    productPage: productPage?.variant ?? d.productPage,
-    productPageExpress: productPage?.express ?? d.productPageExpress,
+    productPage: doc.productPage?.variant ?? d.productPage,
+    productPageExpress: doc.productPage?.express ?? d.productPageExpress,
     listing: doc.listing?.variant ?? d.listing,
     card,
     quickView: card === QUICK_VIEW_CARD ? (doc.quickView?.variant ?? d.quickView) : QUICK_VIEW_OFF,
-    cart: cart?.variant ?? d.cart,
-    cartExpress: cart?.express ?? d.cartExpress,
-    miniCart: cart?.miniCart ?? d.miniCart,
-    quickCart: cart?.quickCart ?? d.quickCart,
+    cart: doc.cart?.variant ?? d.cart,
+    cartExpress: doc.cart?.express ?? d.cartExpress,
+    miniCart: doc.cart?.miniCart ?? d.miniCart,
+    quickCart: doc.cart?.quickCart ?? d.quickCart,
     checkout: doc.checkout?.variant ?? d.checkout,
     receipt: doc.receipt?.variant ?? d.receipt,
   };

@@ -4004,6 +4004,10 @@ export interface Template {
      */
     variant: "default" | "thumbnails-below" | "grid" | "stacked" | "wide" | "centered";
     /**
+     * With Stripe on, show express wallet buttons (Link, Apple Pay, Google Pay) in the buy box for buying the product on its own.
+     */
+    express?: boolean | null;
+    /**
      * Shown on every product page after the product's information, before the reviews, unless a product has its own sections or none (its Sections, in Catalog → Products).
      */
     sections?:
@@ -4080,6 +4084,10 @@ export interface Template {
   };
   cart: {
     variant: "default" | "table" | "sticky-summary" | "focused";
+    /**
+     * With Stripe on, show express wallet buttons (Link, Apple Pay, Google Pay) in the cart page's summary.
+     */
+    express?: boolean | null;
     miniCart: "drawer" | "drawer-picks" | "page";
     /**
      * Up to four products under the lines of the drawer with picks. A product the cart already holds is left out.
@@ -4359,6 +4367,7 @@ export interface TemplatesSelect<T extends boolean = true> {
     | T
     | {
         variant?: T;
+        express?: T;
         sections?: T | {};
       };
   listing?:
@@ -4377,6 +4386,7 @@ export interface TemplatesSelect<T extends boolean = true> {
     | T
     | {
         variant?: T;
+        express?: T;
         miniCart?: T;
         picks?:
           | T
