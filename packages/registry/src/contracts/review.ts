@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { Id, IsoDateTime } from "./content";
+import { Href, Id, IsoDateTime } from "./content";
+import { Image } from "./image";
+
+/** Moderation state of a review (M8 D158). */
+export const ReviewStatus = z.enum(["pending", "approved", "rejected"]);
 
 /** One review (ReviewItem). */
 export const Review = z.object({
@@ -11,6 +15,59 @@ export const Review = z.object({
   createdAt: IsoDateTime,
   verified: z.boolean().describe("Bought by the reviewer (the verified mark)"),
   language: z.string().min(2).max(16).optional(),
+});
+
+/** A signed-in reviewer's own review, including moderation status (M8 D158, T124). */
+export const OwnReview = Review.extend({
+  status: ReviewStatus,
+});
+
+/** Draft values held for a review form (M8 T124). */
+export const ReviewDraft = z.object({
+  rating: z.int().min(1).max(5).optional(),
+  title: z.string().max(120).optional(),
+  body: z.string().max(4000).optional(),
+});
+
+/** D160: where "How we check reviews" links (from `site-settings.reviewsPolicy`). */
+export const ReviewsPolicy = z.object({
+  href: Href,
+  external: z.boolean().optional(),
+});
+
+/** The review form's content model (ReviewForm, M8 T124). */
+export const ReviewForm = z.object({
+  productId: Id,
+  values: ReviewDraft.optional(),
+  policy: ReviewsPolicy.optional(),
+});
+
+/** Product stub shown on the write-review page (M8 T124). */
+export const WriteReviewProduct = z.object({
+  id: Id,
+  title: z.string().min(1),
+  handle: z.string().min(1),
+  href: Href,
+  image: Image.optional(),
+});
+
+/** The five screens on the write-review page in D162 priority order (M8 T124). */
+export const WriteReviewScreen = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("signed-out"), loginHref: Href }),
+  z.object({ kind: z.literal("own-review"), review: OwnReview }),
+  z.object({ kind: z.literal("not-bought"), ordersHref: Href, lookupHref: Href }),
+  z.object({
+    kind: z.literal("form"),
+    values: ReviewDraft.optional(),
+    policy: ReviewsPolicy.optional(),
+  }),
+  z.object({ kind: z.literal("thanks") }),
+]);
+
+/** The write-review page template contract (M8 T124). */
+export const WriteReviewPage = z.object({
+  product: WriteReviewProduct,
+  screen: WriteReviewScreen,
 });
 
 /** The average and count a product card shows. */
@@ -40,6 +97,14 @@ export const RatingSummary = RatingOverview.extend({
     });
 });
 
+export type ReviewStatus = z.infer<typeof ReviewStatus>;
 export type Review = z.infer<typeof Review>;
+export type OwnReview = z.infer<typeof OwnReview>;
+export type ReviewDraft = z.infer<typeof ReviewDraft>;
+export type ReviewsPolicy = z.infer<typeof ReviewsPolicy>;
+export type ReviewForm = z.infer<typeof ReviewForm>;
+export type WriteReviewProduct = z.infer<typeof WriteReviewProduct>;
+export type WriteReviewScreen = z.infer<typeof WriteReviewScreen>;
+export type WriteReviewPage = z.infer<typeof WriteReviewPage>;
 export type RatingOverview = z.infer<typeof RatingOverview>;
 export type RatingSummary = z.infer<typeof RatingSummary>;

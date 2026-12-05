@@ -40,6 +40,7 @@ const info = "organisms/product-info-accordions" as const;
 const reviews = "organisms/reviews-section" as const;
 const reviewsCards = "organisms/reviews-section-cards" as const;
 const guide = "organisms/size-guide-dialog" as const;
+const reviewForm = "organisms/review-form" as const;
 
 const story = (id: Id) => productPageOrganismStories[id];
 const state = (id: Id, stateId: string) => {
@@ -122,12 +123,13 @@ const reviewsStateIds = [
 ];
 const reviewsCardsStateIds = [...reviewsStateIds, "other-language"];
 const guideStateIds = ["button", "open-cm", "open-in", "open-long"];
+const reviewFormStateIds = ["empty", "errors", "sending", "long-labels"];
 const guideOpenIds = guideStateIds.filter((stateId) => stateId !== "button");
 
 describe("the product-page organisms' stories", () => {
-  it("are one for each of the five entries, each with a summary and a11y notes", () => {
+  it("are one for each of the six entries, each with a summary and a11y notes", () => {
     expect(Object.keys(productPageOrganismStories).sort()).toEqual(
-      [gallery, info, reviews, reviewsCards, guide].sort(),
+      [gallery, info, reviews, reviewsCards, guide, reviewForm].sort(),
     );
     for (const [id, each] of Object.entries(productPageOrganismStories)) {
       expect(each.summary.trim(), id).not.toBe("");
@@ -148,6 +150,7 @@ describe("the product-page organisms' stories", () => {
     expect(ids(reviews)).toEqual(reviewsStateIds);
     expect(ids(reviewsCards)).toEqual(reviewsCardsStateIds);
     expect(ids(guide)).toEqual(guideStateIds);
+    expect(ids(reviewForm)).toEqual(reviewFormStateIds);
   });
 
   it("give each state a distinct id, a label and a description", () => {

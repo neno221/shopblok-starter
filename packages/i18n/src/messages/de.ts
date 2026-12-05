@@ -10,6 +10,10 @@ export const de: Messages = {
     link: { newTab: "Öffnet in einem neuen Tab" },
     price: { sale: "Angebotspreis", original: "Ursprünglicher Preis" },
     rating: { label: "{value} von {max}" },
+    ratingInput: {
+      legend: "Bewertung",
+      star: "{stars, plural, one {# Stern} other {# Sterne}}",
+    },
     quantityStepper: { label: "Menge", decrease: "Menge verringern", increase: "Menge erhöhen" },
     stock: {
       inStock: "Auf Lager",
@@ -536,6 +540,39 @@ export const de: Messages = {
         "Nur Kundinnen und Kunden, die dieses Produkt hier gekauft haben, können es bewerten, und unser Team prüft jede Bewertung vor der Veröffentlichung.",
       policyLink: "Wie wir Bewertungen prüfen",
     },
+    reviewForm: {
+      ratingLabel: "Gesamtbewertung",
+      titleLabel: "Titel der Bewertung",
+      optional: "(optional)",
+      titleHint: "Bis zu {max, number} Zeichen.",
+      bodyLabel: "Ihre Bewertung",
+      bodyHint: "{min, number} bis {max, number} Zeichen.",
+      submit: "Bewertung absenden",
+      submitting: "Wird gesendet…",
+      noScript: "Ohne JavaScript kann dieses Formular einmal pro Stunde gesendet werden.",
+      errors: {
+        ratingRequired: "Wählen Sie eine Bewertung von 1 bis 5 Sternen.",
+        titleTooLong: "Verwenden Sie höchstens {max, number} Zeichen.",
+        bodyRequired: "Schreiben Sie Ihre Bewertung.",
+        bodyTooShort: "Verwenden Sie mindestens {min, number} Zeichen.",
+        bodyTooLong: "Verwenden Sie höchstens {max, number} Zeichen.",
+        invalid: "{field} ist ungültig.",
+      },
+      formErrors: {
+        "not-bought":
+          "Nur Kundinnen und Kunden, die dieses Produkt gekauft haben, können es bewerten.",
+        duplicate: "Sie haben dieses Produkt bereits bewertet.",
+        rejected:
+          "Ihre Bewertung konnte nicht gespeichert werden. Prüfen Sie Ihre Angaben und versuchen Sie es erneut.",
+        unavailable:
+          "Der Shop konnte nicht erreicht werden. Bitte versuchen Sie es gleich noch einmal.",
+        unauthorized: "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.",
+        "too-many":
+          "Zu viele Versuche. Versuchen Sie es in {minutes, plural, one {# Minute} other {# Minuten}} erneut.",
+        challenge:
+          "Wir konnten nicht bestätigen, dass Sie kein Roboter sind. Bitte versuchen Sie es erneut.",
+      },
+    },
     quickViewDialog: {
       open: "Schnellansicht",
       openLabel: "Schnellansicht: {title}",
@@ -600,6 +637,7 @@ export const de: Messages = {
       option: "{option}: {value}",
       quantity: "Menge: {count, number}",
       lineTotal: "Summe der Position",
+      writeReview: "Bewertung schreiben",
     },
     paymentStep: {
       legend: "Zahlung",
@@ -763,6 +801,11 @@ export const de: Messages = {
       label: "Was unsere Kundschaft sagt",
       previous: "Vorherige Stimmen",
       next: "Nächste Stimmen",
+      verifiedRole: "Verifizierter Kauf · {product}",
+      verifiedFallback: "Verifizierter Kauf",
+      policyNotice:
+        "Nur Kundinnen und Kunden, die dieses Produkt hier gekauft haben, können es bewerten, und unser Team prüft jede Bewertung vor der Veröffentlichung.",
+      policyLink: "Wie wir Bewertungen prüfen",
     },
     uspBar: { label: "Unsere Versprechen" },
     collectionSpotlight: { shop: "Zur Kollektion" },
@@ -1240,6 +1283,36 @@ export const de: Messages = {
         text: "Wählen Sie zwei bis vier Produkte auf einer Kategorieseite oder Produktseite aus, um sie nebeneinander zu vergleichen.",
         action: "Alle Produkte ansehen",
       },
+    },
+    writeReview: {
+      title: "Bewertung schreiben",
+      pageTitle: "Bewertung schreiben · {title}",
+      backToProduct: "Zurück zum Produkt",
+      signedOut: {
+        lead: "Melden Sie sich mit dem Konto an, mit dem Sie dieses Produkt gekauft haben, um eine Bewertung zu schreiben.",
+        login: "Anmelden",
+      },
+      notBought: {
+        message: "Nur Kundinnen und Kunden, die dieses Produkt gekauft haben, können es bewerten.",
+        orders: "Ihre Bestellungen ansehen",
+        guestLead: "Als Gast bestellt?",
+        lookup: "Bestellung Ihrem Konto hinzufügen",
+      },
+      ownReview: {
+        title: "Ihre Bewertung",
+        statuses: {
+          pending: "Wird geprüft",
+          approved: "Veröffentlicht",
+          rejected: "Nicht veröffentlicht",
+        },
+        delete: "Meine Bewertung löschen",
+        deleting: "Wird gelöscht…",
+      },
+      thanks: {
+        message: "Danke. Ihre Bewertung erscheint, sobald unser Team sie geprüft hat.",
+        backToProduct: "Zurück zum Produkt",
+      },
+      deleted: "Ihre Bewertung wurde gelöscht.",
     },
   },
 };

@@ -164,6 +164,13 @@ function layout(media: { image: number; video: number; captions: number }) {
       ],
     },
     {
+      blockType: "testimonials",
+      heading: "From verified reviews",
+      source: "reviews",
+      minRating: 4,
+      limit: 4,
+    },
+    {
       blockType: "video",
       title: "How the hoodie is made",
       source: "embed",
@@ -260,9 +267,25 @@ test.describe("a page's content blocks (T63)", () => {
   });
 
   for (const market of [
-    { name: "the US, in English", prefix: "/us", slug: english.slug, title: english.title, on: 1 },
+    {
+      name: "the US, in English",
+      prefix: "/us",
+      slug: english.slug,
+      title: english.title,
+      on: 1,
+      reviewSnippet: "Thick organic fleece",
+      otherLangSnippet: "Απαλό οργανικό βαμβάκι",
+    },
     // The video has English captions only: offered in Greek, not switched on (PR 95 review, item 6).
-    { name: "Cyprus, in Greek", prefix: "", slug: greek.slug, title: greek.title, on: 0 },
+    {
+      name: "Cyprus, in Greek",
+      prefix: "",
+      slug: greek.slug,
+      title: greek.title,
+      on: 0,
+      reviewSnippet: "Απαλό οργανικό βαμβάκι",
+      otherLangSnippet: "Thick organic fleece",
+    },
   ]) {
     test(`draws every block in ${market.name}, with no axe violation`, async ({ page }) => {
       const requested = providerRequests(page);
@@ -271,6 +294,15 @@ test.describe("a page's content blocks (T63)", () => {
       const main = page.locator("main#main");
       for (const slot of SECTIONS)
         await expect(main.locator(`[data-slot="${slot}"]`).first(), slot).toBeAttached();
+      // Manual testimonials carry no D160 reviews-policy note; reviews-sourced testimonials draw
+      // featured reviews in the market's own language with the policy note (T124, D160).
+      const testimonials = main.locator('[data-slot="testimonials-section"]');
+      await expect(testimonials).toHaveCount(2);
+      await expect(testimonials.nth(0)).toContainText("Soft and sturdy.");
+      await expect(testimonials.nth(0).locator('[data-slot="testimonials-policy"]')).toHaveCount(0);
+      await expect(testimonials.nth(1)).toContainText(market.reviewSnippet);
+      await expect(testimonials.nth(1)).not.toContainText(market.otherLangSnippet);
+      await expect(testimonials.nth(1).locator('[data-slot="testimonials-policy"]')).toHaveCount(1);
       // The settings: the anchor and the surfaces.
       await expect(main.locator("#story")).toHaveAttribute("data-surface", "muted");
       await expect(main.locator('[data-slot="usp-bar-section"]')).toHaveAttribute(

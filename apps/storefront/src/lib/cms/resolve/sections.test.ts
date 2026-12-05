@@ -389,6 +389,104 @@ describe("resolveLayout", () => {
     ] as unknown as LayoutBlock[];
     expect((await resolveLayout(layout, context)).map((block) => block.key)).toEqual(["b"]);
   });
+
+  it("resolves testimonials from featured reviews in the page language with D160 note (D163)", async () => {
+    const de = findMarket(seeded, "de-de") ?? {
+      ...us,
+      key: "de-de",
+      country: "de",
+      language: "de",
+    };
+    const featured = async (filter: Record<string, unknown>) => {
+      expect(filter).toEqual({
+        productId: "prod_1",
+        minRating: 4,
+        language: "de",
+        limit: 5,
+      });
+      return [
+        {
+          id: "rev_1",
+          product_id: "prod_1",
+          rating: 5,
+          title: "Super",
+          body: "Sehr warmer Hoodie und tolle Passform.",
+          language: "de",
+          author_name: "Lukas M.",
+          verified_purchase: true,
+          created_at: "2026-12-01T10:00:00.000Z",
+        },
+      ];
+    };
+    const layout = [
+      {
+        blockType: "testimonials",
+        id: "t-reviews",
+        variant: "standard",
+        source: "reviews",
+        heading: "Was unsere Kundschaft sagt",
+        product: { medusaId: "prod_1", deletedInMedusa: false },
+        minRating: 4,
+        limit: 5,
+      },
+    ] as unknown as LayoutBlock[];
+    const [resolved] = await resolveLayout(layout, {
+      market: { ...de, language: "de" },
+      map: seeded,
+      reviews: {
+        featured,
+        productTitles: async () => ({ prod_1: "Heritage Hoodie" }),
+        words: {
+          verifiedRole: "Verifizierter Kauf · {product}",
+          verifiedFallback: "Verifizierter Kauf",
+          policyNotice: "Nur echte Käufe werden veröffentlicht.",
+          policyLink: "Wie wir Bewertungen prüfen",
+        },
+        policy: { href: "/de/how-we-check-reviews" },
+      },
+    });
+    expect(resolved?.blockType).toBe("testimonials");
+    if (resolved?.blockType !== "testimonials") return;
+    expect(resolved.section).toEqual({
+      settings: {},
+      variant: "standard",
+      heading: "Was unsere Kundschaft sagt",
+      quotes: [
+        {
+          id: "rev_1",
+          quote: "Sehr warmer Hoodie und tolle Passform.",
+          author: "Lukas M.",
+          role: "Verifizierter Kauf · Heritage Hoodie",
+          rating: 5,
+        },
+      ],
+      note: {
+        text: "Nur echte Käufe werden veröffentlicht.",
+        link: { label: "Wie wir Bewertungen prüfen", href: "/de/how-we-check-reviews" },
+      },
+    });
+
+    // Empty reviews or missing reviews context (e.g. features.reviews off) omits the block.
+    expect(
+      await resolveLayout(layout, {
+        market: { ...de, language: "de" },
+        map: seeded,
+        reviews: {
+          featured: async () => [],
+          productTitles: async () => ({}),
+          words: {
+            verifiedRole: "Verifizierter Kauf · {product}",
+            verifiedFallback: "Verifizierter Kauf",
+            policyNotice: "Nur echte Käufe werden veröffentlicht.",
+            policyLink: "Wie wir Bewertungen prüfen",
+          },
+        },
+      }),
+    ).toEqual([]);
+    expect(await resolveLayout(layout, { market: { ...de, language: "de" }, map: seeded })).toEqual(
+      [],
+    );
+  });
 });
 
 describe("sectionLink", () => {

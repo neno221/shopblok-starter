@@ -81,7 +81,7 @@ describe("the atoms' entries (T21, T23)", () => {
     return renderToStaticMarkup(<EntryBody entry={entry} ctx={createContext(locale)} />);
   };
 
-  it("has one entry for each of SPEC §9.3's 32 atoms, each with states", () => {
+  it("has one entry for each of SPEC §9.3's 33 atoms, each with states", () => {
     const slugs = atomEntries.map((entry) => entry.id.replace("atoms/", "")).sort();
     expect(slugs).toEqual(
       [
@@ -106,6 +106,7 @@ describe("the atoms' entries (T21, T23)", () => {
         "quantity-stepper",
         "radio-group",
         "rating",
+        "rating-input",
         "select",
         "separator",
         "size-pill",

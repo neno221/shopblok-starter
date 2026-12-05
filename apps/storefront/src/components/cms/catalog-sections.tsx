@@ -3,7 +3,7 @@ import type * as React from "react";
 import { OWN_SECTIONS } from "../../lib/cms/catalog";
 import { chooseSections, SECTIONS_PAGE } from "../../lib/cms/catalog-sections";
 import { cmsOrNull } from "../../lib/cms/read";
-import { commerceContext } from "../../lib/cms/resolve/market";
+import { commerceContext, reviewsContext } from "../../lib/cms/resolve/market";
 import { resolveLayout, type ResolveContext } from "../../lib/cms/resolve/sections";
 import { shellPaths } from "../../lib/cms/shell";
 import type { CatalogContentSlug } from "../../lib/cms/tags";
@@ -53,6 +53,9 @@ export async function catalogSections({
     map: context.map,
     paths: shellPaths(shell.categories, shell.pages),
     commerce: await commerceContext(context, messages),
+    ...(shell.features.reviews
+      ? { reviews: reviewsContext(context, messages, shell.reviewsPolicy) }
+      : {}),
     ...(draft ? {} : { document: chosen.document }),
   };
   const blocks = await resolveLayout(chosen.blocks, resolveContext);

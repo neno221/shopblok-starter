@@ -15,6 +15,7 @@ import {
   ProductDetailPage,
   ProductListingPage,
   SearchResultsPage,
+  WriteReviewPage,
 } from "../contracts";
 import { firstVariant, type Family, type VariantOf } from "../contracts/variants";
 import type { EntryInput } from "../types";
@@ -203,4 +204,6 @@ export const templates = [
   template("post", "Post", "PostTemplate", PostPage),
   // M8 T123: the shopper's comparison page.
   template("compare", "Compare products", "CompareTemplate", ComparePage),
+  // M8 T124: writing a review (D162).
+  template("write-review", "Write a review", "WriteReviewTemplate", WriteReviewPage),
 ] as const satisfies readonly EntryInput[];

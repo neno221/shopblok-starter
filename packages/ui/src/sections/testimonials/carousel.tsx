@@ -20,7 +20,7 @@ import {
 import { SectionFrame } from "@shopblok/ui/sections/section-frame";
 import { useId } from "react";
 import type * as React from "react";
-import { TestimonialCard, type TestimonialsSectionProps } from "./parts";
+import { TestimonialCard, TestimonialsPolicyNote, type TestimonialsSectionProps } from "./parts";
 
 type CarouselOptions = NonNullable<React.ComponentProps<typeof Carousel>["opts"]>;
 
@@ -40,8 +40,10 @@ function TestimonialsCarousel({
   settings,
   heading,
   quotes,
+  note,
   copy,
   locale,
+  prefetch,
   className,
 }: TestimonialsSectionProps) {
   const headingId = useId();
@@ -98,6 +100,12 @@ function TestimonialsCarousel({
           ))}
         </CarouselContent>
       </Carousel>
+      <TestimonialsPolicyNote
+        note={note}
+        newTabLabel={copy.newTab}
+        prefetch={prefetch}
+        className="mt-6"
+      />
     </SectionFrame>
   );
 }

@@ -39,6 +39,7 @@ import {
 } from "@shopblok/ui/templates/product-detail";
 import { ProductListingTemplate, productListingCopy } from "@shopblok/ui/templates/product-listing";
 import { SearchResultsTemplate, searchResultsCopy } from "@shopblok/ui/templates/search-results";
+import { WriteReviewTemplate, writeReviewCopy } from "@shopblok/ui/templates/write-review";
 import type {
   ProductDetailPage,
   ProductListingPage,
@@ -1578,6 +1579,206 @@ export const templateStories = {
         label: "Fewer than two",
         description: "Empty state with a link back to the store when 0 or 1 items remain.",
         render: (ctx) => compare(ctx, "template-compare-empty", "empty"),
+      },
+    ],
+    statesLayout: "stack",
+  },
+  "templates/write-review": {
+    summary:
+      "The customer review page (`/products/[handle]/review`): product header and five screens in D162 priority order (signed-out, own review with moderation status & delete, not-bought with order lookup, form, and thanks).",
+    a11y: [
+      pageNote,
+      "One `<h1>` heading above the current screen's action or form.",
+      "Every screen works without JavaScript via links and plain `<form>` actions.",
+    ],
+    live: (ctx) => {
+      const productPage = commerceFixtures[ctx.locale].productPage;
+      const product = {
+        id: productPage.buyBox.empty.product.id,
+        title: productPage.buyBox.empty.product.title,
+        handle: "demo-heritage-hoodie",
+        href: "/us/products/demo-heritage-hoodie",
+        image: productPage.gallery.all.media[0],
+      };
+      return page(
+        ctx,
+        "template-write-review",
+        <WriteReviewTemplate
+          product={product}
+          screen={{ kind: "form", policy: { href: "/us/how-we-check-reviews" } }}
+          copy={writeReviewCopy(catalogs[ctx.locale])}
+          locale={lang(ctx)}
+          action="/us/products/demo-heritage-hoodie/review"
+          prefetch={false}
+          as="div"
+          mainId="template-write-review"
+          fieldIdPrefix="template-write-review-live"
+        />,
+      );
+    },
+    states: [
+      {
+        id: "signed-out",
+        label: "Signed out",
+        description: "Prompts the visitor to sign in and return to the review page.",
+        render: (ctx) => {
+          const productPage = commerceFixtures[ctx.locale].productPage;
+          return (
+            <WriteReviewTemplate
+              product={{
+                id: productPage.buyBox.empty.product.id,
+                title: productPage.buyBox.empty.product.title,
+                handle: "demo-heritage-hoodie",
+                href: "/us/products/demo-heritage-hoodie",
+                image: productPage.gallery.all.media[0],
+              }}
+              screen={{
+                kind: "signed-out",
+                loginHref: "/us/login?next=%2Fus%2Fproducts%2Fdemo-heritage-hoodie%2Freview",
+              }}
+              copy={writeReviewCopy(catalogs[ctx.locale])}
+              locale={lang(ctx)}
+              prefetch={false}
+              as="div"
+              mainId="template-write-review-signed-out"
+            />
+          );
+        },
+      },
+      {
+        id: "not-bought",
+        label: "Not bought",
+        description: "Explains buyers-only policy with links to orders and guest order lookup.",
+        render: (ctx) => {
+          const productPage = commerceFixtures[ctx.locale].productPage;
+          return (
+            <WriteReviewTemplate
+              product={{
+                id: productPage.buyBox.empty.product.id,
+                title: productPage.buyBox.empty.product.title,
+                handle: "demo-heritage-hoodie",
+                href: "/us/products/demo-heritage-hoodie",
+                image: productPage.gallery.all.media[0],
+              }}
+              screen={{
+                kind: "not-bought",
+                ordersHref: "/us/account/orders",
+                lookupHref: "/us/order/lookup",
+              }}
+              copy={writeReviewCopy(catalogs[ctx.locale])}
+              locale={lang(ctx)}
+              prefetch={false}
+              as="div"
+              mainId="template-write-review-not-bought"
+            />
+          );
+        },
+      },
+      {
+        id: "form",
+        label: "Form",
+        description: "The review form with rating, optional title, body, and D160 policy notice.",
+        render: (ctx) => {
+          const productPage = commerceFixtures[ctx.locale].productPage;
+          return (
+            <WriteReviewTemplate
+              product={{
+                id: productPage.buyBox.empty.product.id,
+                title: productPage.buyBox.empty.product.title,
+                handle: "demo-heritage-hoodie",
+                href: "/us/products/demo-heritage-hoodie",
+                image: productPage.gallery.all.media[0],
+              }}
+              screen={{ kind: "form", policy: { href: "/us/how-we-check-reviews" } }}
+              copy={writeReviewCopy(catalogs[ctx.locale])}
+              locale={lang(ctx)}
+              action="/us/products/demo-heritage-hoodie/review"
+              prefetch={false}
+              as="div"
+              mainId="template-write-review-form"
+              fieldIdPrefix="template-write-review-form"
+            />
+          );
+        },
+      },
+      {
+        id: "own-pending",
+        label: "Own review (pending)",
+        description: "Displays the reviewer's pending review with delete button (no edit).",
+        render: (ctx) => {
+          const productPage = commerceFixtures[ctx.locale].productPage;
+          const sample = productPage.reviews.first.reviews[0]!;
+          return (
+            <WriteReviewTemplate
+              product={{
+                id: productPage.buyBox.empty.product.id,
+                title: productPage.buyBox.empty.product.title,
+                handle: "demo-heritage-hoodie",
+                href: "/us/products/demo-heritage-hoodie",
+                image: productPage.gallery.all.media[0],
+              }}
+              screen={{ kind: "own-review", review: { ...sample, status: "pending" } }}
+              copy={writeReviewCopy(catalogs[ctx.locale])}
+              locale={lang(ctx)}
+              deleteAction="/us/products/demo-heritage-hoodie/review"
+              prefetch={false}
+              as="div"
+              mainId="template-write-review-own-pending"
+            />
+          );
+        },
+      },
+      {
+        id: "own-approved",
+        label: "Own review (approved)",
+        description: "Displays the reviewer's published review with delete button.",
+        render: (ctx) => {
+          const productPage = commerceFixtures[ctx.locale].productPage;
+          const sample = productPage.reviews.first.reviews[0]!;
+          return (
+            <WriteReviewTemplate
+              product={{
+                id: productPage.buyBox.empty.product.id,
+                title: productPage.buyBox.empty.product.title,
+                handle: "demo-heritage-hoodie",
+                href: "/us/products/demo-heritage-hoodie",
+                image: productPage.gallery.all.media[0],
+              }}
+              screen={{ kind: "own-review", review: { ...sample, status: "approved" } }}
+              copy={writeReviewCopy(catalogs[ctx.locale])}
+              locale={lang(ctx)}
+              deleteAction="/us/products/demo-heritage-hoodie/review"
+              prefetch={false}
+              as="div"
+              mainId="template-write-review-own-approved"
+            />
+          );
+        },
+      },
+      {
+        id: "thanks",
+        label: "Thanks",
+        description: "Confirmation shown after submitting a review awaiting moderation.",
+        render: (ctx) => {
+          const productPage = commerceFixtures[ctx.locale].productPage;
+          return (
+            <WriteReviewTemplate
+              product={{
+                id: productPage.buyBox.empty.product.id,
+                title: productPage.buyBox.empty.product.title,
+                handle: "demo-heritage-hoodie",
+                href: "/us/products/demo-heritage-hoodie",
+                image: productPage.gallery.all.media[0],
+              }}
+              screen={{ kind: "thanks" }}
+              copy={writeReviewCopy(catalogs[ctx.locale])}
+              locale={lang(ctx)}
+              prefetch={false}
+              as="div"
+              mainId="template-write-review-thanks"
+            />
+          );
+        },
       },
     ],
     statesLayout: "stack",

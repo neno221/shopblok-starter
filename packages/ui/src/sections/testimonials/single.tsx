@@ -3,14 +3,16 @@
 // words in display type and who said them. It draws the editor's first quote; the others are kept
 // for the other designs (the block keeps one list). A server component.
 import { SectionFrame, SectionHeading } from "@shopblok/ui/sections/section-frame";
-import { TestimonialCard, type TestimonialsSectionProps } from "./parts";
+import { TestimonialCard, TestimonialsPolicyNote, type TestimonialsSectionProps } from "./parts";
 
 function TestimonialsSingle({
   settings,
   heading,
   quotes,
+  note,
   copy,
   locale,
+  prefetch,
   className,
 }: TestimonialsSectionProps) {
   const [quote] = quotes;
@@ -32,6 +34,7 @@ function TestimonialsSingle({
           quoteClassName="text-2xl leading-snug font-medium text-balance md:text-3xl"
         />
       )}
+      <TestimonialsPolicyNote note={note} newTabLabel={copy.newTab} prefetch={prefetch} />
     </SectionFrame>
   );
 }

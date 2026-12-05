@@ -93,7 +93,15 @@ export function sectionBlock(
     case "faq":
       return <FaqSection key={block.key} {...block.section} />;
     case "testimonials":
-      return <TestimonialsSection key={block.key} {...block.section} copy={copy} locale={locale} />;
+      return (
+        <TestimonialsSection
+          key={block.key}
+          {...block.section}
+          copy={copy}
+          locale={locale}
+          prefetch={prefetch}
+        />
+      );
     case "video":
       return <VideoSection key={block.key} {...block.section} copy={copy} locale={locale} />;
     case "spacer":

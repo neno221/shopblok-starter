@@ -4,7 +4,7 @@ import { getMessages } from "next-intl/server";
 import { pageHeading } from "../../lib/cms/page-content";
 import type { PagePaths } from "../../lib/cms/page-path";
 import type { CmsPage } from "../../lib/cms/pages";
-import { commerceContext } from "../../lib/cms/resolve/market";
+import { commerceContext, reviewsContext } from "../../lib/cms/resolve/market";
 import { postsContext } from "../../lib/cms/resolve/posts";
 import { resolveLayout, type ResolveContext } from "../../lib/cms/resolve/sections";
 import { shellPaths } from "../../lib/cms/shell";
@@ -38,11 +38,16 @@ export async function CmsPageView({ page, content, market, paths, draft }: CmsPa
   const [messages, shell] = await Promise.all([getMessages(), getShellData()]);
   const context = buildReadsMedusa() ? await getMarketContext(market.key) : null;
   const commerce = context === null ? undefined : await commerceContext(context, messages);
+  const reviews =
+    context === null || !shell.features.reviews
+      ? undefined
+      : reviewsContext(context, messages, shell.reviewsPolicy);
   const resolveContext: ResolveContext = {
     market,
     map: shell.map,
     paths: shellPaths(shell.categories, shell.pages ?? paths),
     ...(commerce === undefined ? {} : { commerce }),
+    ...(reviews === undefined ? {} : { reviews }),
     // T66: the journal's posts for the editorial lists, as this page reads (Draft Mode included).
     posts: postsContext({ market, draft }, messages),
     // T81: the `tabs` collections' other tabs are read from the published page, so not in Draft Mode.

@@ -19,6 +19,7 @@ import { PaymentIcon, paymentBrands } from "@shopblok/ui/atoms/payment-icon";
 import { Price } from "@shopblok/ui/atoms/price";
 import { QuantityStepper } from "@shopblok/ui/atoms/quantity-stepper";
 import { Rating } from "@shopblok/ui/atoms/rating";
+import { RatingInput } from "@shopblok/ui/atoms/rating-input";
 import { Skeleton } from "@shopblok/ui/atoms/skeleton";
 import { SizePill } from "@shopblok/ui/atoms/size-pill";
 import { StockIndicator, type StockStatus } from "@shopblok/ui/atoms/stock-indicator";
@@ -1307,6 +1308,93 @@ export const commerceAtomStories = {
             </Named>
           ) : null;
         },
+      },
+    ],
+  },
+  "atoms/rating-input": {
+    summary:
+      "A 1-to-5 star rating input built on native radios in a fieldset so keyboard arrow keys and no-JS form posts work natively (D162).",
+    a11y: [
+      'Wrapped in a `<fieldset>` with `<legend>`, holding five `<input type="radio">` elements in 1 → 5 order.',
+      "Each star label is a 44 × 44 px target (`min-h-11 min-w-11`, D32) with CSS `:has()` filling stars 1..n on check and hover without JavaScript.",
+      "Errors set `aria-invalid` and `aria-describedby` on the fieldset.",
+    ],
+    live: (ctx) => (
+      <RatingInput
+        id="rating-input-live"
+        name="rating-live"
+        copy={copy(ctx).ratingInput}
+        locale={ctx.fixture.market.htmlLang}
+        defaultValue={4}
+      />
+    ),
+    states: [
+      {
+        id: "none",
+        label: "None chosen",
+        render: (ctx) => (
+          <RatingInput
+            id="rating-input-none"
+            name="rating-none"
+            copy={copy(ctx).ratingInput}
+            locale={ctx.fixture.market.htmlLang}
+          />
+        ),
+      },
+      {
+        id: "chosen",
+        label: "4 chosen",
+        render: (ctx) => (
+          <RatingInput
+            id="rating-input-chosen"
+            name="rating-chosen"
+            copy={copy(ctx).ratingInput}
+            locale={ctx.fixture.market.htmlLang}
+            defaultValue={4}
+          />
+        ),
+      },
+      {
+        id: "error",
+        label: "Required error",
+        render: (ctx) => (
+          <RatingInput
+            id="rating-input-error"
+            name="rating-error"
+            copy={copy(ctx).ratingInput}
+            locale={ctx.fixture.market.htmlLang}
+            required
+            error={catalogs[ctx.locale].organisms.reviewForm.errors.ratingRequired}
+          />
+        ),
+      },
+      {
+        id: "disabled",
+        label: "Disabled",
+        render: (ctx) => (
+          <RatingInput
+            id="rating-input-disabled"
+            name="rating-disabled"
+            copy={copy(ctx).ratingInput}
+            locale={ctx.fixture.market.htmlLang}
+            defaultValue={3}
+            disabled
+          />
+        ),
+      },
+      {
+        id: "long-label",
+        label: "Long labels",
+        render: (ctx) => (
+          <RatingInput
+            id="rating-input-long"
+            name="rating-long"
+            legend={ctx.fixture.long.helpText}
+            copy={copy(ctx).ratingInput}
+            locale={ctx.fixture.market.htmlLang}
+            hint={ctx.fixture.long.hint}
+          />
+        ),
       },
     ],
   },

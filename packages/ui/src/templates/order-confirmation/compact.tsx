@@ -18,7 +18,18 @@ import {
 } from "./parts";
 
 function OrderConfirmationCompact(props: OrderConfirmationTemplateProps) {
-  const { order, summary, copy, locale, timeZone = "UTC", mainId, as, account, className } = props;
+  const {
+    order,
+    summary,
+    copy,
+    locale,
+    timeZone = "UTC",
+    prefetch,
+    mainId,
+    as,
+    account,
+    className,
+  } = props;
   const words = copy.page;
   const part = { order, copy, locale, timeZone };
   const row = "flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1";
@@ -71,6 +82,7 @@ function OrderConfirmationCompact(props: OrderConfirmationTemplateProps) {
               rowCopy={copy.rows}
               locale={locale}
               lines="open"
+              prefetch={prefetch}
               className="border-0 p-0"
             />
             <ReceiptShipping {...part} />

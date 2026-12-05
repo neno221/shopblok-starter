@@ -1,6 +1,7 @@
 import "server-only";
 import { CATALOG_LIFE, cached } from "../cache";
-import { medusaRequest } from "./sdk";
+import { getAuthHeaders } from "./cookies";
+import { medusaRequest, MedusaRequestError } from "./sdk";
 
 /** Reviews per page on the product page and `/products/[handle]/reviews/[page]` (D159). */
 export const REVIEWS_PAGE_SIZE = 6;
@@ -49,6 +50,23 @@ export type FeaturedReviewsFilter = {
   minRating?: number;
   language?: string;
   limit?: number;
+};
+
+export type OwnReviewDto = PublicReviewDto & {
+  status: "pending" | "approved" | "rejected";
+};
+
+export type OwnReviewResponse = {
+  review: OwnReviewDto | null;
+  bought: boolean;
+};
+
+export type CreateReviewInput = {
+  productId: string;
+  rating: number;
+  title?: string;
+  body: string;
+  language: string;
 };
 
 async function fetchProductReviews(
@@ -135,3 +153,61 @@ export const getFeaturedReviews = cached(fetchFeaturedReviews, {
   tags: ["reviews"],
   life: CATALOG_LIFE,
 });
+
+/**
+ * Signed-in customer's own review (if any, including `status`) and whether they bought the
+ * product (`GET /store/customers/me/reviews?product_id=...`). Returns `null` when nobody is signed
+ * in or the token expired.
+ */
+export async function getOwnReview(productId: string): Promise<OwnReviewResponse | null> {
+  const headers = await getAuthHeaders();
+  if (headers === undefined) return null;
+  try {
+    return await medusaRequest((sdk) =>
+      sdk.client.fetch<OwnReviewResponse>("/store/customers/me/reviews", {
+        query: { product_id: productId },
+        headers,
+      }),
+    );
+  } catch (error) {
+    if (error instanceof MedusaRequestError && error.kind === "rejected" && error.status === 401)
+      return null;
+    throw error;
+  }
+}
+
+/**
+ * Submits a verified-purchase review (`POST /store/customers/me/reviews`, D158, D170).
+ * `medusaRequest` attaches `x-shopblok-client` via `signedClientHeader` so Medusa's `"review-write"`
+ * limiter enforces per-customer (5/day) and per-IP (20/hr) quotas.
+ */
+export async function createCustomerReview(input: CreateReviewInput): Promise<OwnReviewDto> {
+  const headers = await getAuthHeaders();
+  if (headers === undefined) throw new MedusaRequestError("Nobody is signed in", "rejected", 401);
+  const { review } = await medusaRequest((sdk) =>
+    sdk.client.fetch<{ review: OwnReviewDto }>("/store/customers/me/reviews", {
+      method: "POST",
+      headers,
+      body: {
+        product_id: input.productId,
+        rating: input.rating,
+        ...(input.title === undefined ? {} : { title: input.title }),
+        body: input.body,
+        language: input.language,
+      },
+    }),
+  );
+  return review;
+}
+
+/** Soft-deletes the signed-in customer's own review (`DELETE /store/customers/me/reviews/:id`, D158). */
+export async function deleteOwnReview(id: string): Promise<void> {
+  const headers = await getAuthHeaders();
+  if (headers === undefined) throw new MedusaRequestError("Nobody is signed in", "rejected", 401);
+  await medusaRequest((sdk) =>
+    sdk.client.fetch(`/store/customers/me/reviews/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers,
+    }),
+  );
+}

@@ -3,14 +3,16 @@
 // from `md`, three from `lg` (CSS columns, so a card is never split between two). The reading
 // order is the editor's: down the first column, then the next. A server component.
 import { SectionFrame, SectionHeading } from "@shopblok/ui/sections/section-frame";
-import { TestimonialCard, type TestimonialsSectionProps } from "./parts";
+import { TestimonialCard, TestimonialsPolicyNote, type TestimonialsSectionProps } from "./parts";
 
 function TestimonialsWall({
   settings,
   heading,
   quotes,
+  note,
   copy,
   locale,
+  prefetch,
   className,
 }: TestimonialsSectionProps) {
   return (
@@ -29,6 +31,7 @@ function TestimonialsWall({
           </li>
         ))}
       </ul>
+      <TestimonialsPolicyNote note={note} newTabLabel={copy.newTab} prefetch={prefetch} />
     </SectionFrame>
   );
 }

@@ -1,4 +1,5 @@
 import type {
+  OwnReview,
   ProductCard,
   RatingOverview,
   RatingSummary,
@@ -6,7 +7,7 @@ import type {
   ReviewsPolicy,
   ReviewsSection,
 } from "@shopblok/registry/contracts";
-import type { ProductReviewsDto, PublicReviewDto } from "../medusa/reviews";
+import type { OwnReviewDto, ProductReviewsDto, PublicReviewDto } from "../medusa/reviews";
 
 /** Default page size matching `GET /store/products/:id/reviews` (`REVIEWS_PAGE_SIZE`). */
 const DEFAULT_REVIEWS_PAGE_SIZE = 6;
@@ -31,6 +32,14 @@ export function toReview(dto: PublicReviewDto): Review {
     createdAt: dto.created_at,
     verified: dto.verified_purchase,
     ...(language ? { language } : {}),
+  };
+}
+
+/** Maps a customer's own review DTO (including moderation `status`) into `OwnReview`. */
+export function toOwnReview(dto: OwnReviewDto): OwnReview {
+  return {
+    ...toReview(dto),
+    status: dto.status,
   };
 }
 

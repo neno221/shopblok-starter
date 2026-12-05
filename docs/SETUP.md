@@ -12488,6 +12488,49 @@ Measured with `pnpm -C apps/storefront check:first-load` on both **keyless** and
 - **Playwright E2E (local Next + Medusa):** `e2e/compare.spec.ts` **4/4 passed** (cookie banner + tray stacking, Tab reachability & non-obscuration, order preservation on `/us/compare`, remove sync + reload, per-market isolation, 4/5 cap across paginated listing, `/de` `640 × 360` short viewport + `PromoPopup` wait, JS-disabled toggles omitted & `/compare` working, `features.compare = false` 404/omission), `e2e/seo.spec.ts` **10/10 passed**, `e2e/routes-a11y.spec.ts` **4/4 passed** (35 route types including `compare` across `el-cy`, `en-us`, `de-de`, `fr-fr`; 0 axe violations), `e2e/ui-strings.spec.ts --project=locales --no-deps` **6/6 passed**.
 - **DS baselines (`update-baselines`, run `47553498427`, commit `ebe06c5f`):** Added **3 baselines** for `molecules/compare-toggle` (`en-375.png` 27,161 B, `en-768.png` 28,514 B, `en-1440.png` 29,510 B; subtotal `85,185` B), **3 baselines** for `templates/compare` (`en-375.png` 81,878 B, `en-768.png` 123,671 B, `en-1440.png` 134,885 B; subtotal `340,434` B), and **3 updated baselines** for `organisms/compare-tray` (`above-cookie-banner` state added: `en-375.png` `127,296 -> 117,992` B, `en-768.png` `153,423 -> 145,644` B, `en-1440.png` `164,954 -> 156,090` B; new blobs `419,726` B, working-tree delta `-25,947` B). Total new PNG bytes added (restored 4 spurious non-functional byte-churn PNGs — `molecules/promo-code-field/en-1440.png`, `molecules/saved-payment-method-card/en-768.png`, `templates/product-detail/en-375.png`, `templates/product-detail/en-768.png` — back to `origin/main`): **845,345 bytes (0.85 MB)** (net working-tree delta **399,672 bytes**); **0** redrawn `molecules/product-card-*` or `organisms/buy-box` baselines. Running M8 picture total: **3.11 MB / 12.0 MB** (T119: 0, T120: 0, T121: 0.15 MB, T122: 2.11 MB, T123: 0.85 MB).
 
+## Writing a review, and testimonials (T124)
+
+**Result: Verified buyers can write (with or without JavaScript) or delete their own product review at `/[market]/products/[handle]/review` and follow `"Write a review"` links on non-canceled account order lines, while CMS `testimonials` blocks can optionally pull approved, featured reviews in the market's language with the D160 authenticity notice.** plans/M8.md §5, T124.
+
+| Item | Detail |
+|---|---|
+| Branch | `m8/t124-write-review-testimonials`, created from `main` (`8eb48126`, PR 172 / T123) |
+| Key decisions | D158 (buyer-only, 1 per product, staff approval, delete own no edit), D160 (Omnibus authenticity line + policy link), D162 (5-screen write page, native HTML `<form>` & CSS radio stars), D163 (`testimonials` `source` = `manual` \| `reviews`, page's language only), D167 (`features.reviews` gate), D170 (`signedClientHeader` for 5/day/customer & 20/hr/IP rate limit) |
+| Migration | `apps/storefront/src/migrations/20261205_194533_testimonials_source.ts` (`543 ms` apply; `payload migrate:create --skip-empty ci-check` clean) |
+
+### Implementation summary
+
+- **UI components & contracts (`packages/ui/`, `packages/registry/`):**
+  - `RatingInput` (`packages/ui/src/atoms/rating-input.tsx`): Native `<fieldset>` + 5 radio inputs (`min-h-11 min-w-11` = `44 × 44 px`), CSS hover/checked filled stars working with or without JS and native arrow-key navigation.
+  - `ReviewForm` (`packages/ui/src/organisms/review-form.tsx`): Native `<form>` (`RatingInput`, optional `title` <= 120, `body` 20..4000 with upfront limit hint, optional `challenge` slot, D160 Omnibus line + policy link, `status="pending"` submit button, PRG flash values/errors).
+  - `WriteReviewTemplate` (`packages/ui/src/templates/write-review.tsx`): Product thumbnail/title/back link + 5 discriminated `screen` states in D162 priority order (`"signed-out"`, `"own-review"` with moderation badge & delete `<form>` without edit, `"not-bought"` with `/account/orders` & `/order/lookup`, `"form"`, `"thanks"`).
+  - Order-line `"Write a review"` (`packages/ui/src/organisms/order-summary.tsx`, `templates/account.tsx`, `templates/order-confirmation/*`): Optional `reviewHref` rendered only when defined (0 changes to existing DS baselines).
+  - `TestimonialsSection` (`packages/ui/src/sections/testimonials/{parts,standard,carousel,wall,single}.tsx`): Optional `note` rendered via `TestimonialsPolicyNote` (`data-slot="testimonials-policy"`) only when `note !== undefined` (existing manual stories untouched).
+  - Registry & i18n (`packages/registry/`, `packages/i18n/`, `apps/storefront/src/payload/seed/ui-strings.ts`): Added `atoms/rating-input` (atoms=33), `organisms/review-form` (organisms=37), `templates/write-review` (templates=40), total **242** DS entries; added 47 UI strings (`859 -> 906`) across `en`/`el`/`de`/`fr`.
+- **Storefront route, actions & Medusa reads (`apps/storefront/`):**
+  - `lib/medusa/reviews.ts`: Added `getOwnReview`, `createCustomerReview` (auto-signed via `medusaRequest` -> `x-shopblok-client`), `deleteOwnReview`, and cached `getFeaturedReviews` (`tags: ["reviews"]`).
+  - `lib/actions/reviews.ts` & `reviews-handlers.ts`: `requireChallenge(token)` first, `contextFor(market)`, 403/409/429 (`TooManyError(retryAfter)`) mapping, PRG 303 with `leaveFlash` / `?sent=1`; `deleteReviewForm` revalidating `product:${handle}` & `reviews` when `status === "approved"`.
+  - `app/(storefront)/[market]/products/[handle]/review/page.tsx`: `export const instant = false`, `await connection()`, `noindex` (added to `NOINDEX_ROUTES`), gated on `features.reviews`, handles all 5 D162 states including `?sent=1` `"thanks"` for pending reviews; `account/orders/[id]/page.tsx` & `lib/view-models/account.ts` populate `reviewHref` on non-canceled orders when `features.reviews` is on.
+- **Payload `testimonials` block & resolver (`apps/storefront/src/payload/blocks/testimonials.ts`, `lib/cms/resolve/sections.ts`, `market.ts`):**
+  - Added `source` (`manual` default | `reviews`) with short `enumName`, conditional `quotes` (required only for `manual`), `product`/`category`/`collection` (`hideDeletedExceptHeld`), `minRating` (`1..5`, default `4`), and `limit` (`1..12`, default `6`).
+  - `resolveLayout` resolves `source === "reviews"` async when `features.reviews` is on, querying `getFeaturedReviews` in `context.market.language` only, resolving product titles into `Verified purchase · {product}`, omitting the block when 0 reviews match, and attaching the D160 `note`.
+
+### First-load JS budgets (D168)
+
+Measured with `pnpm -C apps/storefront check:first-load` on both **keyless** and **keyed** (`NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`) builds (`STOREFRONT_PRERENDER_PRODUCTS=4`, `STOREFRONT_LISTING_PAGE_SIZE=3`):
+
+| Route | Keyless | Keyed | Budget (headroom on keyed) |
+|---|---|---|---|
+| Product page (`/[market]/products/[handle]`) | **337.1 KB** (26 chunks, 1,029.4 KB raw) | **336.1 KB** (25 chunks, 1,028.6 KB raw) | 339 KB (**2.9 KB left**) |
+| Five listing routes (`store`, `store/page/[n]`, `categories/[...handle]`, `collections/[handle]`, `collections/[handle]/page/[n]`) | **335.9 KB** (25 chunks, 1,032.1 KB raw) | **335.0 KB** (24 chunks, 1,031.4 KB raw) | 340 KB (**5.0 KB left**) |
+| Write review page (`/[market]/products/[handle]/review`) | **307.3 KB** (22 chunks, 943.8 KB raw) | **306.4 KB** (21 chunks, 943.1 KB raw) | Not budgeted |
+
+### Mutation test and verification
+
+- **Duplicate-review mutation test:** Temporarily removed the `error.status === 409` duplicate check in `apps/storefront/src/lib/actions/reviews-handlers.ts`, rebuilt, and ran `playwright test e2e/reviews-write.spec.ts`; Test 1 failed at line 334 (`Expected: "Sie haben dieses Produkt bereits bewertet."`, `Received: "Ihre Bewertung konnte nicht gespeichert werden. Prüfen Sie Ihre Angaben und versuchen Sie es erneut."`). Reverted `reviews-handlers.ts`, rebuilt, and re-verified `e2e/reviews-write.spec.ts` **3/3 passed** (`54.8s`).
+- **Seed & migration:** `payload migrate` applied `20261205_194533_testimonials_source` (`543 ms`); two runs of `payload run src/scripts/seed-content.ts` seeded the 47 new UI strings on run 1 (`created: 47, updated: 0, unchanged: 859, deleted: 0`) and confirmed idempotency on run 2 (`created: 0, updated: 0, unchanged: 906, deleted: 0`).
+- **Playwright E2E (local Next + Medusa):** `e2e/reviews-write.spec.ts` **3/3 passed** (signed-out `?next=`, signed-in non-buyer `"not-bought"` + direct POST 403, 2-product order `"Write a review"` links, JS + no-JS submit, second-review 409 check, admin approve + feature to PDP `/de` & `/us` `lang="de"` + language-filtered `testimonials`, delete own review, guest order `/order/lookup` claim, D170 6th write 429 rate limit, `features.reviews = false` gate), `e2e/cms-blocks.spec.ts` **4/4 passed** (manual vs `reviews` testimonials & 0 axe violations), `e2e/reviews.spec.ts` **6/6 passed**, `e2e/seo.spec.ts` **10/10 passed**, `e2e/routes-a11y.spec.ts` **4/4 passed** (`36` route types including `products/[handle]/review` across `el-cy`, `en-us`, `de-de`, `fr-fr`; 0 axe violations), `e2e/ui-strings.spec.ts --project=locales --no-deps` **6/6 passed**.
+
 
 
 

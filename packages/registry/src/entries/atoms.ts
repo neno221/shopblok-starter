@@ -48,4 +48,6 @@ export const atoms = [
   atom("logo", "Logo", "Logo"),
   atom("payment-icon", "PaymentIcon", "PaymentIcon"),
   atom("flag", "Flag", "Flag"),
+  // M8 T124: interactive star rating input (D162).
+  atom("rating-input", "RatingInput", "RatingInput"),
 ] as const;

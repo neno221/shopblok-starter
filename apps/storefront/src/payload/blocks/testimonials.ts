@@ -1,6 +1,17 @@
+import { hideDeletedExceptHeld } from "../fields/link";
 import { headingField, imageField, sectionBlock } from "./section-block";
 
-/** `testimonials` (SPEC §7.4): customers' words, written here until M8's reviews module. */
+const whenManual = (_: unknown, sibling: { source?: unknown } | undefined) =>
+  (sibling?.source ?? "manual") === "manual";
+const whenReviews = (_: unknown, sibling: { source?: unknown } | undefined) =>
+  sibling?.source === "reviews";
+
+const wholeInRange = (min: number, max: number) => (value: number | null | undefined) =>
+  value == null || (Number.isInteger(value) && value >= min && value <= max)
+    ? true
+    : `A whole number from ${min} to ${max}.`;
+
+/** `testimonials` (SPEC §7.4, M8 D163): manual quotes or featured approved reviews from Medusa. */
 export const TestimonialsBlock = sectionBlock({
   slug: "testimonials",
   interfaceName: "TestimonialsBlock",
@@ -8,11 +19,23 @@ export const TestimonialsBlock = sectionBlock({
   fields: [
     headingField,
     {
+      name: "source",
+      type: "select",
+      required: true,
+      defaultValue: "manual",
+      options: [
+        { value: "manual", label: "Written quotes" },
+        { value: "reviews", label: "Featured reviews" },
+      ],
+      enumName: ({ tableName = "testimonials" }: { tableName?: string }) => `enum_${tableName}_src`,
+    },
+    {
       name: "quotes",
       type: "array",
       required: true,
       minRows: 1,
       maxRows: 12,
+      admin: { condition: whenManual },
       fields: [
         { name: "quote", type: "textarea", localized: true, required: true },
         // A person's name is the same in every language.
@@ -29,13 +52,68 @@ export const TestimonialsBlock = sectionBlock({
           min: 1,
           max: 5,
           admin: { step: 1, description: "Stars, from 1 to 5; none leaves them out." },
-          validate: (value: number | null | undefined) =>
-            value == null || (Number.isInteger(value) && value >= 1 && value <= 5)
-              ? true
-              : "A whole number from 1 to 5.",
+          validate: wholeInRange(1, 5),
         },
         imageField("avatar", { description: "Drawn small beside the name." }),
       ],
+    },
+    {
+      name: "product",
+      type: "relationship",
+      relationTo: "products",
+      filterOptions: hideDeletedExceptHeld("product"),
+      admin: {
+        condition: whenReviews,
+        description: "Optional: only featured reviews of this product.",
+      },
+    },
+    {
+      name: "category",
+      type: "relationship",
+      relationTo: "categories",
+      filterOptions: hideDeletedExceptHeld("category"),
+      admin: {
+        condition: whenReviews,
+        description: "Optional: only featured reviews in this category.",
+      },
+    },
+    {
+      name: "collection",
+      type: "relationship",
+      relationTo: "collections",
+      filterOptions: hideDeletedExceptHeld("collection"),
+      admin: {
+        condition: whenReviews,
+        description: "Optional: only featured reviews in this collection.",
+      },
+    },
+    {
+      name: "minRating",
+      type: "number",
+      required: true,
+      min: 1,
+      max: 5,
+      defaultValue: 4,
+      validate: wholeInRange(1, 5),
+      admin: {
+        step: 1,
+        condition: whenReviews,
+        description: "Lowest star rating to show (1 to 5).",
+      },
+    },
+    {
+      name: "limit",
+      type: "number",
+      required: true,
+      min: 1,
+      max: 12,
+      defaultValue: 6,
+      validate: wholeInRange(1, 12),
+      admin: {
+        step: 1,
+        condition: whenReviews,
+        description: "Maximum number of featured reviews to show (1 to 12).",
+      },
     },
   ],
 });

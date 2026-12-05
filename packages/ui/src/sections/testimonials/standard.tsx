@@ -5,7 +5,7 @@
 // T82 moved the card to `parts.tsx`, which the other members share.
 import { cn } from "@shopblok/ui/lib/utils";
 import { SectionFrame, SectionHeading } from "@shopblok/ui/sections/section-frame";
-import { TestimonialCard, type TestimonialsSectionProps } from "./parts";
+import { TestimonialCard, TestimonialsPolicyNote, type TestimonialsSectionProps } from "./parts";
 
 /** The columns from `lg` up: as many as there are quotes, at most three. */
 const columns = ["lg:grid-cols-1", "lg:grid-cols-2", "lg:grid-cols-3"] as const;
@@ -14,8 +14,10 @@ function TestimonialsStandard({
   settings,
   heading,
   quotes,
+  note,
   copy,
   locale,
+  prefetch,
   className,
 }: TestimonialsSectionProps) {
   return (
@@ -40,6 +42,7 @@ function TestimonialsStandard({
           </li>
         ))}
       </ul>
+      <TestimonialsPolicyNote note={note} newTabLabel={copy.newTab} prefetch={prefetch} />
     </SectionFrame>
   );
 }

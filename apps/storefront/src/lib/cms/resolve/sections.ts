@@ -1,3 +1,4 @@
+import { formatMessage } from "@shopblok/i18n";
 import type { SectionsDocument } from "../catalog-sections";
 import {
   FaqSection,
@@ -16,9 +17,10 @@ import { unstable_rethrow } from "next/navigation";
 import type { Media, Page } from "../../../payload-types";
 import { languageLabel } from "../../../payload/locales";
 import type { Market, MarketMap } from "../../markets/types";
+import type { FeaturedReviewsFilter, PublicReviewDto } from "../../medusa/reviews";
 import { formFields, type StoredFormField } from "../../forms/fields";
 import type { InternalPaths, LinkValue } from "../link";
-import { mediaImage, mediaSrc } from "../shell";
+import { mediaImage, mediaSrc, type ReviewsPolicyLink } from "../shell";
 import { parseVideoUrl } from "../video";
 import {
   COMMERCE_BLOCKS,
@@ -29,6 +31,7 @@ import {
 } from "./commerce";
 import { resolveEditorialList, type PostsContext, type ResolvedEditorialList } from "./editorial";
 import { newsletterTarget, populatedForm } from "./forms";
+import { liveMedusaId } from "./products";
 import { paragraphs, parsed, sectionLink, settingsOf, storedVariant, text } from "./shared";
 
 export { paragraphs, sectionLink };
@@ -46,6 +49,19 @@ export type LayoutBlock = NonNullable<Page["layout"]>[number];
 /** A block's Lexical state, as Payload stores it. */
 export type LexicalState = NonNullable<Extract<LayoutBlock, { blockType: "richText" }>["content"]>;
 
+/** M8 D163: featured review reads and copy for `testimonials` (`source: "reviews"`). */
+export type ReviewsContext = {
+  featured: (filter: FeaturedReviewsFilter) => Promise<PublicReviewDto[]>;
+  productTitles: (ids: readonly string[]) => Promise<Record<string, string>>;
+  words: {
+    verifiedRole: string;
+    verifiedFallback: string;
+    policyNotice: string;
+    policyLink: string;
+  };
+  policy?: ReviewsPolicyLink;
+};
+
 /** What the links and the uploads resolve against. */
 export type ResolveContext = {
   market: Market;
@@ -62,6 +78,8 @@ export type ResolveContext = {
    * out (a read with no page around it, such as a test page's).
    */
   posts?: PostsContext;
+  /** M8 D163: featured review reads for `testimonials` (`source: "reviews"`), when `features.reviews` is on. */
+  reviews?: ReviewsContext;
   /**
    * The published document that holds the blocks (T81): a page by its id, or (T87, D104) a synced
    * document's own sections by its handle, or the `templates` global's default sections by their
@@ -224,6 +242,7 @@ export function resolveBlock(block: LayoutBlock, context: ResolveContext): Resol
       return section === undefined ? null : { key, blockType: "faq", section };
     }
     case "testimonials": {
+      if ((block as { source?: string | null }).source === "reviews") return null;
       const section = parsed(TestimonialsSection, {
         settings,
         heading: text(block.heading),
@@ -319,6 +338,83 @@ const isCommerce = (
 ): block is Extract<LayoutBlock, { blockType: CommerceBlockType }> =>
   (COMMERCE_BLOCKS as readonly string[]).includes(block.blockType);
 
+/** M8 D163: resolves a `testimonials` block sourced from featured reviews in the page's language. */
+async function resolveReviewsTestimonials(
+  block: Extract<LayoutBlock, { blockType: "testimonials" }>,
+  context: ResolveContext,
+  reviewsCtx: ReviewsContext,
+): Promise<ResolvedBlock | null> {
+  const key = block.id ?? "testimonials";
+  const settings = settingsOf(block);
+  const b = block as {
+    product?: unknown;
+    category?: unknown;
+    collection?: unknown;
+    minRating?: number | null;
+    limit?: number | null;
+    heading?: string | null;
+  };
+  const productId = b.product != null ? (liveMedusaId(b.product) ?? null) : undefined;
+  const categoryId = b.category != null ? (liveMedusaId(b.category) ?? null) : undefined;
+  const collectionId = b.collection != null ? (liveMedusaId(b.collection) ?? null) : undefined;
+  if (productId === null || categoryId === null || collectionId === null) return null;
+
+  const minRating =
+    typeof b.minRating === "number" && Number.isInteger(b.minRating)
+      ? Math.min(5, Math.max(1, b.minRating))
+      : 4;
+  const limit =
+    typeof b.limit === "number" && Number.isInteger(b.limit)
+      ? Math.min(12, Math.max(1, b.limit))
+      : 6;
+
+  const reviews = await reviewsCtx.featured({
+    ...(productId === undefined ? {} : { productId }),
+    ...(categoryId === undefined ? {} : { categoryId }),
+    ...(collectionId === undefined ? {} : { collectionId }),
+    minRating,
+    language: context.market.language,
+    limit,
+  });
+  if (reviews.length === 0) return null;
+
+  const productIds = [...new Set(reviews.map((review) => review.product_id))];
+  const titles = await reviewsCtx.productTitles(productIds);
+  const locale = `${context.market.language}-${context.market.country.toUpperCase()}`;
+
+  const section = parsed(TestimonialsSection, {
+    settings,
+    heading: text(b.heading),
+    quotes: reviews.map((review) => {
+      const productTitle = titles[review.product_id];
+      const role =
+        productTitle !== undefined && productTitle !== ""
+          ? formatMessage(reviewsCtx.words.verifiedRole, { product: productTitle }, locale)
+          : reviewsCtx.words.verifiedFallback;
+      return {
+        id: review.id,
+        quote: review.body,
+        author: review.author_name,
+        role,
+        rating: review.rating,
+      };
+    }),
+    note: {
+      text: reviewsCtx.words.policyNotice,
+      ...(reviewsCtx.policy === undefined
+        ? {}
+        : {
+            link: {
+              label: reviewsCtx.words.policyLink,
+              href: reviewsCtx.policy.href,
+              ...(reviewsCtx.policy.external ? { external: true } : {}),
+            },
+          }),
+    },
+  });
+  return section === undefined ? null : { key, blockType: "testimonials", section };
+}
+
 /**
  * How a block that reads a source as it resolves is read (PR 100 review, item 9): what the source
  * is called in the log, and the read, or `null` when the page has no such source. `undefined` for
@@ -328,7 +424,7 @@ function readingBlock(
   block: LayoutBlock,
   context: ResolveContext,
 ): { source: string; read: (() => Promise<ResolvedBlock | null>) | null } | undefined {
-  const { commerce, posts } = context;
+  const { commerce, posts, reviews } = context;
   if (isCommerce(block))
     return {
       source: "the catalog",
@@ -338,6 +434,15 @@ function readingBlock(
     return {
       source: "the posts'",
       read: posts === undefined ? null : () => resolveEditorialList(block, context, posts),
+    };
+  if (
+    block.blockType === "testimonials" &&
+    (block as { source?: string | null }).source === "reviews"
+  )
+    return {
+      source: "the reviews",
+      read:
+        reviews === undefined ? null : () => resolveReviewsTestimonials(block, context, reviews),
     };
   return undefined;
 }
