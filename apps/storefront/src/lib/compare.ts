@@ -1,6 +1,6 @@
 import "server-only";
-import type { Messages } from "@shopblok/i18n";
-import type { ComparePage, CompareProduct } from "@shopblok/registry/contracts";
+import { formatMessage, formatNumber, type Messages } from "@shopblok/i18n";
+import type { ComparePage, CompareProduct, RatingOverview } from "@shopblok/registry/contracts";
 import {
   comparisonFrom,
   readComparisonTemplate,
@@ -8,7 +8,8 @@ import {
 } from "./cms/templates";
 import type { MarketContext } from "./market-context";
 import { listProductMetadata, readProductsByIds, type ProductDto } from "./medusa/products";
-import { MAX_COMPARE } from "./visitor/compare";
+import { getProductRatings } from "./medusa/reviews";
+import { MAX_COMPARE } from "./compare-limit";
 import { toImages, toPriceSummary } from "./view-models/product";
 
 const COMPARE_ID_PATTERN = /^prod_[A-Za-z0-9]+$/;
@@ -58,12 +59,16 @@ export function buildComparePage({
   config,
   products,
   metadata,
+  ratings = {},
+  reviewsEnabled = false,
 }: {
-  context: Pick<MarketContext, "hrefs" | "url">;
-  messages: Pick<Messages, "templates">;
+  context: Pick<MarketContext, "hrefs" | "market" | "url">;
+  messages: Pick<Messages, "molecules" | "templates">;
   config: ComparisonTemplateConfig;
   products: readonly ProductDto[];
   metadata: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  ratings?: Readonly<Record<string, RatingOverview>>;
+  reviewsEnabled?: boolean;
 }): ComparePage {
   const title = messages.templates.compare.title;
   const storeHref = context.url("/store");
@@ -118,9 +123,34 @@ export function buildComparePage({
     },
   );
 
-  // TODO(T123 Phase 2): include rating row when T122 reviews land on main and config.showRating is true.
   const orderedDtos = resolved.map(({ product }) => product);
+  const locale = context.market.htmlLang;
+  const ratingRow =
+    reviewsEnabled && config.showRating
+      ? [
+          {
+            label: messages.templates.compare.rating,
+            values: orderedDtos.map((product) => {
+              const overview = ratings[product.id];
+              if (overview === undefined || overview.count <= 0) return null;
+              return formatMessage(
+                messages.molecules.productCard.rating,
+                {
+                  average: formatNumber(overview.average, locale, {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1,
+                  }),
+                  count: overview.count,
+                },
+                locale,
+              );
+            }),
+          },
+        ]
+      : [];
+
   const rows = [
+    ...ratingRow,
     ...(config.showOptions ? optionRows(orderedDtos) : []),
     ...config.rows.map((row) => ({
       label: row.label,
@@ -133,12 +163,14 @@ export function buildComparePage({
 
 /**
  * Loads the `/compare` page view model for a validated `?ids=` parameter: uncached product reads so
- * stock/prices stay current, paired with cached configured specification rows and metadata.
+ * stock/prices stay current, paired with cached configured specification rows, metadata, and
+ * ratings when reviews are enabled.
  */
 export async function readComparePage(
   context: MarketContext,
   messages: Messages,
   idsParam: string | string[] | undefined,
+  options: { reviewsEnabled?: boolean } = {},
 ): Promise<ComparePage> {
   const ids = parseCompareIds(idsParam);
   if (ids.length < 2) {
@@ -160,13 +192,24 @@ export async function readComparePage(
 
   const config = comparisonFrom(templateDoc);
   const keys = config.rows.map((row) => row.key);
-  const metadata =
-    products.length >= 2 && keys.length > 0
-      ? await listProductMetadata(
-          products.map((product) => product.id),
-          keys,
-        )
-      : {};
+  const productIds = products.map((product) => product.id);
+  const [metadata, ratings] =
+    products.length >= 2
+      ? await Promise.all([
+          keys.length > 0 ? listProductMetadata(productIds, keys) : Promise.resolve({}),
+          options.reviewsEnabled && config.showRating
+            ? getProductRatings(productIds)
+            : Promise.resolve({}),
+        ])
+      : [{}, {}];
 
-  return buildComparePage({ context, messages, config, products, metadata });
+  return buildComparePage({
+    context,
+    messages,
+    config,
+    products,
+    metadata,
+    ratings,
+    reviewsEnabled: options.reviewsEnabled,
+  });
 }

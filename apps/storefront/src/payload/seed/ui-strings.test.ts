@@ -137,41 +137,25 @@ describe("seedUiStrings", () => {
     const { payload, docs } = fakePayload();
     const strings = codeStrings();
     expect(await seedUiStrings(payload, strings)).toEqual({
-<<<<<<< HEAD
-      created: 841,
-=======
-      created: 854,
->>>>>>> 20de8d4c (feat(m8): implement shopper comparison (T123 Phase 1))
+      created: 859,
       updated: 0,
       unchanged: 0,
       deleted: 0,
     });
-<<<<<<< HEAD
-    expect(payload.create).toHaveBeenCalledTimes(841);
-=======
-    expect(payload.create).toHaveBeenCalledTimes(854);
->>>>>>> 20de8d4c (feat(m8): implement shopper comparison (T123 Phase 1))
+    expect(payload.create).toHaveBeenCalledTimes(859);
     const call = payload.create.mock.calls[0]?.[0] as unknown as Record<string, unknown>;
     expect(call).toMatchObject({ locale: "all", overrideAccess: true });
     expect(call["context"]).toEqual({ disableRevalidate: true });
     expect(payload.find).toHaveBeenCalledWith(
       expect.objectContaining({ locale: "all", pagination: false, overrideAccess: true }),
     );
-<<<<<<< HEAD
-    expect(docs.size).toBe(841);
-=======
-    expect(docs.size).toBe(854);
->>>>>>> 20de8d4c (feat(m8): implement shopper comparison (T123 Phase 1))
+    expect(docs.size).toBe(859);
 
     payload.create.mockClear();
     expect(await seedUiStrings(payload, strings)).toEqual({
       created: 0,
       updated: 0,
-<<<<<<< HEAD
-      unchanged: 841,
-=======
-      unchanged: 854,
->>>>>>> 20de8d4c (feat(m8): implement shopper comparison (T123 Phase 1))
+      unchanged: 859,
       deleted: 0,
     });
     expect(payload.create).not.toHaveBeenCalled();

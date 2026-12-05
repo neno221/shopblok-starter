@@ -1,7 +1,10 @@
+"use client";
+
 import type { CompareItem } from "@shopblok/registry/contracts";
 import { useSyncExternalStore } from "react";
+import { MAX_COMPARE } from "../compare-limit";
 
-export const MAX_COMPARE = 4;
+export { MAX_COMPARE };
 
 const KEY_PREFIX = "shopblok:compare:";
 const EMPTY: readonly CompareItem[] = Object.freeze([]);

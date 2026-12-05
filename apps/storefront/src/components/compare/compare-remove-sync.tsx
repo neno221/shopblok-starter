@@ -8,7 +8,7 @@ import { removeCompareItem } from "../../lib/visitor/compare";
 export function CompareRemoveSync({ market }: { market: string }) {
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -18,8 +18,8 @@ export function CompareRemoveSync({ market }: { market: string }) {
       const id = link?.dataset.productId;
       if (id) removeCompareItem(market, id);
     };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    document.addEventListener("click", onClick, { capture: true });
+    return () => document.removeEventListener("click", onClick, { capture: true });
   }, [market]);
 
   return null;

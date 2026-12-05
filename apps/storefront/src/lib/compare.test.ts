@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 const readComparisonTemplate = vi.fn();
 const readProductsByIds = vi.fn();
 const listProductMetadata = vi.fn();
+const getProductRatings = vi.fn();
 
 vi.mock("./cms/templates", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -17,6 +18,10 @@ vi.mock("./cms/templates", async (importOriginal) => {
 vi.mock("./medusa/products", () => ({
   readProductsByIds: (...args: unknown[]) => readProductsByIds(...args),
   listProductMetadata: (...args: unknown[]) => listProductMetadata(...args),
+}));
+
+vi.mock("./medusa/reviews", () => ({
+  getProductRatings: (...args: unknown[]) => getProductRatings(...args),
 }));
 
 import { COMPARISON_DEFAULTS } from "./cms/templates";
@@ -79,6 +84,7 @@ describe("compare query & page builder (T123)", () => {
     readComparisonTemplate.mockReset();
     readProductsByIds.mockReset();
     listProductMetadata.mockReset();
+    getProductRatings.mockReset();
   });
 
   it("validates, deduplicates, and caps ?ids= at 4", () => {
@@ -94,15 +100,18 @@ describe("compare query & page builder (T123)", () => {
     expect(result.products).toEqual([]);
     expect(result.storeHref).toBe("/en-us/store");
     expect(readProductsByIds).not.toHaveBeenCalled();
+    expect(getProductRatings).not.toHaveBeenCalled();
   });
 
-  it("builds columns with option rows, configured metadata rows, variant info, and removeHrefs", () => {
+  it("builds columns with rating, option, and metadata rows, variant info, and removeHrefs", () => {
     const page = buildComparePage({
       context,
       messages: catalogs.en,
       config: { ...COMPARISON_DEFAULTS, rows: [{ key: "fabric", label: "Fabric" }] },
       products: [dto("prod_1", "shirt", true, 1), dto("prod_2", "jacket", false, 2)],
       metadata: { prod_1: { fabric: "Linen" }, prod_2: {} },
+      ratings: { prod_1: { average: 4.5, count: 12 }, prod_2: { average: 0, count: 0 } },
+      reviewsEnabled: true,
     });
 
     expect(page.products).toHaveLength(2);
@@ -121,8 +130,40 @@ describe("compare query & page builder (T123)", () => {
     });
     expect(page.products[1]?.variantId).toBeUndefined();
     expect(page.rows).toEqual([
+      { label: catalogs.en.templates.compare.rating, values: ["4.5 out of 5, 12 reviews", null] },
       { label: "Size", values: ["S", "S, M"] },
       { label: "Fabric", values: ["Linen", null] },
     ]);
+  });
+
+  it("fetches ratings via getProductRatings only when reviewsEnabled and showRating are true", async () => {
+    readComparisonTemplate.mockResolvedValue({
+      id: 1,
+      updatedAt: "2026-12-05T12:00:00Z",
+      comparison: { showOptions: true, showRating: true, rows: [] },
+    });
+    readProductsByIds.mockResolvedValue([
+      dto("prod_1", "shirt", true, 1),
+      dto("prod_2", "jacket", true, 1),
+    ]);
+    getProductRatings.mockResolvedValue({
+      prod_1: { average: 4.8, count: 5 },
+    });
+
+    const withReviews = await readComparePage(context, catalogs.en, "prod_1,prod_2", {
+      reviewsEnabled: true,
+    });
+    expect(getProductRatings).toHaveBeenCalledWith(["prod_1", "prod_2"]);
+    expect(withReviews.rows[0]).toEqual({
+      label: catalogs.en.templates.compare.rating,
+      values: ["4.8 out of 5, 5 reviews", null],
+    });
+
+    getProductRatings.mockReset();
+    const withoutReviews = await readComparePage(context, catalogs.en, "prod_1,prod_2", {
+      reviewsEnabled: false,
+    });
+    expect(getProductRatings).not.toHaveBeenCalled();
+    expect(withoutReviews.rows).toEqual([{ label: "Size", values: ["S", "S"] }]);
   });
 });

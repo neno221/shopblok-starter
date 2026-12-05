@@ -206,7 +206,7 @@ describe("comparisonFrom and readComparisonTemplate (T123)", () => {
           { key: " ", label: "Blank key" },
         ],
       },
-    } as never);
+    });
     const config = comparisonFrom(doc);
     expect(config.showOptions).toBe(false);
     expect(config.showRating).toBe(false);

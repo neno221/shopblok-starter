@@ -11,6 +11,10 @@ import { getCurrentMarket } from "../../../../lib/current-market";
 import { getMarketContext } from "../../../../lib/market-context";
 import { SHELL_PREFETCH } from "../../../../lib/site";
 
+// Dynamic and blocking (`instant = false`, no `Suspense`, like `/search`): the comparison table
+// renders directly in the HTML so no-JS browsers get the full page from its URL.
+export const instant = false;
+
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -41,7 +45,9 @@ export default async function ComparePage({ searchParams }: Props) {
           rows: [],
           storeHref: url("/store"),
         }
-      : await readComparePage(context, messages, raw.ids);
+      : await readComparePage(context, messages, raw.ids, {
+          reviewsEnabled: features.reviews,
+        });
 
   return (
     <>
