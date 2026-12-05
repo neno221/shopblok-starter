@@ -2,12 +2,15 @@ import {
   buildRatingSummary,
   defaultReviewLanguage,
   formatAuthorName,
+  hasCustomerPurchasedProduct,
   hasPurchasedProduct,
+  listVisiblePublishedProductIds,
   normalizeReviewLanguage,
   roundRatingAverage,
   shouldEmitReviewChanged,
   toOwnReview,
   toPublicReview,
+  type GraphQuery,
 } from "../reviews";
 
 describe("reviews helpers (M8 D158, D159)", () => {
@@ -187,6 +190,54 @@ describe("reviews helpers (M8 D158, D159)", () => {
           { status: "approved", featured: true },
         ),
       ).toBe(false);
+    });
+  });
+
+  describe("paginated query.graph helpers", () => {
+    it("paginates orders beyond 100 rows in hasCustomerPurchasedProduct", async () => {
+      const page0 = Array.from({ length: 100 }, () => ({
+        status: "completed",
+        items: [{ product_id: "prod_other" }],
+      }));
+      const page1 = [{ status: "completed", items: [{ product_id: "prod_target" }] }];
+      const calls: number[] = [];
+      const query: GraphQuery = {
+        graph: async (input) => {
+          const skip = input.pagination?.skip ?? 0;
+          calls.push(skip);
+          return { data: skip === 0 ? page0 : page1 };
+        },
+      };
+
+      expect(await hasCustomerPurchasedProduct(query, "cus_1", "prod_target")).toBe(true);
+      expect(calls).toEqual([0, 100]);
+    });
+
+    it("paginates published products and filters by sales channel in listVisiblePublishedProductIds", async () => {
+      const page0 = Array.from({ length: 100 }, (_, idx) => ({
+        id: `prod_${idx}`,
+        status: "published",
+        sales_channels: [{ id: idx === 0 ? "sc_keep" : "sc_other" }],
+      }));
+      const page1 = [
+        {
+          id: "prod_tail",
+          status: "published",
+          sales_channels: [{ id: "sc_keep" }],
+        },
+      ];
+      const calls: number[] = [];
+      const query: GraphQuery = {
+        graph: async (input) => {
+          const skip = input.pagination?.skip ?? 0;
+          calls.push(skip);
+          return { data: skip === 0 ? page0 : page1 };
+        },
+      };
+
+      const ids = await listVisiblePublishedProductIds(query, { channelIds: ["sc_keep"] });
+      expect(ids).toEqual(["prod_0", "prod_tail"]);
+      expect(calls).toEqual([0, 100]);
     });
   });
 });

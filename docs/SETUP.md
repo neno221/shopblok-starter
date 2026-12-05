@@ -12358,3 +12358,11 @@ Independent senior review of T120: **3 must-fix**, **4 optional findings**, all 
 6. Expanded `integration-tests/http/reviews.spec.ts` to assert non-approved featuring `400`, demotion clearing `featured`, Admin `rating`/`language`/`featured` filters, input validation `400`s, and missing/unpublished product `404`s.
 7. Replaced the bare `CommandBar` selected count with localized `messages.selectedCount` and removed the unused `columns.createdAt` key across all 4 locale JSON files (`en`, `el`, `de`, `fr`).
 
+#### Review fixes (PR #169)
+
+Fixed all 3 confirmed optional findings from PR #169's independent review and re-verified (`pnpm typecheck`, `pnpm lint`, `tsc --noEmit -p apps/backend/src/admin/tsconfig.json`, `@shopblok/backend` unit tests, and `reviews.spec.ts`):
+
+1. Removed `fields` from `StoreListProductReviews` (rejects `?fields=...` with `400`) and passed `storeProductReviewsQueryConfig.defaults` directly to `query.graph` in `GET /store/products/:id/reviews` so partial field requests cannot corrupt `toPublicReview`.
+2. Added paginated `query.graph` helpers (`hasCustomerPurchasedProduct` and `listVisiblePublishedProductIds` in `apps/backend/src/lib/reviews.ts`, `take: 100`, plus explicit `pagination: { skip: 0, take: 1 }` on single-record lookups) across `createReviewWorkflow`, `GET /store/customers/me/reviews`, `GET /store/reviews`, and `GET /store/products/:id/reviews`, with multi-page unit tests in `reviews.unit.spec.ts`.
+3. Split `ProductReviewsWidget` (`apps/backend/src/admin/widgets/product-reviews.tsx`) to key `<ProductReviewsContent key={product.id} ... />` so navigating between products resets `pageIndex` to `0`.
+

@@ -38,17 +38,17 @@ const statusColor = (status: ReviewStatus): "green" | "orange" | "red" => {
   return "orange";
 };
 
-const ProductReviewsWidget = ({ data: product }: DetailWidgetProps<AdminProduct>) => {
+const ProductReviewsContent = ({ productId }: { productId: string }) => {
   const { t } = useTranslation("reviews");
   const queryClient = useQueryClient();
   const [pageIndex, setPageIndex] = useState(0);
-  const queryKey = ["product-reviews-widget", product.id, pageIndex];
+  const queryKey = ["product-reviews-widget", productId, pageIndex];
 
   const { data, isLoading, isError } = useQuery({
     queryKey,
     queryFn: () =>
       sdk.client.fetch<ProductReviewsResponse>(
-        `/admin/reviews?product_id=${encodeURIComponent(product.id)}&limit=${PAGE_SIZE}&offset=${pageIndex * PAGE_SIZE}`,
+        `/admin/reviews?product_id=${encodeURIComponent(productId)}&limit=${PAGE_SIZE}&offset=${pageIndex * PAGE_SIZE}`,
       ),
   });
 
@@ -70,7 +70,7 @@ const ProductReviewsWidget = ({ data: product }: DetailWidgetProps<AdminProduct>
         },
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["product-reviews-widget", product.id] });
+      void queryClient.invalidateQueries({ queryKey: ["product-reviews-widget", productId] });
       void queryClient.invalidateQueries({ queryKey: ["admin-reviews"] });
       toast.success(t("messages.updated"));
     },
@@ -230,6 +230,10 @@ const ProductReviewsWidget = ({ data: product }: DetailWidgetProps<AdminProduct>
     </Container>
   );
 };
+
+const ProductReviewsWidget = ({ data: product }: DetailWidgetProps<AdminProduct>) => (
+  <ProductReviewsContent key={product.id} productId={product.id} />
+);
 
 export const config = defineWidgetConfig({
   zone: "product.details.after",

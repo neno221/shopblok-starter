@@ -39,7 +39,6 @@ export const storeProductReviewsQueryConfig = {
 export const StoreListProductReviews = z.object({
   offset: z.coerce.number().int().min(0).optional(),
   limit: z.coerce.number().int().min(1).max(24).optional(),
-  fields: z.string().optional(),
 });
 export type StoreListProductReviewsType = z.infer<typeof StoreListProductReviews>;
 

@@ -214,6 +214,111 @@ export function hasPurchasedProduct(
   return false;
 }
 
+export type GraphQuery = {
+  graph: (input: {
+    entity: string;
+    fields: string[];
+    filters?: Record<string, unknown>;
+    pagination?: { skip?: number; take?: number; order?: Record<string, "ASC" | "DESC"> };
+  }) => Promise<{ data: unknown[]; metadata?: { count?: number; skip?: number; take?: number } }>;
+};
+
+export type ProductVisibilityStub = {
+  id: string;
+  status?: string;
+  collection_id?: string | null;
+  sales_channels?: ({ id?: string } | null)[] | null;
+};
+
+const QUERY_PAGE_SIZE = 100;
+
+/**
+ * True when `product` is published and available in at least one of `channelIds`
+ * (or when `channelIds` is empty).
+ */
+export function isVisibleProduct(
+  product: ProductVisibilityStub | null | undefined,
+  channelIds: readonly string[],
+): boolean {
+  if (!product || product.status !== "published") return false;
+  if (channelIds.length === 0) return true;
+  return (product.sales_channels ?? []).some(
+    (channel) => channel?.id && channelIds.includes(channel.id),
+  );
+}
+
+/**
+ * Paginates customer orders through `query.graph` (`take: 100`) until a qualifying
+ * purchase of `productId` (or any variant in `productVariantIds`) is found or exhausted.
+ */
+export async function hasCustomerPurchasedProduct(
+  query: GraphQuery,
+  customerId: string,
+  productId: string,
+  productVariantIds: ReadonlySet<string> = new Set(),
+): Promise<boolean> {
+  for (let skip = 0; ; skip += QUERY_PAGE_SIZE) {
+    const { data, metadata } = await query.graph({
+      entity: "order",
+      fields: [
+        "id",
+        "status",
+        "is_draft_order",
+        "canceled_at",
+        "items.product_id",
+        "items.variant_id",
+      ],
+      filters: { customer_id: customerId },
+      pagination: { skip, take: QUERY_PAGE_SIZE },
+    });
+    const orders = data as OrderForPurchaseCheck[];
+    if (hasPurchasedProduct(orders, productId, productVariantIds)) {
+      return true;
+    }
+    if (orders.length < QUERY_PAGE_SIZE) {
+      return false;
+    }
+    if (metadata?.count !== undefined && skip + orders.length >= metadata.count) {
+      return false;
+    }
+  }
+}
+
+/**
+ * Paginates published products through `query.graph` (`take: 100`) and returns IDs visible
+ * in `channelIds` matching optional `productId` / `collectionId` filters.
+ */
+export async function listVisiblePublishedProductIds(
+  query: GraphQuery,
+  filters: { productId?: string; collectionId?: string; channelIds: readonly string[] },
+): Promise<string[]> {
+  const ids: string[] = [];
+  for (let skip = 0; ; skip += QUERY_PAGE_SIZE) {
+    const { data, metadata } = await query.graph({
+      entity: "product",
+      fields: ["id", "status", "sales_channels.id"],
+      filters: {
+        status: "published",
+        ...(filters.productId !== undefined ? { id: filters.productId } : {}),
+        ...(filters.collectionId !== undefined ? { collection_id: filters.collectionId } : {}),
+      },
+      pagination: { skip, take: QUERY_PAGE_SIZE },
+    });
+    const products = data as ProductVisibilityStub[];
+    for (const product of products) {
+      if (isVisibleProduct(product, filters.channelIds)) {
+        ids.push(product.id);
+      }
+    }
+    if (products.length < QUERY_PAGE_SIZE) {
+      return ids;
+    }
+    if (metadata?.count !== undefined && skip + products.length >= metadata.count) {
+      return ids;
+    }
+  }
+}
+
 /**
  * Storefront-visible state changes only when a review enters or leaves `approved`,
  * or changes `featured` while `approved` (D159).

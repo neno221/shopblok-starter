@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 
 import { REVIEW_PAGE_SIZE, toPublicReview, type PublicReview } from "../../../../../lib/reviews";
 import { REVIEWS_MODULE, type ReviewsModuleService } from "../../../../../modules/reviews";
+import { storeProductReviewsQueryConfig } from "../../../reviews/validators";
 
 type WithPublishableKey = {
   publishable_key_context?: { sales_channel_ids?: string[] };
@@ -21,6 +22,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     entity: "product",
     fields: ["id", "status", "sales_channels.id"],
     filters: { id: productId },
+    pagination: { skip: 0, take: 1 },
   })) as {
     data: { id: string; status?: string; sales_channels?: ({ id?: string } | null)[] | null }[];
   };
@@ -49,7 +51,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const [{ data: rows, metadata }, summary] = await Promise.all([
     query.graph({
       entity: "review",
-      fields: req.queryConfig.fields,
+      fields: storeProductReviewsQueryConfig.defaults,
       filters: { product_id: productId, status: "approved" },
       pagination: {
         skip,

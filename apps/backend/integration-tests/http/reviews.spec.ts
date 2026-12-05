@@ -682,6 +682,10 @@ medusaIntegrationTestRunner({
         expect(page2.data.reviews).toHaveLength(1);
         assertNoPii(page2.data);
 
+        // Passing ?fields=id is rejected (400) so callers cannot strip fields required by PublicReview.
+        const withFields = await api.get(`/store/products/${prodA}/reviews?fields=id`, asStore());
+        expect(withFields.status).toBe(400);
+
         // Batched ratings.
         const ratings = await api.get(
           `/store/reviews/ratings?product_id[]=${prodA}&product_id[]=${prodB}`,

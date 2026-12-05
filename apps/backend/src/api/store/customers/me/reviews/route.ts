@@ -1,11 +1,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 
-import {
-  hasPurchasedProduct,
-  toOwnReview,
-  type OrderForPurchaseCheck,
-} from "../../../../../lib/reviews";
+import { hasCustomerPurchasedProduct, toOwnReview } from "../../../../../lib/reviews";
 import { REVIEWS_MODULE, type ReviewsModuleService } from "../../../../../modules/reviews";
 import { createReviewWorkflow } from "../../../../../workflows/reviews";
 import type { StoreCreateReviewType, StoreGetOwnReviewType } from "../../../reviews/validators";
@@ -31,6 +27,7 @@ export async function GET(
     entity: "product",
     fields: ["id", "status", "sales_channels.id", "variants.id"],
     filters: { id: productId },
+    pagination: { skip: 0, take: 1 },
   })) as {
     data: {
       id: string;
@@ -56,27 +53,14 @@ export async function GET(
     );
   }
 
-  const reviewsService = req.scope.resolve<ReviewsModuleService>(REVIEWS_MODULE);
-  const [existing, { data: orders }] = await Promise.all([
-    reviewsService.listReviews({ product_id: productId, customer_id: customerId }, { take: 1 }),
-    query.graph({
-      entity: "order",
-      fields: [
-        "id",
-        "status",
-        "is_draft_order",
-        "canceled_at",
-        "items.product_id",
-        "items.variant_id",
-      ],
-      filters: { customer_id: customerId },
-    }) as Promise<{ data: OrderForPurchaseCheck[] }>,
-  ]);
-
   const variantIds = new Set(
     (product.variants ?? []).flatMap((variant) => (variant?.id ? [variant.id] : [])),
   );
-  const bought = hasPurchasedProduct(orders, productId, variantIds);
+  const reviewsService = req.scope.resolve<ReviewsModuleService>(REVIEWS_MODULE);
+  const [existing, bought] = await Promise.all([
+    reviewsService.listReviews({ product_id: productId, customer_id: customerId }, { take: 1 }),
+    hasCustomerPurchasedProduct(query, customerId, productId, variantIds),
+  ]);
 
   res.json({
     review: existing[0]

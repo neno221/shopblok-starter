@@ -10,9 +10,8 @@ import {
   NON_BUYER_MESSAGE,
   defaultReviewLanguage,
   formatAuthorName,
-  hasPurchasedProduct,
+  hasCustomerPurchasedProduct,
   normalizeReviewLanguage,
-  type OrderForPurchaseCheck,
 } from "../../lib/reviews";
 import { REVIEWS_MODULE, type ReviewsModuleService } from "../../modules/reviews";
 import { storeLocales } from "../../search/helpers/translations";
@@ -51,6 +50,7 @@ const validateAndPrepareReviewStep = createStep(
       entity: "product",
       fields: ["id", "status", "sales_channels.id", "variants.id"],
       filters: { id: input.product_id },
+      pagination: { skip: 0, take: 1 },
     })) as {
       data: {
         id: string;
@@ -104,23 +104,12 @@ const validateAndPrepareReviewStep = createStep(
       throw new MedusaError(MedusaError.Types.CONFLICT, "You have already reviewed this product.");
     }
 
-    const { data: orders } = (await query.graph({
-      entity: "order",
-      fields: [
-        "id",
-        "status",
-        "is_draft_order",
-        "canceled_at",
-        "items.product_id",
-        "items.variant_id",
-      ],
-      filters: { customer_id: input.customer_id },
-    })) as { data: OrderForPurchaseCheck[] };
-
     const variantIds = new Set(
       (product.variants ?? []).flatMap((variant) => (variant?.id ? [variant.id] : [])),
     );
-    if (!hasPurchasedProduct(orders, input.product_id, variantIds)) {
+    if (
+      !(await hasCustomerPurchasedProduct(query, input.customer_id, input.product_id, variantIds))
+    ) {
       throw new MedusaError(MedusaError.Types.FORBIDDEN, NON_BUYER_MESSAGE);
     }
 
