@@ -59,6 +59,7 @@ describe("the product molecules' stories", () => {
       "no-title-verified",
       "low-rating",
       "long",
+      "other-language",
     ]);
     expect(ids("molecules/media-figure")).toEqual([
       "caption-credit",
@@ -210,6 +211,13 @@ describe("ReviewItem's states", () => {
     const markup = html(id, "long", "de");
     const body = markup.slice(markup.indexOf('data-slot="review-body"'));
     expect(matches(body, /<p /g)).toHaveLength(5);
+  });
+
+  it("marks a review written in another language with WCAG 3.1.2 lang attributes", () => {
+    const markup = html(id, "other-language", "en");
+    expect(markup).toContain('data-slot="review-language"');
+    expect(markup).toContain("Written in German");
+    expect(markup).toContain('lang="de"');
   });
 });
 

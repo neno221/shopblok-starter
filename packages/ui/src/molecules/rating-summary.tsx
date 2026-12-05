@@ -21,18 +21,31 @@ type RatingSummaryProps = Omit<React.ComponentProps<"div">, "children"> & {
   copy: Messages["molecules"]["ratingSummary"];
   /** A BCP 47 tag such as `el-CY`: the market's `<html lang>`. */
   locale: string;
+  /** `stack` places bars under the average; `row` places them beside it from `sm` (M8 `cards`). */
+  layout?: "stack" | "row";
 };
 
 /** The scale of the average: the five stars of the contract. */
 const MAX_STARS = 5;
 
-function RatingSummary({ summary, copy, locale, className, ...props }: RatingSummaryProps) {
+function RatingSummary({
+  summary,
+  copy,
+  locale,
+  layout = "stack",
+  className,
+  ...props
+}: RatingSummaryProps) {
   const { average, count, distribution } = summary;
   const countText = formatMessage(copy.count, { count }, locale);
   return (
     <div
       data-slot="rating-summary"
-      className={cn("flex min-w-0 flex-col gap-4", className)}
+      className={cn(
+        "flex min-w-0 flex-col gap-4",
+        layout === "row" && count > 0 && "sm:flex-row sm:items-center sm:gap-8",
+        className,
+      )}
       {...props}
     >
       {count === 0 ? (
@@ -74,7 +87,10 @@ function RatingSummary({ summary, copy, locale, className, ...props }: RatingSum
           <ul
             role="list"
             aria-label={copy.distribution}
-            className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-2 text-sm"
+            className={cn(
+              "grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-2 text-sm",
+              layout === "row" && "sm:w-72 sm:max-w-full sm:shrink-0",
+            )}
           >
             {distribution.map((row) => (
               <li

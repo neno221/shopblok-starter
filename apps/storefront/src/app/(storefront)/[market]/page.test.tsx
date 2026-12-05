@@ -48,11 +48,15 @@ vi.mock("../../../components/shell/shell-data", async () => {
         seo: {},
         organization: state.organization,
       },
+      features: { reviews: true, wishlist: true, compare: true },
       map: state.map,
       url: (path: string) => buildPublicUrl(findMarket(state.map, state.key)!, path, state.map),
     }),
   };
 });
+vi.mock("../../../lib/medusa/reviews", () => ({
+  getProductRatings: async () => new Map(),
+}));
 vi.mock("../../../lib/cms/pages", () => ({ readHomepage: async () => state.homepage }));
 // The CMS page's own drawing is `[...slug]`'s; here only which page the home draws.
 vi.mock("../../../components/cms/cms-page-view", () => ({

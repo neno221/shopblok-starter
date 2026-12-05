@@ -77,10 +77,10 @@ describe("the product page's data (T49, D61)", () => {
     expect(toProductDetailPage(detail, [self], text).related).toBeUndefined();
   });
 
-  it("shows the reviews' empty state until M8", () => {
-    const { reviews } = toProductDetailPage(detail, [], text);
-    expect(reviews.summary.count).toBe(0);
-    expect(reviews.reviews).toEqual([]);
+  it("includes reviews when passed and omits them when features.reviews is off (M8 D167)", () => {
+    expect(toProductDetailPage(detail, [], text).reviews).toBeUndefined();
+    const withReviews = toProductDetailPage(detail, [], { ...text, reviews: page.reviews });
+    expect(withReviews.reviews).toEqual(page.reviews);
   });
 });
 

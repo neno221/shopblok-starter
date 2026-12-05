@@ -5,10 +5,12 @@ import { listCategories } from "../../medusa/categories";
 import { listCollections } from "../../medusa/collections";
 import { findProductTagId, listProductIdsOfType } from "../../medusa/product-groups";
 import { listProductMetadata, listProductsByIds } from "../../medusa/products";
+import { getProductRatings } from "../../medusa/reviews";
 import { searchProducts } from "../../medusa/search";
 import { readCategoryContent } from "../catalog";
+import { features } from "../features";
 import { renderTime } from "../now";
-import { cmsOrNull } from "../read";
+import { CMS_FALLBACK_LOCALE, cmsOrNull } from "../read";
 import type { CatalogReads } from "./catalog";
 import type { CommerceContext } from "./commerce";
 
@@ -52,6 +54,14 @@ export function catalogReads({ market, region }: Pick<MarketContext, "market" | 
           "category tile: its newest product's picture",
         )
       )?.image,
+    ratings: async (ids) => {
+      if (ids.length === 0) return {};
+      const { reviews } = await features({
+        market: { language: market.language ?? CMS_FALLBACK_LOCALE },
+        draft: false,
+      });
+      return reviews ? getProductRatings(ids) : {};
+    },
   };
   return reads;
 }

@@ -36,7 +36,7 @@ const facts: VariantFacts = {
 };
 
 describe("the variant fields and their families (D99)", () => {
-  it("finds every block's picker and the templates global's eight", () => {
+  it("finds every block's picker and the templates global's nine", () => {
     expect(pickers.filter((picker) => !picker.where.startsWith("templates."))).toHaveLength(
       BLOCKS.length,
     );
@@ -46,6 +46,12 @@ describe("the variant fields and their families (D99)", () => {
         where: "templates.productPage.variant",
         family: "product-detail",
         offered: ["default", "thumbnails-below", "grid", "stacked", "wide", "centered"],
+      },
+      // M8 T122: the product page's reviews-section picker (standard / cards).
+      {
+        where: "templates.productPage.reviews",
+        family: "reviews-section",
+        offered: ["standard", "cards"],
       },
       {
         where: "templates.listing.variant",

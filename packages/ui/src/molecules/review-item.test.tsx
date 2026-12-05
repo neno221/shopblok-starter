@@ -198,4 +198,26 @@ describe("ReviewItem", () => {
     expect(article.id).toBe("review-1");
     expect(article.className).toContain("pb-6");
   });
+
+  it("marks reviews written in another language with a notice and WCAG 3.1.2 lang attributes", () => {
+    const german = {
+      ...commerceFixtures.en.reviews[0]!,
+      title: "Sehr angenehmer Stoff",
+      body: "Der Hoodie sitzt locker und angenehm.",
+      language: "de",
+    };
+    const { container, rerender } = render(
+      <ReviewItem review={german} copy={catalogs.en.molecules.reviewItem} locale="en-US" />,
+    );
+    const notice = container.querySelector("[data-slot=review-language]");
+    expect(notice?.textContent).toBe("Written in German");
+    expect(container.querySelector("[data-slot=review-heading]")?.getAttribute("lang")).toBe("de");
+    expect(container.querySelector("[data-slot=review-body]")?.getAttribute("lang")).toBe("de");
+
+    // Same base subtag ("de" on "de-CH") renders no notice and no lang attribute.
+    rerender(<ReviewItem review={german} copy={catalogs.de.molecules.reviewItem} locale="de-CH" />);
+    expect(container.querySelector("[data-slot=review-language]")).toBeNull();
+    expect(container.querySelector("[data-slot=review-heading]")?.getAttribute("lang")).toBeNull();
+    expect(container.querySelector("[data-slot=review-body]")?.getAttribute("lang")).toBeNull();
+  });
 });

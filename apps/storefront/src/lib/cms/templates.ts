@@ -22,6 +22,7 @@ import { cmsRead, type CmsQuery } from "./read";
  */
 export type TemplateChoice = {
   productPage: VariantOf<"product-detail">;
+  reviewsSection: VariantOf<"reviews-section">;
   productPageExpress: boolean;
   listing: VariantOf<"product-listing">;
   /** The listing's grid's card (T84): one of ProductCard's ten. */
@@ -42,6 +43,7 @@ export type TemplateChoice = {
  */
 export const TEMPLATE_DEFAULTS: TemplateChoice = {
   productPage: firstVariant("product-detail"),
+  reviewsSection: firstVariant("reviews-section"),
   productPageExpress: true,
   listing: firstVariant("product-listing"),
   card: firstVariant("product-card"),
@@ -66,6 +68,7 @@ export function templatesFrom(doc: Partial<Template> | null): TemplateChoice {
   const card = doc.listing?.card ?? d.card;
   return {
     productPage: doc.productPage?.variant ?? d.productPage,
+    reviewsSection: doc.productPage?.reviews ?? d.reviewsSection,
     productPageExpress: doc.productPage?.express ?? d.productPageExpress,
     listing: doc.listing?.variant ?? d.listing,
     card,
@@ -81,7 +84,7 @@ export function templatesFrom(doc: Partial<Template> | null): TemplateChoice {
 
 /** What `templatesFrom` takes of the global: its pickers, never the sections. */
 const TEMPLATE_PICKERS = {
-  productPage: { variant: true, express: true },
+  productPage: { variant: true, reviews: true, express: true },
   listing: { variant: true, card: true },
   quickView: { variant: true },
   cart: { variant: true, express: true, miniCart: true, quickCart: true },

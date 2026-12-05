@@ -432,4 +432,16 @@ describe("readListing", () => {
       expect(results?.grid.empty.title).toBe(copy.noMatch.title);
     });
   });
+
+  it("attaches batched ratings from GET /store/reviews/ratings when reviews are enabled (M8 D159)", async () => {
+    const calls = stubListingMedusa(undefined, {
+      prod_hoodie: { average: 4.38, count: 8 },
+    });
+    const { results } = await read("");
+    const hoodie = results?.grid.products.find((product) => product.id === "prod_hoodie");
+    const mug = results?.grid.products.find((product) => product.id === "prod_mug");
+    expect(hoodie?.rating).toEqual({ average: 4.38, count: 8 });
+    expect(mug?.rating).toBeUndefined();
+    expect(calls.filter((call) => call.url.pathname === "/store/reviews/ratings")).toHaveLength(1);
+  });
 });

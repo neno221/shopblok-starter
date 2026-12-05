@@ -111,6 +111,7 @@ export function familyRoot(
   if (entry.family === "quick-view") return "quick-view-trigger";
   if (entry.family === "mini-cart") return "cart-drawer-trigger";
   if (entry.family === "product-card") return "product-card";
+  if (entry.family === "reviews-section") return "reviews-section";
   return undefined;
 }
 

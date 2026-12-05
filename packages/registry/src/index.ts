@@ -132,6 +132,7 @@ const PICKER_FAMILY_NAMES: Readonly<Record<string, string>> = {
   "product-card": "Product card",
   "quick-view": "Quick view",
   "mini-cart": "Mini cart",
+  "reviews-section": "Reviews section",
 };
 
 /**

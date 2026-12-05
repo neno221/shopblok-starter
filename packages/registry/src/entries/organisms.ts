@@ -107,7 +107,25 @@ export const organisms = [
     "ProductInfoAccordions",
     ProductInfo,
   ),
-  organism("reviews-section", "ReviewsSection", "ReviewsSection", ReviewsSection),
+  {
+    ...organism("reviews-section", "ReviewsSection", "ReviewsSection", ReviewsSection),
+    family: "reviews-section",
+    variant: firstVariant("reviews-section"),
+  },
+  // M8 T122: cards layout for product reviews (D162).
+  {
+    id: "organisms/reviews-section-cards",
+    group: "organisms",
+    kind: "organism",
+    label: "ReviewsSection · Cards",
+    component: {
+      module: "@shopblok/ui/organisms/reviews-section/cards",
+      name: "ReviewsSectionCards",
+    },
+    contract: ReviewsSection,
+    family: "reviews-section",
+    variant: "cards",
+  },
   // The quick view shows a buy box's data in a dialog, with the gallery beside it.
   // The quick view's first member (D99, D101; `quick-view`, T83 adds two more).
   {

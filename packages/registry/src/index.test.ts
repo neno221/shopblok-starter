@@ -34,7 +34,7 @@ describe("the registry (D40)", () => {
     expect(byGroup("foundations")).toHaveLength(8);
     expect(byGroup("atoms")).toHaveLength(32);
     expect(byGroup("molecules")).toHaveLength(40);
-    expect(byGroup("organisms")).toHaveLength(35);
+    expect(byGroup("organisms")).toHaveLength(36);
     expect(byGroup("headers-footers")).toHaveLength(11);
     expect(byGroup("sections").map((entry) => entry.id)).toEqual([
       "sections/rich-text",
@@ -153,7 +153,7 @@ describe("the registry (D40)", () => {
       "emails/newsletter-confirm",
       "emails/form-message",
     ]);
-    expect(entries).toHaveLength(236);
+    expect(entries).toHaveLength(237);
     expect(entries.map((entry) => entry.id).slice(0, 2)).toEqual([
       "foundations/colors",
       "foundations/typography",
@@ -184,6 +184,7 @@ describe("the registry (D40)", () => {
       "organisms/mobile-sticky-atc",
       "organisms/product-info-accordions",
       "organisms/reviews-section",
+      "organisms/reviews-section-cards",
       "organisms/quick-view-dialog",
       "organisms/quick-view-dialog-drawer",
       "organisms/quick-view-dialog-compact",
@@ -582,7 +583,7 @@ describe("variantsOf", () => {
     // more heroes, T84's six listing layouts, T83's five product page layouts and two quick views,
     // T85's three cart layouts and the drawer with picks, T82's seventeen content and promotion
     // variants, T86's four checkout and five receipt layouts, and T81's sixteen catalog variants.
-    expect(entries.filter((entry) => entry.family !== undefined)).toHaveLength(114);
+    expect(entries.filter((entry) => entry.family !== undefined)).toHaveLength(116);
   });
 
   it("starts T79's seven families with what M2 and M3 built, ids unchanged (D99)", () => {

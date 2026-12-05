@@ -2,14 +2,17 @@ import "server-only";
 import type { Link, SearchResult } from "@shopblok/registry/contracts";
 import { messagesFor } from "../../i18n/market-messages";
 import { cached } from "../cache";
+import { features } from "../cms/features";
 import { cmsOrNull } from "../cms/read";
 import { readTemplates, templatesFrom } from "../cms/templates";
 import { getMarketContext } from "../market-context";
 import { categoryPaths, listCategories } from "../medusa/categories";
 import { listOptionValueLabels, listProductsByIds } from "../medusa/products";
+import { getProductRatings } from "../medusa/reviews";
 import { searchProducts } from "../medusa/search";
 import { MedusaRequestError } from "../medusa/sdk";
 import { toProductCard } from "../view-models/product";
+import { withCardRatings } from "../view-models/reviews";
 import { listingPageSize, readListing, resolveScope, scopeField } from "./listing";
 import { parseListingQuery, parseScope } from "./query";
 
@@ -98,13 +101,19 @@ async function overlayResult(market: string, query: string): Promise<SearchResul
     page: 1,
     pageSize: OVERLAY_PRODUCTS,
   });
-  const [products, categories, optionValues] = await Promise.all([
+  const [products, categories, optionValues, shopFeatures] = await Promise.all([
     result.ids.length === 0
       ? Promise.resolve([])
       : listProductsByIds(result.ids, { regionId: region.id, locale }),
     listCategories(locale),
     listOptionValueLabels(locale),
+    features({ market: context.market, draft: false }),
   ]);
+  const rawCards = products.flatMap((product) => toProductCard(product, context.hrefs) ?? []);
+  const ratings =
+    shopFeatures.reviews && rawCards.length > 0
+      ? await getProductRatings(rawCards.map((card) => card.id))
+      : {};
   const byCount = <T extends { count: number }>(rows: readonly T[]) =>
     rows.filter((row) => row.count > 0).toSorted((a, b) => b.count - a.count);
   const byId = new Map(categoryPaths(categories).map((entry) => [entry.node.id, entry]));
@@ -135,7 +144,7 @@ async function overlayResult(market: string, query: string): Promise<SearchResul
   return {
     query,
     total: result.total,
-    products: products.flatMap((product) => toProductCard(product, context.hrefs) ?? []),
+    products: withCardRatings(rawCards, ratings),
     categories: categoryLinks,
     suggestions,
   };
@@ -144,7 +153,7 @@ async function overlayResult(market: string, query: string): Promise<SearchResul
 /** A minute per query and market (T50 step 4): the overlay asks at every pause in typing. */
 const cachedOverlayResult = cached(overlayResult, {
   name: "listing:overlay",
-  tags: ["search", "medusa:products"],
+  tags: ["search", "medusa:products", "reviews"],
   life: { stale: 60, revalidate: 60, expire: 3600 },
 });
 

@@ -50,6 +50,7 @@ export const el: Messages = {
     reviewItem: {
       rating: "Βαθμολογία {value} στα {max}",
       verified: "Επαληθευμένη αγορά",
+      writtenIn: "Γράφτηκε στα {language}",
     },
     mediaFigure: {
       credit: "Φωτογραφία: {credit}",
@@ -535,6 +536,9 @@ export const el: Messages = {
       list: "Κριτικές",
       showing:
         "{count, plural, one {Εμφανίζεται # κριτική} other {Εμφανίζονται {from, number} έως {to, number} από # κριτικές}}",
+      policyNotice:
+        "Μόνο πελάτες που αγόρασαν αυτό το προϊόν εδώ μπορούν να το αξιολογήσουν, και η ομάδα μας ελέγχει κάθε κριτική πριν δημοσιευτεί.",
+      policyLink: "Πώς ελέγχουμε τις αξιολογήσεις",
     },
     quickViewDialog: {
       open: "Γρήγορη προβολή",
@@ -632,7 +636,8 @@ export const el: Messages = {
         failed: "Η γρήγορη πληρωμή δεν ολοκληρώθηκε. Δοκιμάστε ξανά.",
         declined: "Η γρήγορη πληρωμή απορρίφθηκε. Δοκιμάστε ξανά.",
         unpaid: "Η γρήγορη πληρωμή δεν ολοκληρώθηκε. Δοκιμάστε ξανά.",
-        rejected: "Δεν ήταν δυνατή η καταχώριση της παραγγελίας. Ελέγξτε το προϊόν και δοκιμάστε ξανά.",
+        rejected:
+          "Δεν ήταν δυνατή η καταχώριση της παραγγελίας. Ελέγξτε το προϊόν και δοκιμάστε ξανά.",
         tooMany:
           "Πάρα πολλές προσπάθειες γρήγορης ολοκλήρωσης. Δοκιμάστε ξανά σε {minutes, plural, one {# λεπτό} other {# λεπτά}}.",
       },
@@ -806,6 +811,8 @@ export const el: Messages = {
       recentlyViewed: "Είδατε πρόσφατα",
       description: "Περιγραφή",
       delivery: "Αποστολή και επιστροφές",
+      reviewsPageTitle: "{title} · Κριτικές (σελίδα {page, number})",
+      backToProduct: "Επιστροφή στο προϊόν",
     },
     productListing: {
       // The listing pages (T50): the breadcrumbs' first step, the store's name, the filters' group

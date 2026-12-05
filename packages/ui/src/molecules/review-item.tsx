@@ -7,7 +7,7 @@
 // dated the same wherever it renders, and the review's own time, never the clock (D50). A body of
 // several paragraphs (blank lines) is split into <p>s, and long words wrap. A server component: it
 // holds no state and handles no events.
-import { formatDate, formatMessage, formatNumber } from "@shopblok/i18n";
+import { formatDate, formatMessage, formatNumber, languageName } from "@shopblok/i18n";
 import type { Messages } from "@shopblok/i18n";
 import type { Review } from "@shopblok/registry/contracts";
 import { Icon } from "@shopblok/ui/atoms/icon";
@@ -31,6 +31,9 @@ type ReviewItemProps = Omit<React.ComponentProps<"article">, "children"> & {
 /** Stars out of five, the scale the contract's `rating` is on. */
 const MAX_STARS = 5;
 
+/** Base language subtag of a BCP 47 tag (`"de-CH"` -> `"de"`). */
+const baseSubtag = (tag: string) => tag.split("-")[0]?.trim().toLowerCase() ?? "";
+
 function ReviewItem({
   review,
   copy,
@@ -40,7 +43,11 @@ function ReviewItem({
   ...props
 }: ReviewItemProps) {
   const Heading = `h${headingLevel}` as const;
-  const { author, title, body, createdAt, verified, rating } = review;
+  const { author, title, body, createdAt, verified, rating, language } = review;
+  const reviewBase = language === undefined ? "" : baseSubtag(language);
+  const otherLanguage =
+    language !== undefined && reviewBase !== "" && reviewBase !== baseSubtag(locale);
+  const languageLabel = otherLanguage ? languageName(reviewBase, locale) : undefined;
   // A blank line ends a paragraph: LF or CRLF (a textarea sends CRLF), spaces on it allowed.
   const paragraphs = body
     .split(/\r?\n[^\S\r\n]*(?:\r?\n[^\S\r\n]*)+/)
@@ -61,7 +68,11 @@ function ReviewItem({
           locale,
         )}
       />
-      <Heading data-slot="review-heading" className="text-base font-semibold wrap-anywhere">
+      <Heading
+        data-slot="review-heading"
+        lang={otherLanguage && title !== undefined ? language : undefined}
+        className="text-base font-semibold wrap-anywhere"
+      >
         {title ?? author}
       </Heading>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -79,8 +90,17 @@ function ReviewItem({
             {copy.verified}
           </span>
         ) : null}
+        {languageLabel === undefined ? null : (
+          <span data-slot="review-language" className="wrap-anywhere">
+            {formatMessage(copy.writtenIn, { language: languageLabel }, locale)}
+          </span>
+        )}
       </p>
-      <div data-slot="review-body" className="flex max-w-prose flex-col gap-3">
+      <div
+        data-slot="review-body"
+        lang={otherLanguage ? language : undefined}
+        className="flex max-w-prose flex-col gap-3"
+      >
         {paragraphs.map((paragraph, index) => (
           <p key={index} className="text-sm leading-relaxed whitespace-pre-line wrap-anywhere">
             {paragraph}

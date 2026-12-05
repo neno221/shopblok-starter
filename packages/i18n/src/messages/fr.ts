@@ -51,6 +51,7 @@ export const fr: Messages = {
     reviewItem: {
       rating: "Noté {value} sur {max}",
       verified: "Achat vérifié",
+      writtenIn: "Rédigé en {language}",
     },
     mediaFigure: {
       credit: "Photo : {credit}",
@@ -531,6 +532,9 @@ export const fr: Messages = {
       list: "Avis",
       showing:
         "{count, plural, one {# avis affiché} other {Avis {from, number} à {to, number} sur #}}",
+      policyNotice:
+        "Seules les personnes ayant acheté ce produit ici peuvent laisser un avis, et notre équipe vérifie chaque avis avant sa publication.",
+      policyLink: "Comment nous vérifions les avis",
     },
     quickViewDialog: {
       open: "Aperçu rapide",
@@ -624,13 +628,13 @@ export const fr: Messages = {
     expressCheckout: {
       title: "Paiement express",
       errors: {
-        address: "L’adresse du portefeuille ne peut pas être utilisée ici. Choisissez-en une autre.",
+        address:
+          "L’adresse du portefeuille ne peut pas être utilisée ici. Choisissez-en une autre.",
         changed: "Le total a changé. Vérifiez-le dans le portefeuille et payez à nouveau.",
         failed: "Le paiement express n’a pas abouti. Veuillez réessayer.",
         declined: "Votre paiement express a été refusé. Veuillez réessayer.",
         unpaid: "Votre paiement express n’a pas abouti. Veuillez réessayer.",
-        rejected:
-          "La commande n’a pas pu être passée. Vérifiez le produit et réessayez.",
+        rejected: "La commande n’a pas pu être passée. Vérifiez le produit et réessayez.",
         tooMany:
           "Trop de tentatives de paiement express. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
       },
@@ -804,6 +808,8 @@ export const fr: Messages = {
       recentlyViewed: "Vus récemment",
       description: "Description",
       delivery: "Livraison et retours",
+      reviewsPageTitle: "{title} · Avis (page {page, number})",
+      backToProduct: "Retour au produit",
     },
     productListing: {
       // The listing pages (T50): the breadcrumbs' first step, the store's name, the filters' group

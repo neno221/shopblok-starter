@@ -5,27 +5,20 @@ import type {
   ProductDetailPage,
   ProductInfoBlock,
   ProductInfoSection,
-  RatingSummary,
+  ReviewsSection,
   VariantSelection,
 } from "@shopblok/registry/contracts";
 import { stickyFor } from "@shopblok/ui/organisms/buy-box-choice";
 
 // The product page's template data (D61, T49) from the product's view model: the default choice the
-// server renders (the island then reads `?variant=`), the information sections, the reviews' empty
-// state (M8 brings reviews) and the related products.
+// server renders (the island then reads `?variant=`), the information sections, the reviews section
+// (when `features.reviews` is on, M8 D159/D167) and the related products.
 
 /** The related products' carousel shows the same category's first eight (D61). */
 export const RELATED_PRODUCTS = 8;
 
 /** What the stepper allows: the cart's own limit for a line (`MAX_LINE_QUANTITY`). */
 export const PDP_MAX_QUANTITY = 99;
-
-/** Reviews come in M8; until then every product has none. */
-const NO_RATINGS: RatingSummary = {
-  average: 0,
-  count: 0,
-  distribution: [5, 4, 3, 2, 1].map((stars) => ({ stars, count: 0 })),
-};
 
 /**
  * The choice a page opens on: a product with one variant has it chosen; any other starts with
@@ -69,6 +62,8 @@ export type ProductPageText = {
   delivery: readonly string[] | "rich" | null;
   /** The shop's rich description (T69) replaces Medusa's (drawn from `slots.richText.description`). */
   richDescription?: boolean;
+  /** Product reviews section (M8 D159, T122); omitted when `features.reviews` is off (D167). */
+  reviews?: ReviewsSection;
 };
 
 const RICH: ProductInfoBlock[] = [{ kind: "rich" }];
@@ -87,7 +82,7 @@ export function productBuyBox(detail: ProductDetail, notes: readonly string[]): 
 export function toProductDetailPage(
   detail: ProductDetail,
   related: readonly ProductCard[],
-  { headings, notes, delivery, richDescription = false }: ProductPageText,
+  { headings, notes, delivery, richDescription = false, reviews }: ProductPageText,
 ): ProductDetailPage {
   const selection = defaultSelection(detail);
   const description = paragraphs(detail.description);
@@ -114,11 +109,7 @@ export function toProductDetailPage(
     buyBox: productBuyBox(detail, notes),
     sticky: stickyFor(detail, selection),
     info: { sections },
-    reviews: {
-      summary: NO_RATINGS,
-      reviews: [],
-      page: { page: 1, pageCount: 1 },
-    },
+    ...(reviews === undefined ? {} : { reviews }),
     ...(cards.length === 0
       ? {}
       : {

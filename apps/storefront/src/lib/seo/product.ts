@@ -1,10 +1,11 @@
-import type { Breadcrumbs, ProductDetail } from "@shopblok/registry/contracts";
+import type { Breadcrumbs, ProductDetail, ReviewsSection } from "@shopblok/registry/contracts";
 import type {
   BreadcrumbList,
   Graph,
   ItemAvailability,
   Offer,
   Product,
+  Review as SchemaReview,
   Thing,
   WithContext,
 } from "schema-dts";
@@ -107,10 +108,12 @@ export function productJsonLd(
   product: ProductDetail,
   base: URL = siteBase(),
   validUntil: Readonly<Record<string, string>> = {},
+  reviews?: ReviewsSection,
 ): Graph {
   const url = absolute(product.href, base);
   const images = product.media.flatMap((item) => shareableImage(item.src, base) ?? []);
   const trail = [...product.breadcrumbs, { label: product.title, href: product.href }];
+  const hasReviews = reviews !== undefined && reviews.summary.count > 0;
   const node: Product = {
     "@type": "Product",
     "@id": `${url}#product`,
@@ -131,6 +134,36 @@ export function productJsonLd(
         url: `${url}?variant=${encodeURIComponent(variant.id)}`,
       };
     }),
+    ...(hasReviews
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            // D161: 1 decimal matching RatingSummary on the page.
+            ratingValue: Number(reviews.summary.average.toFixed(1)),
+            reviewCount: reviews.summary.count,
+            bestRating: 5,
+            worstRating: 1,
+          },
+          ...(reviews.reviews.length === 0
+            ? {}
+            : {
+                review: reviews.reviews.map((item): SchemaReview => ({
+                  "@type": "Review",
+                  author: { "@type": "Person", name: item.author },
+                  datePublished: item.createdAt,
+                  reviewRating: {
+                    "@type": "Rating",
+                    ratingValue: item.rating,
+                    bestRating: 5,
+                    worstRating: 1,
+                  },
+                  ...(item.title === undefined ? {} : { name: item.title }),
+                  reviewBody: item.body,
+                  ...(item.language === undefined ? {} : { inLanguage: item.language }),
+                })),
+              }),
+        }
+      : {}),
   };
   return {
     "@context": "https://schema.org",

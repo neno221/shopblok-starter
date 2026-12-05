@@ -16,6 +16,7 @@ import { getMarketContext, type MarketContext } from "../../../lib/market-contex
 import { hreflangAlternates } from "../../../lib/markets/hreflang";
 import { listCategories } from "../../../lib/medusa/categories";
 import { listProductsByIds } from "../../../lib/medusa/products";
+import { getProductRatings } from "../../../lib/medusa/reviews";
 import { searchProducts } from "../../../lib/medusa/search";
 import { buildReadsMedusa } from "../../../lib/prerender";
 import type { ShellSettings } from "../../../lib/cms/shell";
@@ -26,6 +27,7 @@ import { HERO_IMAGE, SHELL_PREFETCH, siteText } from "../../../lib/site";
 import { siteOrigin } from "../../../lib/site-origin";
 import { HOME_CATEGORIES, NEW_ARRIVALS, toHomePage } from "../../../lib/view-models/home";
 import { toProductCard } from "../../../lib/view-models/product";
+import { withCardRatings } from "../../../lib/view-models/reviews";
 
 // D58 (T51): the market's home, in the static shell. Every read is a `cached()` entry (the
 // categories under `navigation`, the searches under `search`, the products under
@@ -57,7 +59,7 @@ const readHome = cache(async (): Promise<HomeData | null> => {
 });
 
 /** The newest products as cards, newest first. */
-async function readNewArrivals(context: MarketContext) {
+async function readNewArrivals(context: MarketContext, reviewsOn: boolean) {
   const { market, region } = context;
   const result = await searchProducts({
     locale: market.medusaLocale,
@@ -73,7 +75,10 @@ async function readNewArrivals(context: MarketContext) {
     regionId: region.id,
     locale: market.medusaLocale,
   });
-  return products.flatMap((product) => toProductCard(product, context.hrefs) ?? []);
+  const cards = products.flatMap((product) => toProductCard(product, context.hrefs) ?? []);
+  if (!reviewsOn || cards.length === 0) return cards;
+  const ratings = await getProductRatings(cards.map((card) => card.id));
+  return withCardRatings(cards, ratings);
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -154,14 +159,14 @@ export default async function MarketHome() {
   if (data === null) notFound();
   const { context, messages } = data;
   const { market } = context;
-  const { settings } = await getShellData();
+  const { settings, features } = await getShellData();
   const tree = (await listCategories(market.medusaLocale)).slice(0, HOME_CATEGORIES);
   const reads = catalogReads(context);
   const [pictures, newArrivals] = await Promise.all([
     // A tile's picture is the category's own (T69), else its newest product's (its children's
     // included); T64's showcase shares the rule.
     Promise.all(tree.map((node) => categoryTilePicture(reads, node))),
-    readNewArrivals(context),
+    readNewArrivals(context, features.reviews),
   ]);
   const text = siteText(market.language);
   const content = toHomePage({

@@ -81,11 +81,11 @@ export const footerSeed: SeedGlobal = {
   },
 };
 
-/** The seeded Home's id (`pagesSeed` runs first), or none if it is not there. */
-async function seededHomeId(payload: Payload): Promise<number | undefined> {
+/** A seeded page's id (`pagesSeed` runs first), or none if it is not there. */
+async function seededPageId(payload: Payload, key: string): Promise<number | undefined> {
   const { docs } = await payload.find({
     collection: "pages",
-    where: { seedKey: { equals: "home" } },
+    where: { seedKey: { equals: key } },
     depth: 0,
     limit: 1,
     pagination: false,
@@ -96,13 +96,17 @@ async function seededHomeId(payload: Payload): Promise<number | undefined> {
 
 /**
  * The site settings: the store's name and the product page's texts from `site.ts` in four
- * languages (T69 reads them), since T65 the seeded Home as the homepage (D80), and since T113 the
- * shop's description (the home's line) for the pages that set none.
+ * languages (T69 reads them), since T65 the seeded Home as the homepage (D80), since T113 the
+ * shop's description (the home's line) for the pages that set none, and since T122 the seeded
+ * reviews policy link (D160).
  */
 export const siteSettingsSeed: SeedGlobal = {
   global: "site-settings",
   fields: async (payload) => {
-    const home = await seededHomeId(payload);
+    const [home, reviewsPolicy] = await Promise.all([
+      seededPageId(payload, "home"),
+      seededPageId(payload, "reviews-policy"),
+    ]);
     return {
       storeName: seeded("Shopblok"),
       productNotes: seeded(localized((text) => text.productNotes.map((note) => ({ note })))),
@@ -111,6 +115,17 @@ export const siteSettingsSeed: SeedGlobal = {
       // pages, the journal, the cart); Lighthouse's SEO audit asks each page for one.
       "seo.description": seeded(localized((text) => text.hero.text)),
       ...(home === undefined ? {} : { homepage: seeded(home) }),
+      ...(reviewsPolicy === undefined
+        ? {}
+        : {
+            reviewsPolicy: {
+              value: {
+                type: "reference",
+                reference: { relationTo: "pages", value: reviewsPolicy },
+              },
+              before: [{ type: "reference" }],
+            },
+          }),
     };
   },
   perLocale: ["productNotes"],
@@ -154,6 +169,7 @@ export const templatesSeed: SeedGlobal = {
   global: "templates",
   fields: () => ({
     "productPage.variant": seeded(firstVariant("product-detail")),
+    "productPage.reviews": seeded(firstVariant("reviews-section")),
     "listing.variant": seeded(firstVariant("product-listing")),
     "listing.card": seeded(firstVariant("product-card")),
     "quickView.variant": seeded(QUICK_VIEW_OFF),

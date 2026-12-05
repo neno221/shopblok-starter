@@ -237,6 +237,7 @@ for (const market of MARKETS) {
       await visit("search", NOINDEX_ROUTES["search"] ?? "/search");
       await visit("not-found", "/no-such-page-for-axe", 404);
       for (const route of [
+        "products/[handle]/reviews/[page]",
         "login",
         "register",
         "forgot-password",

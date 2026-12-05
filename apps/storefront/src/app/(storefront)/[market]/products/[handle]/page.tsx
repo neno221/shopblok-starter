@@ -30,6 +30,7 @@ import { getMarketContext, type MarketContext } from "../../../../../lib/market-
 import { hreflangAlternates } from "../../../../../lib/markets/hreflang";
 import { listProductHandles, listProductsByIds } from "../../../../../lib/medusa/products";
 import { regionStripeKey } from "../../../../../lib/medusa/payment";
+import { getProductRatings, getProductReviews } from "../../../../../lib/medusa/reviews";
 import { searchProducts } from "../../../../../lib/medusa/search";
 import { PLACEHOLDER_HANDLE, productHandlesToPrerender } from "../../../../../lib/prerender";
 import {
@@ -52,6 +53,7 @@ import {
   RELATED_PRODUCTS,
   toProductDetailPage,
 } from "../../../../../lib/view-models/product-page";
+import { toReviewsSection, withCardRatings } from "../../../../../lib/view-models/reviews";
 
 // D58, D61 (T49): the product page, in the static shell. Everything the server draws comes from
 // `cached()` entries (the product, the related products, the map, the region), so the route is
@@ -99,7 +101,10 @@ const readPage = cache(async (handle: string): Promise<PageData | null> => {
 });
 
 /** The same category's first products, without this one (D61). */
-async function readRelated({ context, product }: PageData): Promise<ProductCard[]> {
+async function readRelated(
+  { context, product }: PageData,
+  reviewsOn: boolean,
+): Promise<ProductCard[]> {
   const [category] = product.categories;
   if (category === undefined) return [];
   const query = {
@@ -118,7 +123,10 @@ async function readRelated({ context, product }: PageData): Promise<ProductCard[
   const ids = result.ids.filter((id) => id !== product.id).slice(0, RELATED_PRODUCTS);
   if (ids.length === 0) return [];
   const products = await listProductsByIds(ids, query);
-  return products.flatMap((each) => toProductCard(each, context.hrefs) ?? []);
+  const cards = products.flatMap((each) => toProductCard(each, context.hrefs) ?? []);
+  if (!reviewsOn || cards.length === 0) return cards;
+  const ratings = await getProductRatings(cards.map((card) => card.id));
+  return withCardRatings(cards, ratings);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -173,28 +181,37 @@ export default async function ProductPage({ params }: Props) {
   if (page === null) notFound();
   const { context, messages, product, detail, draft } = page;
   const { market } = context;
-  const [related, settings, { categories, pages, templates }, sections, validUntil] =
-    await Promise.all([
-      readRelated(page),
-      cmsOrNull(readSiteSettings({ market, draft }), "product page: site.ts's notes"),
-      getShellData(),
-      // T87 (D104): the product's own sections, the `templates` global's or none.
-      catalogSections({
-        owner: { kind: "products", handle: detail.handle },
-        context,
-        messages,
-        draft,
-      }),
-      // M7 D147 (T110): the day each sale price ends, the offers' `priceValidUntil`.
-      priceValidUntil(product),
-    ]);
-  const stripeKey = templates.productPageExpress
-    ? await regionStripeKey(context.region.id)
-    : null;
+  const { categories, pages, templates, features, reviewsPolicy } = await getShellData();
+  const [related, settings, sections, validUntil, stripeKey, reviewsDto] = await Promise.all([
+    readRelated(page, features.reviews),
+    cmsOrNull(readSiteSettings({ market, draft }), "product page: site.ts's notes"),
+    // T87 (D104): the product's own sections, the `templates` global's or none.
+    catalogSections({
+      owner: { kind: "products", handle: detail.handle },
+      context,
+      messages,
+      draft,
+    }),
+    // M7 D147 (T110): the day each sale price ends, the offers' `priceValidUntil`.
+    priceValidUntil(product),
+    templates.productPageExpress ? regionStripeKey(context.region.id) : Promise.resolve(null),
+    features.reviews ? getProductReviews(product.id, detail.handle, 1) : Promise.resolve(null),
+  ]);
+  const reviewsSection =
+    reviewsDto === null
+      ? undefined
+      : toReviewsSection(reviewsDto, 1, {
+          writeHref: context.url(`/products/${encodeURIComponent(detail.handle)}/review`),
+          ...(reviewsPolicy === undefined ? {} : { policy: reviewsPolicy }),
+        });
+  const detailWithRating =
+    reviewsDto !== null && reviewsDto.summary.count > 0
+      ? { ...detail, rating: reviewsDto.summary }
+      : detail;
   const shop = productPageShopText(settings, market.language);
   const description = page.content?.description ?? null;
   const headings = messages.templates.productDetail;
-  const content = toProductDetailPage(detail, related, {
+  const content = toProductDetailPage(detailWithRating, related, {
     headings,
     notes: shop.notes,
     delivery:
@@ -204,6 +221,7 @@ export default async function ProductPage({ params }: Props) {
           ? "rich"
           : shop.delivery.paragraphs,
     richDescription: description !== null,
+    ...(reviewsSection === undefined ? {} : { reviews: reviewsSection }),
   });
   // The rich texts' links resolve in this market, a category's to its whole path (`shellPaths`).
   const rich = { market, map: context.map, paths: shellPaths(categories, pages) };
@@ -218,7 +236,16 @@ export default async function ProductPage({ params }: Props) {
   const copy = productDetailCopy(messages);
   const locale = market.htmlLang;
   const ids = PRODUCT_DETAIL_IDS;
-  const card = toProductCard(product, context.hrefs);
+  const rawCard = toProductCard(product, context.hrefs);
+  const card =
+    rawCard !== null && reviewsDto !== null && reviewsDto.summary.count > 0
+      ? (withCardRatings([rawCard], {
+          [rawCard.id]: {
+            average: reviewsDto.summary.average,
+            count: reviewsDto.summary.count,
+          },
+        })[0] ?? null)
+      : rawCard;
 
   const serverBuyBox = (
     <>
@@ -264,16 +291,19 @@ export default async function ProductPage({ params }: Props) {
         type="application/ld+json"
         // A product's own texts, escaped by `jsonLdText` so they cannot close the element.
         dangerouslySetInnerHTML={{
-          __html: jsonLdText(productJsonLd(detail, siteBase(), validUntil)),
+          __html: jsonLdText(
+            productJsonLd(detailWithRating, siteBase(), validUntil, reviewsSection),
+          ),
         }}
       />
       <ProductDetailTemplate
         {...content}
         // D101: the `templates` global's layout, read in the static shell (T79).
         variant={templates.productPage}
+        reviewsVariant={templates.reviewsSection}
         copy={copy}
         locale={locale}
-        reviewsHrefFor={(n) => (n === 1 ? detail.href : `${detail.href}?reviews=${n}`)}
+        reviewsHrefFor={(n) => (n === 1 ? `${detail.href}#reviews` : `${detail.href}/reviews/${n}`)}
         prefetch={SHELL_PREFETCH}
         slots={{
           // D61: beside the server's buy box, not around it, so the default variant's price is in
@@ -281,7 +311,7 @@ export default async function ProductPage({ params }: Props) {
           buyBox: (
             <Suspense fallback={serverBuyBox}>
               <BuyBoxIsland
-                product={detail}
+                product={detailWithRating}
                 notes={content.buyBox.notes}
                 maxQuantity={content.buyBox.maxQuantity}
                 market={market.key}
