@@ -12618,3 +12618,93 @@ Initial static imports put keyed PDP at `338.2 KB` (`0.8 KB` headroom); lazy-loa
 - **Workspace, build & unit tests:** `pnpm check:workspace` (`ok`), `pnpm check:keys` (`no key in 2269 files`), `pnpm typecheck` (**12/12**), `pnpm lint` (**13/13**, 0 errors), `pnpm -C apps/backend build` (`ok`), `@shopblok/i18n` passed, `@shopblok/fixtures` **480/480**, `@shopblok/ui` (`--maxWorkers=2`) passed, `apps/storefront` **265/265** files (**5,241/5,241**), and `seed-content.ts` synced `templates.account.formErrors.too-many` (`created: 1`) and pruned `variantChoice` (`deleted: 1`, `unchanged: 930`).
 - **Playwright E2E:** `e2e/wishlist.spec.ts` **8/8 passed** (guest saves + live header count + `[data-slot="wishlist-count"]` + `/wishlist` add/remove + no-JS guest notice, signed-in JS & no-JS + no-JS flash error banner + `/account/wishlist` tab after Orders + out-of-market `"No longer available"`, `grid`/`list` switching via `templates` global, `header.utilities.wishlist = false`, `HeaderMinimal` drawer live badge, and `features.wishlist = false` 404s + hidden nav/header link), `e2e/routes-a11y.spec.ts` **4/4 markets passed** (`el-cy`, `en-us`, `de-de`, `fr-fr`, `38` route types each, `0` axe violations with & without scripts), `e2e/seo.spec.ts` **10/10 passed**, and `e2e/ui-strings.spec.ts --project=locales --no-deps` **6/6 passed**.
 - **DS baselines (`update-baselines`, run `47599646892`, commit `1ac381c7`):** Added **8 new PNGs** (`templates/wishlist` `en-{375,768,1440}.png`: `992,241` B; `templates/wishlist-list` `en-{375,768,1440}.png`: `903,736` B; thumbnails `public/registry/templates/{wishlist,wishlist-list}.png`: `36,515` B) and updated **9 PNGs** (`templates/account` `+172,065` B, `organisms/account-nav` `-43,341` B, `headers-footers/header-classic` `-37,059` B; **0** changes on the other 5 headers; 18 spurious non-functional byte-churn PNGs on `order-confirmation-*` and `product-detail*` were restored to `origin/main`). Net delta: **+2,024,157 bytes (+1.93 MB)** (`3,977,499` B / `3.79 MB` total touched); running M8 picture total: **6.50 MB / 12.0 MB** (T119: 0, T120: 0, T121: 0.15 MB, T122: 2.11 MB, T123: 0.85 MB, T124: 1.34 MB, T125: 0.12 MB, T126: 1.93 MB).
+
+## The done-when (T127)
+
+**Result: M8's end-to-end done-when (`e2e/m8-done-when.spec.ts` keyless tests 1–4 + `skipWithoutKeys`-gated Stripe Link test 5, plus `e2e/integrations/stripe-m8-done-when.spec.ts` for `integrations-live`) is verified green against Next 16.5.0 + Medusa 2.23.2, `routes-a11y.spec.ts` covers all 38 route types including populated `/compare?ids=...` across all 4 markets (`0` axe violations with and without scripts), both first-load JS budgets keep `>= 3.0 KB` headroom on the keyed build (`3.1 KB` PDP, `4.6 KB` PLP), DS counts match M8 §1a (`245` entries, `1,422` cells, `118` family members across `32` families), and M8's §7 exit criteria 1–13 are verified with `W10` (item 14) and `T128` (item 15) pending their tasks.** plans/M8.md §5, T127.
+
+| Item | Detail |
+|---|---|
+| Date | 2026-12-06 |
+| Branch | `m8/t127-done-when`, from `origin/main` (`57182f8b`, PR 175 / T126 merged) |
+| New | `apps/storefront/e2e/m8-done-when.spec.ts`, `apps/storefront/e2e/integrations/stripe-m8-done-when.spec.ts`, `apps/storefront/e2e/support/stripe-express-done-when.ts` |
+| Changed | `apps/storefront/e2e/routes-a11y.spec.ts` (added populated `/compare?ids=...` checks across all 4 markets), `docs/SETUP.md` |
+
+### Done-when suite & accessibility coverage
+
+- **`e2e/m8-done-when.spec.ts`** (`third-party.ts` zero-third-party-request guard on tests 1–4, `csp.ts` + `skipWithoutKeys("stripe")` on test 5):
+  1. **Reviews end-to-end (`4/4` keyless tests passed, `45.7s` total):** Customer registers, verifies via Mailpit/Medusa log, signs in, buys `demo-dotted-notebook`, submits a 4-star review on `/us/products/demo-dotted-notebook/review`, confirms `pending` state hidden from PDP, listing card, and JSON-LD; Admin API approves & features (`status: "approved", featured: true`); verified after revalidation on (a) PDP `reviews-section` + `buy-box-rating`, (b) `/us/store` listing card `(1)`, (c) JSON-LD `AggregateRating` (`4`, `reviewCount: 1`) + `Review`, and (d) published `/us/e2e-cms/...` `testimonials` (`source: "reviews"`) with D160 policy notice; then restores `demo-dotted-notebook` to 0 approved reviews.
+  2. **Guest wishlist across sign-in:** Guest saves product on `/us/store`, reloads (`aria-pressed="true"`), signs in -> `localStorage["shopblok:wishlist"]` cleared -> `/us/account/wishlist` shows the saved product.
+  3. **Compare with cookie banner open:** Fresh context toggles 3 products on `/us/store` with `cookie-consent` open -> both `cookie-consent` and `compare-tray` visible with zero overlap (`tray.bottom <= banner.top + 2`), all controls unobstructed (`elementFromPoint`), Tab to footer's last link unobstructed (WCAG 2.4.11), and `/us/compare?ids=...` renders all 3 products in order.
+  4. **Feature switches off (`site-settings.features` + `templates.*.express`):** Hides PDP reviews, `buy-box-rating`, listing card stars, JSON-LD `AggregateRating`/`Review`, hearts, compare toggles/tray, header wishlist link, and cart/PDP express buttons; `/us/products/demo-heritage-hoodie/reviews/2`, `/us/wishlist`, `/us/account/wishlist`, `/us/compare` return HTTP `404` and `/us/products/demo-heritage-hoodie/review` renders `not-found-template` without `write-review-template`; restores globals in `finally`/`afterAll`.
+  5. **Express Checkout with Stripe test keys:** Skips cleanly when `STRIPE_API_KEY (apps/backend)` / `NEXT_PUBLIC_STRIPE_KEY (apps/storefront)` are absent (`1 skipped` locally); shared `verifyExpressCheckoutDoneWhen` helper covers Cart Link checkout to receipt and PDP Buy Now on a separate `_shopblok_express_cart` leaving the shopper's own cart (`1` item) untouched.
+- **`e2e/integrations/stripe-m8-done-when.spec.ts` (`--project=integrations`):** Shares `verifyExpressCheckoutDoneWhen` and uses `skipWithoutKeys(test, "stripe")` (`1 skipped` locally; runs live in `integrations-live` once Stripe test secrets exist on GitHub).
+- **`e2e/routes-a11y.spec.ts` (`4/4` markets passed: `el-cy`, `en-us`, `de-de`, `fr-fr`, `7.3m`):** Checks all `38` route types (`NOINDEX_ROUTES` + `INDEXABLE_ROUTES` less `samePageAs` + `not-found`), including `products/[handle]/reviews/[page]`, `products/[handle]/review`, `compare` (both empty `/compare` and populated `/compare?ids=...`), `wishlist`, and `account/wishlist`, with and without scripts — `0` WCAG 2.2 AA axe violations.
+
+### First-load JS budgets (D168)
+
+Measured with `pnpm -C apps/storefront check:first-load` on both **keyless** (CI `e2e-smoke` state, no `.env`) and **keyed** (`NEXT_PUBLIC_SENTRY_DSN=http://e2esink@127.0.0.1:8970/1`, `NEXT_PUBLIC_POSTHOG_KEY=phc_ShopblokE2eSinkStandIn`, `NEXT_PUBLIC_POSTHOG_HOST=http://127.0.0.1:8971`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA`) production builds:
+
+| Route | Keyless | Keyed | Budget (headroom on keyed) |
+|---|---|---|---|
+| Product page (`/[market]/products/[handle]`) | **336.8 KB** (27 chunks, 1,024.7 KB raw) | **335.9 KB** (26 chunks, 1,024.0 KB raw) | 339 KB (**3.1 KB left**, >= 3.0 KB) |
+| Five listing routes (`categories/[...handle]`, `collections/[handle]`, `collections/[handle]/page/[n]`, `store`, `store/page/[n]`) | **336.2 KB** (26 chunks, 1,028.7 KB raw) | **335.4 KB** (25 chunks, 1,027.9 KB raw) | 340 KB (**4.6 KB left**, >= 3.0 KB) |
+| Reviews pagination (`/[market]/products/[handle]/reviews/[page]`) | **328.0 KB** (25 chunks, 996.0 KB raw) | **327.1 KB** (24 chunks, 995.3 KB raw) | unbudgeted |
+| Wishlist (`/[market]/wishlist`) | **319.3 KB** (25 chunks, 978.9 KB raw) | **318.5 KB** (24 chunks, 978.1 KB raw) | unbudgeted |
+| Account wishlist (`/[market]/account/wishlist`) | **314.3 KB** (24 chunks, 962.9 KB raw) | **313.4 KB** (23 chunks, 962.1 KB raw) | unbudgeted |
+| Compare (`/[market]/compare`) | **308.2 KB** (24 chunks, 941.6 KB raw) | **307.3 KB** (23 chunks, 940.8 KB raw) | unbudgeted |
+| Write review (`/[market]/products/[handle]/review`) | **307.8 KB** (23 chunks, 941.0 KB raw) | **306.9 KB** (22 chunks, 940.2 KB raw) | unbudgeted |
+
+- All `keptOut` modules (`compare-tray.tsx`, `product-toggles-inner.tsx`, `wishlist-button-live.tsx`, `stripe-client.ts`, `sentry/browser.ts`, `analytics/loader.ts`, etc.) remained out of every shop route's first load (`0` violations in both builds).
+
+### Pictures (D169) and DS counts (§1a)
+
+- **DS counts (`packages/registry` `index.test.ts` `237/237` passed):** **245** total entries (**8** foundations, **33** atoms, **42** molecules, **37** organisms, **11** headers-footers, **60** sections, **42** templates, **12** emails), **237** non-foundation entries (**1,422** DS cells across `en`/`el` × `375`/`768`/`1440`), and **118** family members across **32** families (`VARIANTS`).
+- **M8 picture budget (`T119`–`T127`):**
+  - Final per-task net additions: `T119` `0` + `T120` `0` + `T121` `0.15 MB` + `T122` `2.11 MB` + `T123` `0.85 MB` + `T124` `1.34 MB` + `T125` `0.12 MB` + `T126` `1.93 MB` + `T127` `0` = **6.50 MB** (within M8's `~9.4 MB` estimate and `12.0 MB` stop line); **0** redrawn `product-detail`, `product-listing`, `product-card-*`, `cart`, or `checkout` baselines; Playwright held at `1.64.1`.
+  - Working-tree PNGs on `57182f8b` (`711` DS baselines `102,721,380` B + `118` thumbnails `1,598,159` B): **829 PNGs, 104,319,539 bytes (104.32 MB)** (vs `795` PNGs / `98.93 MB` before M8).
+  - Full git history unique baseline + thumbnail PNG blobs (`57182f8b`): **1,150 blobs, 187,235,640 bytes (187.24 MB)** (vs `1,077` blobs / `172.75 MB` before M8; includes intermediate `update-baselines` PR commits prior to spurious-PNG restores and T126's 15 `order-confirmation-*` updates), leaving **12,764,360 bytes (12.76 MB)** under D51's `200 MB`. `git count-objects -vH` reports `size-pack: 171.41 MiB`, `size: 48.13 MiB`.
+
+### CI part balance & times (before vs after M8 features)
+
+`e2e/m8-done-when.spec.ts` runs in `e2e-smoke` **Part 3** (the catch-all in `playwright.config.ts`) without rebalancing `PART_SPECS`, because Part 3 was the fastest smoke part before T127 (`15:54` on PR #175 vs `22:00` for `e2e-remote (part-1-outage)`). Exact T127 PR CI job times (including `m8-done-when.spec.ts` in Part 3 and `windows-smoke`) will be confirmed on the T127 PR CI dispatch run:
+
+| Job | Before M8 (T119, run `47413065926`) | After T126 (PR #175, run `47613447312`) |
+|---|---|---|
+| `check (Node 22)` / `(Node 24)` | `9:47` (587 s) / `7:59` (479 s) | `6:15` (375 s) / `7:21` (441 s) |
+| `backend-integration` | `8:00` (480 s) | `11:54` (714 s) |
+| `deploy-config` | `3:36` (216 s) | `3:32` (212 s) |
+| `e2e-smoke` `(1/3)` / `(2/3)` / `(3/3)` | `13:04` / `17:32` / `15:40` | `13:14` (794 s) / `15:31` (931 s) / `15:54` (954 s) |
+| `e2e-remote` `(part-1-outage)` / `(parts-2-3)` | `20:10` / `13:28` | `22:00` (1,320 s) / `19:07` (1,147 s) |
+| `integrations-live` | `6:07` (367 s) | `5:30` (330 s) |
+| `design-system` `(1/3)` / `(2/3)` / `(3/3)` | `12:42` / `13:32` / `12:37` | `15:06` / `13:53` / `14:15` |
+| `dev-console-ds` | `10:24` (624 s) | `20:21` (1,221 s) |
+| `windows-smoke` | `14:33` (873 s) | `10:47` (647 s) |
+| Run wall clock | **21.1 min** (1,265 s) | **22.4 min** (1,344 s) |
+
+### M8 §7 exit criteria check
+
+| # | Criterion (plans/M8.md §7) | Status | Evidence |
+|---|---|---|---|
+| 1 | The done-when (D155) | **Pass (keyless local + CI; live pending Stripe keys)** | `e2e/m8-done-when.spec.ts` **4/4** keyless passed (`1` skipped for missing Stripe keys); `e2e/integrations/stripe-m8-done-when.spec.ts` wired for `integrations-live` |
+| 2 | Reviews in Medusa (T120) | **Pass** | `reviews` module + migrations, buyer-only 1-per-product checks, Admin Reviews page & widget, `customer.deleted`/`product.deleted` subscribers, `SEED_DEMO` buyer-backed reviews, `backend-integration` |
+| 3 | Reviews on PDP (T122) | **Pass** | Static shell page 1 + summary, `/reviews/[page]` paths, `cards` variant, foreign-language `lang`, D160 line + policy page, card stars, JSON-LD `AggregateRating`/`Review`, `e2e/reviews.spec.ts` + `e2e/seo.spec.ts` |
+| 4 | Writing & testimonials (T124) | **Pass** | `RatingInput`, `ReviewForm`, 5-state `/review` page (JS & no-JS), order-line links, D170 rate limit + Turnstile support, language-filtered `testimonials` `source: "reviews"`, `e2e/reviews-write.spec.ts` + `e2e/cms-blocks.spec.ts` |
+| 5 | Wishlist (T125, T126) | **Pass** | `wishlist` module + routes, guest `localStorage` merge on sign-in, hearts on cards/BuyBox, `/wishlist` (`grid`/`list`) + `/account/wishlist` after Orders + header count badge, `e2e/wishlist.spec.ts` |
+| 6 | Comparison (T123) | **Pass** | Per-market `localStorage` (max 4), `CompareToggle`, lazy `CompareTray` stacked above `cookie-consent` + `PromoPopup` gating (30dvh/60dvh cap), `/compare?ids=...`, `e2e/compare.spec.ts` |
+| 7 | Express checkout (T121) | **Pass (unit + gated live specs; live Link run pending Stripe test keys)** | Cart summary & PDP Buy Now on dedicated `_shopblok_express_cart`, `/api/payment-return` handling both carts, `templates.*.express` switches, `e2e/integrations/stripe-express.spec.ts` + `stripe-m8-done-when.spec.ts` |
+| 8 | Feature switches (D167) | **Pass** | Verified together in `e2e/m8-done-when.spec.ts` test 4 (`reviews`/`wishlist`/`compare` false + `express` false) |
+| 9 | First-load speed (D168) | **Pass** | Keyed build: PDP **335.9 KB** (**3.1 KB** headroom <= 339 KB), listings **335.4 KB** (**4.6 KB** headroom <= 340 KB), `0` `keptOut` violations |
+| 10 | Pictures (D169) | **Pass** | M8 net task additions **6.50 MB / 12.0 MB**; full history `187.24 MB / 200 MB` (`12.76 MB` left); **0** redrawn PDP/listing/card/cart/checkout PNGs; Playwright `1.64.1` |
+| 11 | Accessibility (D34, D150) | **Pass** | All `237` non-foundation DS entries checked in CI `design-system`; `e2e/routes-a11y.spec.ts` **4/4** markets (`38` route types incl. `/compare?ids=...`, JS & no-JS, `0` axe violations) |
+| 12 | Versions & CI (D156) | **Pass** | Next `16.5.0` unpatched, Medusa `2.23.2`, `@stripe/stripe-js` `10.5.0`; before vs after CI times recorded above |
+| 13 | Workspace green | **Pass** | `pnpm check:workspace`, `pnpm check:keys` (`2273` files), `pnpm typecheck` (`12/12`), `pnpm lint` (`13/13`, 0 errors), unit tests across all 10 packages, and `pnpm build` (CI state) passed locally; T127 PR CI + `windows-smoke` dispatched |
+| 14 | Windows check (W10) | **Pending W10** | Runs on Windows PC after T128 when Steven authorizes |
+| 15 | Docs & SPEC v0.15 (T128) | **Pending T128** | T128 updates `SPEC.md` v0.15, `README.md`, `M8.md` status/§7, and checks M7 deploy prompts |
+
+### Verification (Windows PC, Node 22.23.5, compose stack)
+
+- `pnpm check:workspace` (`ok`), `pnpm check:keys` (`no key in 2273 files`), `pnpm typecheck` (**12/12**), `pnpm lint` (**13/13**, 0 errors; 3 pre-existing warnings in `@shopblok/backend`), `pnpm build` (**CI state without `.env`, passed**).
+- Unit tests across all 10 test packages: `@shopblok/ui` (**197/197** files, **6,288/6,288** tests with `--maxWorkers=2`), `@shopblok/backend` (**41/41** suites, **429/429** tests), `@shopblok/storefront` (**265/265** files, **5,241/5,241** tests with `--maxWorkers=2`), `@shopblok/registry` (**13/13**, **237/237**), plus `@shopblok/scripts`, `@shopblok/fixtures`, `@shopblok/i18n`, `@shopblok/medusa-markets`, `@shopblok/emails`, and `@shopblok/integrations` all passed.
+- Playwright E2E against local Docker stack (`postgres`, `redis`, `meilisearch`, `mailpit`) + Medusa `develop` + `next start` (`STOREFRONT_PRERENDER_PRODUCTS=4`, `STOREFRONT_LISTING_PAGE_SIZE=3`, `E2E_TEST_ROUTES=true`): `e2e/m8-done-when.spec.ts` (**4 passed, 1 skipped** for missing Stripe test keys), `e2e/integrations/stripe-m8-done-when.spec.ts --project=integrations` (**1 skipped** for missing Stripe test keys), `e2e/routes-a11y.spec.ts` (**4/4** markets passed, `0` violations), plus post-run sanity checks on `e2e/seo.spec.ts -g AggregateRating` (**1/1**) and `e2e/reviews.spec.ts -g 0-review` (**1/1**).
+- Not run locally: live Stripe wallet half (`STRIPE_API_KEY` / `NEXT_PUBLIC_STRIPE_KEY` absent in local `.env` and GitHub secrets) and full CI matrix + `windows-smoke` (dispatched on PR).

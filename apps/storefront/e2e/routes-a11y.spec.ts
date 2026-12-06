@@ -1,7 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { BrowserContext, Page, Route } from "@playwright/test";
 import { INDEXABLE_ROUTES, NOINDEX_ROUTES } from "../src/lib/seo/routes";
+import { appEnv } from "./support/app-env";
 import { catalogs } from "./support/catalogs";
+import { medusaUrl } from "./support/medusa-admin";
 import {
   add,
   checkOut,
@@ -158,6 +160,18 @@ async function sitemapPaths(page: Page, market: MarketCase): Promise<string[]> {
   });
 }
 
+/** Two product ids for checking `/compare?ids=...` with a populated comparison table. */
+async function compareProductIds(): Promise<string[]> {
+  const response = await fetch(`${medusaUrl()}/store/products?limit=2&fields=id`, {
+    headers: {
+      "x-publishable-api-key": appEnv("storefront", "NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY"),
+    },
+  });
+  if (!response.ok) return [];
+  const data = (await response.json()) as { products?: { id: string }[] };
+  return (data.products ?? []).map((product) => product.id).slice(0, 2);
+}
+
 test.describe.configure({ timeout: 600_000 });
 
 for (const market of MARKETS) {
@@ -236,6 +250,12 @@ for (const market of MARKETS) {
       await visit("journal/[slug]", first("/journal/"));
       await visit("search", NOINDEX_ROUTES["search"] ?? "/search");
       await visit("compare", NOINDEX_ROUTES["compare"] ?? "/compare");
+      const compareIds = await compareProductIds();
+      expect(
+        compareIds.length,
+        "at least two products for /compare?ids=...",
+      ).toBeGreaterThanOrEqual(2);
+      await visit("compare", `/compare?ids=${compareIds.join(",")}`);
       await visit("wishlist", NOINDEX_ROUTES["wishlist"] ?? "/wishlist");
       await visit("not-found", "/no-such-page-for-axe", 404);
       for (const route of [
