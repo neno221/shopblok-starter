@@ -7,7 +7,8 @@ vi.mock("../actions/wishlist", () => ({
   mergeWishlistAction: vi.fn(),
 }));
 
-import { loadVisitor, syncGuestWishlistOnSignIn } from "./source";
+import { loadVisitor } from "./source";
+import { syncGuestWishlistOnSignIn } from "./wishlist-sync";
 import { getSnapshot, resetVisitor } from "./store";
 import {
   GUEST_WISHLIST_KEY,

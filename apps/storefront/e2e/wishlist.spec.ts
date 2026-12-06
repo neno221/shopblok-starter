@@ -166,6 +166,7 @@ test.describe("wishlist hearts and guest-to-customer merge (M8 T125 part 1)", ()
 
 test.describe("features.wishlist off (M8 T125)", () => {
   test.describe.configure({ mode: "serial" });
+  test.setTimeout(90_000);
   let token = "";
   let published: GlobalData | undefined;
 
@@ -185,7 +186,7 @@ test.describe("features.wishlist off (M8 T125)", () => {
           timeout: 60_000,
           intervals: [1_000],
         })
-        .toContain("wishlistToggle");
+        .toContain(en.molecules.wishlistToggle.save);
     }
   });
 
@@ -202,7 +203,7 @@ test.describe("features.wishlist off (M8 T125)", () => {
         async () => {
           const res = await page.request.get("/us/store");
           if (res.status() !== 200) return true;
-          return (await res.text()).includes("wishlistToggle");
+          return (await res.text()).includes(en.molecules.wishlistToggle.save);
         },
         { timeout: 60_000, intervals: [1_000] },
       )

@@ -36,9 +36,11 @@ import {
   SHIRTS_CATEGORY,
   WOOL_SWEATER,
   createCategory,
+  createCollection,
   createProduct,
   seedStore,
   until,
+  type Seeded,
 } from "./search-locale.fixtures";
 
 jest.setTimeout(240_000);
@@ -95,6 +97,7 @@ async function createCustomerWithToken(
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
     describe("T125: wishlists in Medusa", () => {
+      let seeded: Seeded;
       let storeHeaders: Record<string, string>;
       let salesChannelId: string;
 
@@ -115,7 +118,7 @@ medusaIntegrationTestRunner({
 
       beforeAll(async () => {
         const container = getContainer();
-        const seeded = await seedStore(container);
+        seeded = await seedStore(container);
         salesChannelId = seeded.salesChannelId;
         storeHeaders = { "x-publishable-api-key": seeded.publishableKey };
       });
@@ -154,42 +157,19 @@ medusaIntegrationTestRunner({
 
       it("adds, deduplicates, orders newest-first, removes, and isolates customers", async () => {
         const container = getContainer();
-        const category = await createCategory(container, "wishlist-shirts", SHIRTS_CATEGORY);
-        const p1 = await createProduct(container, {
+        const categoryId = await createCategory(container, SHIRTS_CATEGORY, "wishlist-shirts");
+        const collectionId = await createCollection(container, "Wishlist Basics");
+        const p1Id = await createProduct(container, seeded, {
           handle: "wishlist-shirt-1",
-          salesChannelId,
-          shippingProfileId:
-            (await seedStore(container).catch(() => null))?.shippingProfileId ?? "",
-          categoryId: category.id,
-          texts: LINEN_SHIRT,
-        }).catch(async () => {
-          const query = container.resolve(ContainerRegistrationKeys.QUERY);
-          const { data: profiles } = await query.graph({
-            entity: "shipping_profile",
-            fields: ["id"],
-          });
-          return createProduct(container, {
-            handle: "wishlist-shirt-1",
-            salesChannelId,
-            shippingProfileId: profiles[0]!.id,
-            categoryId: category.id,
-            texts: LINEN_SHIRT,
-          });
+          categoryId,
+          collectionId,
+          text: LINEN_SHIRT,
         });
-
-        const query = container.resolve(ContainerRegistrationKeys.QUERY);
-        const { data: profiles } = await query.graph({
-          entity: "shipping_profile",
-          fields: ["id"],
-        });
-        const shippingProfileId = profiles[0]!.id;
-
-        const p2 = await createProduct(container, {
+        const p2Id = await createProduct(container, seeded, {
           handle: "wishlist-sweater-2",
-          salesChannelId,
-          shippingProfileId,
-          categoryId: category.id,
-          texts: WOOL_SWEATER,
+          categoryId,
+          collectionId,
+          text: WOOL_SWEATER,
         });
 
         const [alice, bob] = await Promise.all([
@@ -199,7 +179,7 @@ medusaIntegrationTestRunner({
 
         const add1 = await api.post(
           "/store/customers/me/wishlist/items",
-          { product_id: p1.id },
+          { product_id: p1Id },
           {
             headers: customerHeaders(
               alice.token,
@@ -211,13 +191,13 @@ medusaIntegrationTestRunner({
           },
         );
         expect(add1.status).toBe(201);
-        expect(add1.data.product_ids).toEqual([p1.id]);
+        expect(add1.data.product_ids).toEqual([p1Id]);
         assertNoPii(add1.data);
 
         // Duplicate product_id is kept once (idempotent).
         const addDup = await api.post(
           "/store/customers/me/wishlist/items",
-          { product_id: p1.id },
+          { product_id: p1Id },
           {
             headers: customerHeaders(
               alice.token,
@@ -229,12 +209,12 @@ medusaIntegrationTestRunner({
           },
         );
         expect(addDup.status).toBe(201);
-        expect(addDup.data.product_ids).toEqual([p1.id]);
+        expect(addDup.data.product_ids).toEqual([p1Id]);
 
         await new Promise((resolve) => setTimeout(resolve, 15));
         const add2 = await api.post(
           "/store/customers/me/wishlist/items",
-          { product_id: p2.id },
+          { product_id: p2Id },
           {
             headers: customerHeaders(
               alice.token,
@@ -246,7 +226,7 @@ medusaIntegrationTestRunner({
           },
         );
         expect(add2.status).toBe(201);
-        expect(add2.data.product_ids).toEqual([p2.id, p1.id]);
+        expect(add2.data.product_ids).toEqual([p2Id, p1Id]);
         assertNoPii(add2.data);
 
         // Bob cannot see or delete Alice's item.
@@ -262,60 +242,57 @@ medusaIntegrationTestRunner({
         expect(bobGet.status).toBe(200);
         expect(bobGet.data.product_ids).toEqual([]);
 
-        const bobDelete = await api.delete(`/store/customers/me/wishlist/items/${p1.id}`, {
+        const bobDelete = await api.delete(`/store/customers/me/wishlist/items/${p1Id}`, {
           headers: customerHeaders(
             bob.token,
             "198.51.100.11",
             "DELETE",
-            `/store/customers/me/wishlist/items/${p1.id}`,
+            `/store/customers/me/wishlist/items/${p1Id}`,
           ),
           ...anyStatus,
         });
         expect(bobDelete.status).toBe(404);
 
         // Alice removes p1.
-        const aliceDelete = await api.delete(`/store/customers/me/wishlist/items/${p1.id}`, {
+        const aliceDelete = await api.delete(`/store/customers/me/wishlist/items/${p1Id}`, {
           headers: customerHeaders(
             alice.token,
             "198.51.100.10",
             "DELETE",
-            `/store/customers/me/wishlist/items/${p1.id}`,
+            `/store/customers/me/wishlist/items/${p1Id}`,
           ),
           ...anyStatus,
         });
         expect(aliceDelete.status).toBe(200);
-        expect(aliceDelete.data.product_ids).toEqual([p2.id]);
+        expect(aliceDelete.data.product_ids).toEqual([p2Id]);
         assertNoPii(aliceDelete.data);
       });
 
       it("refuses the 101st item, filters merge by sales channel, enforces D170 limits, and cleans up on customer.deleted", async () => {
         const container = getContainer();
-        const query = container.resolve(ContainerRegistrationKeys.QUERY);
-        const { data: profiles } = await query.graph({
-          entity: "shipping_profile",
-          fields: ["id"],
-        });
-        const shippingProfileId = profiles[0]!.id;
-        const category = await createCategory(container, "wishlist-merge-cat", SHIRTS_CATEGORY);
+        const categoryId = await createCategory(container, SHIRTS_CATEGORY, "wishlist-merge-cat");
+        const collectionId = await createCollection(container, "Wishlist Merge");
 
-        const inChannelProduct = await createProduct(container, {
+        const inChannelProductId = await createProduct(container, seeded, {
           handle: "wishlist-in-channel",
-          salesChannelId,
-          shippingProfileId,
-          categoryId: category.id,
-          texts: LINEN_SHIRT,
+          categoryId,
+          collectionId,
+          text: LINEN_SHIRT,
         });
 
         const { result: otherChannels } = await createSalesChannelsWorkflow(container).run({
           input: { salesChannelsData: [{ name: "Other Channel" }] },
         });
-        const otherChannelProduct = await createProduct(container, {
-          handle: "wishlist-other-channel",
-          salesChannelId: otherChannels[0]!.id,
-          shippingProfileId,
-          categoryId: category.id,
-          texts: WOOL_SWEATER,
-        });
+        const otherChannelProductId = await createProduct(
+          container,
+          { ...seeded, salesChannelId: otherChannels[0]!.id },
+          {
+            handle: "wishlist-other-channel",
+            categoryId,
+            collectionId,
+            text: WOOL_SWEATER,
+          },
+        );
 
         const customer = await createCustomerWithToken(
           container,
@@ -330,9 +307,9 @@ medusaIntegrationTestRunner({
           {
             items: [
               { product_id: "prod_does_not_exist" },
-              { product_id: otherChannelProduct.id },
-              { product_id: inChannelProduct.id },
-              { product_id: inChannelProduct.id },
+              { product_id: otherChannelProductId },
+              { product_id: inChannelProductId },
+              { product_id: inChannelProductId },
             ],
           },
           {
@@ -346,7 +323,7 @@ medusaIntegrationTestRunner({
           },
         );
         expect(mergeRes.status).toBe(200);
-        expect(mergeRes.data.product_ids).toEqual([inChannelProduct.id]);
+        expect(mergeRes.data.product_ids).toEqual([inChannelProductId]);
         assertNoPii(mergeRes.data);
 
         // Fill up to 100 items directly via service, then verify 101st item is refused by API.
@@ -359,17 +336,16 @@ medusaIntegrationTestRunner({
         }));
         await wishlistService.createWishlistItems(extraRows);
 
-        const extraProduct = await createProduct(container, {
+        const extraProductId = await createProduct(container, seeded, {
           handle: "wishlist-101st",
-          salesChannelId,
-          shippingProfileId,
-          categoryId: category.id,
-          texts: WOOL_SWEATER,
+          categoryId,
+          collectionId,
+          text: WOOL_SWEATER,
         });
 
         const item101 = await api.post(
           "/store/customers/me/wishlist/items",
-          { product_id: extraProduct.id },
+          { product_id: extraProductId },
           {
             headers: customerHeaders(
               customer.token,

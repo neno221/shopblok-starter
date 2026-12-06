@@ -35,8 +35,8 @@ export function productCardActions({
         variantId={product.variantId ?? null}
         compare={compare}
         wishlist={wishlist}
-        copy={compareCopy}
-        wishlistCopy={wishlistCopy}
+        {...(compareCopy === undefined ? {} : { copy: compareCopy })}
+        {...(wishlistCopy === undefined ? {} : { wishlistCopy })}
       />
     );
   };

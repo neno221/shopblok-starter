@@ -9,6 +9,7 @@ import { getCompareItems, resetCompareStore } from "../../lib/visitor/compare";
 import { resetVisitor, setVisitor } from "../../lib/visitor/store";
 import { readGuestWishlistIds, resetGuestWishlistStore } from "../../lib/visitor/wishlist";
 import { ProductToggles } from "./product-toggles";
+import { ProductTogglesInner } from "./product-toggles-inner";
 
 const { addWishlistAction, removeWishlistAction } = vi.hoisted(() => ({
   addWishlistAction: vi.fn(),
@@ -87,7 +88,16 @@ describe("ProductToggles", () => {
 
   it("renders CompareToggle after mount and syncs with visitor compare store", () => {
     act(() => {
-      root.render(<ProductToggles market="en-us" locale="en" item={ITEM} compare copy={copy} />);
+      root.render(
+        <ProductTogglesInner
+          market="en-us"
+          locale="en"
+          item={ITEM}
+          showCompare
+          showWishlist={false}
+          copy={copy}
+        />,
+      );
     });
     const button = host.querySelector<HTMLButtonElement>('[data-slot="compare-toggle-button"]')!;
     expect(button).not.toBeNull();
@@ -110,12 +120,13 @@ describe("ProductToggles", () => {
   it("renders WishlistToggle for guests and persists to shopblok:wishlist localStorage", async () => {
     act(() => {
       root.render(
-        <ProductToggles
+        <ProductTogglesInner
           market="en-us"
           locale="en"
           item={ITEM}
           variantId="var_1"
-          wishlist
+          showCompare={false}
+          showWishlist
           wishlistCopy={wishlistCopy}
         />,
       );
@@ -150,12 +161,13 @@ describe("ProductToggles", () => {
 
     act(() => {
       root.render(
-        <ProductToggles
+        <ProductTogglesInner
           market="en-us"
           locale="en"
           item={ITEM}
           variantId="var_9"
-          wishlist
+          showCompare={false}
+          showWishlist
           wishlistCopy={wishlistCopy}
         />,
       );

@@ -153,8 +153,8 @@ export default async function SearchPage({ searchParams }: Props) {
                 locale: market.htmlLang,
                 compare: features.compare,
                 wishlist: features.wishlist,
-                compareCopy: messages.molecules.compareToggle,
-                wishlistCopy: messages.molecules.wishlistToggle,
+                ...(features.compare ? { compareCopy: messages.molecules.compareToggle } : {}),
+                ...(features.wishlist ? { wishlistCopy: messages.molecules.wishlistToggle } : {}),
               }),
             }
           : {})}

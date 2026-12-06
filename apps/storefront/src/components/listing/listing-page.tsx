@@ -249,8 +249,8 @@ export async function ListingPage({
                 locale: market.htmlLang,
                 compare: features.compare,
                 wishlist: features.wishlist,
-                compareCopy: messages.molecules.compareToggle,
-                wishlistCopy: messages.molecules.wishlistToggle,
+                ...(features.compare ? { compareCopy: messages.molecules.compareToggle } : {}),
+                ...(features.wishlist ? { wishlistCopy: messages.molecules.wishlistToggle } : {}),
               }),
             }
           : {})}
@@ -273,10 +273,12 @@ export async function ListingPage({
                 announce={listingCopy}
                 locale={market.htmlLang}
                 prefetch={SHELL_PREFETCH}
-                compare={features.compare}
-                compareCopy={messages.molecules.compareToggle}
-                wishlist={features.wishlist}
-                wishlistCopy={messages.molecules.wishlistToggle}
+                {...(features.compare
+                  ? { compare: true, compareCopy: messages.molecules.compareToggle }
+                  : {})}
+                {...(features.wishlist
+                  ? { wishlist: true, wishlistCopy: messages.molecules.wishlistToggle }
+                  : {})}
               />
             </Suspense>
           ),
