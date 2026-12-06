@@ -5,23 +5,48 @@
 // out meanwhile keeps it). The consent choice is not the server's: it is the consent cookie's, which
 // the browser reads (M6 D123), or the one the visitor made on this page while the request was out. A failed request leaves the store "unknown", so the header keeps its
 // placeholder rather than showing a wrong 0.
+import type { mergeWishlistAction } from "../actions/wishlist";
 import { readConsentCookie } from "./consent-cookie";
-import { getCartCountChanges, getSnapshot, setVisitor, type Visitor } from "./store";
+import {
+  getCartCountChanges,
+  getSnapshot,
+  getWishlistChanges,
+  setVisitor,
+  type Visitor,
+} from "./store";
 
 /** Where the island asks. */
 export const VISITOR_ROUTE = "/next/visitor";
 
-type VisitorAnswer = Pick<Visitor, "cartCount" | "customer" | "suggestion">;
+const GUEST_WISHLIST_KEY = "shopblok:wishlist";
+
+type VisitorAnswer = Pick<Visitor, "cartCount" | "customer" | "suggestion"> & {
+  wishlist?: readonly string[] | null;
+};
+
+type MergeAction = typeof mergeWishlistAction;
+
+function hasStoredGuestWishlist(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(GUEST_WISHLIST_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
 
 function isAnswer(body: unknown): body is VisitorAnswer {
   if (typeof body !== "object" || body === null) return false;
-  const { cartCount, customer, suggestion } = body as Record<string, unknown>;
+  const { cartCount, customer, suggestion, wishlist } = body as Record<string, unknown>;
   return (
     typeof cartCount === "number" &&
     Number.isInteger(cartCount) &&
     cartCount >= 0 &&
     (customer === null || typeof customer === "object") &&
-    (suggestion === null || typeof suggestion === "object")
+    (suggestion === null || typeof suggestion === "object") &&
+    (wishlist === undefined ||
+      wishlist === null ||
+      (Array.isArray(wishlist) && wishlist.every((id) => typeof id === "string")))
   );
 }
 
@@ -34,9 +59,11 @@ export async function loadVisitor(
   market: string,
   path: string,
   fetcher: typeof fetch = fetch,
+  mergeFn?: MergeAction,
 ): Promise<boolean> {
   const url = `${VISITOR_ROUTE}?${new URLSearchParams({ market, path })}`;
   const changes = getCartCountChanges();
+  const wishlistEdits = getWishlistChanges();
   try {
     const response = await fetcher(url, { credentials: "same-origin", cache: "no-store" });
     if (!response.ok) return false;
@@ -45,12 +72,30 @@ export async function loadVisitor(
     const known = getSnapshot();
     // An add answered while this request was out knows a newer count than this answer.
     const newer = known !== "unknown" && getCartCountChanges() !== changes;
+    const newerWishlist = known !== "unknown" && getWishlistChanges() !== wishlistEdits;
+    const hasGuest = hasStoredGuestWishlist();
+    let wishlist: readonly string[];
+    if (newerWishlist) {
+      wishlist = known.wishlist;
+    } else if (body.wishlist != null) {
+      wishlist = body.wishlist;
+    } else if (hasGuest) {
+      const { readGuestWishlistIds } = await import("./wishlist");
+      wishlist = readGuestWishlistIds();
+    } else {
+      wishlist = [];
+    }
     setVisitor({
       cartCount: newer ? known.cartCount : body.cartCount,
       consent: known === "unknown" ? readConsentCookie() : known.consent,
       customer: body.customer,
       suggestion: body.suggestion,
+      wishlist,
     });
+    if (body.customer !== null && hasGuest) {
+      const { syncGuestWishlistOnSignIn } = await import("./wishlist-sync");
+      await syncGuestWishlistOnSignIn(market, mergeFn);
+    }
     return true;
   } catch {
     return false;

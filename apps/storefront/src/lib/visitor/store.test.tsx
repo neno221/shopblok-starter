@@ -9,6 +9,7 @@ import {
   setCartCount,
   setConsent,
   setVisitor,
+  setWishlist,
   subscribe,
 } from "./store";
 
@@ -91,6 +92,16 @@ describe("the visitor store", () => {
     expect(getSnapshot()).toMatchObject({
       cartCount: 5,
       consent: { analytics: true, marketing: false },
+    });
+  });
+
+  it("updates wishlist IDs while keeping cart count and consent", () => {
+    setVisitor({ cartCount: 2, consent: { analytics: true, marketing: false } });
+    setWishlist(["prod_1", "prod_2"]);
+    expect(getSnapshot()).toMatchObject({
+      cartCount: 2,
+      consent: { analytics: true, marketing: false },
+      wishlist: ["prod_1", "prod_2"],
     });
   });
 });

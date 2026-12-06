@@ -14,6 +14,7 @@
 // for it. The decisions are in scripts/lib/ (doctor-checks.ts, doctor-services.ts,
 // markets-check.ts) and `@shopblok/integrations`, with tests; this file looks at the machine and
 // wires them up.
+import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { inspectTargets, isLocalHost, targetsFrom } from "./lib/checks.ts";
@@ -23,6 +24,7 @@ import {
   explainMedusaRun,
   medusaMarketsCheck,
   medusaReviewsCheck,
+  medusaWishlistCheck,
   meilisearchLocalesCheck,
   MEDUSA_RUN_TIMEOUT_MS,
   orphanRegions,
@@ -448,6 +450,8 @@ type OnlineRequests = {
   medusa: Promise<{ regions: HttpResult; locales: HttpResult } | undefined>;
   /** `GET /store/reviews?limit=1` (M8 T120), skipped on `--app=backend`. */
   reviews: Promise<HttpResult | undefined>;
+  /** `GET /shopblok/wishlist-health` (M8 T125), skipped on `--app=backend` or without signing secret. */
+  wishlist: Promise<HttpResult | undefined>;
   /** Meilisearch's `GET /stats`, when the backend searches with it (T94). */
   meilisearch: { host: string; prefix: string | undefined; stats: Promise<HttpResult> } | undefined;
   /** Resend's domains, per app whose Resend keys are set (T98); `undefined` for its test sender. */
@@ -515,6 +519,7 @@ function startOnlineRequests(
       key === "" || app === "backend"
         ? Promise.resolve(undefined)
         : request(`${medusaUrl}/store/reviews?limit=1`, { headers, timeoutMs: 15_000 }),
+    wishlist: wishlistHealthRequest(envs, medusaUrl, app),
     resend: resendDomains(envs, statuses),
     sentry: sentryEnvelopes(envs),
     posthog: posthogFlags(envs),
@@ -522,6 +527,27 @@ function startOnlineRequests(
     r2: r2Checks(envs),
     turnstile: turnstileChecks(envs, statuses, app),
   };
+}
+
+function wishlistHealthRequest(
+  envs: AppEnvs,
+  medusaUrl: string,
+  app: AppName | undefined,
+): Promise<HttpResult | undefined> {
+  if (app === "backend") return Promise.resolve(undefined);
+  const secret =
+    (envs.storefront.STOREFRONT_SIGNING_SECRET ?? "").trim() ||
+    (envs.backend.STOREFRONT_SIGNING_SECRET ?? "").trim();
+  if (secret === "") return Promise.resolve(undefined);
+  const path = "/shopblok/wishlist-health";
+  const time = Math.floor(Date.now() / 1000);
+  const signature = createHmac("sha256", secret)
+    .update(["v1", "server", String(time), "GET", path].join("\n"))
+    .digest("hex");
+  return request(`${medusaUrl}${path}`, {
+    headers: { "x-shopblok-client": `v1;server;${time};${signature}` },
+    timeoutMs: 15_000,
+  });
 }
 
 /**
@@ -829,12 +855,14 @@ async function onlineChecks(
   config: BackendMarkets | undefined,
   app: AppName | undefined,
 ): Promise<Check[]> {
-  const [payloadAnswer, medusaAnswers, reviewsAnswer, meiliStats] = await Promise.all([
-    online.payload,
-    online.medusa,
-    online.reviews,
-    online.meilisearch?.stats,
-  ]);
+  const [payloadAnswer, medusaAnswers, reviewsAnswer, wishlistAnswer, meiliStats] =
+    await Promise.all([
+      online.payload,
+      online.medusa,
+      online.reviews,
+      online.wishlist,
+      online.meilisearch?.stats,
+    ]);
   // `--app=backend`: the backend → Payload link only (Medusa's store API needs the storefront's
   // key, and the search index fills on the new server's first start). `--app=storefront`: Medusa
   // answers the storefront's key; the backend → Payload link is the backend's.
@@ -848,6 +876,8 @@ async function onlineChecks(
   checks.push(medusa.check);
   const reviewsCheck = medusaReviewsCheck(medusaUrl, reviewsAnswer);
   if (reviewsCheck !== undefined) checks.push(reviewsCheck);
+  const wishlistCheck = medusaWishlistCheck(medusaUrl, wishlistAnswer);
+  if (wishlistCheck !== undefined) checks.push(wishlistCheck);
   if (online.meilisearch !== undefined && meiliStats !== undefined) {
     checks.push(
       meilisearchLocalesCheck({

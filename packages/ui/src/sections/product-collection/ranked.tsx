@@ -24,7 +24,18 @@ import type { ProductCollectionSectionProps } from "./standard";
 type LinkHref = React.ComponentProps<typeof NextLink>["href"];
 
 function ProductCollectionRanked(props: ProductCollectionSectionProps) {
-  const { settings, heading, intro, link, products, copy, locale, prefetch, className } = props;
+  const {
+    settings,
+    heading,
+    intro,
+    link,
+    products,
+    copy,
+    locale,
+    prefetch,
+    cardActions,
+    className,
+  } = props;
   if (products.length === 0) return <EmptyCollection {...props} variant="ranked" />;
   return (
     <SectionFrame
@@ -90,6 +101,14 @@ function ProductCollectionRanked(props: ProductCollectionSectionProps) {
                   <CardPrice product={product} copy={copy.products} locale={locale} />
                   <CardRating product={product} copy={copy.products} locale={locale} />
                 </div>
+                {cardActions === undefined ? null : (
+                  <div
+                    data-slot="product-card-actions"
+                    className="relative z-20 flex shrink-0 items-center gap-1 empty:hidden"
+                  >
+                    {cardActions(product)}
+                  </div>
+                )}
               </CardRoot>
             </li>
           );

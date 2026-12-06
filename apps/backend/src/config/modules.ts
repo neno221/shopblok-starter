@@ -91,6 +91,8 @@ export function getIndexPrefix(env: Env): string | undefined {
  *   so its routes always answer (M7 T105).
  * - Reviews (M8 D157, T120): always registered, even when `site-settings.features.reviews` is off
  *   in Payload, so no review data is lost and Medusa routes stay active.
+ * - Wishlist (M8 D157, T125): always registered, even when `site-settings.features.wishlist` is off
+ *   in Payload, so no wishlist data is lost and Medusa routes stay active.
  * - Notification: the local provider logs to the console. It serves `feed`, because Medusa's
  *   own product import/export workflows notify on `feed` and fail without a provider for it,
  *   and `email` (verification links since M3) unless Resend has it: with `RESEND_API_KEY` and
@@ -143,6 +145,7 @@ export function buildModules(env: Env): InputConfigModules {
   const modules: (ModuleEntry | false)[] = [
     { resolve: "@medusajs/medusa/translation" },
     { resolve: "./src/modules/reviews" },
+    { resolve: "./src/modules/wishlist" },
 
     has(env, "PAYLOAD_SERVER_URL", "PAYLOAD_API_KEY") && {
       resolve: "./src/modules/payload",

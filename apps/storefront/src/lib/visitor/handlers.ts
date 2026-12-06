@@ -9,6 +9,7 @@ import { getChosenMarket } from "../medusa/cookies";
 import { getCustomer } from "../medusa/customer";
 import { currencyForCountry, listRegions } from "../medusa/regions";
 import { MedusaRequestError } from "../medusa/sdk";
+import { getCustomerWishlist } from "../medusa/wishlist";
 
 // The browser's reads of what only the httpOnly cookies know (D60, ADR 0004 reading 2): a catalog
 // page is prerendered for everyone, so its per-visitor parts ask these after hydration. Both are
@@ -27,6 +28,8 @@ export type VisitorAnswer = {
   /** The signed-in customer's first name, and (M6 D124) their Medusa id, which PostHog identifies. */
   customer: { id: string; firstName: string | null } | null;
   suggestion: (MarketSuggestion & { market: string }) | null;
+  /** Signed-in customer's saved product IDs, or `null` for guests (`localStorage` authoritative). */
+  wishlist: string[] | null;
 };
 
 const unavailable = (error: unknown) =>
@@ -75,14 +78,17 @@ export async function visitorResponse(request: Request): Promise<Response> {
       getCustomer(),
       getChosenMarket(),
     ]);
-    const suggestion =
+    const [wishlist, suggestion] = await Promise.all([
+      customer === null ? Promise.resolve(null) : getCustomerWishlist(),
       context === null
-        ? null
-        : await suggestionFor(context, chosen, request.headers, params.get("path") ?? "/");
+        ? Promise.resolve(null)
+        : suggestionFor(context, chosen, request.headers, params.get("path") ?? "/"),
+    ]);
     const answer: VisitorAnswer = {
       cartCount: cart?.itemCount ?? 0,
       customer: customer === null ? null : { id: customer.id, firstName: customer.firstName },
       suggestion,
+      wishlist: wishlist === null ? null : wishlist.productIds,
     };
     return json(answer);
   } catch (error) {

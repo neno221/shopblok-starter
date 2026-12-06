@@ -63,6 +63,7 @@ export async function CmsPageView({ page, content, market, paths, draft }: CmsPa
           context={resolveContext}
           messages={messages}
           heroTitle={heading === "hero"}
+          wishlist={shell.features.wishlist}
         />
       </CmsPageTemplate>
       {/* `siteOrigin()`, Payload's `serverURL`: the island ignores a message from any other origin. */}

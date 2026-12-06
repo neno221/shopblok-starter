@@ -24,6 +24,7 @@ type RenderBlocksProps = {
    * every hero's heading is an `<h2>`.
    */
   heroTitle?: boolean;
+  wishlist?: boolean;
 };
 
 /**
@@ -45,9 +46,10 @@ export async function RenderBlocks({
   context,
   messages,
   heroTitle = false,
+  wishlist = false,
 }: RenderBlocksProps) {
   const resolved = given ?? (await resolveLayout(blocks, context));
-  const env = blockEnv(context, messages, heroTitle);
+  const env = blockEnv(context, messages, heroTitle, wishlist);
   const { copy, locale, timeZone, prefetch } = env;
   return (
     <>

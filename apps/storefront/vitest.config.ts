@@ -27,6 +27,7 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
     alias: {
       "server-only": fromHere("./src/test-support/server-only.ts"),
+      "@payload-config": fromHere("./src/test-support/payload-config.ts"),
       "next-intl/server": fromHere(
         "./node_modules/next-intl/dist/esm/development/server.react-server.js",
       ),

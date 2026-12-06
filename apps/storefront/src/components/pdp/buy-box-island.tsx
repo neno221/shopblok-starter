@@ -56,6 +56,8 @@ export type BuyBoxIslandProps = {
   express?: BuyBoxExpressConfig;
   /** Present when `features.compare` is on (M8 T123). */
   compare?: { item: CompareItem; copy: Messages["molecules"]["compareToggle"] };
+  /** Present when `features.wishlist` is on (M8 T125). */
+  wishlist?: { item: CompareItem; copy: Messages["molecules"]["wishlistToggle"] };
 };
 
 /** Updates the page's query parameters via `replaceState` without reloading. */
@@ -84,6 +86,7 @@ export function BuyBoxIsland({
   ids,
   express,
   compare,
+  wishlist,
 }: BuyBoxIslandProps) {
   const searchParams = useSearchParams();
   const fromUrl = searchParams.get("variant");
@@ -244,17 +247,20 @@ export function BuyBoxIsland({
         onQuantityChange={setQuantity}
         express={expressNode}
         {...(expressError === undefined ? {} : { expressError })}
-        {...(compare === undefined
+        {...(compare === undefined && wishlist === undefined
           ? {}
           : {
               actions: (
                 <ProductToggles
                   market={market}
                   locale={locale}
-                  item={compare.item}
-                  compare
+                  item={(wishlist ?? compare)!.item}
+                  variantId={chosenVariant?.id ?? null}
+                  compare={compare !== undefined}
+                  wishlist={wishlist !== undefined}
                   appearance="button"
-                  copy={compare.copy}
+                  copy={compare?.copy}
+                  wishlistCopy={wishlist?.copy}
                 />
               ),
             })}

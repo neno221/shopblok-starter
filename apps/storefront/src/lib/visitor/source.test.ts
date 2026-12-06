@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadVisitor } from "./source";
-import { getSnapshot, resetVisitor, setCartCount, setConsent, setVisitor } from "./store";
+import {
+  getSnapshot,
+  resetVisitor,
+  setCartCount,
+  setConsent,
+  setVisitor,
+  setWishlist,
+} from "./store";
 
 afterEach(() => resetVisitor());
 
@@ -30,6 +37,7 @@ describe("loadVisitor (D60: the island's source)", () => {
       consent: null,
       customer: { firstName: "Άννα" },
       suggestion,
+      wishlist: [],
     });
   });
 
@@ -60,6 +68,25 @@ describe("loadVisitor (D60: the island's source)", () => {
     expect(getSnapshot()).toMatchObject({ cartCount: 3, customer: { firstName: "Άννα" } });
   });
 
+  it("keeps wishlist edits made while /next/visitor was in flight", async () => {
+    let reply: (response: Response) => void = () => undefined;
+    const fetcher = vi.fn(() => new Promise<Response>((resolve) => (reply = resolve)));
+    const loading = loadVisitor("el-cy", "/", fetcher as unknown as typeof fetch);
+    setWishlist(["prod_Live1"]);
+    reply(
+      new Response(
+        JSON.stringify({
+          cartCount: 0,
+          customer: { firstName: "Άννα" },
+          suggestion: null,
+          wishlist: ["prod_Stale"],
+        }),
+      ),
+    );
+    expect(await loading).toBe(true);
+    expect(getSnapshot()).toMatchObject({ wishlist: ["prod_Live1"] });
+  });
+
   it("leaves the store unknown when the answer is an error or not a visitor", async () => {
     for (const fetcher of [
       answer({ error: "unavailable" }, 503),
@@ -83,6 +110,7 @@ describe("the store's new fields", () => {
       consent: null,
       customer: null,
       suggestion: null,
+      wishlist: [],
     });
   });
 

@@ -367,6 +367,17 @@ export const fr: Messages = {
       removed: "Retiré du comparateur",
       full: "La liste de comparaison est pleine ({max, number} max.)",
     },
+    wishlistToggle: {
+      save: "Enregistrer dans les favoris",
+      saved: "Enregistré",
+      saveLabel: "Enregistrer {title} dans les favoris",
+      removeLabel: "Retirer {title} des favoris",
+      added: "Ajouté aux favoris",
+      removed: "Retiré des favoris",
+      busy: "Mise à jour des favoris…",
+      full: "La liste d’envies est pleine ({max, number} max.)",
+      error: "Impossible de mettre à jour les favoris",
+    },
   },
   organisms: {
     announcementBar: {

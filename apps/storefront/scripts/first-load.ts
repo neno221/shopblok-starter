@@ -259,6 +259,13 @@ export const keptOut: readonly KeptOut[] = [
     marker: "shopblok:compare-tray",
     label: "the comparison tray (T123)",
   },
+  // T125 (M8 D168): interactive wishlist/compare toggles, lazy-loaded post-hydration via
+  // next/dynamic inside ProductToggles.
+  {
+    module: "src/components/visitor/product-toggles-inner.tsx",
+    marker: "shopblok:product-toggles-inner",
+    label: "the product toggles (T125)",
+  },
 ];
 
 export type StatsRow = {

@@ -12535,3 +12535,47 @@ Measured with `pnpm -C apps/storefront check:first-load` on both **keyless** and
 
 
 
+
+---
+
+## The wishlist in Medusa and the hearts (T125)
+
+**Result: Shoppers can now save products to a wishlist in Medusa (`wishlist` + `wishlist_item` with partial unique indexes and a 100-item cap) when signed in or `localStorage["shopblok:wishlist"]` when browsing as a guest, merge guest saves automatically once on sign-in (clearing `localStorage` only on success), and toggle hearts on every product card and PDP `BuyBox` via `WishlistToggle` inside a lazy-loaded `ProductTogglesInner` island (`keptOut` for D168).** plans/M8.md §5, T125.
+
+| Item | Detail |
+|---|---|
+| Branch | `m8/t125-wishlist-hearts` (rebased onto `efe4cea8`, PR 173 / T124) |
+| Key decisions | D157 (`wishlist` local Medusa module), D164 (`wishlist` + `wishlist_item`, guest `shopblok:wishlist` merge on sign-in, hearts in `ProductToggles`), D167 (`features.wishlist`), D168 (`ProductTogglesInner` dynamic island + lazy `wishlist-sync`), D169 (0 redrawn card/buy-box PNGs), D170 (`wishlist-write` 300/hour, `wishlist-merge` 10/hour) |
+| Migration | `apps/backend/src/modules/wishlist/migrations/Migration20261205230834.ts` (partial unique `(customer_id, sales_channel_id)` & `(wishlist_id, product_id)` `WHERE deleted_at IS NULL`) |
+
+### Implementation summary
+
+- **Medusa `wishlist` module & API (`apps/backend/src/modules/wishlist/`, `links/`, `workflows/wishlist/`, `subscribers/customer-deleted-wishlist.ts`, `api/store/customers/me/wishlist/`, `api/shopblok/wishlist-health/`):**
+  - `Wishlist` (`wish_` IDs, partial unique `(customer_id, sales_channel_id) WHERE deleted_at IS NULL`) and `WishlistItem` (`witem_` IDs, partial unique `(wishlist_id, product_id) WHERE deleted_at IS NULL`), read-only links `wishlist-customer.ts` and `wishlist-item-product.ts`, registered unconditionally in `config/modules.ts`.
+  - Workflows `addWishlistItemWorkflow` (published + in key's `sales_channel_ids`, idempotent on `product_id`, 100-item cap), `removeWishlistItemWorkflow`, `mergeWishlistWorkflow` (filters to published products in key's `sales_channel_ids`, deduplicates newest-first, caps at 100), and `deleteCustomerWishlistWorkflow` (`customer.deleted` subscriber).
+  - Rate-limit rules `"wishlist-write"` (`300/hour` per customer) and `"wishlist-merge"` (`10/hour` per customer) enforced in `api/middlewares.ts`; `GET /shopblok/wishlist-health` (signed) + `medusaWishlistCheck` in `scripts/lib/doctor-checks.ts`.
+- **Storefront data layer, visitor store & actions (`apps/storefront/src/lib/medusa/wishlist.ts`, `lib/visitor/{wishlist,wishlist-sync,handlers,store,source}.ts`, `lib/actions/wishlist.ts`):**
+  - `VisitorAnswer` adds `wishlist: string[] | null` (`null` for guests so `localStorage["shopblok:wishlist"]` stays authoritative with 0 extra Medusa calls; 1 Medusa read for signed-in customers).
+  - `source.ts` protects in-flight wishlist edits via `getWishlistChanges()` and lazy-loads `wishlist-sync.ts` (`syncGuestWishlistOnSignIn`) + `mergeWishlistAction` only when `shopblok:wishlist` is present on sign-in, clearing `shopblok:wishlist` **only** on `result.ok === true`.
+- **WishlistToggle & lazy `ProductToggles` (`packages/ui/src/molecules/wishlist-toggle.tsx`, `product-card/`, `sections/product-collection/`, `apps/storefront/src/components/visitor/{product-toggles,product-toggles-inner}.tsx`):**
+  - `WishlistToggle` (`44 × 44` px target, `aria-pressed`, filled `HeartIcon`, `overPicture` high-contrast chip, `focusableWhenDisabled` while busy, polite `role="status"` announcements) hosted alongside `CompareToggle` inside `ProductTogglesInner` (`next/dynamic`, `ssr: false`, marked `"shopblok:product-toggles-inner"` in `first-load.ts` `keptOut`).
+  - Updated `CardBadges` in `packages/ui/src/molecules/product-card/parts.tsx` with `group-has-[[data-slot=product-card-actions]>*:nth-child(2)]/media:pe-26` for 2-chip clearance and moved `ProductCardHorizontal` `actions` into the text column header row so two 44 px chips never overflow the `96 px` image while keeping `actions === undefined` DOM/DS baselines unchanged.
+  - Threaded `features.wishlist` into `BuyBoxIsland`, `ListingPage`, `ListingIsland`, `SearchPage`, and `ProductCollectionSection` blocks (reconciled with T124's `243` registry entries / `42` molecules and `915` UI strings across `en`/`el`/`de`/`fr`).
+
+### First-load JS budgets (D168)
+
+Initial static imports put keyed PDP at `338.2 KB` (`0.8 KB` headroom); lazy-loading `ProductTogglesInner` (`3.0 KB` gzipped, `keptOut`) and `wishlist-sync.ts` / `actions/wishlist` brought keyed PDP back to `336.2 KB` (`+0.1 KB` vs T124):
+
+| Route | Keyless | Keyed | Budget (headroom on keyed) |
+|---|---|---|---|
+| Product page (`/[market]/products/[handle]`) | **337.1 KB** (26 chunks, 1,029.0 KB raw) | **336.2 KB** (25 chunks, 1,028.2 KB raw) | 339 KB (**2.8 KB left**) |
+| Five listing routes (`store`, `store/page/[n]`, `categories/[...handle]`, `collections/[handle]`, `collections/[handle]/page/[n]`) | **336.0 KB** (25 chunks, 1,031.9 KB raw) | **335.1 KB** (24 chunks, 1,031.1 KB raw) | 340 KB (**4.9 KB left**) |
+
+- Kept-out verification: `src/components/visitor/product-toggles-inner.tsx` (`3.0 KB` gzipped) stayed out of every route's first load (`0` violations in both builds).
+
+### Mutation test and verification
+
+- **Guest-merge cleanup mutation test:** Temporarily removed `clearGuestWishlist()` after successful merge in `apps/storefront/src/lib/visitor/wishlist-sync.ts`, rebuilt, and ran `playwright test e2e/wishlist.spec.ts`; Test 1 failed at line 129 (`expect(received).toBeNull()`, `localStorage["shopblok:wishlist"]` retained the 2 merged items). Restored `clearGuestWishlist()`, rebuilt, and re-verified `e2e/wishlist.spec.ts` **3/3 passed** (`19.3s`).
+- **Database, doctor & backend integration:** `medusa db:generate wishlist` + `medusa db:migrate --execute-safe-links --execute-safe-search` applied `Migration20261205230834`; `node scripts/doctor.ts --online` exited `0` (`21 checks ok, 2 accepted notes, 1 warning, 0 errors`, including `GET /shopblok/wishlist-health`); `apps/backend` unit tests **429/429 passed** (`41` suites), `test:integration:modules` **55/55 passed** (`6` suites, including `wishlist.module.spec.ts`), and `integration-tests/http/wishlist.spec.ts` **3/3 passed**.
+- **Workspace, unit & Playwright E2E:** `pnpm check:workspace` (`ok`), `pnpm check:keys` (`no key in 2247 files`), `pnpm typecheck` (**12/12**), `pnpm lint` (**13/13**, 0 errors), `@shopblok/registry` **237/237**, `@shopblok/i18n` **111/111**, `@shopblok/scripts` **708/708**, `@shopblok/ui` **6,251/6,251** (`--maxWorkers=2`), `@shopblok/storefront` **5,222/5,222**; `seed-content.ts` seeded the 9 new UI strings (`created: 9, unchanged: 906`); `e2e/wishlist.spec.ts` **3/3 passed**, `e2e/compare.spec.ts` **4/4 passed**, `e2e/ui-strings.spec.ts --project=locales --no-deps` **6/6 passed**.
+- **DS baselines (`update-baselines`, run `47585867442`, commit `f166f8eb`):** Added **3 baselines** for `molecules/wishlist-toggle` (`en-375.png` 39,804 B, `en-768.png` 43,512 B, `en-1440.png` 41,785 B; total **125,101 bytes / 0.12 MB**); **0** redrawn `molecules/product-card-*` or `organisms/buy-box` baselines (3 spurious non-functional byte-churn PNGs from `update-baselines` — `molecules/promo-code-field/en-1440.png`, `templates/product-detail/en-375.png`, `templates/product-detail/en-768.png` — were restored to `origin/main`). Running M8 picture total: **4.57 MB / 12.0 MB** (T119: 0, T120: 0, T121: 0.15 MB, T122: 2.11 MB, T123: 0.85 MB, T124: 1.34 MB, T125: 0.12 MB).

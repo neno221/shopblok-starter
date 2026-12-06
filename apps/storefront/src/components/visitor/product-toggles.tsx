@@ -1,14 +1,17 @@
-// Shared per-product interactive toggles (M8 T123 CompareToggle; designed to also host T125
-// WishlistToggle without adding a second island chunk).
+// Shared per-product interactive toggles (M8 T123 CompareToggle + M8 T125 WishlistToggle).
 // Returns `null` on SSR and initial hydration, or when no interactive feature is enabled, so static
-// HTML and screenshots stay unchanged and toggles appear once hydrated.
+// HTML and screenshots stay unchanged and toggle UI loads dynamically post-hydration (D168).
 "use client";
 
 import type { Messages } from "@shopblok/i18n";
 import type { CompareItem } from "@shopblok/registry/contracts";
-import { CompareToggle } from "@shopblok/ui/molecules/compare-toggle";
+import dynamic from "next/dynamic";
 import { useSyncExternalStore } from "react";
-import { MAX_COMPARE, toggleCompareItem, useCompareList } from "../../lib/visitor/compare";
+
+const LazyProductToggles = dynamic(
+  () => import("./product-toggles-inner").then((mod) => mod.ProductTogglesInner),
+  { ssr: false },
+);
 
 const subscribeNothing = () => () => {};
 const isClient = () => true;
@@ -18,9 +21,12 @@ export type ProductTogglesProps = {
   market: string;
   locale: string;
   item: CompareItem;
-  compare: boolean;
+  variantId?: string | null;
+  compare?: boolean;
+  wishlist?: boolean;
   appearance?: "chip" | "button";
-  copy: Messages["molecules"]["compareToggle"];
+  copy?: Messages["molecules"]["compareToggle"];
+  wishlistCopy?: Messages["molecules"]["wishlistToggle"];
   className?: string;
 };
 
@@ -28,30 +34,32 @@ export function ProductToggles({
   market,
   locale,
   item,
-  compare,
+  variantId = null,
+  compare = false,
+  wishlist = false,
   appearance = "chip",
   copy,
+  wishlistCopy,
   className,
 }: ProductTogglesProps) {
   const mounted = useSyncExternalStore(subscribeNothing, isClient, isServer);
-  const items = useCompareList(market);
 
-  if (!mounted || !compare) return null;
+  const showCompare = compare && copy !== undefined;
+  const showWishlist = wishlist && wishlistCopy !== undefined;
 
-  const pressed = items.some((entry) => entry.id === item.id);
-  const full = !pressed && items.length >= MAX_COMPARE;
+  if (!mounted || (!showCompare && !showWishlist)) return null;
 
   return (
-    <CompareToggle
-      productTitle={item.title}
-      pressed={pressed}
-      count={items.length}
-      max={MAX_COMPARE}
-      full={full}
+    <LazyProductToggles
+      market={market}
+      locale={locale}
+      item={item}
+      variantId={variantId}
+      showCompare={showCompare}
+      showWishlist={showWishlist}
       appearance={appearance}
       copy={copy}
-      locale={locale}
-      onToggle={() => toggleCompareItem(market, item)}
+      wishlistCopy={wishlistCopy}
       className={className}
     />
   );

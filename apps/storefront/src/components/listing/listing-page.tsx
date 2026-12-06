@@ -40,7 +40,7 @@ import { SHELL_PREFETCH } from "../../lib/site";
 import { catalogSections } from "../cms/catalog-sections";
 import { CmsRichText } from "../cms/rich-text";
 import { getShellData } from "../shell/shell-data";
-import { compareCardActions } from "../visitor/compare-card-action";
+import { productCardActions } from "../visitor/compare-card-action";
 import { ListingIsland } from "./listing-island";
 
 // D59 (T50): the listing pages' one server part. `{m}/store`, `{m}/categories/[...handle]` and
@@ -242,13 +242,16 @@ export async function ListingPage({
         locale={market.htmlLang}
         hrefFor={(n) => pageHref(base, n)}
         prefetch={SHELL_PREFETCH}
-        {...(features.compare
+        {...(features.compare || features.wishlist
           ? {
-              cardActions: compareCardActions(
-                market.key,
-                market.htmlLang,
-                messages.molecules.compareToggle,
-              ),
+              cardActions: productCardActions({
+                market: market.key,
+                locale: market.htmlLang,
+                compare: features.compare,
+                wishlist: features.wishlist,
+                ...(features.compare ? { compareCopy: messages.molecules.compareToggle } : {}),
+                ...(features.wishlist ? { wishlistCopy: messages.molecules.wishlistToggle } : {}),
+              }),
             }
           : {})}
         slots={{
@@ -270,8 +273,12 @@ export async function ListingPage({
                 announce={listingCopy}
                 locale={market.htmlLang}
                 prefetch={SHELL_PREFETCH}
-                compare={features.compare}
-                compareCopy={messages.molecules.compareToggle}
+                {...(features.compare
+                  ? { compare: true, compareCopy: messages.molecules.compareToggle }
+                  : {})}
+                {...(features.wishlist
+                  ? { wishlist: true, wishlistCopy: messages.molecules.wishlistToggle }
+                  : {})}
               />
             </Suspense>
           ),

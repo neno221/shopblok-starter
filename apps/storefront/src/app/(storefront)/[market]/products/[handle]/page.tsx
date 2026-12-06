@@ -331,6 +331,19 @@ export default async function ProductPage({ params }: Props) {
                       },
                     }
                   : {})}
+                {...(features.wishlist
+                  ? {
+                      wishlist: {
+                        item: {
+                          id: detail.id,
+                          title: detail.title,
+                          href: detail.href,
+                          ...(detail.media[0] === undefined ? {} : { image: detail.media[0] }),
+                        },
+                        copy: messages.molecules.wishlistToggle,
+                      },
+                    }
+                  : {})}
                 {...(stripeKey === null
                   ? {}
                   : {

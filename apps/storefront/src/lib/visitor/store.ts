@@ -33,11 +33,15 @@ export type Visitor = {
   customer: VisitorCustomer | null;
   /** Another market to offer, or `null`: none, or the visitor chose one already. */
   suggestion: VisitorSuggestion | null;
+  /** Product IDs in the visitor's wishlist (newest first). */
+  wishlist: readonly string[];
 };
 
+const EMPTY_WISHLIST: readonly string[] = Object.freeze([]);
+
 /** A full answer as the callers give it: a guest with nothing to suggest unless they say. */
-export type VisitorInput = Omit<Visitor, "customer" | "suggestion"> &
-  Partial<Pick<Visitor, "customer" | "suggestion">>;
+export type VisitorInput = Omit<Visitor, "customer" | "suggestion" | "wishlist"> &
+  Partial<Pick<Visitor, "customer" | "suggestion" | "wishlist">>;
 
 /** The store's value: the visitor's, or "unknown" until the browser has it (and always on the server). */
 export type VisitorSnapshot = Visitor | "unknown";
@@ -71,13 +75,14 @@ export function getServerSnapshot(): VisitorSnapshot {
  * ignores it anyway.
  */
 export function setVisitor(input: VisitorInput): void {
-  const next: Visitor = { customer: null, suggestion: null, ...input };
+  const next: Visitor = { customer: null, suggestion: null, wishlist: EMPTY_WISHLIST, ...input };
   if (
     current !== "unknown" &&
     current.cartCount === next.cartCount &&
     sameConsent(current, next) &&
     sameCustomer(current.customer, next.customer) &&
-    sameSuggestion(current.suggestion, next.suggestion)
+    sameSuggestion(current.suggestion, next.suggestion) &&
+    sameWishlist(current.wishlist, next.wishlist)
   )
     return;
   current = {
@@ -85,6 +90,7 @@ export function setVisitor(input: VisitorInput): void {
     consent: next.consent === null ? null : { ...next.consent },
     customer: next.customer === null ? null : { ...next.customer },
     suggestion: next.suggestion === null ? null : structuredClone(next.suggestion),
+    wishlist: next.wishlist.length === 0 ? EMPTY_WISHLIST : Object.freeze([...next.wishlist]),
   };
   for (const listener of [...listeners]) listener();
 }
@@ -114,9 +120,24 @@ export function getCartCountChanges(): number {
 export function setCartCount(cartCount: number): void {
   cartCountChanges += 1;
   setVisitor(
+    current === "unknown" ? { cartCount, consent: readConsentCookie() } : { ...current, cartCount },
+  );
+}
+
+let wishlistChanges = 0;
+
+/** How many times `setWishlist` ran: `loadVisitor` keeps wishlist edits made while its request was out. */
+export function getWishlistChanges(): number {
+  return wishlistChanges;
+}
+
+/** Updates the visitor's wishlist IDs, preserving cart count, consent, customer, and suggestion. */
+export function setWishlist(wishlist: readonly string[]): void {
+  wishlistChanges += 1;
+  setVisitor(
     current === "unknown"
-      ? { cartCount, consent: readConsentCookie() }
-      : { ...current, cartCount },
+      ? { cartCount: 0, consent: readConsentCookie(), wishlist }
+      : { ...current, wishlist },
   );
 }
 
@@ -133,6 +154,10 @@ function sameSuggestion(a: VisitorSuggestion | null, b: VisitorSuggestion | null
 function sameConsent(a: Visitor, b: Visitor): boolean {
   if (a.consent === null || b.consent === null) return a.consent === b.consent;
   return a.consent.analytics === b.consent.analytics && a.consent.marketing === b.consent.marketing;
+}
+
+function sameWishlist(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
 /** Forgets the visitor: back to "unknown" (a sign-out, a test). */

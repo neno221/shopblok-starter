@@ -43,6 +43,8 @@ describe("the limits table (D142)", () => {
       "store:address": [600, 1, "address"],
       "review-write:customer": [5, 1440, "key"],
       "review-write:address": [20, 60, "address"],
+      "wishlist-write:customer": [300, 60, "key"],
+      "wishlist-merge:customer": [10, 60, "key"],
       "form:address-form": [10, 60, "address-key"],
       "newsletter:address": [5, 60, "address"],
       "newsletter:email": [2, 1440, "key"],
