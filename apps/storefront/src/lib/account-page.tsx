@@ -4,6 +4,7 @@ import type { AddressFormErrors } from "@shopblok/ui/molecules/address-form";
 import { AccountTemplate, accountCopy, type AccountErrors } from "@shopblok/ui/templates/account";
 import { AuthTemplate, authCopy } from "@shopblok/ui/templates/auth";
 import { connection } from "next/server";
+import { getShellData } from "../components/shell/shell-data";
 import { signIn, signOut } from "./actions/auth";
 import { authPageContext, noindexMetadata, type AuthPageContext } from "./auth-page";
 import type { Flash } from "./flash";
@@ -59,10 +60,12 @@ export function SignInFirst({ page, path }: { page: AccountPageContext; path: st
 export async function accountProps(page: AccountPageContext, section: AccountSection) {
   const { market, messages, context } = page;
   // The wallet's expiry is judged by this request's time, never the prerender's.
-  await connection();
+  const [{ features }] = await Promise.all([getShellData(), connection()]);
   return {
     variant: "default" as const,
-    nav: toAccountNav(messages.templates.account.nav, context.url, section),
+    nav: toAccountNav(messages.templates.account.nav, context.url, section, {
+      wishlist: features.wishlist,
+    }),
     copy: accountCopy(messages),
     locale: market.htmlLang,
     timeZone: market.timeZone,
@@ -99,7 +102,7 @@ export async function ReturnsList({ page }: { page: AccountPageContext }) {
   );
 }
 
-const FORM_ERRORS = new Set(["not-found", "rejected", "unavailable", "unauthorized"]);
+const FORM_ERRORS = new Set(["not-found", "rejected", "unavailable", "unauthorized", "too-many"]);
 
 /** A failed account form's answer as AccountTemplate's errors (only the form's own part is read). */
 export function accountErrorsOf(
@@ -112,8 +115,10 @@ export function accountErrorsOf(
     errors.form = (FORM_ERRORS.has(flash.form) ? flash.form : "rejected") as NonNullable<
       AccountErrors["form"]
     >;
+  if (errors.form === "too-many") errors.retryAfter = flash.retryAfter ?? 60;
   const fields = Object.entries(flash.errors ?? {});
   if (fields.length === 0) return errors;
+  if (part === undefined && errors.form === undefined) errors.form = "rejected";
   if (part === "address") {
     const address: AddressFormErrors = {};
     for (const [name, kind] of fields)

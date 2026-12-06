@@ -101,6 +101,12 @@ describe("the variant fields and their families (D99)", () => {
         family: "receipt",
         offered: ["default", "statement", "timeline-first", "split", "compact", "next-steps"],
       },
+      // M8 T126: the wishlist page's two layouts (D164, D169).
+      {
+        where: "templates.wishlist.variant",
+        family: "wishlist",
+        offered: ["grid", "list"],
+      },
     ]);
   });
 

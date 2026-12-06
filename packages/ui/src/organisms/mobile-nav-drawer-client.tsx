@@ -63,6 +63,8 @@ type DrawerEntry =
 type MobileNavDrawerClientProps = {
   entries: DrawerEntry[];
   account: DrawerLink[];
+  /** Optional live wishlist link (with visitor count) rendered in the account list. */
+  wishlist?: ReactNode;
   /** The market switcher the server rendered (its flags are drawn there); the foot holds it. */
   marketSwitcher?: ReactNode;
   copy: {
@@ -119,12 +121,14 @@ function Row({
 
 function Links({
   links,
+  extra,
   prefetch,
   onNavigate,
   className,
   rowClassName,
 }: {
   links: DrawerLink[];
+  extra?: ReactNode;
   prefetch?: boolean | null;
   onNavigate: () => void;
   className?: string;
@@ -137,6 +141,7 @@ function Links({
           <Row link={link} prefetch={prefetch} onNavigate={onNavigate} className={rowClassName} />
         </li>
       ))}
+      {extra === undefined ? null : <li onClick={onNavigate}>{extra}</li>}
     </ul>
   );
 }
@@ -168,6 +173,7 @@ function Group({
 function MobileNavDrawerClient({
   entries,
   account,
+  wishlist,
   marketSwitcher,
   copy,
   prefetch,
@@ -273,7 +279,7 @@ function MobileNavDrawerClient({
                 </ul>
               </nav>
               <div data-slot="mobile-nav-foot" className="mt-auto flex flex-col gap-4 border-t p-4">
-                {account.length === 0 ? null : (
+                {account.length === 0 && wishlist === undefined ? null : (
                   <nav aria-labelledby={accountId} className="flex flex-col gap-1">
                     <p
                       id={accountId}
@@ -283,6 +289,7 @@ function MobileNavDrawerClient({
                     </p>
                     <Links
                       links={account}
+                      extra={wishlist}
                       prefetch={prefetch}
                       onNavigate={close}
                       className="-mx-3"

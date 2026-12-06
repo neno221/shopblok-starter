@@ -421,6 +421,8 @@ export const el: Messages = {
       search: "Αναζήτηση",
       account: "Λογαριασμός",
       wishlist: "Λίστα επιθυμιών",
+      wishlistItems: "{count, plural, =0 {άδεια} one {# προϊόν} other {# προϊόντα}}",
+      wishlistOverflow: "{max}+",
       cart: "Καλάθι",
       cartItems: "{count, plural, =0 {άδειο} one {# προϊόν} other {# προϊόντα}}",
       cartOverflow: "{max}+",
@@ -1131,6 +1133,7 @@ export const el: Messages = {
       nav: {
         overview: "Επισκόπηση",
         orders: "Παραγγελίες",
+        wishlist: "Λίστα επιθυμιών",
         addresses: "Διευθύνσεις",
         paymentMethods: "Τρόποι πληρωμής",
         returns: "Επιστροφές",
@@ -1153,6 +1156,9 @@ export const el: Messages = {
       orders: {
         title: "Παραγγελίες",
         lookup: "Λείπει μια παραγγελία; Προσθέστε μια παραγγελία που υποβάλατε ως επισκέπτης.",
+      },
+      wishlist: {
+        title: "Η λίστα επιθυμιών σας",
       },
       order: {
         title: "Παραγγελία #{number}",
@@ -1212,6 +1218,8 @@ export const el: Messages = {
           "Δεν ήταν δυνατή η αποθήκευση της αλλαγής. Ελέγξτε τα στοιχεία σας και δοκιμάστε ξανά.",
         unavailable: "Δεν ήταν δυνατή η σύνδεση με το κατάστημα. Δοκιμάστε ξανά σε λίγο.",
         unauthorized: "Η συνεδρία σας έληξε. Συνδεθείτε ξανά.",
+        "too-many":
+          "Πάρα πολλές προσπάθειες. Δοκιμάστε ξανά σε {minutes, plural, one {# λεπτό} other {# λεπτά}}.",
       },
     },
     orderLookup: {
@@ -1320,6 +1328,20 @@ export const el: Messages = {
         backToProduct: "Επιστροφή στο προϊόν",
       },
       deleted: "Η κριτική σας διαγράφηκε.",
+    },
+    wishlist: {
+      title: "Η λίστα επιθυμιών σας",
+      count: "{count, plural, one {# προϊόν} other {# προϊόντα}}",
+      emptyTitle: "Η λίστα επιθυμιών σας είναι άδεια",
+      emptyText: "Αποθηκεύστε προϊόντα που σας αρέσουν και θα σας περιμένουν εδώ.",
+      emptyAction: "Όλα τα προϊόντα",
+      addToCart: "Προσθήκη στο καλάθι",
+      chooseOptions: "Επιλογή παραλλαγής",
+      remove: "Αφαίρεση",
+      unavailable: "Δεν είναι πλέον διαθέσιμο",
+      guestNoScript:
+        "Η λίστα επιθυμιών σας αποθηκεύεται σε αυτό το πρόγραμμα περιήγησης. Ενεργοποιήστε τη JavaScript για να τη δείτε εδώ ή συνδεθείτε για πρόσβαση από όλες τις συσκευές σας.",
+      guestSignIn: "Σύνδεση",
     },
   },
 };

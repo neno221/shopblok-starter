@@ -69,6 +69,7 @@ const SCREENS = [
       ),
   ],
   ["orders", "orders", (locale: Locale) => catalogs[locale].templates.account.orders.title],
+  ["wishlist", "wishlist", (locale: Locale) => catalogs[locale].templates.account.wishlist.title],
   [
     "order",
     "order",
@@ -686,5 +687,14 @@ describe("the order screen in the receipt's layouts (T86)", () => {
     expect(slot("order-confirmation-template")).toBeNull();
     expect(slot("account-order-shipping")).not.toBeNull();
     expect(screen.getAllByRole("main")).toHaveLength(1);
+  });
+});
+
+describe("account wishlist errors (M8 T126)", () => {
+  it("formats too-many {minutes} placeholder on the account wishlist screen", () => {
+    renderAccount("en", pages.wishlist, {
+      errors: { form: "too-many", retryAfter: 120 },
+    });
+    expect(screen.getByRole("alert").textContent).toContain("2 minutes");
   });
 });

@@ -408,6 +408,8 @@ export const de: Messages = {
       search: "Suche",
       account: "Konto",
       wishlist: "Wunschliste",
+      wishlistItems: "{count, plural, =0 {leer} one {# Artikel} other {# Artikel}}",
+      wishlistOverflow: "{max}+",
       cart: "Warenkorb",
       cartItems: "{count, plural, =0 {leer} one {# Artikel} other {# Artikel}}",
       cartOverflow: "{max}+",
@@ -1134,6 +1136,7 @@ export const de: Messages = {
       nav: {
         overview: "Übersicht",
         orders: "Bestellungen",
+        wishlist: "Wunschliste",
         addresses: "Adressen",
         paymentMethods: "Zahlungsarten",
         returns: "Rücksendungen",
@@ -1156,6 +1159,9 @@ export const de: Messages = {
       orders: {
         title: "Bestellungen",
         lookup: "Fehlt eine Bestellung? Fügen Sie eine als Gast aufgegebene Bestellung hinzu.",
+      },
+      wishlist: {
+        title: "Ihre Wunschliste",
       },
       order: {
         title: "Bestellung #{number}",
@@ -1215,6 +1221,8 @@ export const de: Messages = {
         unavailable:
           "Der Shop ist gerade nicht erreichbar. Bitte versuchen Sie es gleich noch einmal.",
         unauthorized: "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.",
+        "too-many":
+          "Zu viele Versuche. Versuchen Sie es in {minutes, plural, one {# Minute} other {# Minuten}} erneut.",
       },
     },
     orderLookup: {
@@ -1324,6 +1332,20 @@ export const de: Messages = {
         backToProduct: "Zurück zum Produkt",
       },
       deleted: "Ihre Bewertung wurde gelöscht.",
+    },
+    wishlist: {
+      title: "Ihre Wunschliste",
+      count: "{count, plural, one {# Artikel} other {# Artikel}}",
+      emptyTitle: "Ihre Wunschliste ist leer",
+      emptyText: "Speichern Sie Produkte, die Ihnen gefallen, und finden Sie sie hier wieder.",
+      emptyAction: "Alle Produkte ansehen",
+      addToCart: "In den Warenkorb",
+      chooseOptions: "Optionen wählen",
+      remove: "Entfernen",
+      unavailable: "Nicht mehr verfügbar",
+      guestNoScript:
+        "Ihre Wunschliste wird in diesem Browser gespeichert. Aktivieren Sie JavaScript, um sie hier anzuzeigen, oder melden Sie sich an, um geräteübergreifend darauf zuzugreifen.",
+      guestSignIn: "Anmelden",
     },
   },
 };

@@ -330,6 +330,7 @@ export const el: Copy = {
     nav: {
       overview: "Επισκόπηση",
       orders: "Παραγγελίες",
+      wishlist: "Λίστα επιθυμιών",
       addresses: "Διευθύνσεις",
       paymentMethods: "Τρόποι πληρωμής",
       returns: "Επιστροφές",

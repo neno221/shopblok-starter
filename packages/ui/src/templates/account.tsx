@@ -24,6 +24,7 @@ import { VARIANTS, type AccountPage } from "@shopblok/registry/contracts";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
 import { Button } from "@shopblok/ui/atoms/button";
 import { Price } from "@shopblok/ui/atoms/price";
+import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
 import { AddressCard } from "@shopblok/ui/molecules/address-card";
 import { AddressForm, type AddressFormErrors } from "@shopblok/ui/molecules/address-form";
@@ -48,6 +49,7 @@ import {
   orderConfirmationCopy,
   type OrderConfirmationCopy,
 } from "./order-confirmation";
+import { WishlistContent, wishlistCopy, type WishlistCopy } from "./wishlist";
 
 // The hrefs are strings the app built; `next/link` takes whatever the app's typed routes allow.
 type LinkHref = React.ComponentProps<typeof NextLink>["href"];
@@ -71,6 +73,8 @@ type AccountCopy = {
   fieldErrors: Messages["templates"]["auth"]["errors"];
   /** The receipt's words, for the order screen in a layout of the receipt's (T86). */
   receipt: OrderConfirmationCopy;
+  /** The wishlist's words, for `/account/wishlist` (M8 T126). */
+  wishlist: WishlistCopy;
 };
 
 /** The account's words from a whole catalog: its own and its organisms' and molecules'. */
@@ -96,12 +100,15 @@ function accountCopy(messages: Messages): AccountCopy {
     fields: templates.auth.fields,
     fieldErrors: templates.auth.errors,
     receipt: orderConfirmationCopy(messages),
+    wishlist: wishlistCopy(messages),
   };
 }
 
 /** What an account form's action answered: the form's error, and each field's. */
 type AccountErrors = {
   form?: keyof Messages["templates"]["account"]["formErrors"];
+  /** With `too-many` (M7 D142): the seconds to wait, said in whole minutes. */
+  retryAfter?: number;
   address?: AddressFormErrors;
   profile?: Partial<Record<"firstName" | "lastName" | "phone", "required" | "invalid">>;
   return?: ReturnRequestErrors;
@@ -117,6 +124,9 @@ type AccountActions = {
   requestReturn?: FormAction;
   /** M6 D119: removes a saved payment method (it receives `paymentMethodId`). */
   removePaymentMethod?: FormAction;
+  /** M8 T126: removes a saved wishlist item (`productId`) or adds one to the cart (`variantId`, `quantity`). */
+  removeWishlistItem?: FormAction;
+  addWishlistToCart?: FormAction;
 };
 
 type AccountTemplateProps = AccountPage & {
@@ -181,7 +191,15 @@ function AccountTemplate({
   );
   const alert =
     errors.form === undefined ? null : (
-      <FormAlert slot="account-error">{words.formErrors[errors.form]}</FormAlert>
+      <FormAlert slot="account-error">
+        {errors.form === "too-many"
+          ? formatMessage(
+              words.formErrors["too-many"],
+              { minutes: minutesToWait(errors.retryAfter) },
+              locale,
+            )
+          : words.formErrors[errors.form]}
+      </FormAlert>
     );
   return (
     <Root
@@ -308,6 +326,22 @@ function AccountTemplate({
             link={link}
             prefetch={prefetch}
           />
+        ) : screen.kind === "wishlist" ? (
+          <>
+            <h1 className={titleClass}>{words.wishlist.title}</h1>
+            {alert}
+            <WishlistContent
+              variant={screen.variant}
+              items={screen.items}
+              continueHref={screen.continueHref}
+              copy={copy.wishlist}
+              locale={locale}
+              addToCartAction={actions.addWishlistToCart}
+              removeAction={actions.removeWishlistItem}
+              headingLevel={2}
+              prefetch={prefetch}
+            />
+          </>
         ) : screen.kind === "addresses" ? (
           <>
             <h1 className={titleClass}>{words.addresses.title}</h1>

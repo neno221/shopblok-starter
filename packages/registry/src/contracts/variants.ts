@@ -81,6 +81,8 @@ export const VARIANTS = {
   receipt: ["default", "statement", "timeline-first", "split", "compact", "next-steps"],
   // M8 T122: ReviewsSection's two layouts (D162).
   "reviews-section": ["standard", "cards"],
+  // M8 T126: Wishlist page's two layouts (D164, D169).
+  wishlist: ["grid", "list"],
 } as const satisfies Record<string, readonly [string, ...string[]]>;
 
 /** A family of the registry: a key of `VARIANTS`. */

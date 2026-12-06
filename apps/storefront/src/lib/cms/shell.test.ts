@@ -292,7 +292,7 @@ describe("headerFrom", () => {
       design: SITE.header,
       announcement: announcementFor("el"),
       navigation: toNavigation(tree),
-      utilities: { search: true, account: true, marketSwitcher: true },
+      utilities: { search: true, account: true, wishlist: true, marketSwitcher: true },
       sticky: SITE.stickyHeader,
     });
     expect(headerFrom(null, context(), settings).announcement).toEqual(announcementFor("en"));
@@ -307,7 +307,7 @@ describe("headerFrom", () => {
           link: { type: "custom", url: "/store", label: "Shop now" },
           dismissible: false,
         },
-        utilities: { search: false, account: true, marketSwitcher: false },
+        utilities: { search: false, account: true, wishlist: true, marketSwitcher: false },
         sticky: false,
       }),
       context(),
@@ -321,7 +321,7 @@ describe("headerFrom", () => {
         ],
         dismissible: false,
       },
-      utilities: { search: false, account: true, marketSwitcher: false },
+      utilities: { search: false, account: true, wishlist: true, marketSwitcher: false },
       sticky: false,
     });
   });

@@ -11,6 +11,7 @@ import {
   PaymentStep,
   QuickCart,
   ReturnRequest,
+  WishlistEntry,
 } from "@shopblok/registry/contracts";
 import {
   ActiveFilters,
@@ -1817,10 +1818,11 @@ describe.each(designSystemLocales)("the %s fixtures", (locale) => {
         Object.values(account.returnRequest),
         `${locale}.account.returnRequest`,
       );
+      expectAllParse(WishlistEntry, account.wishlist, `${locale}.account.wishlist`);
     });
 
-    it("list the account's six pages under the market's prefix, on the orders", () => {
-      expect(account.nav.items).toHaveLength(6);
+    it("list the account's seven pages under the market's prefix, on the orders", () => {
+      expect(account.nav.items).toHaveLength(7);
       expect(account.nav.current).toBe("orders");
       for (const item of account.nav.items)
         expect(item.href.startsWith(`${prefix}/account`)).toBe(true);

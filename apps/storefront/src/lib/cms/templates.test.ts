@@ -49,6 +49,7 @@ describe("templatesFrom", () => {
       quickCart: "dropdown",
       checkout: "default",
       receipt: "default",
+      wishlist: "grid",
     });
     expect(templatesFrom(null)).toEqual(TEMPLATE_DEFAULTS);
     expect(templatesFrom({ id: 1 } as Template)).toEqual(TEMPLATE_DEFAULTS);
@@ -127,6 +128,7 @@ describe("readTemplates", () => {
       "quickView",
       "receipt",
       "updatedAt",
+      "wishlist",
     ]);
     expect(select.productPage).toEqual({ variant: true, reviews: true, express: true });
     expect(select.cart).toEqual({ variant: true, express: true, miniCart: true, quickCart: true });

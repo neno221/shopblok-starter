@@ -36,6 +36,7 @@ import * as migration_20261205_132140_templates_express_buttons from './20261205
 import * as migration_20261205_150134_templates_reviews_section from './20261205_150134_templates_reviews_section';
 import * as migration_20261205_173350_templates_comparison from './20261205_173350_templates_comparison';
 import * as migration_20261205_194533_testimonials_source from './20261205_194533_testimonials_source';
+import * as migration_20261206_013756_wishlist_template_and_header from './20261206_013756_wishlist_template_and_header';
 
 export const migrations = [
   {
@@ -226,6 +227,11 @@ export const migrations = [
   {
     up: migration_20261205_194533_testimonials_source.up,
     down: migration_20261205_194533_testimonials_source.down,
-    name: '20261205_194533_testimonials_source'
+    name: '20261205_194533_testimonials_source',
+  },
+  {
+    up: migration_20261206_013756_wishlist_template_and_header.up,
+    down: migration_20261206_013756_wishlist_template_and_header.down,
+    name: '20261206_013756_wishlist_template_and_header'
   },
 ];

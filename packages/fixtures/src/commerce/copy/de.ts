@@ -329,6 +329,7 @@ export const de: Copy = {
     nav: {
       overview: "Übersicht",
       orders: "Bestellungen",
+      wishlist: "Wunschliste",
       addresses: "Adressen",
       paymentMethods: "Zahlungsarten",
       returns: "Rücksendungen",

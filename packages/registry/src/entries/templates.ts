@@ -15,6 +15,7 @@ import {
   ProductDetailPage,
   ProductListingPage,
   SearchResultsPage,
+  WishlistPage,
   WriteReviewPage,
 } from "../contracts";
 import { firstVariant, type Family, type VariantOf } from "../contracts/variants";
@@ -206,4 +207,7 @@ export const templates = [
   template("compare", "Compare products", "CompareTemplate", ComparePage),
   // M8 T124: writing a review (D162).
   template("write-review", "Write a review", "WriteReviewTemplate", WriteReviewPage),
+  // M8 T126: the wishlist page's two layouts (D164, D169).
+  first("wishlist", "wishlist", "Wishlist", "WishlistTemplate", WishlistPage),
+  member("wishlist", "wishlist", "list", "Wishlist · List", "WishlistList", WishlistPage),
 ] as const satisfies readonly EntryInput[];

@@ -14,7 +14,7 @@ import {
 import { paymentReturnUrl } from "./payment-return-url";
 import type { ExpressRate } from "../../../lib/view-models/checkout";
 import type { ExpressPrepared, MountedExpress } from "./stripe-client";
-import type { ExpressLineItem } from "./stripe-options";
+import { expressLineItemsFor, type ExpressLineItem } from "./stripe-options";
 
 // Ours (M6 T102, M8 T121, D120, D166). Stripe's Express Checkout Element in the checkout's rail,
 // the cart page's summary, or the product page's buy box. Hidden until Stripe reports at least one
@@ -38,6 +38,8 @@ export type ExpressCheckoutIslandProps = {
   rates?: ExpressRate[];
   /** Line items for synchronous `click` resolution. */
   lineItems?: ExpressLineItem[];
+  /** Single-item label used on PDP to build `lineItems` lazily inside this island. */
+  lineTitle?: string;
   /** Product page buy-now context: handle for failure redirect, chosen variant and quantity. */
   buyNow?: {
     productHandle: string;
@@ -73,6 +75,18 @@ const ADDRESS_FIELDS = new Set([
   "postalCode",
 ]);
 
+function resolvedLineItems(
+  props: Pick<ExpressCheckoutIslandProps, "lineItems" | "lineTitle" | "amount" | "currency">,
+): ExpressLineItem[] | undefined {
+  if (props.lineItems !== undefined) return props.lineItems;
+  if (props.lineTitle === undefined) return undefined;
+  return expressLineItemsFor(
+    [{ name: props.lineTitle, amount: props.amount }],
+    props.currency,
+    props.amount,
+  );
+}
+
 export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<State>("hidden");
@@ -98,6 +112,7 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
     let gone = false;
     let buyNowStarted = false;
 
+    const initialLineItems = resolvedLineItems(initial);
     void import("./stripe-client")
       .then(({ mountExpressCheckout }) =>
         mountExpressCheckout({
@@ -108,7 +123,7 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
           host: element,
           countries: initial.countries,
           ...(initial.rates === undefined ? {} : { rates: initial.rates }),
-          ...(initial.lineItems === undefined ? {} : { lineItems: initial.lineItems }),
+          ...(initialLineItems === undefined ? {} : { lineItems: initialLineItems }),
           returnUrl: paymentReturnUrl(market, undefined, expressHandle),
           onShown: (shown) => {
             if (gone) return;
@@ -197,10 +212,11 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
         else {
           mountedRef.current = made;
           const current = latest.current;
-          if (current.amount !== initial.amount || current.lineItems !== initial.lineItems) {
+          const currentLineItems = resolvedLineItems(current);
+          if (current.amount !== initial.amount || currentLineItems !== initialLineItems) {
             made.update({
               amount: current.amount,
-              ...(current.lineItems === undefined ? {} : { lineItems: current.lineItems }),
+              ...(currentLineItems === undefined ? {} : { lineItems: currentLineItems }),
             });
           }
         }
@@ -216,12 +232,13 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
     };
   }, []);
 
+  const currentLineItems = resolvedLineItems(props);
   useEffect(() => {
     mountedRef.current?.update({
       amount: props.amount,
-      ...(props.lineItems === undefined ? {} : { lineItems: props.lineItems }),
+      ...(currentLineItems === undefined ? {} : { lineItems: currentLineItems }),
     });
-  }, [props.amount, props.lineItems]);
+  }, [props.amount, currentLineItems]);
 
   return (
     <div

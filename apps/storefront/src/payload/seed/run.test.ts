@@ -488,6 +488,7 @@ describe("the globals' seed (T61 step 6)", () => {
       "cart.picks.limit": 4,
       "checkout.variant": d.checkout,
       "receipt.variant": d.receipt,
+      "wishlist.variant": d.wishlist,
     });
     // T87 (D104): the product page's default sections, a USP bar with the shop's promises.
     expect(sections).toEqual([expect.objectContaining({ blockType: "uspBar" })]);

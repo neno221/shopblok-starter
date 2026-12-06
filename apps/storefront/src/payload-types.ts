@@ -3780,6 +3780,7 @@ export interface Header {
   utilities?: {
     search?: boolean | null;
     account?: boolean | null;
+    wishlist?: boolean | null;
     marketSwitcher?: boolean | null;
   };
   /**
@@ -4159,6 +4160,12 @@ export interface Template {
      */
     variant: "default" | "statement" | "timeline-first" | "split" | "compact" | "next-steps";
   };
+  wishlist: {
+    /**
+     * How saved items are laid out on the wishlist page and the account's wishlist tab.
+     */
+    variant: "grid" | "list";
+  };
   comparison?: {
     /**
      * A row for each of the products' options (colour, size, etc.).
@@ -4285,6 +4292,7 @@ export interface HeaderSelect<T extends boolean = true> {
     | {
         search?: T;
         account?: T;
+        wishlist?: T;
         marketSwitcher?: T;
       };
   sticky?: T;
@@ -4466,6 +4474,11 @@ export interface TemplatesSelect<T extends boolean = true> {
         variant?: T;
       };
   receipt?:
+    | T
+    | {
+        variant?: T;
+      };
+  wishlist?:
     | T
     | {
         variant?: T;

@@ -12,6 +12,7 @@ import type { Messages } from "@shopblok/i18n";
 import { formatMessage } from "@shopblok/i18n/format";
 import type { MobileNav } from "@shopblok/registry/contracts";
 import { MarketSwitcher } from "@shopblok/ui/molecules/market-switcher";
+import type { ReactNode } from "react";
 import {
   MobileNavDrawerClient,
   type DrawerEntry,
@@ -19,6 +20,8 @@ import {
 } from "./mobile-nav-drawer-client";
 
 type MobileNavDrawerProps = MobileNav & {
+  /** Optional live wishlist link (with visitor count) shown inside the account group. */
+  wishlist?: ReactNode;
   /** The wording, from the catalog's `organisms.mobileNavDrawer`. */
   copy: Messages["organisms"]["mobileNavDrawer"];
   /** MarketSwitcher's wording, for the switcher at the foot when `market` is given. */
@@ -42,6 +45,7 @@ type MobileNavDrawerProps = MobileNav & {
 function MobileNavDrawer({
   items,
   account,
+  wishlist,
   market,
   copy,
   marketSwitcherCopy,
@@ -87,6 +91,7 @@ function MobileNavDrawer({
     <MobileNavDrawerClient
       entries={entries}
       account={account.map(link)}
+      wishlist={wishlist}
       marketSwitcher={
         market === undefined ? undefined : (
           <MarketSwitcher

@@ -34,6 +34,7 @@ export type TemplateChoice = {
   quickCart: (typeof QUICK_CART_OPTIONS)[number];
   checkout: VariantOf<"checkout">;
   receipt: VariantOf<"receipt">;
+  wishlist: VariantOf<"wishlist">;
 };
 
 /**
@@ -54,6 +55,7 @@ export const TEMPLATE_DEFAULTS: TemplateChoice = {
   quickCart: QUICK_CART_OPTIONS[0],
   checkout: firstVariant("checkout"),
   receipt: firstVariant("receipt"),
+  wishlist: firstVariant("wishlist"),
 };
 
 /**
@@ -79,6 +81,7 @@ export function templatesFrom(doc: Partial<Template> | null): TemplateChoice {
     quickCart: doc.cart?.quickCart ?? d.quickCart,
     checkout: doc.checkout?.variant ?? d.checkout,
     receipt: doc.receipt?.variant ?? d.receipt,
+    wishlist: doc.wishlist?.variant ?? d.wishlist,
   };
 }
 
@@ -90,6 +93,7 @@ const TEMPLATE_PICKERS = {
   cart: { variant: true, express: true, miniCart: true, quickCart: true },
   checkout: { variant: true },
   receipt: { variant: true },
+  wishlist: { variant: true },
   updatedAt: true,
 } as const;
 

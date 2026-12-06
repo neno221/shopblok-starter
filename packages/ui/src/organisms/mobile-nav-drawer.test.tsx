@@ -298,6 +298,21 @@ describe("MobileNavDrawer: focus on the first level", () => {
     fireEvent.click(link);
     await waitFor(() => expect(dialog()).toBeNull());
   });
+
+  it("renders a custom wishlist node in the account group and closes on click", async () => {
+    await openSheet("en", {
+      account: [{ label: "Account", href: "/us/account" }],
+      wishlist: (
+        <a href="/us/wishlist" data-slot="header-wishlist" className="min-h-11">
+          Wishlist (3)
+        </a>
+      ),
+    });
+    const link = within(foot() as HTMLElement).getByRole("link", { name: "Wishlist (3)" });
+    link.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(link);
+    await waitFor(() => expect(dialog()).toBeNull());
+  });
 });
 
 describe("MobileNavDrawer: a level", () => {

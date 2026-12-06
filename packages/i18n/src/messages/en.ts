@@ -459,6 +459,8 @@ export const en = {
       search: "Search",
       account: "Account",
       wishlist: "Wishlist",
+      wishlistItems: "{count, plural, =0 {empty} one {# item} other {# items}}",
+      wishlistOverflow: "{max}+",
       cart: "Cart",
       // What the cart holds, after its name ("Cart 3 items"): only once the browser knows it (D44).
       cartItems: "{count, plural, =0 {empty} one {# item} other {# items}}",
@@ -1239,6 +1241,7 @@ export const en = {
       nav: {
         overview: "Overview",
         orders: "Orders",
+        wishlist: "Wishlist",
         addresses: "Addresses",
         paymentMethods: "Payment methods",
         returns: "Returns",
@@ -1262,6 +1265,9 @@ export const en = {
       orders: {
         title: "Orders",
         lookup: "Missing an order? Add an order you placed as a guest.",
+      },
+      wishlist: {
+        title: "Your wishlist",
       },
       order: {
         title: "Order #{number}",
@@ -1321,6 +1327,8 @@ export const en = {
         rejected: "The change could not be saved. Check what you entered and try again.",
         unavailable: "The store could not be reached. Please try again in a moment.",
         unauthorized: "Your session has ended. Sign in again.",
+        "too-many":
+          "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       },
     },
     orderLookup: {
@@ -1433,6 +1441,20 @@ export const en = {
         backToProduct: "Back to product",
       },
       deleted: "Your review has been deleted.",
+    },
+    wishlist: {
+      title: "Your wishlist",
+      count: "{count, plural, one {# item} other {# items}}",
+      emptyTitle: "Your wishlist is empty",
+      emptyText: "Save products you like and they will wait for you here.",
+      emptyAction: "Shop all products",
+      addToCart: "Add to cart",
+      chooseOptions: "Choose options",
+      remove: "Remove",
+      unavailable: "No longer available",
+      guestNoScript:
+        "Your wishlist is saved in this browser. Turn on JavaScript to view it here, or sign in to access your saved wishlist across devices.",
+      guestSignIn: "Sign in",
     },
   },
 };
