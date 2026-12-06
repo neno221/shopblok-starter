@@ -6,6 +6,7 @@ import { HeaderMinimal } from "@shopblok/ui/organisms/header/minimal";
 import type { HeaderProps } from "@shopblok/ui/organisms/header/parts";
 import { HeaderTransparent } from "@shopblok/ui/organisms/header/transparent";
 import { HeaderTwoTier } from "@shopblok/ui/organisms/header/two-tier";
+import { WishlistButton } from "@shopblok/ui/organisms/header/wishlist-button";
 import { getMessages } from "next-intl/server";
 import type { ReactElement } from "react";
 import { SHELL_PREFETCH, type HeaderVariant } from "../../lib/site";
@@ -51,6 +52,21 @@ export async function SiteHeader() {
     wishlistItems: messages.organisms.header.wishlistItems,
     wishlistOverflow: messages.organisms.header.wishlistOverflow,
   };
+  const desktopWishlistProps = {
+    href: wishlistHref,
+    copy: wishlistCopy,
+    locale: market.htmlLang,
+    prefetch: SHELL_PREFETCH,
+    layout: header.design === "two-tier" ? ("text" as const) : ("icon" as const),
+    className: header.design === "two-tier" ? "hover:bg-background" : "hidden lg:inline-flex",
+  };
+  const drawerWishlistProps = {
+    href: wishlistHref,
+    copy: wishlistCopy,
+    locale: market.htmlLang,
+    prefetch: SHELL_PREFETCH,
+    layout: "drawer" as const,
+  };
   return (
     <Header
       storeName={settings.storeName}
@@ -65,17 +81,19 @@ export async function SiteHeader() {
       }}
       {...(showWishlist
         ? {
-            wishlist: (
-              <WishlistButtonIsland
-                href={wishlistHref}
-                copy={wishlistCopy}
-                locale={market.htmlLang}
-                prefetch={SHELL_PREFETCH}
-                layout={header.design === "two-tier" ? "text" : "icon"}
-                className={
-                  header.design === "two-tier" ? "hover:bg-background" : "hidden lg:inline-flex"
-                }
-              />
+            ...(header.design === "minimal"
+              ? {}
+              : {
+                  wishlist: (
+                    <WishlistButtonIsland {...desktopWishlistProps}>
+                      <WishlistButton {...desktopWishlistProps} />
+                    </WishlistButtonIsland>
+                  ),
+                }),
+            drawerWishlist: (
+              <WishlistButtonIsland {...drawerWishlistProps}>
+                <WishlistButton {...drawerWishlistProps} />
+              </WishlistButtonIsland>
             ),
           }
         : {})}

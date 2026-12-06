@@ -2,8 +2,9 @@
 // Library and happy-dom: the checks all six headers share (`describeHeader`) and what the minimal
 // header alone does. It has no navigation in the header at any width, so its menu button is
 // there at every width and the drawer holds the navigation, the account links and the switcher.
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { WishlistButton } from "./wishlist-button";
 import {
   before,
   carts,
@@ -61,5 +62,29 @@ describe("HeaderMinimal: its row", () => {
     expect(logos()).toHaveLength(1);
     expect(logos()[0]?.className).toContain("justify-self-center");
     expect(logos()[0]?.className).not.toContain("lg:col-start-1");
+  });
+
+  it("renders live drawerWishlist inside the drawer while keeping the bar unchanged", async () => {
+    const props = headerProps();
+    render(
+      <HeaderMinimal
+        {...props}
+        drawn={{ drawer: {} }}
+        drawerWishlist={
+          <WishlistButton
+            href="/us/wishlist"
+            count={4}
+            copy={props.copy.header}
+            locale={props.locale}
+            layout="drawer"
+            prefetch={false}
+          />
+        }
+      />,
+    );
+    await waitFor(() => expect(slot("mobile-nav-drawer")).not.toBeNull());
+    expect(header().querySelector('[data-slot="header-wishlist"]')).toBeNull();
+    const drawerLink = slot("header-wishlist");
+    expect(drawerLink?.querySelector('[data-slot="wishlist-badge"]')?.textContent).toBe("4");
   });
 });

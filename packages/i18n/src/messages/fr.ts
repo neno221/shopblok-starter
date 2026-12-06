@@ -1214,6 +1214,8 @@ export const fr: Messages = {
           "La modification n’a pas pu être enregistrée. Vérifiez vos informations et réessayez.",
         unavailable: "La boutique est injoignable pour le moment. Réessayez dans un instant.",
         unauthorized: "Votre session a expiré. Connectez-vous à nouveau.",
+        "too-many":
+          "Trop de tentatives. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
       },
     },
     orderLookup: {
@@ -1335,7 +1337,6 @@ export const fr: Messages = {
       guestNoScript:
         "Votre liste d’envies est enregistrée dans ce navigateur. Activez JavaScript pour l’afficher ici, ou connectez-vous pour la retrouver sur tous vos appareils.",
       guestSignIn: "Se connecter",
-      variantChoice: "Choisir une option pour {product}",
     },
   },
 };

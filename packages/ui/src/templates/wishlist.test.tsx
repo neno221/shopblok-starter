@@ -122,4 +122,37 @@ describe("WishlistTemplate (M8 T126)", () => {
       "/us/login?next=%2Fus%2Fwishlist",
     );
   });
+
+  it("renders flash error alerts for rejected and rate-limited form actions", () => {
+    const copy = wishlistCopy(catalogs.en);
+    const { rerender } = render(
+      <WishlistTemplate
+        variant="grid"
+        items={ITEMS}
+        continueHref="/us/store"
+        loginHref="/us/login"
+        mode="customer"
+        errors={{ form: "rejected" }}
+        copy={copy}
+        locale="en-US"
+        prefetch={false}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toBe(copy.formErrors.rejected);
+
+    rerender(
+      <WishlistTemplate
+        variant="grid"
+        items={ITEMS}
+        continueHref="/us/store"
+        loginHref="/us/login"
+        mode="customer"
+        errors={{ form: "too-many", retryAfter: 120 }}
+        copy={copy}
+        locale="en-US"
+        prefetch={false}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toContain("2 minutes");
+  });
 });

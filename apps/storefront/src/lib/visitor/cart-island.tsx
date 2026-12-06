@@ -15,16 +15,16 @@
 // they are, and sends a pick's form to it like the drawer's other forms.
 "use client";
 
-import { CartDrawerClient } from "@shopblok/ui/organisms/cart-drawer-client";
-import { QuickCartDropdownClient } from "@shopblok/ui/organisms/quick-cart-dropdown-client";
-import { useEffect, useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
+import type { CartDrawerClientProps } from "@shopblok/ui/organisms/cart-drawer-client";
+import type { QuickCartDropdownClientProps } from "@shopblok/ui/organisms/quick-cart-dropdown-client";
 import {
-  changeCartInDrawer,
-  renderCartDrawer,
-  renderQuickCart,
-  type DrawerParts,
-  type QuickParts,
-} from "../actions/cart-islands";
+  useEffect,
+  useState,
+  type ComponentType,
+  type FormEvent,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
+import type { DrawerParts, QuickParts } from "../actions/cart-islands";
 import { VisitorCartButton, type VisitorCartButtonProps } from "./cart-button";
 import { track } from "../analytics/track";
 import { onAdded } from "./cart-events";
@@ -41,9 +41,20 @@ export type CartIslandProps = VisitorCartButtonProps & {
 };
 
 type Shown =
-  | { kind: "link" }
-  | { kind: "drawer"; parts: DrawerParts; open: boolean }
-  | { kind: "quick"; parts: QuickParts };
+  | {
+      kind: "link";
+    }
+  | {
+      kind: "drawer";
+      Component: ComponentType<CartDrawerClientProps>;
+      parts: DrawerParts;
+      open: boolean;
+    }
+  | {
+      kind: "quick";
+      Component: ComponentType<QuickCartDropdownClientProps>;
+      parts: QuickParts;
+    };
 
 const plain = (event: ReactMouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -57,9 +68,14 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
       quickCart === "off"
         ? undefined
         : onAdded((lineId) => {
-            renderQuickCart(market, lineId).then(
-              (parts) => {
-                if (parts !== null) setShown({ kind: "quick", parts });
+            Promise.all([
+              import("@shopblok/ui/organisms/quick-cart-dropdown-client").then(
+                (mod) => mod.QuickCartDropdownClient,
+              ),
+              import("../actions/cart-islands").then((mod) => mod.renderQuickCart(market, lineId)),
+            ]).then(
+              ([Component, parts]) => {
+                if (parts !== null) setShown({ kind: "quick", Component, parts });
               },
               () => undefined,
             );
@@ -70,10 +86,13 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
   /** The drawer, read again and drawn open; the cart page when it cannot be read. */
   const showDrawer = () => {
     const toCartPage = () => window.location.assign(button.href);
-    renderCartDrawer(market).then((answer) => {
+    Promise.all([
+      import("@shopblok/ui/organisms/cart-drawer-client").then((mod) => mod.CartDrawerClient),
+      import("../actions/cart-islands").then((mod) => mod.renderCartDrawer(market)),
+    ]).then(([Component, answer]) => {
       if (answer === null) toCartPage();
       else {
-        setShown({ kind: "drawer", parts: answer.parts, open: true });
+        setShown({ kind: "drawer", Component, parts: answer.parts, open: true });
         // D124: only with a PostHog key and the visitor's consent (`track`); the literal guard
         // leaves the call out of a keyless build.
         if (process.env.NEXT_PUBLIC_POSTHOG_KEY) {
@@ -113,16 +132,18 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
     // Caught before React's own handling of the form's action, which then leaves it.
     event.preventDefault();
     const data = new FormData(form, submit.submitter);
-    changeCartInDrawer(market, intent, data).then(
-      (answer) => {
-        if (answer === null) return;
-        setShown((current) =>
-          current.kind === "drawer" ? { ...current, parts: answer.parts } : current,
-        );
-        setCartCount(answer.count);
-      },
-      () => undefined,
-    );
+    import("../actions/cart-islands")
+      .then((mod) => mod.changeCartInDrawer(market, intent, data))
+      .then(
+        (answer) => {
+          if (answer === null) return;
+          setShown((current) =>
+            current.kind === "drawer" ? { ...current, parts: answer.parts } : current,
+          );
+          setCartCount(answer.count);
+        },
+        () => undefined,
+      );
   };
 
   return (
@@ -133,9 +154,9 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
       onSubmitCapture={change}
     >
       {shown.kind === "drawer" ? (
-        <CartDrawerClient {...shown.parts} open={shown.open} onOpenChange={drawerOpenChange} />
+        <shown.Component {...shown.parts} open={shown.open} onOpenChange={drawerOpenChange} />
       ) : shown.kind === "quick" ? (
-        <QuickCartDropdownClient {...shown.parts} open onOpenChange={quickOpenChange} />
+        <shown.Component {...shown.parts} open onOpenChange={quickOpenChange} />
       ) : (
         <VisitorCartButton {...button} />
       )}

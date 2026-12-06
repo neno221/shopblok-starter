@@ -14,7 +14,7 @@ function button(
   locale: Locale,
   count?: number,
   announce?: boolean,
-  layout: "icon" | "text" = "icon",
+  layout: "icon" | "text" | "drawer" = "icon",
 ) {
   return (
     <WishlistButton
@@ -84,6 +84,13 @@ describe("WishlistButton (M8 T126)", () => {
     render(button("en", undefined, false, "text"));
     const link = screen.getByRole("link", { name: "Wishlist" });
     expect(link.querySelector(".sr-only")).toBeNull();
+  });
+
+  it("renders drawer layout as a full-width row with label and pill badge", () => {
+    render(button("en", 4, false, "drawer"));
+    const link = screen.getByRole("link", { name: "Wishlist 4 items" });
+    expect(link.className).toContain("w-full");
+    expect(link.querySelector('[data-slot="wishlist-badge"]')?.textContent).toBe("4");
   });
 
   it("imports only formatters from @shopblok/i18n/format so catalogs stay out of the chunk", () => {

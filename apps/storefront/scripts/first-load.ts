@@ -266,6 +266,13 @@ export const keptOut: readonly KeptOut[] = [
     marker: "shopblok:product-toggles-inner",
     label: "the product toggles (T125)",
   },
+  // T126 (M8 D168): live header wishlist badge/count, lazy-loaded post-hydration via React.lazy
+  // inside WishlistButtonIsland so WishlistButton stays out of `[market]/layout.tsx` first load.
+  {
+    module: "src/components/shell/wishlist-button-live.tsx",
+    marker: "shopblok:wishlist-button-live",
+    label: "the header wishlist badge (T126)",
+  },
 ];
 
 export type StatsRow = {

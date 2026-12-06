@@ -102,7 +102,7 @@ export async function ReturnsList({ page }: { page: AccountPageContext }) {
   );
 }
 
-const FORM_ERRORS = new Set(["not-found", "rejected", "unavailable", "unauthorized"]);
+const FORM_ERRORS = new Set(["not-found", "rejected", "unavailable", "unauthorized", "too-many"]);
 
 /** A failed account form's answer as AccountTemplate's errors (only the form's own part is read). */
 export function accountErrorsOf(
@@ -115,8 +115,10 @@ export function accountErrorsOf(
     errors.form = (FORM_ERRORS.has(flash.form) ? flash.form : "rejected") as NonNullable<
       AccountErrors["form"]
     >;
+  if (errors.form === "too-many") errors.retryAfter = flash.retryAfter ?? 60;
   const fields = Object.entries(flash.errors ?? {});
   if (fields.length === 0) return errors;
+  if (part === undefined && errors.form === undefined) errors.form = "rejected";
   if (part === "address") {
     const address: AddressFormErrors = {};
     for (const [name, kind] of fields)

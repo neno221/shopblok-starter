@@ -1,18 +1,10 @@
-// Ours (M8 T126, D164; mirrors CartButton D44). The header's wishlist link: a 44 px link to
-// `/wishlist` with a heart icon and a badge with the number of saved products. Without `count` it
-// draws the server's placeholder (no badge and no count in the link's name, matching IconLink /
-// TextLink). Uses `@shopblok/i18n/format` only so the four catalogs stay out of the first-load
-// bundle.
+// Ours (M8 T126, D164; mirrors CartButton D44). The header's wishlist link, backed by HeaderCountButton.
 import type { Messages } from "@shopblok/i18n";
 import { formatMessage } from "@shopblok/i18n/format";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
-import { Icon } from "@shopblok/ui/atoms/icon";
-import { cartBadgeText } from "@shopblok/ui/lib/cart-badge";
-import { cartBadgeClassName } from "@shopblok/ui/lib/cart-badge-class";
 import { cn } from "@shopblok/ui/lib/utils";
 import { HeartIcon } from "lucide-react";
-import NextLink from "next/link";
-import type * as React from "react";
+import { HeaderCountButton } from "./count-button";
 
 type WishlistButtonProps = {
   /** The wishlist page. */
@@ -26,12 +18,16 @@ type WishlistButtonProps = {
   prefetch?: boolean | null;
   /** Announces the new count in the polite live region when it changes after load. */
   announce?: boolean;
-  /** `"icon"` for standard header bars; `"text"` for the two-tier top bar. */
-  layout?: "icon" | "text";
+  /** `"icon"` for standard header bars; `"text"` for the two-tier top bar; `"drawer"` for mobile nav. */
+  layout?: "icon" | "text" | "drawer";
   className?: string;
 };
 
-type LinkHref = React.ComponentProps<typeof NextLink>["href"];
+const inlineBadgeClass =
+  "inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] leading-none font-semibold text-primary-foreground tabular-nums";
+
+const drawerRowClass =
+  "flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-start text-base font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring";
 
 function WishlistButton({
   href,
@@ -44,52 +40,39 @@ function WishlistButton({
   className,
 }: WishlistButtonProps) {
   const known = count !== undefined && Number.isInteger(count) && count >= 0;
-  const badge = cartBadgeText(count, locale, copy.wishlistOverflow);
   const words = known ? formatMessage(copy.wishlistItems, { count }, locale) : undefined;
+  const linkClassName =
+    layout === "drawer"
+      ? drawerRowClass
+      : layout === "text"
+        ? cn(buttonVariants({ variant: "ghost" }), "relative max-w-full text-sm wrap-anywhere")
+        : undefined;
+  const badgeClassName =
+    layout === "drawer"
+      ? cn(inlineBadgeClass, "h-5 min-w-5 shrink-0 px-1.5 text-xs")
+      : layout === "text"
+        ? inlineBadgeClass
+        : undefined;
   return (
-    <>
-      <NextLink
-        data-slot="header-wishlist"
-        href={href as LinkHref}
-        prefetch={prefetch}
-        className={cn(
-          layout === "text"
-            ? [buttonVariants({ variant: "ghost" }), "relative max-w-full text-sm wrap-anywhere"]
-            : [buttonVariants({ variant: "ghost", size: "icon" }), "relative"],
-          className,
-        )}
-      >
-        <Icon icon={HeartIcon} />
-        {layout === "text" ? (
-          <>
-            {copy.wishlist}
-            {words === undefined ? null : <span className="sr-only"> {words}</span>}
-            {badge === undefined ? null : (
-              <span
-                data-slot="wishlist-badge"
-                aria-hidden="true"
-                className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] leading-none font-semibold text-primary-foreground tabular-nums"
-              >
-                {badge}
-              </span>
-            )}
-          </>
-        ) : (
-          <>
-            <span className="sr-only">{copy.wishlist}</span>
-            {words === undefined ? null : <span className="sr-only"> {words}</span>}
-            {badge === undefined ? null : (
-              <span data-slot="wishlist-badge" aria-hidden="true" className={cartBadgeClassName}>
-                {badge}
-              </span>
-            )}
-          </>
-        )}
-      </NextLink>
-      <span data-slot="wishlist-count" aria-live="polite" aria-atomic="true" className="sr-only">
-        {announce === true && words !== undefined ? `${copy.wishlist} ${words}` : null}
-      </span>
-    </>
+    <HeaderCountButton
+      href={href}
+      count={count}
+      overflow={copy.wishlistOverflow}
+      label={copy.wishlist}
+      words={words}
+      locale={locale}
+      icon={HeartIcon}
+      slot="header-wishlist"
+      badgeSlot="wishlist-badge"
+      liveSlot="wishlist-count"
+      prefetch={prefetch}
+      announce={announce}
+      showLabel={layout !== "icon"}
+      hideIcon={layout === "drawer"}
+      linkClassName={linkClassName}
+      badgeClassName={badgeClassName}
+      className={className}
+    />
   );
 }
 

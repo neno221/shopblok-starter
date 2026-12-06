@@ -24,6 +24,7 @@ import { VARIANTS, type AccountPage } from "@shopblok/registry/contracts";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
 import { Button } from "@shopblok/ui/atoms/button";
 import { Price } from "@shopblok/ui/atoms/price";
+import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
 import { AddressCard } from "@shopblok/ui/molecules/address-card";
 import { AddressForm, type AddressFormErrors } from "@shopblok/ui/molecules/address-form";
@@ -106,6 +107,8 @@ function accountCopy(messages: Messages): AccountCopy {
 /** What an account form's action answered: the form's error, and each field's. */
 type AccountErrors = {
   form?: keyof Messages["templates"]["account"]["formErrors"];
+  /** With `too-many` (M7 D142): the seconds to wait, said in whole minutes. */
+  retryAfter?: number;
   address?: AddressFormErrors;
   profile?: Partial<Record<"firstName" | "lastName" | "phone", "required" | "invalid">>;
   return?: ReturnRequestErrors;
@@ -188,7 +191,15 @@ function AccountTemplate({
   );
   const alert =
     errors.form === undefined ? null : (
-      <FormAlert slot="account-error">{words.formErrors[errors.form]}</FormAlert>
+      <FormAlert slot="account-error">
+        {errors.form === "too-many"
+          ? formatMessage(
+              words.formErrors["too-many"],
+              { minutes: minutesToWait(errors.retryAfter) },
+              locale,
+            )
+          : words.formErrors[errors.form]}
+      </FormAlert>
     );
   return (
     <Root

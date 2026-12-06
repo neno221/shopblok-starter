@@ -1,25 +1,26 @@
-// D44, D164 (M8 T126): The header's wishlist link as a browser island. Mirrors `VisitorCartButton`
-// (`lib/visitor/cart-button.tsx`), reading `visitor.wishlist.length` from the visitor store once
-// hydrated and announcing subsequent changes politely. Imports `@shopblok/i18n/format` only via
-// `WishlistButton`.
+// D44, D164, D168 (M8 T126): The header's wishlist link as a browser island. Renders the server
+// placeholder `children` until `useVisitor` hydrates, then lazy-loads `WishlistButtonLive` so the
+// shared layout's first-load JS keeps its >= 3 KB headroom.
 "use client";
 
-import {
-  WishlistButton,
-  type WishlistButtonProps,
-} from "@shopblok/ui/organisms/header/wishlist-button";
-import { useState } from "react";
-import { useVisitor } from "../../lib/visitor/use-visitor";
+import type { WishlistButtonProps } from "@shopblok/ui/organisms/header/wishlist-button";
+import { lazy, Suspense, type ReactNode } from "react";
+import { useSeenCount } from "../../lib/visitor/use-seen-count";
 
-export type WishlistButtonIslandProps = Omit<WishlistButtonProps, "count" | "announce">;
+const LazyWishlistButton = lazy(() =>
+  import("./wishlist-button-live").then((mod) => ({ default: mod.WishlistButtonLive })),
+);
 
-export function WishlistButtonIsland(props: WishlistButtonIslandProps) {
-  const visitor = useVisitor();
-  const count = visitor === "unknown" ? undefined : visitor.wishlist.length;
-  // Adjusted while rendering (the React docs' way of following a value), not in an effect.
-  const [seen, setSeen] = useState<{ first?: number; changed: boolean }>({ changed: false });
-  if (count !== undefined && seen.first === undefined) setSeen({ first: count, changed: false });
-  else if (count !== undefined && !seen.changed && count !== seen.first)
-    setSeen({ first: seen.first, changed: true });
-  return <WishlistButton {...props} count={count} announce={seen.changed} />;
+export type WishlistButtonIslandProps = Omit<WishlistButtonProps, "count" | "announce"> & {
+  children: ReactNode;
+};
+
+export function WishlistButtonIsland({ children, ...props }: WishlistButtonIslandProps) {
+  const [count, announce] = useSeenCount((visitor) => visitor.wishlist.length);
+  if (count === undefined) return <>{children}</>;
+  return (
+    <Suspense fallback={children}>
+      <LazyWishlistButton {...props} count={count} announce={announce} />
+    </Suspense>
+  );
 }

@@ -5,8 +5,11 @@ import { connection } from "next/server";
 import { getMessages } from "next-intl/server";
 import { getShellData } from "../../../../components/shell/shell-data";
 import { GuestWishlistIsland } from "../../../../components/wishlist/guest-wishlist-island";
+import { accountErrorsOf } from "../../../../lib/account-page";
 import { addWishlistItemToCart, removeWishlistFromPage } from "../../../../lib/actions/wishlist";
+import { param } from "../../../../lib/auth-page";
 import { getCurrentMarket } from "../../../../lib/current-market";
+import { readFlash } from "../../../../lib/flash";
 import { getMarketContext } from "../../../../lib/market-context";
 import { getCustomer } from "../../../../lib/medusa/customer";
 import { getCustomerWishlist } from "../../../../lib/medusa/wishlist";
@@ -17,6 +20,8 @@ import { resolveWishlistEntries } from "../../../../lib/wishlist-page";
 // guest wishlists hydrate from `localStorage` via `GuestWishlistIsland` (ADR 0004, D164).
 export const instant = false;
 
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
 export async function generateMetadata(): Promise<Metadata> {
   const [{ features }, messages] = await Promise.all([getShellData(), getMessages()]);
   if (!features.wishlist) notFound();
@@ -26,9 +31,10 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function WishlistPageRoute() {
+export default async function WishlistPageRoute({ searchParams }: Props) {
   await connection();
-  const [market, messages, { features, templates, url }, customer] = await Promise.all([
+  const [query, market, messages, { features, templates, url }, customer] = await Promise.all([
+    searchParams,
     getCurrentMarket(),
     getMessages(),
     getShellData(),
@@ -69,9 +75,10 @@ export default async function WishlistPageRoute() {
     );
   }
 
-  const [wishlist, context] = await Promise.all([
+  const [wishlist, context, flash] = await Promise.all([
     getCustomerWishlist(),
     getMarketContext(market.key),
+    readFlash(url("/wishlist"), param(query.f)),
   ]);
   const items =
     wishlist === null || context === null
@@ -89,6 +96,7 @@ export default async function WishlistPageRoute() {
       locale={market.htmlLang}
       addToCartAction={addWishlistItemToCart.bind(null, market.key, "/wishlist")}
       removeAction={removeWishlistFromPage.bind(null, market.key, "/wishlist")}
+      errors={accountErrorsOf(flash)}
       prefetch={SHELL_PREFETCH}
     />
   );

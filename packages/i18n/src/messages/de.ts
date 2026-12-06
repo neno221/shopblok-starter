@@ -1221,6 +1221,8 @@ export const de: Messages = {
         unavailable:
           "Der Shop ist gerade nicht erreichbar. Bitte versuchen Sie es gleich noch einmal.",
         unauthorized: "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.",
+        "too-many":
+          "Zu viele Versuche. Versuchen Sie es in {minutes, plural, one {# Minute} other {# Minuten}} erneut.",
       },
     },
     orderLookup: {
@@ -1344,7 +1346,6 @@ export const de: Messages = {
       guestNoScript:
         "Ihre Wunschliste wird in diesem Browser gespeichert. Aktivieren Sie JavaScript, um sie hier anzuzeigen, oder melden Sie sich an, um geräteübergreifend darauf zuzugreifen.",
       guestSignIn: "Anmelden",
-      variantChoice: "Option für {product} wählen",
     },
   },
 };

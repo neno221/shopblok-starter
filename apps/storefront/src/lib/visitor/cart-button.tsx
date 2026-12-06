@@ -8,18 +8,11 @@
 "use client";
 
 import { CartButton, type CartButtonProps } from "@shopblok/ui/organisms/header/cart-button";
-import { useState } from "react";
-import { useVisitor } from "./use-visitor";
+import { useSeenCount } from "./use-seen-count";
 
 export type VisitorCartButtonProps = Omit<CartButtonProps, "count" | "announce">;
 
 export function VisitorCartButton(props: VisitorCartButtonProps) {
-  const visitor = useVisitor();
-  const count = visitor === "unknown" ? undefined : visitor.cartCount;
-  // Adjusted while rendering (the React docs' way of following a value), not in an effect.
-  const [seen, setSeen] = useState<{ first?: number; changed: boolean }>({ changed: false });
-  if (count !== undefined && seen.first === undefined) setSeen({ first: count, changed: false });
-  else if (count !== undefined && !seen.changed && count !== seen.first)
-    setSeen({ first: seen.first, changed: true });
-  return <CartButton {...props} count={count} announce={seen.changed} />;
+  const [count, announce] = useSeenCount((visitor) => visitor.cartCount);
+  return <CartButton {...props} count={count} announce={announce} />;
 }

@@ -8,20 +8,33 @@ import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { Image } from "@shopblok/ui/atoms/image";
 import { StockIndicator } from "@shopblok/ui/atoms/stock-indicator";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
+import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
 import { EmptyState } from "@shopblok/ui/molecules/empty-state";
 import { PriceBlock } from "@shopblok/ui/molecules/price-block";
 import { HeartIcon, ImageOffIcon } from "lucide-react";
 import NextLink from "next/link";
 import type * as React from "react";
+import { FormAlert } from "../form-parts";
 
 type LinkHref = React.ComponentProps<typeof NextLink>["href"];
 type FormAction = React.ComponentProps<"form">["action"];
+
+type WishlistErrors = {
+  form?: keyof Messages["templates"]["account"]["formErrors"];
+  /** With `too-many` (M7 D142): the seconds to wait, said in whole minutes. */
+  retryAfter?: number;
+};
 
 type WishlistCopy = {
   wishlist: Messages["templates"]["wishlist"];
   price: Messages["molecules"]["priceBlock"];
   stock: Messages["atoms"]["stock"];
+  formErrors: Messages["templates"]["account"]["formErrors"];
+  cartErrors: Pick<
+    Messages["templates"]["cart"]["errors"],
+    "not-found" | "rejected" | "unavailable"
+  >;
 };
 
 function wishlistCopy(messages: Messages): WishlistCopy {
@@ -29,7 +42,29 @@ function wishlistCopy(messages: Messages): WishlistCopy {
     wishlist: messages.templates.wishlist,
     price: messages.molecules.priceBlock,
     stock: messages.atoms.stock,
+    formErrors: messages.templates.account.formErrors,
+    cartErrors: {
+      "not-found": messages.templates.cart.errors["not-found"],
+      rejected: messages.templates.cart.errors.rejected,
+      unavailable: messages.templates.cart.errors.unavailable,
+    },
   };
+}
+
+function formatWishlistError(
+  errors: WishlistErrors | undefined,
+  copy: Pick<WishlistCopy, "formErrors">,
+  locale: string,
+): string | undefined {
+  if (errors?.form === undefined) return undefined;
+  if (errors.form === "too-many") {
+    return formatMessage(
+      copy.formErrors["too-many"],
+      { minutes: minutesToWait(errors.retryAfter) },
+      locale,
+    );
+  }
+  return copy.formErrors[errors.form];
 }
 
 type WishlistTemplateProps = WishlistPage & {
@@ -37,6 +72,7 @@ type WishlistTemplateProps = WishlistPage & {
   locale: string;
   addToCartAction?: FormAction;
   removeAction?: FormAction;
+  errors?: WishlistErrors;
   /** Renders the browser-storage notice for guests without JavaScript. */
   noScriptGuest?: boolean;
   /** Replaces the body in guest mode with the client-side island. */
@@ -61,6 +97,7 @@ type WishlistContentProps = WishlistItemsProps & {
   continueHref: string;
   loginHref?: string;
   noScriptGuest?: boolean;
+  errorMessage?: string;
   headingLevel?: 2 | 3;
 };
 
@@ -385,6 +422,7 @@ function WishlistContent({
   continueHref,
   loginHref,
   noScriptGuest = false,
+  errorMessage,
   copy,
   locale,
   addToCartAction,
@@ -395,18 +433,17 @@ function WishlistContent({
   if (noScriptGuest && loginHref !== undefined) {
     return <WishlistGuestNoScript loginHref={loginHref} copy={copy} prefetch={prefetch} />;
   }
-  if (items.length === 0) {
-    return (
+  const alert =
+    errorMessage === undefined ? null : <FormAlert slot="wishlist-error">{errorMessage}</FormAlert>;
+  const body =
+    items.length === 0 ? (
       <WishlistEmptyState
         continueHref={continueHref}
         copy={copy}
         headingLevel={headingLevel}
         prefetch={prefetch}
       />
-    );
-  }
-  if (variant === "list") {
-    return (
+    ) : variant === "list" ? (
       <WishlistListItems
         items={items}
         copy={copy}
@@ -415,17 +452,22 @@ function WishlistContent({
         removeAction={removeAction}
         prefetch={prefetch}
       />
+    ) : (
+      <WishlistGridItems
+        items={items}
+        copy={copy}
+        locale={locale}
+        addToCartAction={addToCartAction}
+        removeAction={removeAction}
+        prefetch={prefetch}
+      />
     );
-  }
+  if (alert === null) return body;
   return (
-    <WishlistGridItems
-      items={items}
-      copy={copy}
-      locale={locale}
-      addToCartAction={addToCartAction}
-      removeAction={removeAction}
-      prefetch={prefetch}
-    />
+    <>
+      {alert}
+      {body}
+    </>
   );
 }
 
@@ -438,6 +480,7 @@ function WishlistFrame({
   locale,
   addToCartAction,
   removeAction,
+  errors,
   noScriptGuest = false,
   slots,
   prefetch,
@@ -446,6 +489,7 @@ function WishlistFrame({
   className,
 }: WishlistTemplateProps) {
   const showCount = !noScriptGuest && slots?.body === undefined && items.length > 0;
+  const errorMessage = formatWishlistError(errors, copy, locale);
   return (
     <Root
       id={mainId}
@@ -469,6 +513,9 @@ function WishlistFrame({
           </p>
         ) : null}
       </header>
+      {slots?.body !== undefined && errorMessage !== undefined ? (
+        <FormAlert slot="wishlist-error">{errorMessage}</FormAlert>
+      ) : null}
       {slots?.body ?? (
         <WishlistContent
           variant={variant}
@@ -476,6 +523,7 @@ function WishlistFrame({
           continueHref={continueHref}
           loginHref={loginHref}
           noScriptGuest={noScriptGuest}
+          errorMessage={errorMessage}
           copy={copy}
           locale={locale}
           addToCartAction={addToCartAction}
@@ -488,4 +536,4 @@ function WishlistFrame({
 }
 
 export { WishlistContent, WishlistFrame, wishlistCopy };
-export type { WishlistContentProps, WishlistCopy, WishlistTemplateProps };
+export type { WishlistContentProps, WishlistCopy, WishlistErrors, WishlistTemplateProps };

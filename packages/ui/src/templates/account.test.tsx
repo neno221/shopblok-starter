@@ -689,3 +689,12 @@ describe("the order screen in the receipt's layouts (T86)", () => {
     expect(screen.getAllByRole("main")).toHaveLength(1);
   });
 });
+
+describe("account wishlist errors (M8 T126)", () => {
+  it("formats too-many {minutes} placeholder on the account wishlist screen", () => {
+    renderAccount("en", pages.wishlist, {
+      errors: { form: "too-many", retryAfter: 120 },
+    });
+    expect(screen.getByRole("alert").textContent).toContain("2 minutes");
+  });
+});

@@ -326,6 +326,9 @@ test.describe("wishlist page, account tab, header count and layouts (M8 T126 par
     // 2. Follow header link to /us/wishlist.
     await headerWishlist.click();
     await expect(page).toHaveURL(`${base()}${PREFIX}/wishlist`);
+    await expect(
+      page.locator('[data-slot="wishlist-template"] [data-slot="wishlist-count"]'),
+    ).toHaveText("2 items");
     const items = page.locator('[data-slot="wishlist-item"]');
     await expect(items).toHaveCount(2);
 
@@ -340,6 +343,9 @@ test.describe("wishlist page, account tab, header count and layouts (M8 T126 par
 
     await page.locator('[data-slot="wishlist-remove"]').first().click();
     await expect(items).toHaveCount(1);
+    await expect(
+      page.locator('[data-slot="wishlist-template"] [data-slot="wishlist-count"]'),
+    ).toHaveText("1 item");
     await expect(headerWishlist.locator('[data-slot="wishlist-badge"]')).toHaveText("1");
 
     await page.reload();
@@ -445,7 +451,7 @@ test.describe("wishlist page, account tab, header count and layouts (M8 T126 par
       await pdpHeart.click();
       await expect(pdpHeart).toHaveAttribute("aria-pressed", "true");
 
-      // Without JS: Add temp product to cart via form on /us/wishlist -> lands on /us/cart.
+      // Without JS: Invalid quantity on add-to-cart form redirects back with flash error banner.
       const noJsCtx = await withoutScripts(browser, page.context());
       const noJsPage = await noJsCtx.newPage();
       try {
@@ -453,6 +459,18 @@ test.describe("wishlist page, account tab, header count and layouts (M8 T126 par
         const tempItem = noJsPage.locator(
           `[data-slot="wishlist-item"][data-product-id="${tempProduct.id}"]`,
         );
+        await expect(tempItem).toBeVisible();
+        await tempItem
+          .locator('[data-slot="wishlist-add-form"] input[name="quantity"]')
+          .evaluate((el) => {
+            (el as HTMLInputElement).value = "100";
+          });
+        await tempItem.locator('[data-slot="wishlist-add-to-cart"]').click();
+        await expect(noJsPage).toHaveURL(new RegExp(`${PREFIX}/wishlist\\?f=`));
+        await expect(noJsPage.locator('[data-slot="wishlist-error"]')).toBeVisible();
+
+        // Without JS: Add temp product to cart via form on /us/wishlist -> lands on /us/cart.
+        await noJsPage.goto(`${PREFIX}/wishlist`);
         await expect(tempItem).toBeVisible();
         await tempItem.locator('[data-slot="wishlist-add-to-cart"]').click();
         await expect(noJsPage).toHaveURL(`${base()}${PREFIX}/cart`);
@@ -570,5 +588,39 @@ test.describe("wishlist templates (grid & list) and header.utilities.wishlist (M
 
     await page.goto(`${PREFIX}/store`);
     await expect(page.locator('[data-slot="header-wishlist"]')).toHaveCount(0);
+  });
+
+  test("shows live wishlist count inside the mobile drawer for minimal header", async ({
+    page,
+  }) => {
+    const utilities = (headerSnapshot?.utilities as Record<string, unknown> | undefined) ?? {};
+    await publishGlobal(token, "header", {
+      design: "minimal",
+      utilities: { ...utilities, wishlist: true },
+    });
+    await expect
+      .poll(
+        async () => {
+          const res = await page.request.get(`${PREFIX}/store`);
+          return (await res.text()).includes('data-variant="minimal"');
+        },
+        { timeout: 60_000, intervals: [1_000] },
+      )
+      .toBe(true);
+
+    await page.goto(`${PREFIX}/store`);
+    await expect(page.locator('[data-variant="minimal"]')).toBeVisible();
+    await page
+      .locator('[data-slot="product-card"]')
+      .first()
+      .locator('[data-slot="wishlist-toggle-button"]')
+      .click();
+
+    await page.locator('[data-slot="mobile-nav-trigger"]').click();
+    const drawer = page.locator('[data-slot="mobile-nav-drawer"]');
+    await expect(drawer).toBeVisible();
+    await expect(
+      drawer.locator('[data-slot="header-wishlist"] [data-slot="wishlist-badge"]'),
+    ).toHaveText("1");
   });
 });

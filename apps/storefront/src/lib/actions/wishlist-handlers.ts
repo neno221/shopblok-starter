@@ -63,8 +63,12 @@ export const renderGuestWishlistSchema = z.object({
     .max(WISHLIST_MAX_ITEMS),
 });
 
-async function assertWishlistEnabled(): Promise<void> {
-  if (!(await features()).wishlist) {
+async function assertWishlistEnabled(marketKey?: string): Promise<void> {
+  const context = marketKey === undefined ? null : await getMarketContext(marketKey);
+  const enabled = await features(
+    context === null ? undefined : { market: context.market, draft: false },
+  );
+  if (!enabled.wishlist) {
     throw new ActionError("not-found", "wishlist off");
   }
 }
@@ -89,8 +93,8 @@ function mapMedusaError(error: unknown): never {
 
 export const addWishlistHandler = action(
   addWishlistSchema,
-  async ({ productId: id, variantId }) => {
-    await assertWishlistEnabled();
+  async ({ market, productId: id, variantId }) => {
+    await assertWishlistEnabled(market);
     try {
       const dto = await addCustomerWishlistItem(id, variantId);
       return { productIds: dto.productIds };
@@ -103,8 +107,8 @@ export const addWishlistHandler = action(
 
 export const removeWishlistHandler = action(
   removeWishlistSchema,
-  async ({ productId: id }) => {
-    await assertWishlistEnabled();
+  async ({ market, productId: id }) => {
+    await assertWishlistEnabled(market);
     try {
       const dto = await removeCustomerWishlistItem(id);
       return { productIds: dto.productIds };
@@ -117,8 +121,8 @@ export const removeWishlistHandler = action(
 
 export const mergeWishlistHandler = action(
   mergeWishlistSchema,
-  async ({ items }) => {
-    await assertWishlistEnabled();
+  async ({ market, items }) => {
+    await assertWishlistEnabled(market);
     try {
       const dto = await mergeCustomerWishlist(items);
       return { productIds: dto.productIds };
@@ -161,6 +165,13 @@ export async function renderGuestWishlistHandler(
 
 const go = (url: string): never => redirect(url as Parameters<typeof redirect>[0]);
 
+function assertWishlistReturnPath(returnPath: string): "/wishlist" | "/account/wishlist" {
+  if (returnPath !== "/wishlist" && returnPath !== "/account/wishlist") {
+    throw new ActionError("rejected", "invalid returnPath");
+  }
+  return returnPath;
+}
+
 async function redirectBackWithFlash(path: string, result: ActionResult<unknown>): Promise<never> {
   if (result.ok) return go(path);
   const errors: Record<string, string> = {};
@@ -169,6 +180,7 @@ async function redirectBackWithFlash(path: string, result: ActionResult<unknown>
   }
   const key = await leaveFlash(path, {
     ...(result.form === undefined ? {} : { form: result.form }),
+    ...(result.retryAfter === undefined ? {} : { retryAfter: result.retryAfter }),
     errors,
   });
   return go(`${path}?f=${key}`);
@@ -179,8 +191,9 @@ export async function removeWishlistFromPageHandler(
   returnPath: "/wishlist" | "/account/wishlist",
   data: FormData,
 ): Promise<never> {
+  const safePath = assertWishlistReturnPath(returnPath);
   const context = await getMarketContext(market);
-  const target = context === null ? "/" : context.url(returnPath);
+  const target = context === null ? "/" : context.url(safePath);
   const result = await removeWishlistHandler({ ...formDataToObject(data), market });
   if (!result.ok) return redirectBackWithFlash(target, result);
   return go(target);
@@ -191,8 +204,9 @@ export async function addWishlistItemToCartHandler(
   returnPath: "/wishlist" | "/account/wishlist",
   data: FormData,
 ): Promise<never> {
+  const safePath = assertWishlistReturnPath(returnPath);
   const context = await getMarketContext(market);
-  const backTarget = context === null ? "/" : context.url(returnPath);
+  const backTarget = context === null ? "/" : context.url(safePath);
   const cartTarget = context === null ? "/" : context.url("/cart");
   const result = await addToCartAction({ ...formDataToObject(data), market });
   if (!result.ok) return redirectBackWithFlash(backTarget, result);

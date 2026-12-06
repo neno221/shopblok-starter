@@ -15,14 +15,8 @@
 // chunk.
 import type { Messages } from "@shopblok/i18n";
 import { formatMessage } from "@shopblok/i18n/format";
-import { buttonVariants } from "@shopblok/ui/atoms/button";
-import { Icon } from "@shopblok/ui/atoms/icon";
-import { cartBadgeText } from "@shopblok/ui/lib/cart-badge";
-import { cartBadgeClassName } from "@shopblok/ui/lib/cart-badge-class";
-import { cn } from "@shopblok/ui/lib/utils";
 import { ShoppingBagIcon } from "lucide-react";
-import NextLink from "next/link";
-import type * as React from "react";
+import { HeaderCountButton } from "./count-button";
 
 type CartButtonProps = {
   /** The cart page. */
@@ -49,40 +43,25 @@ type CartButtonProps = {
   className?: string;
 };
 
-// `next/link` takes whatever an app with typed routes narrows its `href` to; the cart's is a string
-// the app built (the same cast as AddressCard's edit link).
-type LinkHref = React.ComponentProps<typeof NextLink>["href"];
-
 function CartButton({ href, count, copy, locale, prefetch, announce, className }: CartButtonProps) {
   const known = count !== undefined && Number.isInteger(count) && count >= 0;
-  const badge = cartBadgeText(count, locale, copy.cartOverflow);
   const words = known ? formatMessage(copy.cartItems, { count }, locale) : undefined;
   return (
-    <>
-      <NextLink
-        data-slot="cart-button"
-        href={href as LinkHref}
-        prefetch={prefetch}
-        className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "relative", className)}
-      >
-        <Icon icon={ShoppingBagIcon} />
-        <span className="sr-only">{copy.cart}</span>
-        {words === undefined ? null : <span className="sr-only"> {words}</span>}
-        {badge === undefined ? null : (
-          <span
-            data-slot="cart-badge"
-            aria-hidden="true"
-            className={cartBadgeClassName}
-          >
-            {badge}
-          </span>
-        )}
-      </NextLink>
-      {/* There from the first render, empty, so a screen reader knows the region before it speaks. */}
-      <span data-slot="cart-count" aria-live="polite" aria-atomic="true" className="sr-only">
-        {announce === true && words !== undefined ? `${copy.cart} ${words}` : null}
-      </span>
-    </>
+    <HeaderCountButton
+      href={href}
+      count={count}
+      overflow={copy.cartOverflow}
+      label={copy.cart}
+      words={words}
+      locale={locale}
+      icon={ShoppingBagIcon}
+      slot="cart-button"
+      badgeSlot="cart-badge"
+      liveSlot="cart-count"
+      prefetch={prefetch}
+      announce={announce}
+      className={className}
+    />
   );
 }
 

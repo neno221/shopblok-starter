@@ -5,6 +5,7 @@ import {
   WishlistGrid,
   wishlistCopy,
   type WishlistCopy,
+  type WishlistErrors,
   type WishlistTemplateProps,
 } from "./wishlist/grid";
 import { WishlistList } from "./wishlist/list";
@@ -21,4 +22,4 @@ function WishlistTemplate(props: WishlistTemplateProps) {
 }
 
 export { WishlistContent, WishlistTemplate, wishlistCopy };
-export type { WishlistContentProps, WishlistCopy, WishlistTemplateProps };
+export type { WishlistContentProps, WishlistCopy, WishlistErrors, WishlistTemplateProps };

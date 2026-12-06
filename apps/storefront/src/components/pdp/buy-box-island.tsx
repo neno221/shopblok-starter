@@ -11,14 +11,13 @@ import {
 import type { ProductDetailIds } from "@shopblok/ui/templates/product-detail";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { addToCart } from "../../lib/actions/cart";
 import { trackAdded } from "../../lib/analytics/events";
 import { track } from "../../lib/analytics/track";
 import { defaultSelection, selectionForVariant } from "../../lib/view-models/product-page";
 import { announceAdded } from "../../lib/visitor/cart-events";
 import { setCartCount } from "../../lib/visitor/store";
-import { expressLineItemsFor } from "../checkout/stripe/stripe-options";
 import { ProductToggles } from "../visitor/product-toggles";
 import { publishChoice } from "./choice-store";
 
@@ -192,11 +191,7 @@ export function BuyBoxIsland({
 
   const lineAmount = chosenVariant ? chosenVariant.price.amount * clampedQuantity : 0;
   const lineCurrency = chosenVariant?.price.currencyCode ?? product.price.price.currencyCode;
-  const expressLineItems = useMemo(() => {
-    if (!canExpress || chosenVariant === undefined) return undefined;
-    const name = clampedQuantity > 1 ? `${product.title} × ${clampedQuantity}` : product.title;
-    return expressLineItemsFor([{ name, amount: lineAmount }], lineCurrency, lineAmount);
-  }, [canExpress, chosenVariant, clampedQuantity, lineAmount, lineCurrency, product.title]);
+  const lineTitle = clampedQuantity > 1 ? `${product.title} × ${clampedQuantity}` : product.title;
 
   const expressError =
     !expressDismissed &&
@@ -215,7 +210,7 @@ export function BuyBoxIsland({
         currency={lineCurrency}
         amount={lineAmount}
         countries={express.countries}
-        {...(expressLineItems === undefined ? {} : { lineItems: expressLineItems })}
+        lineTitle={lineTitle}
         buyNow={{
           productHandle: product.handle,
           variantId: chosenVariant.id,

@@ -3,6 +3,7 @@ import {
   WishlistFrame,
   wishlistCopy,
   type WishlistCopy,
+  type WishlistErrors,
   type WishlistTemplateProps,
 } from "./parts";
 
@@ -11,4 +12,4 @@ function WishlistGrid(props: WishlistTemplateProps) {
 }
 
 export { WishlistGrid, wishlistCopy };
-export type { WishlistCopy, WishlistTemplateProps };
+export type { WishlistCopy, WishlistErrors, WishlistTemplateProps };

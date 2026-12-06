@@ -1327,6 +1327,8 @@ export const en = {
         rejected: "The change could not be saved. Check what you entered and try again.",
         unavailable: "The store could not be reached. Please try again in a moment.",
         unauthorized: "Your session has ended. Sign in again.",
+        "too-many":
+          "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       },
     },
     orderLookup: {
@@ -1453,7 +1455,6 @@ export const en = {
       guestNoScript:
         "Your wishlist is saved in this browser. Turn on JavaScript to view it here, or sign in to access your saved wishlist across devices.",
       guestSignIn: "Sign in",
-      variantChoice: "Choose option for {product}",
     },
   },
 };

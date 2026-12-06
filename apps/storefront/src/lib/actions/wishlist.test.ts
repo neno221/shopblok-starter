@@ -30,6 +30,17 @@ vi.mock("../cms/templates", () => ({
   templatesFrom: () => ({ wishlist: "list" }),
 }));
 
+const redirect = vi.fn((url: string) => {
+  throw new Error(`NEXT_REDIRECT:${url}`);
+});
+vi.mock("next/navigation", () => ({ redirect }));
+
+const leaveFlash = vi.fn();
+vi.mock("../flash", () => ({ leaveFlash }));
+
+const addToCartAction = vi.fn();
+vi.mock("./cart-handlers", () => ({ addToCartAction }));
+
 const messagesFor = vi.fn();
 vi.mock("../../i18n/market-messages", () => ({ messagesFor }));
 
@@ -38,6 +49,8 @@ const {
   removeWishlistHandler,
   mergeWishlistHandler,
   renderGuestWishlistHandler,
+  removeWishlistFromPageHandler,
+  addWishlistItemToCartHandler,
 } = await import("./wishlist-handlers");
 
 beforeEach(() => {
@@ -53,6 +66,8 @@ beforeEach(() => {
   messagesFor.mockResolvedValue(catalogs.en);
   readTemplates.mockResolvedValue(null);
   readProductsByIds.mockResolvedValue([]);
+  leaveFlash.mockResolvedValue("flash_key");
+  addToCartAction.mockResolvedValue({ ok: true, data: {} });
 });
 
 describe("wishlist server actions (D164, D167)", () => {
@@ -146,5 +161,52 @@ describe("wishlist server actions (D164, D167)", () => {
     expect(res?.items).toHaveLength(2);
     expect(res?.items[0]).toMatchObject({ id: "prod_1", availableInMarket: true });
     expect(res?.items[1]).toMatchObject({ id: "prod_missing", availableInMarket: false });
+  });
+
+  it("passes market context to features() when market is provided", async () => {
+    addCustomerWishlistItem.mockResolvedValue({ items: [], productIds: ["prod_1"] });
+    await addWishlistHandler({ market: "en-us", productId: "prod_1" });
+    expect(features).toHaveBeenCalledWith({
+      market: { key: "en-us", language: "en", medusaLocale: "en-US" },
+      draft: false,
+    });
+  });
+
+  it("enforces returnPath allowlist and preserves retryAfter in leaveFlash on page form errors", async () => {
+    const form = new FormData();
+    form.set("productId", "prod_1");
+
+    await expect(
+      removeWishlistFromPageHandler("en-us", "https://evil.example" as "/wishlist", form),
+    ).rejects.toThrow("invalid returnPath");
+
+    removeCustomerWishlistItem.mockRejectedValue(
+      new MedusaRequestError("Rate limit exceeded; retry after 90 s.", "rejected", 429),
+    );
+    await expect(removeWishlistFromPageHandler("en-us", "/wishlist", form)).rejects.toThrow(
+      "NEXT_REDIRECT:/us/wishlist?f=flash_key",
+    );
+    expect(leaveFlash).toHaveBeenCalledWith("/us/wishlist", {
+      form: "too-many",
+      retryAfter: 90,
+      errors: {},
+    });
+
+    const addForm = new FormData();
+    addForm.set("variantId", "var_1");
+    addToCartAction.mockResolvedValue({
+      ok: false,
+      errors: {},
+      form: "too-many",
+      retryAfter: 120,
+    });
+    await expect(
+      addWishlistItemToCartHandler("en-us", "/account/wishlist", addForm),
+    ).rejects.toThrow("NEXT_REDIRECT:/us/account/wishlist?f=flash_key");
+    expect(leaveFlash).toHaveBeenCalledWith("/us/account/wishlist", {
+      form: "too-many",
+      retryAfter: 120,
+      errors: {},
+    });
   });
 });

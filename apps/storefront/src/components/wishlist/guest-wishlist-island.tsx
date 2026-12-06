@@ -5,7 +5,10 @@
 // `[market]/layout.tsx` (D168).
 "use client";
 
+import { formatMessage } from "@shopblok/i18n/format";
 import type { VariantOf } from "@shopblok/registry/contracts";
+import { minutesToWait } from "@shopblok/ui/lib/refusal";
+import { FormAlert } from "@shopblok/ui/templates/form-parts";
 import { WishlistContent, type WishlistCopy } from "@shopblok/ui/templates/wishlist";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { addToCart } from "../../lib/actions/cart";
@@ -47,7 +50,9 @@ export function GuestWishlistIsland({
   const [resolved, setResolved] = useState<{
     key: string;
     answer: GuestWishlistAnswer | null;
+    failed?: boolean;
   } | null>(null);
+  const [actionError, setActionError] = useState<{ key: string; message: string } | null>(null);
 
   useEffect(() => {
     if (!mounted || guestItems.length === 0) return;
@@ -58,9 +63,11 @@ export function GuestWishlistIsland({
     }));
     renderGuestWishlist(market, payload).then(
       (answer) => {
-        if (active) setResolved({ key: requestKey, answer });
+        if (active) setResolved({ key: requestKey, answer, failed: false });
       },
-      () => undefined,
+      () => {
+        if (active) setResolved({ key: requestKey, answer: null, failed: true });
+      },
     );
     return () => {
       active = false;
@@ -98,8 +105,10 @@ export function GuestWishlistIsland({
   const activeIds = new Set(guestItems.map((item) => item.productId));
   const items = (resolved?.answer?.items ?? []).filter((item) => activeIds.has(item.id));
   const variant = resolved?.answer?.variant ?? initialVariant;
+  const isCurrentKey = resolved?.key === requestKey;
 
   const handleRemove = (data: FormData) => {
+    setActionError(null);
     const productId = data.get("productId");
     if (typeof productId !== "string") return;
     const outcome = toggleGuestWishlist(productId);
@@ -107,6 +116,7 @@ export function GuestWishlistIsland({
   };
 
   const handleAddToCart = async (data: FormData) => {
+    setActionError(null);
     const variantId = data.get("variantId");
     const quantity = Number(data.get("quantity") ?? 1);
     if (typeof variantId !== "string" || variantId === "") return;
@@ -118,23 +128,50 @@ export function GuestWishlistIsland({
     if (result.ok) {
       setCartCount(result.data.count);
       announceAdded(result.data.line.id);
+    } else if (result.form === "too-many") {
+      setActionError({
+        key: requestKey,
+        message: formatMessage(
+          copy.formErrors["too-many"],
+          { minutes: minutesToWait(result.retryAfter) },
+          locale,
+        ),
+      });
+    } else if (result.form === "unavailable") {
+      setActionError({ key: requestKey, message: copy.formErrors.unavailable });
+    } else {
+      setActionError({ key: requestKey, message: copy.cartErrors.rejected });
     }
   };
 
-  if (resolved === null && items.length === 0) {
+  if (isCurrentKey && resolved.failed && items.length === 0) {
+    return <FormAlert slot="wishlist-error">{copy.formErrors.unavailable}</FormAlert>;
+  }
+
+  if (!isCurrentKey && items.length === 0) {
     return null;
   }
 
+  const errorMessage = actionError?.key === requestKey ? actionError.message : undefined;
+
   return (
-    <WishlistContent
-      variant={variant}
-      items={items}
-      continueHref={continueHref}
-      copy={copy}
-      locale={locale}
-      addToCartAction={handleAddToCart}
-      removeAction={handleRemove}
-      prefetch={prefetch}
-    />
+    <>
+      {items.length > 0 ? (
+        <p data-slot="wishlist-count" className="text-sm text-muted-foreground tabular-nums">
+          {formatMessage(copy.wishlist.count, { count: items.length }, locale)}
+        </p>
+      ) : null}
+      <WishlistContent
+        variant={variant}
+        items={items}
+        continueHref={continueHref}
+        copy={copy}
+        locale={locale}
+        errorMessage={errorMessage}
+        addToCartAction={handleAddToCart}
+        removeAction={handleRemove}
+        prefetch={prefetch}
+      />
+    </>
   );
 }

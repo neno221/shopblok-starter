@@ -84,6 +84,11 @@ type HeaderProps = Header & {
    */
   wishlist?: React.ReactNode;
   /**
+   * M8 T126: live wishlist link for the mobile drawer's account section (used by all six headers
+   * including `HeaderMinimal`). When omitted, the drawer renders a static link from `utilities.wishlist`.
+   */
+  drawerWishlist?: React.ReactNode;
+  /**
    * The search, which opens over the page (M3: SearchOverlay with the shop's search behind it, D66).
    * Without it the header draws the search link to `utilities.search`, which works with no script.
    */
@@ -115,13 +120,16 @@ function headerClass(sticky: boolean, className?: string): string {
 }
 
 /** The links the drawer's foot holds: the header's account and wishlist, with the copy's labels. */
-function drawerAccount(header: HeaderProps): { label: string; href: string }[] {
+function drawerAccount(
+  header: HeaderProps,
+  includeWishlist = true,
+): { label: string; href: string }[] {
   const { utilities, copy } = header;
   return [
     utilities.account === undefined
       ? null
       : { label: copy.header.account, href: utilities.account },
-    utilities.wishlist === undefined
+    !includeWishlist || utilities.wishlist === undefined
       ? null
       : { label: copy.header.wishlist, href: utilities.wishlist },
   ].filter((link) => link !== null);
@@ -134,7 +142,12 @@ function hasSwitcher(header: HeaderProps): boolean {
 
 /** Whether there is anything for the drawer to hold. */
 function hasDrawer(header: HeaderProps): boolean {
-  return header.navigation.length > 0 || drawerAccount(header).length > 0 || hasSwitcher(header);
+  return (
+    header.navigation.length > 0 ||
+    drawerAccount(header).length > 0 ||
+    header.drawerWishlist !== undefined ||
+    hasSwitcher(header)
+  );
 }
 
 /** The first focusable element: hidden until it has focus, then above everything (SPEC §13). */
@@ -232,7 +245,8 @@ function HeaderMenuButton({ header, className }: { header: HeaderProps; classNam
   if (!hasDrawer(header)) return null;
   const common = {
     items: navigation,
-    account: drawerAccount(header),
+    account: drawerAccount(header, header.drawerWishlist === undefined),
+    wishlist: header.drawerWishlist,
     market: utilities.marketSwitcher ? market : undefined,
     copy: copy.mobileNavDrawer,
     marketSwitcherCopy,
