@@ -14,15 +14,24 @@
 // the keyless suites also fail on a CSP violation.
 import type { BrowserContext } from "@playwright/test";
 import { expect, test as base } from "./csp";
+import { integration, missingKeys } from "./integration-keys";
 import { describeRequest, thirdPartyReason } from "./third-party-hosts";
 
 export { THIRD_PARTY_DOMAINS, SAME_ORIGIN_TUNNELS, thirdPartyReason } from "./third-party-hosts";
 
 // The fixture's second argument is Playwright's `use`, named `run` here: React's hooks rule reads a
 // call to `use` inside `try` as a misplaced hook.
-export const test = base.extend<{ noThirdPartyRequests: void }>({
+export const test = base.extend<{
+  noThirdPartyRequests: void;
+  skipThirdPartyCheckWhenStripeKeyed: boolean;
+}>({
+  skipThirdPartyCheckWhenStripeKeyed: [false, { option: true }],
   noThirdPartyRequests: [
-    async ({ context, browser, baseURL }, run) => {
+    async ({ context, browser, baseURL, skipThirdPartyCheckWhenStripeKeyed }, run) => {
+      if (skipThirdPartyCheckWhenStripeKeyed && missingKeys(integration("stripe")).length === 0) {
+        await run();
+        return;
+      }
       const site = baseURL ?? "http://localhost:8000";
       const seen: string[] = [];
       const watched = new WeakSet<BrowserContext>();
