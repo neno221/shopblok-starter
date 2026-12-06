@@ -25,6 +25,7 @@ import { submitForm } from "../../lib/actions/form";
 import { subscribeNewsletter } from "../../lib/actions/newsletter";
 import { challengeFor } from "../security/challenge";
 import { productCardActions } from "../visitor/compare-card-action";
+import { WishlistCardActionsProvider } from "../visitor/wishlist-card-actions-provider";
 import { FormHoneypot } from "./form-honeypot";
 // T87 (D102): the islands load with the blocks that draw them (`lazy-islands.tsx`).
 import { FormBlockIsland, NewsletterSectionIsland, OfferEnd, PromoPopup } from "./lazy-islands";
@@ -125,8 +126,8 @@ export function sectionBlock(
           prefetch={prefetch}
         />
       );
-    case "productCollection":
-      return (
+    case "productCollection": {
+      const section = (
         <ProductCollectionSection
           key={block.key}
           {...block.section}
@@ -145,6 +146,18 @@ export function sectionBlock(
               })}
         />
       );
+      if (wishlistCopy === undefined || block.section.variant !== "tabs") return section;
+      return (
+        <WishlistCardActionsProvider
+          key={block.key}
+          market={context.market.key}
+          locale={locale}
+          wishlistCopy={wishlistCopy}
+        >
+          {section}
+        </WishlistCardActionsProvider>
+      );
+    }
     case "featuredProduct":
       return (
         <FeaturedProductSection

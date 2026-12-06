@@ -7,7 +7,7 @@ import type { Messages } from "@shopblok/i18n";
 import type { CompareItem } from "@shopblok/registry/contracts";
 import { CompareToggle } from "@shopblok/ui/molecules/compare-toggle";
 import { WishlistToggle, type WishlistToggleResult } from "@shopblok/ui/molecules/wishlist-toggle";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MAX_COMPARE, toggleCompareItem, useCompareList } from "../../lib/visitor/compare";
 import { setWishlist } from "../../lib/visitor/store";
 import { useVisitor } from "../../lib/visitor/use-visitor";
@@ -42,6 +42,7 @@ export function ProductTogglesInner({
   const visitor = useVisitor();
   const guestWishlist = useGuestWishlist();
   const [wishlistBusy, setWishlistBusy] = useState(false);
+  const wishlistInFlightRef = useRef(false);
 
   const comparePressed = items.some((entry) => entry.id === item.id);
   const compareFull = !comparePressed && items.length >= MAX_COMPARE;
@@ -61,6 +62,8 @@ export function ProductTogglesInner({
       return { ok: false, reason: result.reason === "full" ? "full" : "error" };
     }
 
+    if (wishlistInFlightRef.current) return { ok: false, reason: "busy" };
+    wishlistInFlightRef.current = true;
     setWishlistBusy(true);
     try {
       const { addWishlistAction, removeWishlistAction } =
@@ -79,6 +82,7 @@ export function ProductTogglesInner({
     } catch {
       return { ok: false, reason: "error" };
     } finally {
+      wishlistInFlightRef.current = false;
       setWishlistBusy(false);
     }
   }

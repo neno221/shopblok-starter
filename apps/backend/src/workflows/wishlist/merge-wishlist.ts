@@ -124,13 +124,21 @@ const mergeWishlistItemsStep = createStep(
         const entry = reversed[index]!;
         const createdAt = new Date(baseTimeMs + index);
         try {
-          const created = await wishlistService.createWishlistItems({
-            wishlist_id: wishlist.id,
-            product_id: entry.product_id,
-            variant_id: entry.variant_id,
-            created_at: createdAt,
-          } as Parameters<WishlistModuleService["createWishlistItems"]>[0]);
-          createdIds.push(created.id);
+          type WishlistItemCreateInput = Parameters<
+            WishlistModuleService["createWishlistItems"]
+          >[0][number] & {
+            created_at?: Date;
+          };
+          const rows: WishlistItemCreateInput[] = [
+            {
+              wishlist_id: wishlist.id,
+              product_id: entry.product_id,
+              variant_id: entry.variant_id,
+              created_at: createdAt,
+            },
+          ];
+          const [created] = await wishlistService.createWishlistItems(rows);
+          if (created) createdIds.push(created.id);
         } catch (error) {
           const code = (error as { code?: unknown } | null)?.code;
           if (code !== "23505") throw error;

@@ -194,4 +194,49 @@ describe("ProductToggles", () => {
     });
     expect(button.getAttribute("aria-pressed")).toBe("false");
   });
+
+  it("ignores synchronous duplicate clicks before wishlistBusy state commits", async () => {
+    setVisitor({
+      cartCount: 0,
+      consent: null,
+      customer: { id: "cus_1", firstName: "Ada" },
+      wishlist: [],
+    });
+    let resolveAdd!: (value: { ok: true; data: { productIds: string[] } }) => void;
+    addWishlistAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveAdd = resolve;
+        }),
+    );
+
+    act(() => {
+      root.render(
+        <ProductTogglesInner
+          market="en-us"
+          locale="en"
+          item={ITEM}
+          showCompare={false}
+          showWishlist
+          wishlistCopy={wishlistCopy}
+        />,
+      );
+    });
+    const button = host.querySelector<HTMLButtonElement>('[data-slot="wishlist-toggle-button"]')!;
+
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await vi.waitFor(() => expect(addWishlistAction).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      resolveAdd({ ok: true, data: { productIds: ["prod_1"] } });
+    });
+    expect(addWishlistAction).toHaveBeenCalledTimes(1);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector('[data-slot="wishlist-toggle-status"]')?.textContent).toBe(
+      wishlistCopy.added,
+    );
+  });
 });

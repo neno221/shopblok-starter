@@ -11,6 +11,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { sectionsCopy } from "../section-copy";
+import { CardActionsProvider } from "../card-actions-context";
 import { ProductCollectionTabsPanels } from "./tabs-panels";
 
 vi.mock("next/link", async () =>
@@ -178,5 +179,37 @@ describe("the tabs product collection's island (T81)", () => {
     await userEvent.setup().click(screen.getByRole("tab", { name: second!.label }));
     expect(within(screen.getByRole("tabpanel")).getByRole("alert")).toBeTruthy();
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("renders cardActions from CardActionsProvider on tab 0 and dynamically fetched tabs 2+", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => answer(sold));
+    render(
+      <CardActionsProvider
+        value={(product) => (
+          <button type="button" data-testid={`action-${product.id}`}>
+            Heart {product.title}
+          </button>
+        )}
+      >
+        <h2 id="collection-heading">{section.heading}</h2>
+        <ProductCollectionTabsPanels
+          tabs={tabs}
+          first={section.products}
+          labelledBy="collection-heading"
+          copy={{ products: copy.products, tabs: copy.tabs }}
+          locale={locale}
+          prefetch={false}
+          fetcher={fetcher}
+        />
+      </CardActionsProvider>,
+    );
+    expect(screen.getByTestId(`action-${section.products[0]!.id}`)).toBeTruthy();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("tab", { name: second!.label }));
+    await waitFor(() => expect(screen.getByTestId(`action-${sold[0]!.id}`)).toBeTruthy());
+
+    await user.click(screen.getByRole("tab", { name: third!.label }));
+    expect(screen.getByTestId(`action-${third!.products![0]!.id}`)).toBeTruthy();
   });
 });

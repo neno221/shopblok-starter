@@ -15,7 +15,7 @@ import { useState } from "react";
 type WishlistToggleResult = {
   ok: boolean;
   action?: "added" | "removed";
-  reason?: "full" | "error";
+  reason?: "full" | "error" | "busy";
 };
 
 type WishlistToggleProps = {
@@ -83,6 +83,9 @@ function WishlistToggle({
     if (result.ok) {
       const action = result.action ?? (pressed ? "removed" : "added");
       setAnnouncement(action === "removed" ? copy.removed : copy.added);
+      return;
+    }
+    if (result.reason === "busy") {
       return;
     }
     if (result.reason === "full") {

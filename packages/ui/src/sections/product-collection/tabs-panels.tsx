@@ -23,6 +23,7 @@ import type { SectionProductsCopy, SectionsCopy } from "@shopblok/ui/sections/se
 import { useEffect, useRef, useState } from "react";
 import type * as React from "react";
 import { ProductGrid } from "@shopblok/ui/organisms/product-grid";
+import { useProductCardActions } from "@shopblok/ui/sections/card-actions-context";
 
 type ProductCollectionTabsPanelsProps = {
   tabs: readonly ProductCollectionTab[];
@@ -30,6 +31,8 @@ type ProductCollectionTabsPanelsProps = {
   first: readonly ProductCard[];
   /** Optional card action elements, parallel to `first`, rendered on the first tab's cards. */
   firstActions?: readonly React.ReactNode[];
+  /** Optional client-side card action renderer applied to every tab's cards. */
+  cardActions?: (product: ProductCard) => React.ReactNode;
   /** The section heading's id: the tab list's name. */
   labelledBy: string;
   copy: { products: SectionProductsCopy; tabs: SectionsCopy["tabs"] };
@@ -56,12 +59,15 @@ function ProductCollectionTabsPanels({
   tabs,
   first,
   firstActions,
+  cardActions,
   labelledBy,
   copy,
   locale,
   prefetch,
   fetcher,
 }: ProductCollectionTabsPanelsProps) {
+  const contextCardActions = useProductCardActions();
+  const effectiveCardActions = cardActions ?? contextCardActions;
   const [active, setActive] = useState(0);
   // The fetched answers, by endpoint. What the page gives (the first tab's products, and each
   // tab's in Draft Mode) is read from the props on every render, so a refreshed page (live
@@ -166,14 +172,16 @@ function ProductCollectionTabsPanels({
                 copy={copy.products}
                 locale={locale}
                 prefetch={prefetch}
-                {...(index === 0 && firstActions !== undefined
-                  ? {
-                      cardActions: (product: ProductCard) => {
-                        const pos = each.products.indexOf(product);
-                        return pos >= 0 ? firstActions[pos] : undefined;
-                      },
-                    }
-                  : {})}
+                {...(effectiveCardActions !== undefined
+                  ? { cardActions: effectiveCardActions }
+                  : index === 0 && firstActions !== undefined
+                    ? {
+                        cardActions: (product: ProductCard) => {
+                          const pos = each.products.indexOf(product);
+                          return pos >= 0 ? firstActions[pos] : undefined;
+                        },
+                      }
+                    : {})}
               />
             ) : each?.state === "failed" ? (
               <div role="alert" className="flex flex-col items-start gap-3 py-8 text-base">

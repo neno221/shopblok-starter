@@ -535,11 +535,9 @@ function wishlistHealthRequest(
   app: AppName | undefined,
 ): Promise<HttpResult | undefined> {
   if (app === "backend") return Promise.resolve(undefined);
-  const secret = (
-    envs.storefront.STOREFRONT_SIGNING_SECRET ??
-    envs.backend.STOREFRONT_SIGNING_SECRET ??
-    ""
-  ).trim();
+  const secret =
+    (envs.storefront.STOREFRONT_SIGNING_SECRET ?? "").trim() ||
+    (envs.backend.STOREFRONT_SIGNING_SECRET ?? "").trim();
   if (secret === "") return Promise.resolve(undefined);
   const path = "/shopblok/wishlist-health";
   const time = Math.floor(Date.now() / 1000);
