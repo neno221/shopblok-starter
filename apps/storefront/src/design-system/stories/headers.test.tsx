@@ -39,7 +39,7 @@ const ids = Object.keys(components) as Id[];
 
 const common = ["no-announcement", "empty-cart", "full-cart", "long", "mobile-drawer", "mega-menu"];
 const expectedStates: Record<Id, string[]> = {
-  "headers-footers/header-classic": common,
+  "headers-footers/header-classic": [...common, "wishlist-count", "wishlist-full"],
   "headers-footers/header-centered": common,
   "headers-footers/header-two-tier": [...common, "switcher-popover", "switcher-sheet"],
   "headers-footers/header-mega-menu": common,
@@ -368,11 +368,12 @@ describe("the states", () => {
     }
   });
 
-  it("give props that serialize, apart from the cart's element", () => {
+  it("give props that serialize, apart from the cart and wishlist elements", () => {
     for (const id of ids) {
       for (const part of story(id).states ?? []) {
-        const { cart, ...props } = headerOf(id, part.id);
+        const { cart, wishlist, ...props } = headerOf(id, part.id);
         void cart;
+        void wishlist;
         expect(
           Object.values(props).filter((value) => typeof value === "function"),
           `${id} ${part.id}`,

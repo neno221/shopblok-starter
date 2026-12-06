@@ -69,6 +69,7 @@ const SCREENS = [
       ),
   ],
   ["orders", "orders", (locale: Locale) => catalogs[locale].templates.account.orders.title],
+  ["wishlist", "wishlist", (locale: Locale) => catalogs[locale].templates.account.wishlist.title],
   [
     "order",
     "order",

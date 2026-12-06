@@ -13,6 +13,7 @@ import { SavedPaymentMethod } from "./payment";
 import { Href, Id } from "./content";
 import { PageState } from "./listing";
 import { Order } from "./order";
+import { WishlistEntry } from "./pages";
 import { variantEnum } from "./variants";
 
 // The pages of a shopper's account (T53, D64, SPEC §8.4): signing in and up with a verified
@@ -220,11 +221,20 @@ export const AccountProfileScreen = z.object({
   saved: z.boolean(),
 });
 
+/** The customer's saved wishlist inside the account (M8 D164, T126). */
+export const AccountWishlistScreen = z.object({
+  kind: z.literal("wishlist"),
+  variant: variantEnum("wishlist"),
+  items: z.array(WishlistEntry).max(100),
+  continueHref: Href,
+});
+
 /** Which AccountNav page each screen is under. */
 export const ACCOUNT_SECTION = {
   overview: "overview",
   orders: "orders",
   order: "orders",
+  wishlist: "wishlist",
   addresses: "addresses",
   address: "addresses",
   "payment-methods": "payment-methods",
@@ -244,6 +254,7 @@ export const AccountPage = z
       AccountOverviewScreen,
       AccountOrdersScreen,
       AccountOrderScreen,
+      AccountWishlistScreen,
       AccountAddressesScreen,
       AccountAddressScreen,
       AccountPaymentMethodsScreen,
@@ -309,6 +320,7 @@ export type AuthPage = z.infer<typeof AuthPage>;
 export type AccountOverviewScreen = z.infer<typeof AccountOverviewScreen>;
 export type AccountOrdersScreen = z.infer<typeof AccountOrdersScreen>;
 export type AccountOrderScreen = z.infer<typeof AccountOrderScreen>;
+export type AccountWishlistScreen = z.infer<typeof AccountWishlistScreen>;
 export type AccountAddressesScreen = z.infer<typeof AccountAddressesScreen>;
 export type AccountAddressScreen = z.infer<typeof AccountAddressScreen>;
 export type AccountPaymentMethodsScreen = z.infer<typeof AccountPaymentMethodsScreen>;

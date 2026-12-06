@@ -192,6 +192,18 @@ export const Templates = contentGlobal({
           ],
         },
         {
+          name: "wishlist",
+          label: "Wishlist",
+          fields: [
+            variantField({
+              family: "wishlist",
+              label: "Layout",
+              description:
+                "How saved items are laid out on the wishlist page and the account's wishlist tab.",
+            }),
+          ],
+        },
+        {
           name: "comparison",
           label: "Comparison",
           fields: [

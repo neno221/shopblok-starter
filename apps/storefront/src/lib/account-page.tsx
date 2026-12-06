@@ -4,6 +4,7 @@ import type { AddressFormErrors } from "@shopblok/ui/molecules/address-form";
 import { AccountTemplate, accountCopy, type AccountErrors } from "@shopblok/ui/templates/account";
 import { AuthTemplate, authCopy } from "@shopblok/ui/templates/auth";
 import { connection } from "next/server";
+import { getShellData } from "../components/shell/shell-data";
 import { signIn, signOut } from "./actions/auth";
 import { authPageContext, noindexMetadata, type AuthPageContext } from "./auth-page";
 import type { Flash } from "./flash";
@@ -59,10 +60,12 @@ export function SignInFirst({ page, path }: { page: AccountPageContext; path: st
 export async function accountProps(page: AccountPageContext, section: AccountSection) {
   const { market, messages, context } = page;
   // The wallet's expiry is judged by this request's time, never the prerender's.
-  await connection();
+  const [{ features }] = await Promise.all([getShellData(), connection()]);
   return {
     variant: "default" as const,
-    nav: toAccountNav(messages.templates.account.nav, context.url, section),
+    nav: toAccountNav(messages.templates.account.nav, context.url, section, {
+      wishlist: features.wishlist,
+    }),
     copy: accountCopy(messages),
     locale: market.htmlLang,
     timeZone: market.timeZone,

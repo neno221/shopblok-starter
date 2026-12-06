@@ -76,7 +76,7 @@ export type ShellHeader = {
   design: HeaderVariant;
   announcement?: AnnouncementBar;
   navigation: NavItem[];
-  utilities: { search: boolean; account: boolean; marketSwitcher: boolean };
+  utilities: { search: boolean; account: boolean; wishlist: boolean; marketSwitcher: boolean };
   sticky: boolean;
   logo?: Image;
 };
@@ -299,7 +299,7 @@ export function headerFrom(
       design: SITE.header,
       announcement: announcementFor(market.language),
       navigation: toNavigation(categories),
-      utilities: { search: true, account: true, marketSwitcher: true },
+      utilities: { search: true, account: true, wishlist: true, marketSwitcher: true },
       sticky: SITE.stickyHeader,
       ...(settings.logo === undefined ? {} : { logo: settings.logo }),
     };
@@ -331,6 +331,7 @@ export function headerFrom(
     utilities: {
       search: global.utilities?.search !== false,
       account: global.utilities?.account !== false,
+      wishlist: global.utilities?.wishlist !== false,
       marketSwitcher: global.utilities?.marketSwitcher !== false,
     },
     sticky: global.sticky !== false,

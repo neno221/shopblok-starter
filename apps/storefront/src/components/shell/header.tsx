@@ -14,6 +14,7 @@ import { CartIslandParts } from "./cart-island-parts";
 import { SearchOverlayIsland } from "./search-overlay-island";
 import { ShellLogo } from "./logo";
 import { getShellData } from "./shell-data";
+import { WishlistButtonIsland } from "./wishlist-button-island";
 
 // The shop's header (D66): the `header` global's design, announcement, navigation (Medusa's category
 // tree unless an editor built one), utilities and logo (T61, D78; `site.ts`'s until the global is
@@ -38,13 +39,18 @@ const HEADERS: Record<HeaderVariant, (props: HeaderProps) => ReactElement> = {
 };
 
 export async function SiteHeader() {
-  const [{ market, url, choice, header, settings, templates }, messages] = await Promise.all([
-    getShellData(),
-    getMessages() as Promise<Messages>,
-  ]);
+  const [{ market, url, choice, header, settings, templates, features }, messages] =
+    await Promise.all([getShellData(), getMessages() as Promise<Messages>]);
   const Header = HEADERS[header.design];
   const cartHref = url("/cart");
+  const wishlistHref = url("/wishlist");
+  const showWishlist = features.wishlist && header.utilities.wishlist;
   const switcher = header.utilities.marketSwitcher ? choice : undefined;
+  const wishlistCopy = {
+    wishlist: messages.organisms.header.wishlist,
+    wishlistItems: messages.organisms.header.wishlistItems,
+    wishlistOverflow: messages.organisms.header.wishlistOverflow,
+  };
   return (
     <Header
       storeName={settings.storeName}
@@ -54,8 +60,25 @@ export async function SiteHeader() {
       utilities={{
         ...(header.utilities.search ? { search: url("/search") } : {}),
         ...(header.utilities.account ? { account: url("/account") } : {}),
+        ...(showWishlist ? { wishlist: wishlistHref } : {}),
         marketSwitcher: switcher !== undefined,
       }}
+      {...(showWishlist
+        ? {
+            wishlist: (
+              <WishlistButtonIsland
+                href={wishlistHref}
+                copy={wishlistCopy}
+                locale={market.htmlLang}
+                prefetch={SHELL_PREFETCH}
+                layout={header.design === "two-tier" ? "text" : "icon"}
+                className={
+                  header.design === "two-tier" ? "hover:bg-background" : "hidden lg:inline-flex"
+                }
+              />
+            ),
+          }
+        : {})}
       {...(switcher === undefined ? {} : { market: switcher })}
       {...(header.announcement === undefined ? {} : { announcement: header.announcement })}
       sticky={header.sticky}

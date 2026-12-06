@@ -39,6 +39,8 @@ import {
 } from "@shopblok/ui/templates/product-detail";
 import { ProductListingTemplate, productListingCopy } from "@shopblok/ui/templates/product-listing";
 import { SearchResultsTemplate, searchResultsCopy } from "@shopblok/ui/templates/search-results";
+import { WishlistTemplate, wishlistCopy } from "@shopblok/ui/templates/wishlist";
+import { WishlistList } from "@shopblok/ui/templates/wishlist/list";
 import { WriteReviewTemplate, writeReviewCopy } from "@shopblok/ui/templates/write-review";
 import type {
   ProductDetailPage,
@@ -715,6 +717,106 @@ function post(ctx: DsContext, mainId: string, which: "page" | "long") {
   );
 }
 
+type WishlistStoryState = "twelve" | "one" | "empty" | "unavailable" | "guest-no-script";
+
+function wishlistStory(
+  ctx: DsContext,
+  mainId: string,
+  state: WishlistStoryState,
+  variant: VariantOf<"wishlist">,
+) {
+  const fixture = commerceFixtures[ctx.locale];
+  const copy = wishlistCopy(catalogs[ctx.locale]);
+  const home = fixture.header.content.homeHref.replace(/\/$/, "");
+  const continueHref = `${home}/store`;
+  const loginHref = `${home}/login?next=${encodeURIComponent(`${home}/wishlist`)}`;
+  const sample = fixture.account.wishlist;
+  const items =
+    state === "twelve"
+      ? sample
+      : state === "one"
+        ? sample.slice(0, 1)
+        : state === "unavailable"
+          ? [
+              sample[0]!,
+              {
+                id: "prod_unavailable",
+                title: copy.wishlist.unavailable,
+                href: continueHref,
+                choices: [],
+                availableInMarket: false,
+                inStock: false,
+              },
+            ]
+          : [];
+  const Template = variant === "list" ? WishlistList : WishlistTemplate;
+  return (
+    <Template
+      variant={variant}
+      items={items}
+      continueHref={continueHref}
+      loginHref={loginHref}
+      mode={state === "guest-no-script" ? "guest" : "customer"}
+      noScriptGuest={state === "guest-no-script"}
+      copy={copy}
+      locale={lang(ctx)}
+      addToCartAction="#add-to-cart"
+      removeAction="#remove"
+      prefetch={false}
+      as="div"
+      mainId={mainId}
+    />
+  );
+}
+
+function wishlistStoryEntry(variant: VariantOf<"wishlist">, summary: string): DsStory {
+  const id = variant === "list" ? "template-wishlist-list" : "template-wishlist";
+  return {
+    summary,
+    a11y: [
+      pageNote,
+      "One `<h1>` heading above the saved items, each with plain `<form>` actions (or a “Choose options” link) and product titles appended in visually hidden text.",
+      "Every control meets the 44 px minimum target and works without JavaScript for signed-in shoppers.",
+    ],
+    live: (ctx) => page(ctx, id, wishlistStory(ctx, id, "twelve", variant)),
+    states: [
+      {
+        id: "twelve",
+        label: "Twelve products",
+        description: "Twelve saved products across in-stock, multi-variant, and sold-out states.",
+        render: (ctx) => wishlistStory(ctx, `${id}-twelve`, "twelve", variant),
+      },
+      {
+        id: "one",
+        label: "One product",
+        description: "A single saved product with a chosen variant.",
+        render: (ctx) => wishlistStory(ctx, `${id}-one`, "one", variant),
+      },
+      {
+        id: "empty",
+        label: "Empty",
+        description: "No saved items: empty state with a link back to the store.",
+        render: (ctx) => wishlistStory(ctx, `${id}-empty`, "empty", variant),
+      },
+      {
+        id: "unavailable",
+        label: "Product no longer sold",
+        description:
+          "A product removed from the market shows “No longer available” with “Remove” only.",
+        render: (ctx) => wishlistStory(ctx, `${id}-unavailable`, "unavailable", variant),
+      },
+      {
+        id: "guest-no-script",
+        label: "Guest without scripts",
+        description:
+          "Without JavaScript, a guest sees the browser-storage notice and a sign-in link.",
+        render: (ctx) => wishlistStory(ctx, `${id}-guest-no-script`, "guest-no-script", variant),
+      },
+    ],
+    statesLayout: "stack",
+  };
+}
+
 function compare(ctx: DsContext, mainId: string, state: "filled" | "empty") {
   const catalog = catalogs[ctx.locale];
   const copy = compareCopy(catalog);
@@ -1384,6 +1486,12 @@ export const templateStories = {
         render: (ctx) => account(ctx, "template-account-order", "order"),
       },
       {
+        id: "wishlist",
+        label: "Wishlist",
+        description: "M8 T126: the customer's saved wishlist rendered inside the account frame.",
+        render: (ctx) => account(ctx, "template-account-wishlist", "wishlist"),
+      },
+      {
         id: "addresses",
         label: "Addresses",
         description: "The address book.",
@@ -1783,4 +1891,12 @@ export const templateStories = {
     ],
     statesLayout: "stack",
   },
+  "templates/wishlist": wishlistStoryEntry(
+    "grid",
+    "The wishlist page (`/wishlist`) in its `grid` layout: saved cards with live price, stock, add-to-cart or choose-options, remove forms, unavailable state, empty state, and guest no-JS notice.",
+  ),
+  "templates/wishlist-list": wishlistStoryEntry(
+    "list",
+    "The wishlist page (`/wishlist`) in its `list` layout: horizontal rows with thumbnail, chosen variant, live price, stock, and plain form actions.",
+  ),
 } satisfies Partial<Record<EntryId, DsStory>>;

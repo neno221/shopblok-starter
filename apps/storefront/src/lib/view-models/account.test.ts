@@ -193,6 +193,7 @@ describe("toAccountOrder", () => {
     {
       overview: "Overview",
       orders: "Orders",
+      wishlist: "Wishlist",
       addresses: "Addresses",
       paymentMethods: "Payment methods",
       returns: "Returns",
@@ -202,6 +203,40 @@ describe("toAccountOrder", () => {
     "orders",
   );
   const page = (screen: unknown) => AccountPage.safeParse({ variant: "default", nav, screen });
+
+  it("places wishlist after orders and omits it when wishlist feature is off", () => {
+    expect(nav.items.map((item) => item.id)).toEqual([
+      "overview",
+      "orders",
+      "wishlist",
+      "addresses",
+      "payment-methods",
+      "returns",
+      "profile",
+    ]);
+    const withoutWishlist = toAccountNav(
+      {
+        overview: "Overview",
+        orders: "Orders",
+        wishlist: "Wishlist",
+        addresses: "Addresses",
+        paymentMethods: "Payment methods",
+        returns: "Returns",
+        profile: "Profile",
+      } as unknown as Parameters<typeof toAccountNav>[0],
+      url,
+      "orders",
+      { wishlist: false },
+    );
+    expect(withoutWishlist.items.map((item) => item.id)).toEqual([
+      "overview",
+      "orders",
+      "addresses",
+      "payment-methods",
+      "returns",
+      "profile",
+    ]);
+  });
 
   it("gives the return's href only when something can go back", () => {
     const sent = toAccountOrder(

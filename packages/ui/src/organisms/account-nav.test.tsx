@@ -97,7 +97,7 @@ describe("AccountNav", () => {
     render(element("en", { signOutAction: "/account/sign-out" }));
     const user = userEvent.setup();
     const seen: string[] = [];
-    for (let press = 0; press < 7; press++) {
+    for (let press = 0; press < navOf("en").items.length + 1; press++) {
       await user.tab();
       seen.push(document.activeElement?.textContent ?? "");
     }

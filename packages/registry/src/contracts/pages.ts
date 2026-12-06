@@ -6,6 +6,7 @@ import {
   CheckoutSteps,
   OrderSummary,
   PaymentStep,
+  PickChoice,
 } from "./cart-checkout-account";
 import { Href, Id, IsoDateTime, Link } from "./content";
 import { Image } from "./image";
@@ -385,6 +386,36 @@ export const ComparePage = z
     "a row has a value for each product",
   );
 
+/**
+ * One product on a wishlist page or account wishlist tab (M8 D164, T126).
+ * When `availableInMarket` is `false` (unpublished or removed from the market's region/sales
+ * channel), only the title and a "Remove" action are shown ("No longer available").
+ */
+export const WishlistEntry = z.object({
+  id: Id,
+  title: z.string().min(1),
+  href: Href,
+  image: Image.optional(),
+  price: PriceSummary.optional(),
+  chosenVariantId: Id.optional(),
+  chosenVariantLabel: z.string().min(1).optional(),
+  choices: z.array(PickChoice),
+  availableInMarket: z.boolean(),
+  inStock: z.boolean(),
+});
+
+/**
+ * The wishlist page (`wishlist`, M8 D164, T126): `grid` or `list` layout, up to 100 items,
+ * signed-in customer or guest mode.
+ */
+export const WishlistPage = z.object({
+  variant: variantEnum("wishlist").describe("The `templates` global's pick (D164)"),
+  items: z.array(WishlistEntry).max(100),
+  continueHref: Href,
+  loginHref: Href,
+  mode: z.enum(["customer", "guest"]),
+});
+
 export type NotFoundPage = z.infer<typeof NotFoundPage>;
 export type CmsPage = z.infer<typeof CmsPage>;
 export type PostCard = z.infer<typeof PostCard>;
@@ -407,3 +438,5 @@ export type ReceiptFollowUp = z.infer<typeof ReceiptFollowUp>;
 export type OrderConfirmationPage = z.infer<typeof OrderConfirmationPage>;
 export type CompareProduct = z.infer<typeof CompareProduct>;
 export type ComparePage = z.infer<typeof ComparePage>;
+export type WishlistEntry = z.infer<typeof WishlistEntry>;
+export type WishlistPage = z.infer<typeof WishlistPage>;

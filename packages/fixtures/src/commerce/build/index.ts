@@ -115,7 +115,7 @@ export function buildCommerceFixture(locale: DesignSystemLocale, copy: Copy): Co
       orders,
       products,
     ),
-    account: buildAccount(ctx, orders, addresses, savedPaymentMethods),
+    account: buildAccount(ctx, orders, addresses, savedPaymentMethods, products),
     long: buildLong(ctx),
   };
 }

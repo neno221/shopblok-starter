@@ -25,10 +25,11 @@ import { toMoney, toProductImage, type Hrefs } from "./common";
 
 type Url = (path: string) => string;
 
-/** The account's pages, in AccountNav's order; wishlist waits for M8. */
+/** The account's pages, in AccountNav's order (M8 D164: Wishlist after Orders). */
 const PAGES = [
   ["overview", "overview", "/account"],
   ["orders", "orders", "/account/orders"],
+  ["wishlist", "wishlist", "/account/wishlist"],
   ["addresses", "addresses", "/account/addresses"],
   ["payment-methods", "paymentMethods", "/account/payment-methods"],
   ["returns", "returns", "/account/returns"],
@@ -41,9 +42,15 @@ export function toAccountNav(
   words: Messages["templates"]["account"]["nav"],
   url: Url,
   current: AccountSection,
+  options?: { wishlist?: boolean },
 ): AccountNav {
+  const showWishlist = options?.wishlist !== false;
   return {
-    items: PAGES.map(([id, key, path]) => ({ id, label: words[key], href: url(path) })),
+    items: PAGES.filter(([id]) => showWishlist || id !== "wishlist").map(([id, key, path]) => ({
+      id,
+      label: words[key],
+      href: url(path),
+    })),
     current,
   };
 }

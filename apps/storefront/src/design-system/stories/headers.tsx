@@ -39,6 +39,7 @@ import { catalogs } from "@shopblok/i18n";
 import type { EntryId } from "@shopblok/registry";
 import { Image } from "@shopblok/ui/atoms/image";
 import { CartButton } from "@shopblok/ui/organisms/header/cart-button";
+import { WishlistButton } from "@shopblok/ui/organisms/header/wishlist-button";
 import { HeaderCentered } from "@shopblok/ui/organisms/header/centered";
 import { HeaderClassic } from "@shopblok/ui/organisms/header/classic";
 import { HeaderMegaMenu } from "@shopblok/ui/organisms/header/mega-menu";
@@ -106,6 +107,20 @@ function cartWith(ctx: DsContext, count: number) {
       copy={copy(ctx).header}
       locale={lang(ctx)}
       prefetch={false}
+    />
+  );
+}
+
+/** The wishlist button with a count, for header-classic's wishlist state (M8 T126). */
+function wishlistWith(ctx: DsContext, count: number) {
+  return (
+    <WishlistButton
+      href={fixtures(ctx).header.content.utilities.wishlist ?? "/us/wishlist"}
+      count={count}
+      copy={copy(ctx).header}
+      locale={lang(ctx)}
+      prefetch={false}
+      className="hidden lg:inline-flex"
     />
   );
 }
@@ -493,8 +508,26 @@ const minimalTail: DsState[] = [
   }),
 ];
 
+/** The classic header's wishlist link with a count (M8 T126, D169). */
+const classicTail: DsState[] = [
+  plainState(
+    classic,
+    "wishlist-count",
+    "Wishlist of 4",
+    "The wishlist link once the visitor store knows the saved count: a badge of 4 beside the heart and an accessible name with the count.",
+    (ctx) => ({ wishlist: wishlistWith(ctx, 4) }),
+  ),
+  plainState(
+    classic,
+    "wishlist-full",
+    "Wishlist of 100",
+    "A full wishlist (100 items): the badge reads “99+” and the link keeps the full number in its accessible name.",
+    (ctx) => ({ wishlist: wishlistWith(ctx, 100) }),
+  ),
+];
+
 export const headerStories = {
-  "headers-footers/header-classic": story(classic),
+  "headers-footers/header-classic": story(classic, [], classicTail),
   "headers-footers/header-centered": story(centered),
   "headers-footers/header-two-tier": story(twoTier, [], twoTierTail),
   "headers-footers/header-mega-menu": story(megaMenu),

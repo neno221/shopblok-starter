@@ -141,6 +141,9 @@ describe("the registry (D40)", () => {
       "templates/compare",
       // M8 T124: writing a review.
       "templates/write-review",
+      // M8 T126: the wishlist page's two layouts.
+      "templates/wishlist",
+      "templates/wishlist-list",
     ]);
     // M6 D130: one entry per e-mail type of D122 (T98's three, T99's nine).
     expect(byGroup("emails").map((entry) => entry.id)).toEqual([
@@ -157,7 +160,7 @@ describe("the registry (D40)", () => {
       "emails/newsletter-confirm",
       "emails/form-message",
     ]);
-    expect(entries).toHaveLength(243);
+    expect(entries).toHaveLength(245);
     expect(entries.map((entry) => entry.id).slice(0, 2)).toEqual([
       "foundations/colors",
       "foundations/typography",
@@ -590,7 +593,7 @@ describe("variantsOf", () => {
     // more heroes, T84's six listing layouts, T83's five product page layouts and two quick views,
     // T85's three cart layouts and the drawer with picks, T82's seventeen content and promotion
     // variants, T86's four checkout and five receipt layouts, and T81's sixteen catalog variants.
-    expect(entries.filter((entry) => entry.family !== undefined)).toHaveLength(116);
+    expect(entries.filter((entry) => entry.family !== undefined)).toHaveLength(118);
   });
 
   it("starts T79's seven families with what M2 and M3 built, ids unchanged (D99)", () => {

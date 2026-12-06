@@ -416,6 +416,8 @@ export const fr: Messages = {
       search: "Rechercher",
       account: "Compte",
       wishlist: "Liste d’envies",
+      wishlistItems: "{count, plural, =0 {vide} one {# article} other {# articles}}",
+      wishlistOverflow: "{max}+",
       cart: "Panier",
       cartItems: "{count, plural, =0 {vide} one {# article} other {# articles}}",
       cartOverflow: "{max}+",
@@ -1128,6 +1130,7 @@ export const fr: Messages = {
       nav: {
         overview: "Aperçu",
         orders: "Commandes",
+        wishlist: "Liste d’envies",
         addresses: "Adresses",
         paymentMethods: "Moyens de paiement",
         returns: "Retours",
@@ -1150,6 +1153,9 @@ export const fr: Messages = {
       orders: {
         title: "Commandes",
         lookup: "Il manque une commande ? Ajoutez une commande passée en tant qu’invité.",
+      },
+      wishlist: {
+        title: "Votre liste d’envies",
       },
       order: {
         title: "Commande nº {number}",
@@ -1315,6 +1321,21 @@ export const fr: Messages = {
         backToProduct: "Retour au produit",
       },
       deleted: "Votre avis a été supprimé.",
+    },
+    wishlist: {
+      title: "Votre liste d’envies",
+      count: "{count, plural, one {# article} other {# articles}}",
+      emptyTitle: "Votre liste d’envies est vide",
+      emptyText: "Enregistrez les produits qui vous plaisent et retrouvez-les ici.",
+      emptyAction: "Voir tous les produits",
+      addToCart: "Ajouter au panier",
+      chooseOptions: "Choisir les options",
+      remove: "Retirer",
+      unavailable: "N’est plus disponible",
+      guestNoScript:
+        "Votre liste d’envies est enregistrée dans ce navigateur. Activez JavaScript pour l’afficher ici, ou connectez-vous pour la retrouver sur tous vos appareils.",
+      guestSignIn: "Se connecter",
+      variantChoice: "Choisir une option pour {product}",
     },
   },
 };

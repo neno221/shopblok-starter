@@ -147,7 +147,7 @@ describe("the page fixtures (T48)", () => {
       for (const page of Object.values(pages.orderLookup))
         expect(OrderLookupPage.parse(page)).toEqual(page);
       // Nine screens since T53, and T101's add and remove pages of the payment methods (D119).
-      expect(new Set(Object.values(pages.account).map((page) => page.screen.kind)).size).toBe(11);
+      expect(new Set(Object.values(pages.account).map((page) => page.screen.kind)).size).toBe(12);
       expect(
         pages.account.returns.screen.kind === "returns" &&
           pages.account.returns.screen.table.orders,

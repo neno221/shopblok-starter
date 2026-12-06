@@ -99,6 +99,7 @@ export type PageFixtures = {
     overview: AccountPage;
     orders: AccountPage;
     order: AccountPage;
+    wishlist: AccountPage;
     addresses: AccountPage;
     address: AccountPage;
     paymentMethods: AccountPage;
@@ -415,6 +416,12 @@ function pagesFor(locale: DesignSystemLocale): PageFixtures {
         summary: orderSummary(placed),
         backHref: `${home}/account/orders`,
         returnHref: `${home}/account/returns/${placed.id}`,
+      }),
+      wishlist: account("wishlist", {
+        kind: "wishlist",
+        variant: "grid",
+        items: accountParts.wishlist.slice(0, 4),
+        continueHref: storeHref,
       }),
       addresses: account("addresses", { kind: "addresses", book: accountParts.addressBook.full }),
       address: account("addresses", {

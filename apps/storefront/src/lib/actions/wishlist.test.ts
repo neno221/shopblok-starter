@@ -1,3 +1,4 @@
+import { catalogs } from "@shopblok/i18n";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MedusaRequestError } from "../medusa/sdk";
 
@@ -17,13 +18,41 @@ vi.mock("../medusa/wishlist", () => ({
   mergeCustomerWishlist,
 }));
 
-const { addWishlistHandler, removeWishlistHandler, mergeWishlistHandler } =
-  await import("./wishlist-handlers");
+const getMarketContext = vi.fn();
+vi.mock("../market-context", () => ({ getMarketContext }));
+
+const readProductsByIds = vi.fn();
+vi.mock("../medusa/products", () => ({ readProductsByIds }));
+
+const readTemplates = vi.fn();
+vi.mock("../cms/templates", () => ({
+  readTemplates,
+  templatesFrom: () => ({ wishlist: "list" }),
+}));
+
+const messagesFor = vi.fn();
+vi.mock("../../i18n/market-messages", () => ({ messagesFor }));
+
+const {
+  addWishlistHandler,
+  removeWishlistHandler,
+  mergeWishlistHandler,
+  renderGuestWishlistHandler,
+} = await import("./wishlist-handlers");
 
 beforeEach(() => {
   vi.clearAllMocks();
   getCustomer.mockResolvedValue({ id: "cus_1", firstName: "Ada" });
   features.mockResolvedValue({ reviews: true, wishlist: true, compare: true });
+  getMarketContext.mockResolvedValue({
+    market: { key: "en-us", language: "en", medusaLocale: "en-US" },
+    region: { id: "reg_us" },
+    hrefs: { product: (handle: string) => `/us/products/${handle}` },
+    url: (path: string) => `/us${path}`,
+  });
+  messagesFor.mockResolvedValue(catalogs.en);
+  readTemplates.mockResolvedValue(null);
+  readProductsByIds.mockResolvedValue([]);
 });
 
 describe("wishlist server actions (D164, D167)", () => {
@@ -70,5 +99,52 @@ describe("wishlist server actions (D164, D167)", () => {
     );
     const res = await mergeWishlistHandler({ items: [{ productId: "prod_1" }] });
     expect(res).toMatchObject({ ok: false, form: "too-many", retryAfter: 120 });
+  });
+
+  it("renders guest wishlist entries only for valid prod_ ids when feature is enabled", async () => {
+    expect(await renderGuestWishlistHandler("en-us", [{ productId: "bad_id" }])).toBeNull();
+
+    features.mockResolvedValue({ reviews: true, wishlist: false, compare: true });
+    expect(await renderGuestWishlistHandler("en-us", [{ productId: "prod_1" }])).toBeNull();
+
+    features.mockResolvedValue({ reviews: true, wishlist: true, compare: true });
+    readProductsByIds.mockResolvedValue([
+      {
+        id: "prod_1",
+        handle: "hoodie",
+        title: "Hoodie",
+        subtitle: null,
+        description: "",
+        thumbnail: null,
+        images: [],
+        options: [],
+        variants: [
+          {
+            id: "var_1",
+            title: "Default",
+            sku: null,
+            options: {},
+            price: { amount: 50, currencyCode: "usd" },
+            compareAt: null,
+            saleListId: null,
+            stock: { status: "in-stock" },
+            available: true,
+            thumbnail: null,
+          },
+        ],
+        categories: [],
+        collectionId: null,
+        tagIds: [],
+      },
+    ]);
+
+    const res = await renderGuestWishlistHandler("en-us", [
+      { productId: "prod_1" },
+      { productId: "prod_missing" },
+    ]);
+    expect(res?.variant).toBe("list");
+    expect(res?.items).toHaveLength(2);
+    expect(res?.items[0]).toMatchObject({ id: "prod_1", availableInMarket: true });
+    expect(res?.items[1]).toMatchObject({ id: "prod_missing", availableInMarket: false });
   });
 });

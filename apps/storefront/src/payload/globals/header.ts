@@ -133,6 +133,7 @@ export const Header = contentGlobal({
       fields: [
         { name: "search", type: "checkbox", defaultValue: true },
         { name: "account", type: "checkbox", defaultValue: true },
+        { name: "wishlist", type: "checkbox", defaultValue: true },
         { name: "marketSwitcher", type: "checkbox", defaultValue: true },
       ],
     },

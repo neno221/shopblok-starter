@@ -35,6 +35,7 @@ export const headerSeed: SeedGlobal = {
     "announcement.message": seeded(localized((text) => text.announcement)),
     "announcement.dismissible": seeded(true),
     "navigation.source": seeded("categories"),
+    "utilities.wishlist": seeded(true),
     sticky: seeded(true),
   }),
 };
@@ -181,6 +182,7 @@ export const templatesSeed: SeedGlobal = {
     "cart.picks.limit": seeded(4),
     "checkout.variant": seeded(firstVariant("checkout")),
     "receipt.variant": seeded(firstVariant("receipt")),
+    "wishlist.variant": seeded(firstVariant("wishlist")),
     // T87 (D104): what every product shows after its information until an editor says otherwise.
     "productPage.sections": seeded(productSections()),
   }),

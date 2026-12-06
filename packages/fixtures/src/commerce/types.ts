@@ -53,6 +53,7 @@ import type {
   PaymentStep,
   QuickCart,
   ReturnRequest,
+  WishlistEntry,
 } from "@shopblok/registry/contracts";
 
 /** A section of a FAQ: the contract's heading and id, and the answer in paragraphs. */
@@ -218,6 +219,7 @@ export type CommerceFixture = {
    */
   account: {
     nav: AccountNav;
+    wishlist: WishlistEntry[];
     timeline: { delivered: OrderTimeline; placed: OrderTimeline };
     orders: { list: OrderTable; empty: OrderTable };
     addressBook: { full: AddressBook; empty: AddressBook };

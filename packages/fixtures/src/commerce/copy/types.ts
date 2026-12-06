@@ -203,6 +203,7 @@ export type Copy = {
     nav: {
       overview: string;
       orders: string;
+      wishlist: string;
       addresses: string;
       paymentMethods: string;
       returns: string;

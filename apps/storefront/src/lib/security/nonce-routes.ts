@@ -44,6 +44,7 @@ export const NONCE_PAGES: readonly (readonly string[])[] = [
   ["account", "addresses", "new"],
   ["account", "orders"],
   ["account", "orders", ANY],
+  ["account", "wishlist"],
   ["account", "payment-methods"],
   ["account", "payment-methods", "new"],
   ["account", "payment-methods", "remove"],

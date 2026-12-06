@@ -12,6 +12,7 @@ import type {
   StepperState,
   SummaryItem,
   SummaryLine,
+  WishlistEntry,
 } from "@shopblok/registry/contracts";
 import type { Address } from "@shopblok/registry/contracts";
 import { round2, type Context } from "../context";
@@ -205,6 +206,7 @@ export function buildAccount(
   orders: Order[],
   addresses: Address[],
   savedPaymentMethods: SavedCard[],
+  products: readonly ProductCard[],
 ): CommerceFixture["account"] {
   const words = ctx.copy.account;
   const [delivered, placed] = orders;
@@ -213,11 +215,36 @@ export function buildAccount(
   const pages = [
     ["overview", words.nav.overview, "/account"],
     ["orders", words.nav.orders, "/account/orders"],
+    ["wishlist", words.nav.wishlist, "/account/wishlist"],
     ["addresses", words.nav.addresses, "/account/addresses"],
     ["payment-methods", words.nav.paymentMethods, "/account/payment-methods"],
     ["returns", words.nav.returns, "/account/returns"],
     ["profile", words.nav.profile, "/account/profile"],
   ] as const;
+  const wishlist: WishlistEntry[] = products.map((product, index) => {
+    const choices = product.swatches
+      .filter((swatch) => swatch.available)
+      .map((swatch) => ({
+        variantId: `var_${product.handle.replaceAll("-", "_")}_${swatch.id.replace(/^colour-/, "")}`,
+        label: swatch.label,
+      }));
+    const firstChoice = choices[0];
+    const [image] = product.images;
+    const chosenVariant = index === 0 && firstChoice !== undefined ? firstChoice : undefined;
+    return {
+      id: product.id,
+      title: product.title,
+      href: product.href,
+      ...(image !== undefined && { image }),
+      price: product.price,
+      ...(chosenVariant !== undefined
+        ? { chosenVariantId: chosenVariant.variantId, chosenVariantLabel: chosenVariant.label }
+        : {}),
+      choices,
+      availableInMarket: true,
+      inStock: product.stock.status !== "out",
+    };
+  });
   // Newest first, as the account lists them.
   const newestFirst = [...orders].sort((a, b) => Date.parse(b.placedAt) - Date.parse(a.placedAt));
   const reasons: ReturnRequest["reasons"] = [
@@ -255,6 +282,7 @@ export function buildAccount(
       })),
       current: "orders",
     },
+    wishlist,
     timeline: {
       delivered: { events: delivered.events },
       placed: { events: placed.events },

@@ -320,6 +320,7 @@ export const en: Copy = {
     nav: {
       overview: "Overview",
       orders: "Orders",
+      wishlist: "Wishlist",
       addresses: "Addresses",
       paymentMethods: "Payment methods",
       returns: "Returns",
