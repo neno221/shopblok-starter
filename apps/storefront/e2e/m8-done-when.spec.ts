@@ -48,6 +48,7 @@ let medusaToken = "";
 let siteSettingsBefore: GlobalData | undefined;
 let templatesBefore: GlobalData | undefined;
 let globalsMutated = false;
+let hoodieListingPath = `${PREFIX}/store`;
 const createdPageIds = new Set<number>();
 const createdReviewIds = new Set<string>();
 
@@ -163,42 +164,64 @@ async function restoreDefaults(): Promise<void> {
       express: typeof beforeCart["express"] === "boolean" ? beforeCart["express"] : true,
     },
   });
+  const storePath = `${PREFIX}/store`;
+  const checkSeparateHoodieListing = hoodieListingPath !== storePath;
   await expect
     .poll(
-      async () => {
-        const [pdp, reviewPage, reviewsPage2, compare, wishlist, accountWishlist, store] =
-          await Promise.all([
+      async () =>
+        (await freshWithinTwo(async () => {
+          const [
+            pdp,
+            reviewPage,
+            reviewsPage2,
+            compare,
+            wishlist,
+            accountWishlist,
+            store,
+            hoodieListing,
+          ] = await Promise.all([
             fetch(`${base()}${PREFIX}/products/${HOODIE_HANDLE}`),
             fetch(`${base()}${PREFIX}/products/${HOODIE_HANDLE}/review`),
             fetch(`${base()}${PREFIX}/products/${HOODIE_HANDLE}/reviews/2`),
             fetch(`${base()}${PREFIX}/compare`),
             fetch(`${base()}${PREFIX}/wishlist`),
             fetch(`${base()}${PREFIX}/account/wishlist`),
-            fetch(`${base()}${PREFIX}/store`),
+            fetch(`${base()}${storePath}`),
+            checkSeparateHoodieListing
+              ? fetch(`${base()}${hoodieListingPath}`)
+              : Promise.resolve(null),
           ]);
-        if (
-          pdp.status !== 200 ||
-          reviewPage.status !== 200 ||
-          reviewsPage2.status !== 200 ||
-          compare.status !== 200 ||
-          wishlist.status !== 200 ||
-          accountWishlist.status !== 200 ||
-          store.status !== 200
-        ) {
-          return false;
-        }
-        const [pdpHtml, reviewHtml, storeHtml] = await Promise.all([
-          pdp.text(),
-          reviewPage.text(),
-          store.text(),
-        ]);
-        return (
-          pdpHtml.includes('data-slot="reviews-section"') &&
-          reviewHtml.includes('data-slot="write-review-template"') &&
-          storeHtml.includes('data-slot="header-wishlist"') &&
-          storeHtml.includes("comparePath")
-        );
-      },
+          if (
+            pdp.status !== 200 ||
+            reviewPage.status !== 200 ||
+            reviewsPage2.status !== 200 ||
+            compare.status !== 200 ||
+            wishlist.status !== 200 ||
+            accountWishlist.status !== 200 ||
+            store.status !== 200 ||
+            (hoodieListing !== null && hoodieListing.status !== 200)
+          ) {
+            return false;
+          }
+          const [pdpHtml, reviewHtml, storeHtml, hoodieListingHtml] = await Promise.all([
+            pdp.text(),
+            reviewPage.text(),
+            store.text(),
+            hoodieListing !== null ? hoodieListing.text() : Promise.resolve(""),
+          ]);
+          const listingHtml = checkSeparateHoodieListing ? hoodieListingHtml : storeHtml;
+          return (
+            pdpHtml.includes('data-slot="reviews-section"') &&
+            pdpHtml.includes('data-slot="header-wishlist"') &&
+            pdpHtml.includes("comparePath") &&
+            reviewHtml.includes('data-slot="write-review-template"') &&
+            storeHtml.includes('data-slot="header-wishlist"') &&
+            storeHtml.includes("comparePath") &&
+            listingHtml.includes('data-slot="header-wishlist"') &&
+            listingHtml.includes("comparePath") &&
+            listingHtml.includes('data-slot="product-card-rating"')
+          );
+        })) > 0,
       { timeout: 60_000, intervals: [1_000] },
     )
     .toBe(true);
@@ -627,7 +650,7 @@ test("4. feature switches off in Payload hide controls, stars, JSON-LD, express 
       .poll(
         async () =>
           (await freshWithinTwo(async () => {
-            const [pdp, compare, wishlist, accountWishlist, reviewPage, reviewsPage2] =
+            const [pdp, compare, wishlist, accountWishlist, reviewPage, reviewsPage2, store] =
               await Promise.all([
                 fetch(`${base()}${PREFIX}/products/${HOODIE_HANDLE}`),
                 fetch(`${base()}${PREFIX}/compare`),
@@ -635,21 +658,39 @@ test("4. feature switches off in Payload hide controls, stars, JSON-LD, express 
                 fetch(`${base()}${PREFIX}/account/wishlist`),
                 fetch(`${base()}${PREFIX}/products/${HOODIE_HANDLE}/review`),
                 fetch(`${base()}${PREFIX}/products/${HOODIE_HANDLE}/reviews/2`),
+                fetch(`${base()}${PREFIX}/store`),
               ]);
             if (
               compare.status !== 404 ||
               wishlist.status !== 404 ||
               accountWishlist.status !== 404 ||
               reviewsPage2.status !== 404 ||
-              pdp.status !== 200
+              pdp.status !== 200 ||
+              store.status !== 200
             ) {
               return false;
             }
-            const [pdpHtml, reviewHtml] = await Promise.all([pdp.text(), reviewPage.text()]);
+            const [pdpHtml, reviewHtml, storeHtml] = await Promise.all([
+              pdp.text(),
+              reviewPage.text(),
+              store.text(),
+            ]);
             const reviewOff =
               reviewPage.status === 404 ||
               !reviewHtml.includes('data-slot="write-review-template"');
-            return reviewOff && !pdpHtml.includes('data-slot="reviews-section"');
+            return (
+              reviewOff &&
+              !pdpHtml.includes('data-slot="reviews-section"') &&
+              !pdpHtml.includes('data-slot="express-checkout"') &&
+              !pdpHtml.includes('data-slot="wishlist-toggle-button"') &&
+              !pdpHtml.includes('data-slot="compare-toggle-button"') &&
+              !pdpHtml.includes('data-slot="header-wishlist"') &&
+              !pdpHtml.includes("comparePath") &&
+              !storeHtml.includes('data-slot="header-wishlist"') &&
+              !storeHtml.includes('data-slot="wishlist-toggle-button"') &&
+              !storeHtml.includes('data-slot="compare-toggle-button"') &&
+              !storeHtml.includes("comparePath")
+            );
           })) > 0,
         { timeout: 60_000, intervals: [1_000] },
       )
@@ -668,9 +709,40 @@ test("4. feature switches off in Payload hide controls, stars, JSON-LD, express 
     expect(pdpNode?.["aggregateRating"]).toBeUndefined();
     expect(pdpNode?.["review"]).toBeUndefined();
 
-    // Listing: no card stars, no hearts, no compare toggles/tray, no header wishlist.
+    // Listing: wait for SWR revalidation on the hoodie's listing page, then assert no card stars,
+    // no hearts, no compare toggles/tray, and no header wishlist.
     const cardHit = await findStoreCard(page, HOODIE_HANDLE);
-    await expect(cardHit.card.locator('[data-slot="product-card-rating"]')).toHaveCount(0);
+    hoodieListingPath = cardHit.path;
+    await expect
+      .poll(
+        async () =>
+          (await freshWithinTwo(async () => {
+            const response = await page.goto(hoodieListingPath);
+            if (!response?.ok()) return false;
+            const [ratings, wishlists, compares, tray, headerWishlist] = await Promise.all([
+              page.locator('[data-slot="product-card-rating"]').count(),
+              page.locator('[data-slot="wishlist-toggle-button"]').count(),
+              page.locator('[data-slot="compare-toggle-button"]').count(),
+              page.locator('[data-slot="compare-tray"]').count(),
+              page.locator('[data-slot="header-wishlist"]').count(),
+            ]);
+            return (
+              ratings === 0 &&
+              wishlists === 0 &&
+              compares === 0 &&
+              tray === 0 &&
+              headerWishlist === 0
+            );
+          })) > 0,
+        { timeout: 60_000, intervals: [1_000] },
+      )
+      .toBe(true);
+    await page.goto(hoodieListingPath);
+    const hoodieCard = page
+      .locator('[data-slot="product-card"]')
+      .filter({ has: page.locator(`a[href$="/products/${HOODIE_HANDLE}"]`) });
+    await expect(hoodieCard).toHaveCount(1);
+    await expect(hoodieCard.locator('[data-slot="product-card-rating"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="wishlist-toggle-button"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="compare-toggle-button"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="compare-tray"]')).toHaveCount(0);
