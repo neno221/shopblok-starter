@@ -1,7 +1,8 @@
 import { expect, test } from "../support/csp";
 import { publishGlobal, snapshotGlobal, type GlobalData } from "../support/globals";
 import { skipWithoutKeys } from "../support/integration-keys";
-import { adminToken, base, freshWithinTwo } from "../support/server";
+import { addToCart } from "../support/purchase";
+import { adminToken, freshWithinTwo } from "../support/server";
 import { verifyExpressCheckoutDoneWhen } from "../support/stripe-express-done-when";
 
 // M8 D155, D166 (T127): the Express Checkout half of M8's done-when in `integrations-live`,
@@ -13,32 +14,41 @@ test.describe.configure({ mode: "serial", timeout: 240_000 });
 
 let token = "";
 let templatesBefore: GlobalData | undefined;
+let mutated = false;
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ browser }) => {
   token = await adminToken();
   templatesBefore = await snapshotGlobal(token, "templates");
   const productPage = (templatesBefore["productPage"] as Record<string, unknown> | undefined) ?? {};
   const cart = (templatesBefore["cart"] as Record<string, unknown> | undefined) ?? {};
-  if (productPage["express"] === false || cart["express"] === false) {
+  if (productPage["express"] !== true || cart["express"] !== true) {
+    mutated = true;
     await publishGlobal(token, "templates", {
       productPage: { express: true },
       cart: { express: true },
     });
-    await expect
-      .poll(
-        async () =>
-          (await freshWithinTwo(async () => {
-            const res = await fetch(`${base()}/cart`);
-            return res.ok;
-          })) > 0,
-        { timeout: 30_000 },
-      )
-      .toBe(true);
+    const ctx = await browser.newContext();
+    try {
+      const setupPage = await ctx.newPage();
+      await addToCart(setupPage, "");
+      await expect
+        .poll(
+          async () =>
+            (await freshWithinTwo(async () => {
+              await setupPage.goto("/cart");
+              return (await setupPage.locator('[data-slot="cart-express"]').count()) > 0;
+            })) > 0,
+          { timeout: 30_000 },
+        )
+        .toBe(true);
+    } finally {
+      await ctx.close();
+    }
   }
 });
 
 test.afterAll(async () => {
-  if (templatesBefore !== undefined && token !== "") {
+  if (mutated && templatesBefore !== undefined && token !== "") {
     const productPage =
       (templatesBefore["productPage"] as Record<string, unknown> | undefined) ?? {};
     const cart = (templatesBefore["cart"] as Record<string, unknown> | undefined) ?? {};

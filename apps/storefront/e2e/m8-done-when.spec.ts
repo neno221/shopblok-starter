@@ -1,6 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
 import { catalogs } from "./support/catalogs";
-import { test as cspTest } from "./support/csp";
 import { publishGlobal, snapshotGlobal, type GlobalData } from "./support/globals";
 import { skipWithoutKeys } from "./support/integration-keys";
 import { medusaAdminApi, medusaAdminToken, medusaUrl } from "./support/medusa-admin";
@@ -27,6 +26,7 @@ localStackOnly(
   test,
   "uses Mailpit verification links, Payload globals/pages, and Medusa Admin APIs",
 );
+test.use({ skipThirdPartyCheckWhenStripeKeyed: true });
 test.describe.configure({ mode: "serial", timeout: 300_000 });
 
 const en = catalogs.en;
@@ -47,8 +47,9 @@ let payloadToken = "";
 let medusaToken = "";
 let siteSettingsBefore: GlobalData | undefined;
 let templatesBefore: GlobalData | undefined;
-const createdPageIds: number[] = [];
-const createdReviewIds: string[] = [];
+let globalsMutated = false;
+const createdPageIds = new Set<number>();
+const createdReviewIds = new Set<string>();
 
 function jsonLdProducts(html: string): Record<string, unknown>[] {
   const nodes = [
@@ -100,11 +101,16 @@ async function findStoreCard(page: Page, handle: string) {
 }
 
 async function rejectReview(id: string): Promise<void> {
-  await fetch(`${medusaUrl()}/admin/reviews/${encodeURIComponent(id)}`, {
+  const response = await fetch(`${medusaUrl()}/admin/reviews/${encodeURIComponent(id)}`, {
     method: "POST",
     headers: { authorization: `Bearer ${medusaToken}`, "content-type": "application/json" },
     body: JSON.stringify({ status: "rejected", featured: false }),
   });
+  if (!response.ok) {
+    throw new Error(
+      `rejectReview(${id}) failed (${response.status}): ${await response.text().catch(() => "")}`,
+    );
+  }
 }
 
 async function expectBarControlsUnobstructed(
@@ -213,7 +219,7 @@ test.afterAll(async () => {
   for (const pageId of createdPageIds) {
     await api(payloadToken, "DELETE", `/api/pages/${pageId}`).catch(() => undefined);
   }
-  if (payloadToken !== "") {
+  if (payloadToken !== "" && globalsMutated) {
     await restoreDefaults().catch(() => undefined);
   }
 });
@@ -291,13 +297,15 @@ test("1. customer buys, submits review (pending hidden), staff approves+features
     expect(pendingReview).toBeDefined();
     expect(pendingReview?.status).toBe("pending");
     reviewId = pendingReview!.id;
-    createdReviewIds.push(reviewId);
+    createdReviewIds.add(reviewId);
 
     // 3. Pending review must NOT appear on PDP, listing cards, or JSON-LD.
     await page.goto(`${PREFIX}/products/${NOTEBOOK_HANDLE}`);
     await expect(page.locator('[data-slot="reviews-section"]')).not.toContainText(reviewBody);
     const pendingProducts = jsonLdProducts(await page.content());
+    expect(pendingProducts).toHaveLength(1);
     expect(pendingProducts[0]?.["aggregateRating"]).toBeUndefined();
+    expect(pendingProducts[0]?.["review"]).toBeUndefined();
     const pendingCard = await findStoreCard(page, NOTEBOOK_HANDLE);
     listingCardPath = pendingCard.path;
     await expect(pendingCard.card.locator('[data-slot="product-card-rating"]')).toHaveCount(0);
@@ -337,6 +345,7 @@ test("1. customer buys, submits review (pending hidden), staff approves+features
         .replace(",", "."),
     );
     const [productNode] = jsonLdProducts(pdpHtml);
+    expect(productNode).toBeDefined();
     expect(productNode?.["aggregateRating"]).toEqual({
       "@type": "AggregateRating",
       ratingValue: pageAverage,
@@ -394,7 +403,7 @@ test("1. customer buys, submits review (pending hidden), staff approves+features
       },
     );
     cmsPageId = createdPage.doc.id;
-    createdPageIds.push(cmsPageId);
+    createdPageIds.add(cmsPageId);
 
     await expect
       .poll(
@@ -413,24 +422,41 @@ test("1. customer buys, submits review (pending hidden), staff approves+features
     );
   } finally {
     if (cmsPageId !== undefined) {
-      await api(payloadToken, "DELETE", `/api/pages/${cmsPageId}`).catch(() => undefined);
+      await api(payloadToken, "DELETE", `/api/pages/${cmsPageId}`)
+        .then(() => {
+          createdPageIds.delete(cmsPageId!);
+        })
+        .catch(() => undefined);
     }
     if (reviewId !== undefined) {
-      await rejectReview(reviewId).catch(() => undefined);
+      await rejectReview(reviewId);
+      createdReviewIds.delete(reviewId);
       // Restore 0-review state on demo-dotted-notebook (PDP + listing) before subsequent specs run.
       await expect
         .poll(
           async () => {
-            const [pdpRes] = await Promise.all([
-              fetch(`${base()}${PREFIX}/products/${NOTEBOOK_HANDLE}`),
-              fetch(`${base()}${listingCardPath}`),
-            ]);
-            return pdpRes.ok && !(await pdpRes.text()).includes(reviewBody);
+            const pdpFresh = await freshWithinTwo(async () => {
+              const pdpRes = await fetch(`${base()}${PREFIX}/products/${NOTEBOOK_HANDLE}`);
+              if (!pdpRes.ok) return false;
+              const pdpHtml = await pdpRes.text();
+              return !pdpHtml.includes(reviewBody) && !pdpHtml.includes('"aggregateRating"');
+            });
+            if (pdpFresh === 0) return false;
+
+            const listingFresh = await freshWithinTwo(async () => {
+              const listingRes = await page.goto(listingCardPath);
+              if (!listingRes?.ok()) return false;
+              const cardRating = page
+                .locator('[data-slot="product-card"]')
+                .filter({ has: page.locator(`a[href$="/products/${NOTEBOOK_HANDLE}"]`) })
+                .locator('[data-slot="product-card-rating"]');
+              return (await cardRating.count()) === 0;
+            });
+            return listingFresh > 0;
           },
-          { timeout: 30_000, intervals: [500] },
+          { timeout: 60_000, intervals: [500] },
         )
-        .toBe(true)
-        .catch(() => undefined);
+        .toBe(true);
     }
   }
 });
@@ -586,6 +612,7 @@ test("4. feature switches off in Payload hide controls, stars, JSON-LD, express 
     (siteSettingsBefore?.["features"] as Record<string, unknown> | undefined) ?? {};
 
   try {
+    globalsMutated = true;
     await Promise.all([
       publishGlobal(payloadToken, "site-settings", {
         features: { ...beforeFeatures, reviews: false, wishlist: false, compare: false },
@@ -637,6 +664,7 @@ test("4. feature switches off in Payload hide controls, stars, JSON-LD, express 
     await expect(page.locator('[data-slot="header-wishlist"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="express-checkout"]')).toHaveCount(0);
     const [pdpNode] = jsonLdProducts(await page.content());
+    expect(pdpNode).toBeDefined();
     expect(pdpNode?.["aggregateRating"]).toBeUndefined();
     expect(pdpNode?.["review"]).toBeUndefined();
 
@@ -670,17 +698,17 @@ test("4. feature switches off in Payload hide controls, stars, JSON-LD, express 
     await expect(page.locator('[data-slot="write-review-template"]')).toHaveCount(0);
   } finally {
     await restoreDefaults();
+    globalsMutated = false;
   }
 });
 
-cspTest.describe("with Stripe keys", () => {
-  skipWithoutKeys(cspTest, "stripe");
-  cspTest.describe.configure({ mode: "serial", timeout: 240_000 });
+test.describe("with Stripe keys", () => {
+  skipWithoutKeys(test, "stripe");
+  test.describe.configure({ mode: "serial", timeout: 240_000 });
 
-  cspTest(
-    "5. Express Checkout pays with Link from cart and PDP buy now while shopper cart stays untouched",
-    async ({ page }) => {
-      await verifyExpressCheckoutDoneWhen(page);
-    },
-  );
+  test("5. Express Checkout pays with Link from cart and PDP buy now while shopper cart stays untouched", async ({
+    page,
+  }) => {
+    await verifyExpressCheckoutDoneWhen(page);
+  });
 });
