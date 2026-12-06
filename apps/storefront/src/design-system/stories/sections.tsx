@@ -517,7 +517,7 @@ export const sectionStories = {
   },
   "sections/testimonials": {
     summary:
-      "Customers' words in cards: the stars, the quote and who said it. Written in Payload until M8's reviews.",
+      "Customers' words in cards: the stars, the quote and who said it. Written in Payload or drawn from featured Medusa reviews (M8 T124).",
     a11y: [
       "Each card is a figure: the quote is a blockquote, its author the figcaption.",
       'The stars are one image named "4 out of 5" in the page\'s language.',
