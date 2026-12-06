@@ -12708,3 +12708,57 @@ Measured with `pnpm -C apps/storefront check:first-load` on both **keyless** (CI
 - Unit tests across all 10 test packages: `@shopblok/ui` (**197/197** files, **6,288/6,288** tests with `--maxWorkers=2`), `@shopblok/backend` (**41/41** suites, **429/429** tests), `@shopblok/storefront` (**265/265** files, **5,241/5,241** tests with `--maxWorkers=2`), `@shopblok/registry` (**13/13**, **237/237**), plus `@shopblok/scripts`, `@shopblok/fixtures`, `@shopblok/i18n`, `@shopblok/medusa-markets`, `@shopblok/emails`, and `@shopblok/integrations` all passed.
 - Playwright E2E against local Docker stack (`postgres`, `redis`, `meilisearch`, `mailpit`) + Medusa `develop` + `next start` (`STOREFRONT_PRERENDER_PRODUCTS=4`, `STOREFRONT_LISTING_PAGE_SIZE=3`, `E2E_TEST_ROUTES=true`): `e2e/m8-done-when.spec.ts` (**4 passed, 1 skipped** for missing Stripe test keys), `e2e/integrations/stripe-m8-done-when.spec.ts --project=integrations` (**1 skipped**), `e2e/integrations/stripe-express.spec.ts --project=integrations` (**7 skipped**), `e2e/routes-a11y.spec.ts` (**4/4** markets passed, `0` violations), `e2e/seo.spec.ts -g AggregateRating` (**1/1**), and `e2e/reviews.spec.ts -g 0-review` (**1/1**).
 - Not run locally: live Stripe wallet half (`STRIPE_API_KEY` / `NEXT_PUBLIC_STRIPE_KEY` absent in local `.env` and GitHub secrets) and full CI matrix + `windows-smoke` (verified by PR CI; final post-T127 timings recorded in T128).
+
+
+## Docs and SPEC v0.15 (T128)
+
+**Result: [SPEC.md](SPEC.md) is updated to v0.15 (D155 to D171, the owner's 2026-12-03 buyers-only review choice, and all 18 findings of `docs/plans/M8.md` §8 against `main` at `8937d556`), alongside [README.md](../README.md), [plans/M8.md](plans/M8.md) (status + §7 exit-criteria table), [DEPLOY.md](DEPLOY.md), [GO-LIVE.md](GO-LIVE.md), and [NEXT-SESSION.md](NEXT-SESSION.md) (marking `T120`–`T128` done and auditing `T115`, `T116` + W9 part 1, and `W10` prompts against M8 as built). Stale forward-reference `"until M8"` / `"M8's island will"` comments in 6 UI/DS files were updated to present tense. After this PR merges on green CI, neither `W10` (waits for Steven's explicit word on his PC) nor `T115` (waits for G11) starts automatically.** plans/M8.md §5, T128.
+
+| | |
+|---|---|
+| Date | 2026-12-06 |
+| Branch | `m8/t128-docs-spec-v015`, from `main` at `8937d556` (PR #176 / T127 merged) |
+
+### What changed
+
+- **SPEC.md v0.15:** updated header (`2026-12-06`, `main` at `8937d556`), added four M8 rows to the decisions log (D155–D171 + 2026-12-03 buyers-only choice), added `### Changes in v0.15` covering D155–D171 and §8 items 1–18, and updated §3, §4, §6.2, §7.2 (`ui-strings` 931), §7.3, §7.4, §8.1–§8.4 (`RESERVED_SEGMENTS` vs static `compare`/`wishlist` note, `_shopblok_express_cart`, ADR 0004 expiry hang closed in Next `16.5.0`, bottom stack, `keptOut` islands), §9.3/§9.5/§9.6 (245 entries / 237 checked / 1,422 cells / 118 thumbnails in 32 families, Wishlist 2-layout D169 rationale), §10.1, §11.1–§11.3 (`NONCE_PAGES` 24, `D170` limits, review GDPR/cascade, `D160` Omnibus notice), §12 (`29` noindex routes, `AggregateRating` + `Review[]`, self-serving rule), §13 (`335.9` / `335.4 KB` keyed, `3.1` / `4.6 KB` headroom), §14 (M8 suites, `e2e-smoke` 3-part split, PNG/blob totals, `pnpm audit --prod` 0), §17.1–§17.2 (M8 row, closed expiry hang, M8 §8 item 17 risks), §18 (`Q9`) and §19 (M8 §10 sources).
+- **README.md, plans/M8.md, DEPLOY.md, GO-LIVE.md, NEXT-SESSION.md:** updated status summaries, DS/UI-string/first-load numbers, §7 15-item exit criteria table, `pnpm stripe:domains` coverage for cart & PDP express buttons, pre-go-live `"How we check reviews"` policy replacement + active moderation check (`GO-LIVE.md`), staging seed details (`DEPLOY.md`), and audited `T115`, `T116` (+ W9 part 1), and `W10` prompts.
+- **Code/DS comments:** updated 6 stale `"until M8"` / `"will (M8)"` forward-reference comments in `apps/storefront/src/design-system/components/compare-tray-demo.tsx`, `apps/storefront/src/design-system/stories/{atoms-commerce,organisms-product-lists,sections}.tsx`, `packages/ui/src/organisms/compare-tray.{tsx,test.tsx}`, and `packages/ui/src/sections/testimonials/standard.tsx` while preserving historical `M8 T1xx`/`D1xx` annotations.
+
+### Repository counts after M8 (`8937d556`)
+
+| Metric | End of M7 (`d4e0331`) | End of M8 (`8937d556`) |
+|---|---|---|
+| Registry entries (total) | 235 | **245** (8 foundations, 33 atoms, 42 molecules, 37 organisms, 11 headers-footers, 60 sections, 42 templates, 12 emails) |
+| Checked DS entries / cells | 227 / 1,362 | **237 / 1,422** (`en`/`el` × `375`/`768`/`1440`) |
+| Family members (thumbnails) | 114 (30 families) | **118** (**32** families) |
+| Working-tree `en` baselines + thumbnails | 795 PNGs, 98.93 MB | **829 PNGs, 104,319,539 bytes (104.32 MB)** (`711` baselines `102,721,380` B + `118` thumbnails `1,598,159` B) |
+| Unique historical baseline + thumbnail blobs | 1,077 blobs, 172.75 MB | **1,150 blobs, 187,235,640 bytes (187.24 MB)** across full history (`12.76 MB` left under D51's `200 MB`; `--first-parent origin/main` = `1,138` blobs / `183.77 MB`; M8 net additions `6.50 MB`) |
+| `git count-objects -vH` `size-pack` | 159.90 MiB (`1,010` commits) | **171.41 MiB** (`1,095` commits; `size: 50.13 MiB`) |
+| UI strings (`ui-strings.test.ts`) | 828 | **931** (`11/11` passed) |
+| Route inventory (`lib/seo/routes.ts`) | 11 indexable, 24 noindex | **11 indexable, 29 noindex** (`38` route types checked in `routes-a11y.spec.ts` incl. `not-found`) |
+| M8 migrations | — | **6** Payload (`20261205_083256`..`20261206_013756`) + **2** Medusa (`reviews`, `wishlist`) |
+| `pnpm audit --prod` | 9 (2026-12-01) | **0** advisories (`1` moderate dev-only `glob@7.2.3` advisory) |
+
+### CI times before and after M8
+
+Before M8: `main` at `750bf05c` (T119 baseline, run [47413065926](https://github.com/neno221/shopblok-starter/actions/runs/47413065926), `2026-12-04`). After M8: PR #176 on `2d6d7231` (merged as `8937d556`, `workflow_dispatch` run [47626744271](https://github.com/neno221/shopblok-starter/actions/runs/47626744271) + `pull_request` run [47626729356](https://github.com/neno221/shopblok-starter/actions/runs/47626729356), all green).
+
+| Job | Before M8 (`47413065926`) | After M8 (PR #176, `47626744271`) |
+|---|---|---|
+| `gate` | 0:16 (16 s) | **0:09 (9 s)** |
+| `check (Node 22)` / `(Node 24)` | 9:47 / 7:59 | **7:50 / 5:06** |
+| `backend-integration` | 8:00 (480 s) | **10:41 (641 s)** |
+| `deploy-config` | 3:36 (216 s) | **3:22 (202 s)** |
+| `e2e-smoke` `(1/3)` / `(2/3)` / `(3/3)` | 13:04 / 17:32 / 15:40 | **16:26 / 15:23 / 16:27** (`pull_request` part 3/3 re-run: `16:21`) |
+| `e2e-remote` `(part-1-outage)` / `(parts-2-3)` | 20:10 / 13:28 | **16:48 / 18:03** |
+| `integrations-live` | 6:07 (367 s) | **6:21 (381 s)** |
+| `design-system` `(1/3)` / `(2/3)` / `(3/3)` | 12:42 / 13:32 / 12:37 | **15:13 / 15:45 / 13:08** |
+| `dev-console-ds` | 10:24 (624 s) | **20:35 (1,235 s)** |
+| `windows-smoke` | 14:33 (873 s) | **10:30 (630 s)** |
+
+### Verification
+
+- `git diff --check` clean; stale `SPEC v0.14` / `until M8` forward-reference grep checks clean.
+- Prettier checked and clean on all touched `.ts`/`.tsx` files and Prettier-managed docs (`README.md`, `docs/DEPLOY.md`, `docs/GO-LIVE.md`, `docs/plans/M8.md`); `docs/SETUP.md`, `docs/SPEC.md`, and `docs/NEXT-SESSION.md` left untouched by Prettier per project convention.
+- Workspace verification (`pnpm check:workspace`, `pnpm check:keys`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`) passed on `m8/t128-docs-spec-v015`; CI + `windows-smoke` dispatched on PR branch.

@@ -1,7 +1,7 @@
 // Ours (T63, SETUP.md "Blocks (T63)"; SPEC §7.4 `testimonials`, §9.5's reviews row). Customers'
 // words in cards: the stars when the editor gave a rating, the quote, and who said it, with a small
 // picture of them if there is one (decoration: their name is beside it). One column on a phone, two
-// from `md`, three from `lg`. Written in Payload until M8's reviews module. A server component.
+// from `md`, three from `lg`. Written in Payload or drawn from featured Medusa reviews (M8 T124). A server component.
 // T82 moved the card to `parts.tsx`, which the other members share.
 import { cn } from "@shopblok/ui/lib/utils";
 import { SectionFrame, SectionHeading } from "@shopblok/ui/sections/section-frame";
