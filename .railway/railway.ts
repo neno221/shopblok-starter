@@ -111,7 +111,10 @@ function medusaEnv(refs: {
     RESEND_API_KEY: secret,
     RESEND_FROM_EMAIL: secret,
     POSTHOG_EVENTS_API_KEY: secret,
+    POSTHOG_HOST: secret,
     SENTRY_DSN: secret,
+    SENTRY_TRACES_SAMPLE_RATE: secret,
+    SENTRY_RELEASE: secret,
     S3_ENDPOINT: secret,
     S3_REGION: secret,
     S3_BUCKET: secret,
@@ -159,15 +162,7 @@ export default defineRailway((ctx) => {
     },
   });
 
-  // Payload's data: reached by Vercel over the internet, so only through Railway's TCP proxy, and
-  // with TLS required in its connection string (D136, 4; `doctor`'s payload-database-tls check).
-  const payloadDb = database("payload-postgres", "postgres", {
-    image: "ghcr.io/railwayapp-templates/postgres-ssl:17",
-    output: "DATABASE_URL",
-    defaultMountPath: "/var/lib/postgresql/data",
-    region: REGION,
-  });
-  payloadDb.networking = { tcpProxies: { "5432": {} } };
+  // Payload Postgres moved to Neon (D172 / SEC-09) so every Railway data store stays private.
 
   const searchHost = "http://${{meilisearch.RAILWAY_PRIVATE_DOMAIN}}:7700";
   const shared = {
@@ -233,9 +228,6 @@ export default defineRailway((ctx) => {
   });
 
   return project(ctx.projectName ?? "shopblok", {
-    resources: [
-      group("Medusa", [server, worker, medusaDb, cache, search, searchData]),
-      group("Payload", [payloadDb]),
-    ],
+    resources: [group("Medusa", [server, worker, medusaDb, cache, search, searchData])],
   });
 });

@@ -31,14 +31,17 @@ export type DeployVariable = {
 
 const SECRET_NOTE = "generated and fingerprinted (`pnpm staging:secrets`)";
 
-/** The integrations' keys, as `pnpm staging:secrets` copies them, per app (required keys only). */
-function integrationKeys(app: AppName): string[] {
+/** The integrations' keys, as `pnpm staging:secrets` copies them, per app (required + optional). */
+function integrationKeys(app: AppName, owned: ReadonlySet<string>): string[] {
   const statuses = getIntegrationStatus({ backend: {}, storefront: {} }, { app });
   return [
     ...new Set(
       statuses
         .filter((status) => status.kind === "third-party")
-        .flatMap((status) => status.parts.flatMap((part) => part.missing)),
+        .flatMap((status) =>
+          status.parts.flatMap((part) => [...part.missing, ...part.optionalMissing]),
+        )
+        .filter((name) => !owned.has(name)),
     ),
   ];
 }
@@ -47,8 +50,8 @@ const integrationNote = (name: string): string =>
   name === "STRIPE_WEBHOOK_SECRET"
     ? "the webhook's signing secret, from Stripe (`pnpm staging:secrets` finds the webhook by URL)"
     : name.startsWith("S3_")
-      ? "staging's R2 buckets, from the session's `STAGING_S3_*`"
-      : "the integration's test key, from the session";
+      ? "staging's R2 buckets and region, from the session's `STAGING_S3_*`"
+      : "the integration's key or optional setting, from the session";
 
 const rows = (
   app: AppName,
@@ -117,7 +120,7 @@ const STOREFRONT_BY_HAND = [
 const STOREFRONT_COPIED = [
   [
     "PAYLOAD_DATABASE_URL",
-    "Payload's Postgres through Railway's TCP proxy, with TLS (`pnpm staging:secrets` copies it)",
+    "Neon Payload Postgres (`aws-eu-central-1`, pooled, `sslmode=verify-full`), from `STAGING_PAYLOAD_DATABASE_URL` (`pnpm staging:secrets`)",
   ],
 ] as const;
 
@@ -128,12 +131,25 @@ const STOREFRONT_SEED = [
 
 /** Every variable of both apps' deployments, the backend's first. */
 export function deployVariables(): DeployVariable[] {
+  const backendOwned = new Set([
+    ...BACKEND_CONFIG.map(([name]) => name),
+    ...BACKEND_BY_HAND.map(([name]) => name),
+    ...BACKEND_SEED.map(([name]) => name),
+  ]);
+  const storefrontOwned = new Set([
+    ...STOREFRONT_CONFIG.map(([name]) => name),
+    ...STOREFRONT_BY_HAND.map(([name]) => name),
+    ...STOREFRONT_COPIED.map(([name]) => name),
+    ...STOREFRONT_SEED.map(([name]) => name),
+  ]);
   const secrets = (app: AppName) => [
     ...secretsOf(app).map(({ variable }) => [variable, SECRET_NOTE] as const),
     [FINGERPRINTS_VARIABLE, "the secrets' fingerprints, which doctor compares (D134)"] as const,
   ];
   const integrations = (app: AppName) =>
-    integrationKeys(app).map((name) => [name, integrationNote(name)] as const);
+    integrationKeys(app, app === "backend" ? backendOwned : storefrontOwned).map(
+      (name) => [name, integrationNote(name)] as const,
+    );
   return [
     ...rows("backend", "config", BACKEND_CONFIG),
     ...rows("backend", "by-hand", BACKEND_BY_HAND),
