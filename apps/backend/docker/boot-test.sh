@@ -127,7 +127,7 @@ fi
 grep -q "does not match its fingerprint" "$workdir/predeploy-fail.log" || {
   tail -30 "$workdir/predeploy-fail.log" >&2
   exit 1
-fi
+}
 if run -e SHOPBLOK_REVISION="$fail_rev" -e SCHEMA_WAIT_SECONDS=0 "$IMAGE" predeploy-worker >"$workdir/predeploy-unmarked.log" 2>&1; then
   echo "boot-test: schema-gate was marked even though predeploy doctor failed" >&2
   exit 1
