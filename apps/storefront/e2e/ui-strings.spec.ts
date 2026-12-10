@@ -444,7 +444,9 @@ test("an import's issue details open in Payload's code editor, self-hosted Monac
   const monacoPaths: string[] = [];
   page.on("request", (request) => {
     const url = request.url();
-    if (!url.startsWith(origin)) {
+    // Monaco spawns same-origin `blob:` web workers (`worker-src 'self' blob:`).
+    if (url.startsWith(`blob:${origin}/`)) return;
+    if (url !== origin && !url.startsWith(`${origin}/`)) {
       foreign.push(url);
       return;
     }

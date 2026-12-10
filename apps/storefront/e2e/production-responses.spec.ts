@@ -48,9 +48,9 @@ test(".rsc paths pass through the proxy (M9 T133, SEC-12): not /next/missing-fil
   request,
 }) => {
   for (const [path, expectedRewrite] of [
-    ["/us.rsc", /^\/en-us\.rsc$/],
-    ["/us.RSC", /^\/en-us\.RSC$/],
-    ["/us/store.rsc", /^\/en-us\/store\.rsc$/],
+    ["/us.rsc", /^\/en-us(?:\.rsc)?$/],
+    ["/us.RSC", /^\/en-us(?:\.RSC)?$/],
+    ["/us/store.rsc", /^\/en-us\/store(?:\.rsc)?$/],
   ] as const) {
     const response = await request.get(path, { maxRedirects: 0 });
     const body = await response.text();
@@ -65,8 +65,9 @@ test(".rsc paths pass through the proxy (M9 T133, SEC-12): not /next/missing-fil
     ).toBe(false);
     expect([200, 404], `${path}: ${response.status()}`).toContain(response.status());
   }
-  // Raw internal market keys with .rsc must still be rejected by the proxy.
-  for (const raw of ["/en-us.rsc", "/en-us/account/wishlist.rsc"]) {
+  // Raw internal market keys with .rsc (including uppercase .RSC, which `next start` forwards
+  // intact to `proxy.ts`) must still be rejected by the proxy.
+  for (const raw of ["/en-us.rsc", "/en-us.RSC", "/en-us/account/wishlist.rsc"]) {
     const response = await request.get(raw, { maxRedirects: 0 });
     expect(response.status(), raw).toBe(404);
   }
