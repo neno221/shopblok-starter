@@ -3,6 +3,7 @@ import { renderEmail } from "../../payload/send-email";
 import { ActionError, action, FieldsError, TooManyError, toFieldErrors } from "../actions/action";
 import { filled, FormPost, reachableForm } from "../actions/form-handlers";
 import { consumeLimit, emailKey } from "../security/rate-limit";
+import { checkActionLimit } from "../security/route-limit";
 import { requireChallenge, TURNSTILE_FIELD } from "../security/turnstile";
 import { getPayloadClient } from "../cms/payload";
 import { answersSchema, HONEYPOT_FIELD, newsletterField } from "../forms/fields";
@@ -34,6 +35,12 @@ export const subscribeAction = action(FormPost, async ({ market, form, answers }
   // M7 D143: Turnstile's token before anything else.
   await requireChallenge(answers[TURNSTILE_FIELD]);
   if (filled(answers[HONEYPOT_FIELD])) return { sent: false } satisfies SubscribeAnswer;
+  // M9 T133 (SEC-06): per-IP shield before `reachableForm` so unplaced/invalid-form floods cannot
+  // drive Payload lookups; Medusa's per-email/per-address send quota (`RULES.newsletter`) still
+  // runs below once the submission is valid.
+  const ipLimit = checkActionLimit("newsletter-ip");
+  if (!ipLimit.allowed)
+    throw new TooManyError(ipLimit.retryAfter, "newsletter: over its IP rate limit");
   const reachable = await reachableForm(market, form);
   if (reachable === null)
     throw new ActionError("not-found", `newsletter: no form ${form} in "${market}"`);

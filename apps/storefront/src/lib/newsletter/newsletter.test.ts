@@ -73,6 +73,7 @@ const { readToken, signToken, tokenKey, TOKEN_LIFETIME_MS } = await import("./to
 const { addToSegment, removeContact, resendContactsConfig } = await import("./resend-contacts");
 const { subscribeAction } = await import("./subscribe");
 const { emailKey } = await import("../security/rate-limit");
+const { ROUTE_LIMITS, resetRouteLimits } = await import("../security/route-limit");
 const { confirmSubscription, readConfirmation } = await import("./confirm");
 
 const newsletter = {
@@ -81,6 +82,7 @@ const newsletter = {
 };
 
 beforeEach(() => {
+  resetRouteLimits();
   store.confirmations = [];
   store.submissions = [];
   store.sent = [];
@@ -290,6 +292,20 @@ describe("the sign-up's rate limit", () => {
       await subscribeAction({ market: "en-us", form: "3", answers: { email: "a@example.com" } }),
     ).toEqual({ ok: false, errors: {}, form: "too-many", retryAfter: 86000 });
     expect(payload.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("throttles invalid/unplaced floods per IP before reachableForm (SEC-06)", async () => {
+    for (let i = 0; i < ROUTE_LIMITS["newsletter-ip"].limit; i += 1) {
+      await subscribeAction({ market: "en-us", form: "999", answers: { email: "a@example.com" } });
+    }
+    readForm.mockClear();
+    const blocked = await subscribeAction({
+      market: "en-us",
+      form: "3",
+      answers: { email: "a@example.com" },
+    });
+    expect(blocked).toMatchObject({ ok: false, form: "too-many", retryAfter: 60 });
+    expect(readForm).not.toHaveBeenCalled();
   });
 });
 

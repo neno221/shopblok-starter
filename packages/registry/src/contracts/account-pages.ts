@@ -41,7 +41,9 @@ export const AuthLoginScreen = z.object({
   notice: AuthNotice.optional(),
   next: z
     .string()
-    .regex(/^\/(?!\/)/, "a path of the shop")
+    // eslint-disable-next-line no-control-regex
+    .regex(/^\/(?![/\\])[^\s\\\u0000-\u001f\u007f]*$/, "a path of the shop")
+    .refine((value) => !/%(?:2f|5c)/i.test(value), "a path of the shop without encoded escapes")
     .optional()
     .describe("The shop's page the sign-in goes on to (the account page asked for)"),
   registerHref: Href,

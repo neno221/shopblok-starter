@@ -22,7 +22,8 @@ function isSafePath(value: unknown): value is string {
 function isSafeImageSrc(value: unknown): value is string {
   return (
     isSafePath(value) ||
-    (typeof value === "string" && (/^https?:\/\//i.test(value) || value.startsWith("data:image/")))
+    (typeof value === "string" &&
+      (/^https?:\/\//i.test(value) || value.startsWith("data:image/png;base64,")))
   );
 }
 

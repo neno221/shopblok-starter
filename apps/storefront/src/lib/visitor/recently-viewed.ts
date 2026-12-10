@@ -24,7 +24,8 @@ const isPath = (value: unknown) =>
   typeof value === "string" && value.startsWith("/") && !value.startsWith("//");
 const isPicture = (value: unknown) =>
   isPath(value) ||
-  (typeof value === "string" && (value.startsWith("https://") || value.startsWith("data:image/")));
+  (typeof value === "string" &&
+    (value.startsWith("https://") || value.startsWith("data:image/png;base64,")));
 
 /** Whether a stored value is a card this site could have drawn. */
 export function isStoredCard(value: unknown): value is ProductCard {

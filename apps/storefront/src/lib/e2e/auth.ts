@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { e2eRoutesEnabled, env, type RawEnv } from "../env";
+import { e2eRoutesEnabled, rawEnv as env, type RawEnv } from "../env-shared";
 
 export const E2E_ROUTES_SECRET_HEADER = "x-e2e-routes-secret";
 

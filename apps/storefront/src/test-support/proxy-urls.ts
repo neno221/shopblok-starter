@@ -23,6 +23,11 @@ export const storefrontPaths = [
   "/ch/fr/store/size-8.5",
   "/size-8.5", // the same at the root: a market path, not a file (D54)
   "/cy/evil.example/x", // the dot is not in the last segment
+  "/us.rsc", // M9 T133 (SEC-12): RSC payloads pass through proxy for market-key 404 & CSP
+  "/en-us.rsc",
+  "/us/account/wishlist.rsc",
+  "/en-us/account/wishlist.rsc",
+  "/us/cart.segments/_tree.segment.rsc",
 ];
 
 /**
@@ -35,8 +40,9 @@ export const designSystemPaths = [
   "/design-system/el/foundations/colors",
   "/design-system/de/frame/atoms/button",
   // Next's transport forms of the same pages, which the first matcher entry's file rule would
-  // leave out (PR 152 review, item 1): the RSC payload and a prefetch segment.
+  // leave out (PR 152 review, item 1; M9 T133 SEC-12): the RSC payload and a prefetch segment.
   "/design-system.rsc",
+  "/design-system.RSC",
   "/design-system/en.rsc",
   "/design-system/de/frame/atoms/button.rsc",
   "/design-system/en.segments/_tree.segment.rsc",
@@ -44,13 +50,15 @@ export const designSystemPaths = [
 ];
 
 /**
- * Paths the proxy leaves alone: Payload's, `/next`, Sentry's tunnel (`/monitoring`,
- * T96), PostHog's (`/ingest`, T97), Next's and Vercel's, and files.
+ * Paths the proxy leaves alone: Payload's, `/admin-vendor` (D174), `/next`, Sentry's tunnel
+ * (`/monitoring`, T96), PostHog's (`/ingest`, T97), Next's and Vercel's, and files.
  */
 export const pathsLeftAlone = [
   "/admin",
   "/admin/collections/pages",
   "/admin/login",
+  "/admin-vendor/monaco/vs/loader.js",
+  "/admin-vendor/monaco/vs",
   "/api",
   "/api/pages",
   "/api/users/login", // a Payload path beside first-register, which the proxy does see (M7 D136)

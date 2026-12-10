@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -6,7 +7,7 @@ import {
   CSP_HEADER,
   CSP_HOSTS,
   GRAVATAR,
-  MONACO_CDN,
+  MONACO_VENDOR_PATH,
   NONCE_PLACEHOLDER,
   REPORTING_ENDPOINTS,
   adminPolicy,
@@ -196,37 +197,41 @@ describe("withNonce and newNonce (D139)", () => {
   });
 });
 
-describe("adminPolicy (D141)", () => {
+describe("adminPolicy (D141 / M9 D174)", () => {
   const admin = { dev: false, upgradeInsecureRequests: true } as const;
 
-  it("keeps 'unsafe-inline' (no proxy runs there to nonce), and frames only the shop", () => {
+  it("keeps 'unsafe-inline' (no proxy runs there to nonce), self-hosts Monaco, and frames only the shop", () => {
     const d = directives(adminPolicy(admin));
-    expect(d.get("script-src")).toEqual(["'self'", "'unsafe-inline'", MONACO_CDN]);
-    expect(d.get("style-src")).toEqual(["'self'", "'unsafe-inline'", MONACO_CDN]);
-    expect(d.get("worker-src")).toEqual(["'self'", "blob:", MONACO_CDN]);
+    expect(d.get("script-src")).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(d.get("style-src")).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(d.get("worker-src")).toEqual(["'self'", "blob:"]);
     expect(d.get("font-src")).toEqual(["'self'", "data:"]);
     expect(d.get("img-src")).toEqual(["'self'", "data:", "blob:", GRAVATAR]);
     expect(d.get("connect-src")).toEqual(["'self'"]);
     expect(d.get("frame-src")).toEqual(["'self'"]);
     expect(d.get("frame-ancestors")).toEqual(["'self'"]);
     expect(d.get("object-src")).toEqual(["'none'"]);
-    expect(adminPolicy(admin)).not.toMatch(/stripe|youtube|vimeo/);
+    expect(adminPolicy(admin)).not.toMatch(/stripe|youtube|vimeo|jsdelivr/);
   });
 
-  it("names jsdelivr only by Monaco's pinned path, never the whole host", () => {
-    expect(MONACO_CDN).toBe("https://cdn.jsdelivr.net/npm/monaco-editor@0.55.1/");
-    const policy = adminPolicy(admin);
-    expect(policy.match(/https:\/\/cdn\.jsdelivr\.net[^\s;]*/g)).toEqual([
-      MONACO_CDN,
-      MONACO_CDN,
-      MONACO_CDN,
-    ]);
+  it("removes cdn.jsdelivr.net completely from both adminPolicy and staticPolicy (D174)", () => {
+    expect(MONACO_VENDOR_PATH).toBe("/admin-vendor/monaco/vs");
+    expect(adminPolicy(admin)).not.toContain("jsdelivr");
     expect(staticPolicy({ ...keyless, stripe: true })).not.toContain("jsdelivr");
   });
 
-  it("is the Monaco path Payload's own bundle asks for (fails when a Payload release moves it)", () => {
-    // `@payloadcms/ui` bundles `@monaco-editor/loader` into its client chunks; its default path
-    // is what the editor loads.
+  it("matches Payload's pinned Monaco URL in monaco-path-loader.cjs and vendors monaco-editor@0.55.1 locally", () => {
+    // `@payloadcms/ui` bundles `@monaco-editor/loader` into its client chunks; `monaco-path-loader.cjs`
+    // rewrites its default CDN path to `MONACO_VENDOR_PATH`. Fails when a Payload release moves it.
+    const require = createRequire(import.meta.url);
+    const loader = require("../../../scripts/monaco-path-loader.cjs") as ((
+      source: string,
+    ) => string) & { MONACO_CDN_VS: string; MONACO_VENDOR_VS: string };
+    expect(loader.MONACO_VENDOR_VS).toBe(MONACO_VENDOR_PATH);
+    expect(loader(`var x={paths:{vs:"${loader.MONACO_CDN_VS}"}};`)).toBe(
+      `var x={paths:{vs:"${MONACO_VENDOR_PATH}"}};`,
+    );
+
     const ui = realpathSync(
       fileURLToPath(new URL("../../../node_modules/@payloadcms/ui", import.meta.url)),
     );
@@ -239,7 +244,26 @@ describe("adminPolicy (D141)", () => {
         paths.add(match[0]);
       }
     }
-    expect([...paths]).toEqual([`${MONACO_CDN}min/vs`]);
+    expect([...paths]).toEqual([loader.MONACO_CDN_VS]);
+
+    // Vendored assets under public/admin-vendor/monaco/vs match installed monaco-editor@0.55.1.
+    const vendoredDir = fileURLToPath(
+      new URL("../../../public/admin-vendor/monaco/vs", import.meta.url),
+    );
+    const installedDir = join(
+      realpathSync(fileURLToPath(new URL("../../../node_modules/monaco-editor", import.meta.url))),
+      "min",
+      "vs",
+    );
+    for (const rel of [
+      "loader.js",
+      join("editor", "editor.main.js"),
+      join("editor", "editor.main.css"),
+    ]) {
+      const vendored = join(vendoredDir, rel);
+      expect(existsSync(vendored), rel).toBe(true);
+      expect(readFileSync(vendored)).toEqual(readFileSync(join(installedDir, rel)));
+    }
   });
 
   it("allows R2's public origin for pictures and its S3 endpoint for the admin's uploads", () => {

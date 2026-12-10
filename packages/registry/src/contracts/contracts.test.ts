@@ -165,10 +165,56 @@ describe("the contracts (D41)", () => {
   });
 
   it("refuse links and images that leave the site's schemes", () => {
-    for (const href of ["//evil.example", "javascript:alert(1)", "products/x", ""])
+    for (const href of [
+      "//evil.example",
+      "/\\evil.example",
+      "/%2f/evil.example",
+      "/%5c/evil.example",
+      "/a\\b",
+      "/a b",
+      "/a\nb",
+      "https://evil.example/a b",
+      "javascript:alert(1)",
+      "products/x",
+      "",
+    ])
       expect(issues(Href, href), href).not.toEqual([]);
     expect(issues(Href, "https://example.com/x")).toEqual([]);
+    expect(issues(Href, "/us/account/addresses/addr%2F1")).toEqual([]);
+    // AuthLoginScreen.next stays on the shop's own host and refuses encoded slashes/backslashes.
+    const baseLogin = {
+      kind: "login" as const,
+      email: "",
+      registerHref: "/us/register",
+      forgotHref: "/us/forgot",
+    };
+    for (const next of ["//evil.example", "/\\evil.example", "/%2f/evil", "/%5c/evil", "/a\nb"])
+      expect(issues(contracts.AuthLoginScreen, { ...baseLogin, next }), next).not.toEqual([]);
+    expect(issues(contracts.AuthLoginScreen, { ...baseLogin, next: "/us/account" })).toEqual([]);
+    // Image.src & SafeImageSrc refuse SVG XSS payloads and base64 SVG while accepting raster data URIs.
     expect(issues(Image, { ...image, src: "javascript:alert(1)" })).not.toEqual([]);
+    for (const badSrc of [
+      "data:image/svg+xml;base64,PHN2Zy8+",
+      "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>",
+      "data:image/svg+xml,%3Csvg%20onload%3Dalert(1)%3E%3C/svg%3E",
+      "data:image/svg+xml,%3Csvg%3E%3CforeignObject/%3E%3C/svg%3E",
+      "data:image/svg+xml,%3Csvg%3E%3Ca%20href%3Djavascript:alert(1)/%3E%3C/svg%3E",
+      "//evil.example/img.png",
+      "https://evil.example/img.png evil",
+    ]) {
+      expect(issues(Image, { ...image, src: badSrc }), badSrc).not.toEqual([]);
+      expect(issues(contracts.SafeImageSrc, badSrc), badSrc).not.toEqual([]);
+    }
+    const png1x1 =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4/vQJAAVnArFjlSldAAAAAElFTkSuQmCC";
+    expect(issues(Image, { ...image, src: png1x1 })).toEqual([]);
+    expect(issues(contracts.SafeImageSrc, png1x1)).toEqual([]);
+    expect(
+      issues(
+        contracts.SafeImageSrc,
+        "data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%201%201'%3E%3Crect%20width%3D'1'%20height%3D'1'%20fill%3D'%23eee'%2F%3E%3C%2Fsvg%3E",
+      ),
+    ).not.toEqual([]);
   });
 
   it("want a sale's compare-at price higher than the price, in the same currency", () => {

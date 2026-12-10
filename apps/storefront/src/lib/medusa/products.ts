@@ -397,6 +397,17 @@ async function fetchProductMetadata(
 }
 
 /**
+ * Uncached variant of `listProductMetadata` for visitor-chosen id subsets such as `/compare?ids=…`
+ * so arbitrary product combinations cannot mint unbounded 30-day cache entries (M9 T133, SEC-06).
+ */
+export async function readProductMetadata(
+  ids: readonly string[],
+  keys: readonly string[],
+): Promise<Record<string, Record<string, string>>> {
+  return fetchProductMetadata(ids, keys);
+}
+
+/**
  * The `metadata` values a comparison names (T64, SPEC §7.4 `comparison`), by product id: only the
  * keys asked for, and only scalar values, as text. The product DTO keeps no metadata (a shop may
  * hold anything there); this read brings out what an editor chose to show, nothing else.

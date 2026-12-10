@@ -1,4 +1,4 @@
-import { deploymentBaseUrl } from "./env";
+import { deploymentBaseUrl } from "./env-shared";
 
 /** Where the site runs when `NEXT_PUBLIC_BASE_URL` is unset: `pnpm dev` and `next start`. */
 export const DEFAULT_BASE_URL = "http://localhost:8000";

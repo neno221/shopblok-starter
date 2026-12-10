@@ -1,6 +1,6 @@
 import type { PayloadRequest } from "payload";
 import { secretMatches } from "../../lib/secret";
-import { env } from "../../lib/env";
+import { rawEnv as env } from "../../lib/env-shared";
 import { isAdminRequest } from "./roles";
 
 /**

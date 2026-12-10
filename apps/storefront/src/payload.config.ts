@@ -6,7 +6,7 @@ import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { buildConfig } from "payload";
 import sharp from "sharp";
 import { BUILD_DB_POOL_MAX, isBuildPhase } from "./lib/build-workers";
-import { firstUserClosed, previewOrigins } from "./lib/env";
+import { firstUserClosed, previewOrigins } from "./lib/env-shared";
 import { siteOrigin } from "./lib/site-origin";
 import { BLOCKS } from "./payload/blocks";
 import { Categories } from "./payload/collections/categories";

@@ -102,6 +102,28 @@ describe("visitor compare store (T123)", () => {
         image: { src: "javascript:x", alt: "bad", width: 600, height: 800 },
       }),
     ).toBe(false);
+    expect(
+      isStoredCompareItem({
+        ...item(1),
+        image: {
+          src: "data:image/svg+xml,<svg onload=alert(1)/>",
+          alt: "bad",
+          width: 600,
+          height: 800,
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isStoredCompareItem({
+        ...item(1),
+        image: {
+          src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4/vQJAAVnArFjlSldAAAAAElFTkSuQmCC",
+          alt: "placeholder",
+          width: 600,
+          height: 800,
+        },
+      }),
+    ).toBe(true);
 
     window.localStorage.setItem(
       compareStorageKey("en-us"),

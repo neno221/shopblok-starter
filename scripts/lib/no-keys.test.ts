@@ -23,6 +23,34 @@ describe("findKeys", () => {
     expect(kinds(`id: ${"AKIA"}${"ABCDEFGHIJKLMNOP"}`)).toEqual(["aws-access-key"]);
     expect(kinds(`S3_SECRET_ACCESS_KEY=${hex(64)}`)).toEqual(["s3-key"]);
     expect(kinds(`  S3_ACCESS_KEY_ID: "${hex(32)}"`)).toEqual(["s3-key"]);
+    expect(kinds(`R2_ADMIN_ACCESS_KEY_ID=${hex(32)}`)).toEqual(["s3-key"]);
+    expect(kinds(`R2_ADMIN_SECRET_ACCESS_KEY=${hex(64)}`)).toEqual(["s3-key"]);
+    expect(kinds(`STAGING_S3_ACCESS_KEY_ID=${hex(32)}`)).toEqual(["s3-key"]);
+    expect(kinds(`STAGING_S3_SECRET_ACCESS_KEY=${hex(64)}`)).toEqual(["s3-key"]);
+    expect(kinds(`PAYLOAD_API_KEY=${fill(24)}`)).toEqual(["payload-api-key"]);
+    expect(
+      kinds(
+        "DATABASE_URL=postgresql://app:" + fill(16) + "@ep-prod.eu-central-1.aws.neon.tech/shop",
+      ),
+    ).toEqual(["db-uri"]);
+    expect(kinds("REDIS_URL=rediss://default:" + fill(16) + "@redis.prod.cloud:6379")).toEqual([
+      "db-uri",
+    ]);
+    expect(kinds(`${"-----BEGIN"} PRIVATE ${"KEY-----"}`)).toEqual(["pem-private-key"]);
+    expect(kinds(`${"-----BEGIN"} RSA PRIVATE ${"KEY-----"}`)).toEqual(["pem-private-key"]);
+  });
+
+  it("ignores local/example DB URIs and short PAYLOAD_API_KEY placeholders", () => {
+    for (const text of [
+      "DATABASE_URL=postgres://postgres:postgres@localhost:15432/shop",
+      "DATABASE_URL=postgresql://app:localpassword@127.0.0.1:5432/shop",
+      "REDIS_URL=redis://:localpassword@redis.railway.internal:6379",
+      "DATABASE_URL=postgresql://u:longpassword123@db.example.com:5432/shop",
+      "PAYLOAD_API_KEY=payload-key",
+      "PAYLOAD_API_KEY:fedcba9876543210",
+    ]) {
+      expect(kinds(text), text).toEqual([]);
+    }
   });
 
   it("finds R2's hex keys only as the value of their own names", () => {
@@ -97,8 +125,23 @@ describe("maskKeys", () => {
     );
   });
 
-  it("masks R2's key but keeps its name", () => {
+  it("masks R2's key and DB URI passwords while keeping names/hosts", () => {
     expect(maskKeys(`S3_SECRET_ACCESS_KEY=${hex(64)} ok`)).toBe("S3_SECRET_ACCESS_KEY=*** ok");
+    expect(maskKeys(`R2_ADMIN_SECRET_ACCESS_KEY=${hex(64)} ok`)).toBe(
+      "R2_ADMIN_SECRET_ACCESS_KEY=*** ok",
+    );
+    expect(maskKeys(`PAYLOAD_API_KEY=${fill(24)} ok`)).toBe("PAYLOAD_API_KEY=*** ok");
+    expect(maskKeys("postgres://postgres:postgres@localhost:15432/shop")).toBe(
+      "postgres://postgres:***@localhost:15432/shop",
+    );
+  });
+
+  it("masks URL-encoded and JSON-escaped variants of secret values (M9 T133, SEC-20)", () => {
+    const secret = 'sec+ret/val"with\\quote';
+    const urlEncoded = encodeURIComponent(secret);
+    const jsonEscaped = JSON.stringify(secret).slice(1, -1);
+    const log = `raw=${secret} query=${urlEncoded} json="${jsonEscaped}"`;
+    expect(maskKeys(log, [secret])).toBe('raw=*** query=*** json="***"');
   });
 
   it("masks a value that holds a key-shaped part as a whole", () => {

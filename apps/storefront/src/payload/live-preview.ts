@@ -1,8 +1,9 @@
 import type { LivePreviewConfig, Payload } from "payload";
 import { MAX_PAGE_DEPTH, pageIdOf, pagePath } from "../lib/cms/page-path";
+import { signPreviewToken } from "../lib/cms/preview-token";
 import { ownDomainPreviewTarget } from "../lib/markets/preview-market";
 import { CMS_PATHS } from "../lib/cms/paths";
-import { env } from "../lib/env";
+import { rawEnv as env } from "../lib/env-shared";
 import { listMarkets, primaryCountryCode } from "../lib/markets/market";
 import type { Market, MarketMap } from "../lib/markets/types";
 import { buildPublicUrl } from "../lib/markets/url";
@@ -34,10 +35,11 @@ export function previewMarket(map: MarketMap, language: string): Market | undefi
 }
 
 /**
- * The live-preview frame's URL: `/next/preview` on the site's origin, with the secret and the
- * page's public path in the market, or for a market on its own domain `/{key}{path}` on the site's
- * origin (`ownDomainPreviewTarget`; the proxy serves it to staff in Draft Mode only). `null` (no
- * live preview) without a market for the language (`previewMarket`) or without a secret.
+ * The live-preview frame's URL: `/next/preview` on the site's origin with a short-lived HMAC token
+ * bound to `{ path, exp }` (M9 T133, SEC-18; never the raw `PREVIEW_SECRET` in the URL), pointing
+ * to the page's public path in the market, or for a market on its own domain `/{key}{path}` on the
+ * site's origin (`ownDomainPreviewTarget`; the proxy serves it to staff in Draft Mode only). `null`
+ * (no live preview) without a market for the language (`previewMarket`) or without a secret.
  */
 export function previewUrl(args: {
   map: MarketMap;
@@ -56,8 +58,7 @@ export function previewUrl(args: {
     serverURL,
   );
   const url = new URL("/next/preview", serverURL);
-  url.searchParams.set("path", target.pathname + target.search);
-  url.searchParams.set("secret", secret);
+  url.searchParams.set("token", signPreviewToken(target.pathname + target.search, secret));
   return url.toString();
 }
 

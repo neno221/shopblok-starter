@@ -5,14 +5,16 @@ import {
   primaryCountryCode,
   primaryMarket,
 } from "./market";
+import { stripRscSuffix } from "./rsc-path";
 import type { MarketMap, RequestUrl, Resolution } from "./types";
 
 const NOT_FOUND: Resolution = { kind: "notFound" };
 
-/** `/ch//fr/x/` → segments `["ch", "fr", "x"]` and a trailing slash. Empty segments are dropped. */
+/** `/ch//fr/x/` → segments `["ch", "fr", "x"]` and a trailing slash. Empty segments and RSC suffixes are dropped. */
 function parsePath(pathname: string) {
-  const segments = pathname.split("/").filter((segment) => segment !== "");
-  return { segments, trailingSlash: segments.length > 0 && pathname.endsWith("/") };
+  const clean = stripRscSuffix(pathname);
+  const segments = clean.split("/").filter((segment) => segment !== "");
+  return { segments, trailingSlash: segments.length > 0 && clean.endsWith("/") };
 }
 
 /**

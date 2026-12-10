@@ -1,5 +1,4 @@
 import type { APIResponse } from "@playwright/test";
-import { MONACO_CDN } from "../src/lib/security/csp";
 import { appEnv, targetSetting } from "./support/app-env";
 import { catalogHandles } from "./support/catalog";
 import { expect, test } from "./support/csp";
@@ -104,13 +103,9 @@ test("every route type has D137's headers and exactly one policy header", async 
     expect(policy, route.name).toContain("script-src 'self' 'unsafe-inline'");
     expect(policy, route.name).not.toContain("'nonce-");
     if (route.policy === "admin") {
-      // Payload's code fields load Monaco from jsdelivr (D141's fallback, csp.ts): the admin's
-      // policy names that one pinned path, nothing wider of the CDN.
-      expect(policy.match(/https:\/\/cdn\.jsdelivr\.net[^\s;]*/g), route.name).toEqual([
-        MONACO_CDN,
-        MONACO_CDN,
-        MONACO_CDN,
-      ]);
+      // M9 T133 (D174): Monaco is self-hosted under `/admin-vendor/monaco/vs`, so `cdn.jsdelivr.net`
+      // is completely absent from `adminPolicy`.
+      expect(policy, route.name).not.toContain("jsdelivr");
       // Live preview frames the shop's own pages; the account's avatar is Gravatar's (D18).
       expect(policy, route.name).toContain("frame-src 'self';");
       expect(policy, route.name).toContain("https://www.gravatar.com");

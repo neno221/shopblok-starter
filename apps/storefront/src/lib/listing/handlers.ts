@@ -9,7 +9,7 @@ import { getMarketContext } from "../market-context";
 import { categoryPaths, listCategories } from "../medusa/categories";
 import { listOptionValueLabels, listProductsByIds } from "../medusa/products";
 import { getProductRatings } from "../medusa/reviews";
-import { searchProducts } from "../medusa/search";
+import { FREE_TEXT_SEARCH_LIFE, normalizeSearchQuery, searchProducts } from "../medusa/search";
 import { MedusaRequestError } from "../medusa/sdk";
 import { toProductCard } from "../view-models/product";
 import { withCardRatings } from "../view-models/reviews";
@@ -150,21 +150,23 @@ async function overlayResult(market: string, query: string): Promise<SearchResul
   };
 }
 
-/** A minute per query and market (T50 step 4): the overlay asks at every pause in typing. */
+/** A minute per normalized lowercased query and market (T50 step 4, tightened M9 T133 SEC-06). */
 const cachedOverlayResult = cached(overlayResult, {
   name: "listing:overlay",
   tags: ["search", "medusa:products", "reviews"],
-  life: { stale: 60, revalidate: 60, expire: 3600 },
+  life: FREE_TEXT_SEARCH_LIFE,
 });
 
 /** `GET /next/search?market=&q=`: the overlay's answer for a query; 404 for a market that is none. */
 export async function searchResponse(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams;
-  const query = (params.get("q") ?? "").trim().slice(0, 200);
+  const query = normalizeSearchQuery(params.get("q") ?? "");
   if (query === "") return nothing(400);
   try {
-    const result = await cachedOverlayResult(params.get("market") ?? "", query);
-    return result === null ? nothing(404) : Response.json(result, { headers: CATALOG_HEADERS });
+    const result = await cachedOverlayResult(params.get("market") ?? "", query.toLowerCase());
+    return result === null
+      ? nothing(404)
+      : Response.json({ ...result, query }, { headers: CATALOG_HEADERS });
   } catch (error) {
     return failure(error);
   }

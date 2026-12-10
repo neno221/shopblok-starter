@@ -44,6 +44,7 @@ vi.mock("./cart-handlers", () => ({ addToCartAction }));
 const messagesFor = vi.fn();
 vi.mock("../../i18n/market-messages", () => ({ messagesFor }));
 
+const { ROUTE_LIMITS, resetRouteLimits } = await import("../security/route-limit");
 const {
   addWishlistHandler,
   removeWishlistHandler,
@@ -55,6 +56,7 @@ const {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetRouteLimits();
   getCustomer.mockResolvedValue({ id: "cus_1", firstName: "Ada" });
   features.mockResolvedValue({ reviews: true, wishlist: true, compare: true });
   getMarketContext.mockResolvedValue({
@@ -208,5 +210,14 @@ describe("wishlist server actions (D164, D167)", () => {
       retryAfter: 120,
       errors: {},
     });
+  });
+
+  it("throttles renderGuestWishlistHandler per IP before hitting Medusa (SEC-06)", async () => {
+    for (let i = 0; i < ROUTE_LIMITS["guest-wishlist"].limit; i += 1) {
+      await renderGuestWishlistHandler("en-us", [{ productId: "bad_id" }]);
+    }
+    getMarketContext.mockClear();
+    expect(await renderGuestWishlistHandler("en-us", [{ productId: "prod_1" }])).toBeNull();
+    expect(getMarketContext).not.toHaveBeenCalled();
   });
 });

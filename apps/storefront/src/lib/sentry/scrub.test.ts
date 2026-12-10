@@ -205,16 +205,34 @@ describe("transactions and spans", () => {
   });
 
   it("beforeSendSpan scrubs a streamed span's name and attributes", () => {
+    const liveKey = ["sk", "live", "abcdefghijklmnop1234"].join("_");
     const span = {
       name: "GET /verify?code=c0de-42",
       attributes: {
         "url.full": "https://shop.example/verify?code=c0de-42",
         "http.query": "token=s3cr3t-token",
         "sentry.op": "http.server",
+        "http.client_ip": "203.0.113.42",
+        "customer.first_name": "Anna",
+        "customer.phone": "+35799000000",
+        shipping_address: "12 Main St",
+        "error.detail": `Bearer my-secret-jwt-token ${liveKey} API-Key 1234567890abcdef`,
+        "nested.payload": { address_1: "12 Main St", postal_code: "1010" },
       },
     };
     const out = scrubHooks.beforeSendSpan(span);
     expect(leaks(out)).toEqual([]);
     expect(out.attributes["sentry.op"]).toBe("http.server");
+    expect(out.attributes["http.client_ip"]).toBe(FILTERED);
+    expect(out.attributes["customer.first_name"]).toBe(FILTERED);
+    expect(out.attributes["customer.phone"]).toBe(FILTERED);
+    expect(out.attributes["shipping_address"]).toBe(FILTERED);
+    expect(out.attributes["error.detail"]).toBe(
+      `Bearer ${FILTERED} ${FILTERED} API-Key ${FILTERED}`,
+    );
+    expect(out.attributes["nested.payload"]).toEqual({
+      address_1: FILTERED,
+      postal_code: FILTERED,
+    });
   });
 });

@@ -3,7 +3,7 @@
 // `SHOPBLOK_CSP_POLICY`, `SHOPBLOK_CSP_NONCE_POLICY`), so the proxy sends exactly what `headers()`
 // sends on the paths it skips. Outside a Next bundle (Vitest) they are unset and the policies are
 // computed from the environment as `next.config.ts` would.
-import { env } from "../env";
+import { proxyEnv as env } from "../proxy-env";
 import {
   CSP_HEADER,
   NONCE_PLACEHOLDER,

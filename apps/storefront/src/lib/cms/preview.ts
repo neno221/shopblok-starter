@@ -1,17 +1,19 @@
 import type { MarketMap } from "../markets/types";
 import { safeRedirect } from "../safe-redirect";
-import { secretMatches } from "../secret";
 import { buildPublicUrl } from "../markets/url";
 import { ownDomainPreview, ownDomainPreviewPath } from "../markets/preview-market";
+import { verifyPreviewToken } from "./preview-token";
 
 /** What the preview routes need from the request's world, so a test can hand in fakes. */
 export type PreviewDeps = {
-  /** `PREVIEW_SECRET`. */
+  /** `PREVIEW_SECRET` (used as HKDF/HMAC signing key; never accepted raw in `?secret=`). */
   secret: string | undefined;
   /** Whether the request carries a Payload session of a `users` (staff) document. */
   staffSignedIn: (headers: Headers) => Promise<boolean>;
   marketMap: () => Promise<MarketMap>;
   draftMode: () => Promise<{ enable(): void; disable(): void }>;
+  /** Clock override for deterministic expiry tests. */
+  now?: () => number;
 };
 
 const redirectTo = (location: string, status: 303 | 307) =>
@@ -21,21 +23,31 @@ const refuse = (status: 400 | 401, message: string) =>
   new Response(message, { status, headers: { "Cache-Control": "no-store" } });
 
 /**
- * `GET /next/preview?secret=…&path=…` (D74): Draft Mode for a staff member, then a 307 to the page.
- * In this order: the secret (401), a Payload session of a `users` document (401: an integration's
- * key or no session; the secret alone is not enough, so a leaked link shows nothing), the path
- * (400 unless `safeRedirect` accepts it, or it is an own-domain market's `/{key}/…` on this host,
- * M7 D148, 3: `lib/markets/preview-market.ts`), and only then `enable()`.
+ * `GET /next/preview?token=…` (D74; hardened M9 T133, SEC-18): Draft Mode for a staff member, then
+ * a 307 to the signed path. In this order: the short-lived HMAC token bound to `{ path, exp }`
+ * (401 on missing, invalid, expired, or raw `?secret=`), a Payload session of a `users` document
+ * (401: an integration's key or no session; the token alone is not enough), the signed path (400
+ * unless `safeRedirect` accepts it or it is an own-domain market's `/{key}/…` on this host, M7
+ * D148, 3), and only then `enable()`.
  */
 export async function previewResponse(request: Request, deps: PreviewDeps): Promise<Response> {
   const url = new URL(request.url);
-  if (!secretMatches(url.searchParams.get("secret"), deps.secret)) {
-    return refuse(401, "Preview needs the preview secret.");
+  const claims = verifyPreviewToken(
+    url.searchParams.get("token"),
+    deps.secret,
+    deps.now?.() ?? Date.now(),
+  );
+  if (claims === null) {
+    return refuse(401, "Preview needs a valid preview token.");
+  }
+  const queryPath = url.searchParams.get("path");
+  if (queryPath !== null && queryPath !== claims.path) {
+    return refuse(401, "Preview token does not match path.");
   }
   if (!(await deps.staffSignedIn(request.headers))) {
     return refuse(401, "Sign in to the admin to preview.");
   }
-  const target = url.searchParams.get("path");
+  const target = claims.path;
   const map = await deps.marketMap();
   // A market on its own domain is previewed on this host at `/{key}/…` (M7 D148, 3).
   const path = safeRedirect(target, url.host, map) ?? ownDomainPreviewPath(target, url.host, map);

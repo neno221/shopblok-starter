@@ -1,7 +1,7 @@
 "use server";
 
 import { formDataToObject } from "./action";
-import { formState, postedFieldNames, submitFormAction } from "./form-handlers";
+import { formState, postedFieldNamesForResult, submitFormAction } from "./form-handlers";
 import type { FormState } from "./form-state";
 
 // The forms' server action (D81). The page binds the market's key and the form's id
@@ -21,5 +21,5 @@ export async function submitForm(
     unknown
   >;
   const result = await submitFormAction({ market, form, answers });
-  return formState(result, answers, result.ok ? [] : await postedFieldNames({ market, form }));
+  return formState(result, answers, await postedFieldNamesForResult(result, { market, form }));
 }

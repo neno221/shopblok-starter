@@ -2,19 +2,24 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { medusaEnv } from "../env";
 import { addressKey } from "./address-key";
-import { CLIENT_HEADER, signedClientHeader, visitorHeaders } from "./client-signature";
+import {
+  CLIENT_HEADER,
+  signedClientHeader,
+  visitorAddress,
+  visitorHeaders,
+} from "./client-signature";
 
-// M7 D142 (T108): the storefront's own rate limits. Their counters are Medusa's, in its private
-// Redis (no data store is reachable from the internet): the storefront's server asks
-// `POST /shopblok/rate-limit` with a rule's name and its key, signed for the visitor
-// (`client-signature.ts`), and Medusa answers `{ allowed, retryAfter }`. **When Medusa does not
-// answer within 2 s, or answers anything else, the request is let through** (a form must not
-// stop working with the backend), with one log line a minute. Without `STOREFRONT_SIGNING_SECRET`
-// Medusa refuses every such call, so they are let through too; `doctor` calls that an error on a
-// deployment.
+// M7 D142 (T108) + M9 T133 (SEC-06): the storefront's own rate limits. Their primary counters are
+// Medusa's, in its private Redis (no data store is reachable from the internet): the storefront's
+// server asks `POST /shopblok/rate-limit` with a rule's name and its key, signed for the visitor
+// (`client-signature.ts`), and Medusa answers `{ allowed, retryAfter }`. When Medusa does not
+// answer within 2 s, answers an error, or `STOREFRONT_SIGNING_SECRET` is unset, `consumeLimit`
+// logs at most once a minute and falls back to a bounded per-instance in-memory counter matching
+// Medusa's rule thresholds (so forms stay usable during a Medusa outage while floods are still
+// bounded on this instance).
 //
-// `/next/csp-report` keeps its own limit in memory, per instance (`memoryLimit`): reports come in
-// bursts from browsers, and it must not call Medusa for each one.
+// `/next/csp-report` and `/next/*` route handlers keep their own limits in memory, per instance
+// (`memoryLimit` / `route-limit.ts`), so bursts never call Medusa.
 
 /** The storefront's rules in Medusa's table (`apps/backend/src/lib/rate-limit/rules.ts`). */
 export type StorefrontRule =
@@ -28,7 +33,7 @@ export type StorefrontRule =
 
 export type LimitAnswer = { allowed: true } | { allowed: false; retryAfter: number };
 
-/** How long the storefront waits for Medusa's answer before letting the request through. */
+/** How long the storefront waits for Medusa's answer before falling back to local memory. */
 export const RATE_LIMIT_TIMEOUT_MS = 2_000;
 export const RATE_LIMIT_PATH = "/shopblok/rate-limit";
 
@@ -36,25 +41,113 @@ export const RATE_LIMIT_PATH = "/shopblok/rate-limit";
 export const emailKey = (email: string): string =>
   createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
 
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+type FallbackScope = "address" | "address-key" | "key";
+type FallbackCounter = { id: string; limit: number; windowMs: number; scope: FallbackScope };
+
+/** Mirrors Medusa's storefront rules (`apps/backend/src/lib/rate-limit/rules.ts`) for local fallback. */
+const FALLBACK_RULES: Record<StorefrontRule, readonly FallbackCounter[]> = {
+  form: [
+    { id: "form:address-form", limit: 10, windowMs: HOUR, scope: "address-key" },
+    { id: "form:address", limit: 30, windowMs: HOUR, scope: "address" },
+  ],
+  newsletter: [
+    { id: "newsletter:address", limit: 5, windowMs: HOUR, scope: "address" },
+    { id: "newsletter:email", limit: 2, windowMs: DAY, scope: "key" },
+  ],
+  consent: [{ id: "consent:address", limit: 30, windowMs: HOUR, scope: "address" }],
+  "payload-login": [
+    { id: "payload-login:address-email", limit: 10, windowMs: 15 * MINUTE, scope: "address-key" },
+    { id: "payload-login:address", limit: 30, windowMs: 15 * MINUTE, scope: "address" },
+  ],
+  "payload-reset": [
+    { id: "payload-reset:address", limit: 5, windowMs: HOUR, scope: "address" },
+    { id: "payload-reset:email", limit: 3, windowMs: HOUR, scope: "key" },
+  ],
+  "form-no-script": [{ id: "form-no-script:address", limit: 1, windowMs: HOUR, scope: "address" }],
+  "express-cart": [{ id: "express-cart:address", limit: 10, windowMs: HOUR, scope: "address" }],
+};
+
+/** How many live windows `memoryLimit` and the fallback map keep before the oldest give way. */
+export const MEMORY_LIMIT_KEYS = 5_000;
+
+const fallbackWindows = new Map<string, { count: number; resetAt: number }>();
+
+function hitFallbackKey(bucket: string, limit: number, windowMs: number, at: number): number {
+  const current = fallbackWindows.get(bucket);
+  if (current !== undefined && current.resetAt > at) {
+    current.count += 1;
+    fallbackWindows.delete(bucket);
+    fallbackWindows.set(bucket, current);
+    return current.count > limit ? Math.max(1, Math.ceil((current.resetAt - at) / 1000)) : 0;
+  }
+  fallbackWindows.delete(bucket);
+  if (fallbackWindows.size >= MEMORY_LIMIT_KEYS) {
+    for (const [name, window] of fallbackWindows) {
+      if (window.resetAt <= at) fallbackWindows.delete(name);
+    }
+    for (const name of fallbackWindows.keys()) {
+      if (fallbackWindows.size < MEMORY_LIMIT_KEYS) break;
+      fallbackWindows.delete(name);
+    }
+  }
+  fallbackWindows.set(bucket, { count: 1, resetAt: at + windowMs });
+  return 1 > limit ? Math.max(1, Math.ceil(windowMs / 1000)) : 0;
+}
+
+function consumeFallback(
+  rule: StorefrontRule,
+  key: string | undefined,
+  headers: HeaderReader | undefined,
+  at: number = Date.now(),
+): LimitAnswer {
+  const addr = headers === undefined ? undefined : addressKey(visitorAddress(headers));
+  let retryAfter = 0;
+  for (const counter of FALLBACK_RULES[rule]) {
+    let bucket: string | undefined;
+    if (counter.scope === "address") {
+      if (addr !== undefined) bucket = `${counter.id}:${addr}`;
+    } else if (counter.scope === "address-key") {
+      if (addr !== undefined && key !== undefined) bucket = `${counter.id}:${addr}:${key}`;
+    } else if (key !== undefined) {
+      bucket = `${counter.id}:${key}`;
+    }
+    if (bucket === undefined) continue;
+    const wait = hitFallbackKey(bucket, counter.limit, counter.windowMs, at);
+    if (wait > retryAfter) retryAfter = wait;
+  }
+  return retryAfter > 0 ? { allowed: false, retryAfter } : { allowed: true };
+}
+
 let lastLog = -Infinity;
 /** One line a minute at most, so an outage does not flood the log. */
 function logOnce(message: string): void {
   const now = performance.now();
   if (now - lastLog < 60_000) return;
   lastLog = now;
-  console.warn(`rate-limit: ${message}; requests pass without the storefront's limits`);
+  console.warn(`rate-limit: ${message}; falling back to per-instance memory limits`);
 }
 
-/** For the tests: the next failure logs again. */
+/** For the tests: clears the log throttle and local fallback counters. */
 export function resetRateLimitLog(): void {
   lastLog = -Infinity;
+  fallbackWindows.clear();
+}
+
+/** For the tests: clears local fallback counters alone. */
+export function resetRateLimitFallback(): void {
+  fallbackWindows.clear();
 }
 
 type HeaderReader = { get(name: string): string | null };
 
 /**
  * Consumes `rule` for the visitor this code runs for (or for `headers`, the request Payload's hooks
- * hand over) and `key`. `{ allowed: false, retryAfter }` only when Medusa says so.
+ * hand over) and `key`. Falls back to bounded per-instance memory limits when Medusa cannot be
+ * reached or does not return a valid decision (M9 T133, SEC-06).
  */
 export async function consumeLimit(
   rule: StorefrontRule,
@@ -67,7 +160,7 @@ export async function consumeLimit(
     ({ backendUrl } = await medusaEnv());
   } catch (error) {
     logOnce(`Medusa's address is not set (${error instanceof Error ? error.message : "error"})`);
-    return { allowed: true };
+    return consumeFallback(rule, key, headers);
   }
   // Medusa's address may carry a base path, which the route sits under (as `requestPath` in
   // `lib/medusa/sdk.ts` keeps it); the signature covers the path Medusa sees.
@@ -77,12 +170,12 @@ export async function consumeLimit(
     url = new URL(`${base.pathname.replace(/\/$/, "")}${RATE_LIMIT_PATH}`, base.origin);
   } catch {
     logOnce("Medusa's address is not a URL");
-    return { allowed: true };
+    return consumeFallback(rule, key, headers);
   }
   const signature = signedClientHeader({ method: "POST", path: url.pathname }, headers);
   if (signature === undefined) {
     logOnce("STOREFRONT_SIGNING_SECRET is not set, so Medusa cannot take the call");
-    return { allowed: true };
+    return consumeFallback(rule, key, headers);
   }
   try {
     const response = await fetcher(url, {
@@ -95,22 +188,21 @@ export async function consumeLimit(
     if (!response.ok) {
       await response.body?.cancel();
       logOnce(`Medusa answered ${response.status} for "${rule}"`);
-      return { allowed: true };
+      return consumeFallback(rule, key, headers);
     }
     const answer = (await response.json()) as { allowed?: unknown; retryAfter?: unknown };
     if (answer.allowed === false && typeof answer.retryAfter === "number")
       return { allowed: false, retryAfter: Math.max(1, Math.ceil(answer.retryAfter)) };
-    return { allowed: true };
+    if (answer.allowed === true) return { allowed: true };
+    logOnce(`Medusa answered an invalid decision for "${rule}"`);
+    return consumeFallback(rule, key, headers);
   } catch (error) {
     logOnce(
       `Medusa did not answer for "${rule}" (${error instanceof Error ? error.name : "error"})`,
     );
-    return { allowed: true };
+    return consumeFallback(rule, key, headers);
   }
 }
-
-/** How many live windows `memoryLimit` keeps before the oldest give way. */
-export const MEMORY_LIMIT_KEYS = 5_000;
 
 /**
  * A fixed-window limit kept in this instance's memory, for `/next/csp-report`: `hit(address)` counts

@@ -132,4 +132,31 @@ describe("the helpers", () => {
       .safeParse({ shipping: { city: "" } });
     expect(toFieldErrors(parsed.error?.issues ?? [])).toEqual({ "shipping.city": "required" });
   });
+
+  it("drops __proto__/constructor/prototype and handles Object.prototype names safely (SEC-19)", () => {
+    const data = new FormData();
+    data.append("__proto__", "polluted");
+    data.append("constructor", "bad");
+    data.append("prototype", "bad");
+    data.append("toString", "first");
+    data.append("toString", "second");
+    data.append("name", "ok");
+    const out = formDataToObject(data);
+    expect(Object.hasOwn(out, "__proto__")).toBe(false);
+    expect(Object.hasOwn(out, "constructor")).toBe(false);
+    expect(Object.hasOwn(out, "prototype")).toBe(false);
+    expect(out.toString).toEqual(["first", "second"]);
+    expect(out.name).toBe("ok");
+    expect(({} as { polluted?: unknown }).polluted).toBeUndefined();
+
+    const errors = toFieldErrors([
+      { code: "custom", path: ["__proto__"], message: "bad" },
+      { code: "custom", path: ["constructor"], message: "bad" },
+      { code: "custom", path: ["toString"], message: "bad" },
+      { code: "custom", path: ["toString"], message: "ignored second" },
+    ]);
+    expect(Object.hasOwn(errors, "__proto__")).toBe(false);
+    expect(Object.hasOwn(errors, "constructor")).toBe(false);
+    expect(errors.toString).toBe("invalid");
+  });
 });

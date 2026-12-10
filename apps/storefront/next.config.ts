@@ -6,7 +6,7 @@ import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 import createNextIntlPlugin from "next-intl/plugin";
 import { buildWorkers } from "./src/lib/build-workers";
-import { deploymentBaseUrl, designSystemBuildFlag } from "./src/lib/env";
+import { deploymentBaseUrl, designSystemBuildFlag } from "./src/lib/env-shared";
 import { mediaRemotePatterns } from "./src/lib/media-host";
 import { cspSettings } from "./src/lib/security/csp";
 import {
@@ -88,7 +88,23 @@ function buildConfig(phase: string): NextConfig {
         noindex: noindexEnabled(process.env),
         csp,
       }),
-    turbopack: { root: repoRoot },
+    turbopack: {
+      root: repoRoot,
+      // M9 T133 (D174, SEC-16): rewrite @payloadcms/ui's inlined jsDelivr Monaco URL to our
+      // self-hosted `/admin-vendor/monaco/vs` assets so `/admin` CSP drops `cdn.jsdelivr.net`.
+      rules: {
+        "*.js": {
+          condition: {
+            all: [
+              "foreign",
+              { path: /@payloadcms\/ui\/dist\/exports\/client\/.*\.js$/ },
+              { content: /cdn\.jsdelivr\.net\/npm\/monaco-editor@/ },
+            ],
+          },
+          loaders: [fileURLToPath(new URL("./scripts/monaco-path-loader.cjs", import.meta.url))],
+        },
+      },
+    },
     outputFileTracingRoot: repoRoot,
     // `/design-system` has no page of its own; the locale is a path segment (D33). Not permanent: the
     // locale it lands on is a choice that may change. With the pages gated off the target answers 404.

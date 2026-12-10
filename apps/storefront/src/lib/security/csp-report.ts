@@ -69,13 +69,33 @@ const SECRET_PATHS: readonly [RegExp, string][] = [
   [/\/order\/[^/]+\/transfer\/[^/]+/g, "/order/[id]/transfer/[token]"],
 ];
 
+/** C0/DEL control characters (including CR/LF/ESC) that would forge or corrupt log lines. */
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]+/g;
+/** Maximum characters kept for a stripped URL or keyword value (M9 T133, SEC-17). */
+export const CSP_URL_MAX_CHARS = 512;
+/** Maximum characters kept for directive / disposition tokens. */
+export const CSP_TOKEN_MAX_CHARS = 128;
+/** Maximum characters kept when forwarding `User-Agent` to Sentry. */
+export const CSP_USER_AGENT_MAX_CHARS = 256;
+
+/** Strips ASCII control characters (including CR/LF/ANSI ESC), trims, and caps length. */
+export function sanitizeCspField(value: string, maxChars: number): string {
+  return value.replace(CONTROL_CHARS, " ").trim().slice(0, maxChars);
+}
+
+/** Sanitizes and bounds the inbound `User-Agent` header before forwarding to Sentry. */
+export function sanitizeUserAgent(value: string | null | undefined): string {
+  return typeof value === "string" ? sanitizeCspField(value, CSP_USER_AGENT_MAX_CHARS) : "";
+}
+
 /**
- * A URL without its query string and fragment, and with `SECRET_PATHS`' segments replaced. A value
- * that is no URL (`inline`, `eval`, `self`, `data`, an empty string) stays as it is; a relative one
- * keeps only its path.
+ * A URL without its query string and fragment, with `SECRET_PATHS`' segments replaced, control
+ * characters stripped, and length capped (M9 T133, SEC-17). A value that is no URL (`inline`,
+ * `eval`, `self`, `data`, an empty string) is still control-char-stripped and length-capped.
  */
 export function stripUrl(value: string): string {
-  const text = value.trim();
+  const text = sanitizeCspField(value, CSP_URL_MAX_CHARS);
   if (text === "") return "";
   if (!/^[a-z][a-z0-9+.-]*:/i.test(text) && !text.startsWith("/")) return text;
   const cut = text.search(/[?#]/);
@@ -83,15 +103,17 @@ export function stripUrl(value: string): string {
   return SECRET_PATHS.reduce(
     (url, [pattern, replacement]) => url.replace(pattern, replacement),
     bare,
-  );
+  ).slice(0, CSP_URL_MAX_CHARS);
 }
 
-const str = (value: unknown): string => (typeof value === "string" ? value : "");
+const str = (value: unknown, maxChars = CSP_TOKEN_MAX_CHARS): string =>
+  typeof value === "string" ? sanitizeCspField(value, maxChars) : "";
+const rawStr = (value: unknown): string => (typeof value === "string" ? value : "");
 const int = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : undefined;
 
-/** The policy as the browser quotes it, cut at 2 KB (it holds no secret: the hosts and the route). */
-const policyText = (value: unknown): string => str(value).slice(0, 2048);
+/** The policy as the browser quotes it, stripped of control chars and cut at 2 KB. */
+const policyText = (value: unknown): string => str(value, 2048);
 
 function optional(fields: {
   "source-file": string;
@@ -100,11 +122,13 @@ function optional(fields: {
   "script-sample": string;
 }): Partial<CspViolation> {
   const out: Partial<CspViolation> = {};
-  if (fields["source-file"] !== "") out["source-file"] = stripUrl(fields["source-file"]);
+  const sourceFile = stripUrl(fields["source-file"]);
+  if (sourceFile !== "") out["source-file"] = sourceFile;
   if (fields["line-number"] !== undefined) out["line-number"] = fields["line-number"];
   if (fields["column-number"] !== undefined) out["column-number"] = fields["column-number"];
   // The sample is the first 40 characters of the blocked script or style (the browser's cut).
-  if (fields["script-sample"] !== "") out["script-sample"] = fields["script-sample"].slice(0, 40);
+  const sample = sanitizeCspField(fields["script-sample"], 40);
+  if (sample !== "") out["script-sample"] = sample;
   return out;
 }
 
@@ -116,19 +140,19 @@ function fromLegacy(body: Record<string, unknown>): CspViolation | undefined {
   const effective = str(r["effective-directive"]) || str(r["violated-directive"]);
   if (effective === "") return undefined;
   return {
-    "document-uri": stripUrl(str(r["document-uri"])),
-    referrer: stripUrl(str(r.referrer)),
-    "blocked-uri": stripUrl(str(r["blocked-uri"])),
+    "document-uri": stripUrl(rawStr(r["document-uri"])),
+    referrer: stripUrl(rawStr(r.referrer)),
+    "blocked-uri": stripUrl(rawStr(r["blocked-uri"])),
     "effective-directive": effective,
     "violated-directive": str(r["violated-directive"]) || effective,
     "original-policy": policyText(r["original-policy"]),
     disposition: str(r.disposition) || "enforce",
     "status-code": int(r["status-code"]) ?? 0,
     ...optional({
-      "source-file": str(r["source-file"]),
+      "source-file": rawStr(r["source-file"]),
       "line-number": int(r["line-number"]),
       "column-number": int(r["column-number"]),
-      "script-sample": str(r["script-sample"]),
+      "script-sample": rawStr(r["script-sample"]),
     }),
   };
 }
@@ -144,19 +168,19 @@ function fromReportingApi(entry: unknown): CspViolation | undefined {
   const effective = str(b.effectiveDirective);
   if (effective === "") return undefined;
   return {
-    "document-uri": stripUrl(str(b.documentURL) || str(e.url)),
-    referrer: stripUrl(str(b.referrer)),
-    "blocked-uri": stripUrl(str(b.blockedURL)),
+    "document-uri": stripUrl(rawStr(b.documentURL) || rawStr(e.url)),
+    referrer: stripUrl(rawStr(b.referrer)),
+    "blocked-uri": stripUrl(rawStr(b.blockedURL)),
     "effective-directive": effective,
     "violated-directive": effective,
     "original-policy": policyText(b.originalPolicy),
     disposition: str(b.disposition) || "enforce",
     "status-code": int(b.statusCode) ?? 0,
     ...optional({
-      "source-file": str(b.sourceFile),
+      "source-file": rawStr(b.sourceFile),
       "line-number": int(b.lineNumber),
       "column-number": int(b.columnNumber),
-      "script-sample": str(b.sample),
+      "script-sample": rawStr(b.sample),
     }),
   };
 }

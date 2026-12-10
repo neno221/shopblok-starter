@@ -63,9 +63,17 @@ describe("the consent actions (D145)", () => {
     expect(syncCart).toHaveBeenCalledTimes(4);
   });
 
-  it("is no error when Medusa is out of reach", async () => {
-    syncCart.mockRejectedValueOnce(new Error("unreachable"));
-    expect(await syncCartConsent()).toBeNull();
+  it("is no error when Medusa is out of reach and logs a sanitized warning (GAP-04)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      syncCart.mockRejectedValueOnce(new Error("unreachable: Bearer super-secret"));
+      expect(await syncCartConsent()).toBeNull();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toBe("consent: could not sync cart (Error)");
+      expect(String(warn.mock.calls[0]?.[0])).not.toContain("super-secret");
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("saves the no-script form's boxes, writing the cookie, and says so at the form", async () => {

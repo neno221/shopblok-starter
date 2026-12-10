@@ -15,6 +15,7 @@ import {
   removeCustomerWishlistItem,
 } from "../medusa/wishlist";
 import { MedusaRequestError } from "../medusa/sdk";
+import { checkActionLimit } from "../security/route-limit";
 import { resolveWishlistEntries } from "../wishlist-page";
 import { action, ActionError, formDataToObject, TooManyError, type ActionResult } from "./action";
 import { addToCartAction } from "./cart-handlers";
@@ -140,12 +141,14 @@ export type GuestWishlistAnswer = {
 
 /**
  * Resolves live products for a guest browser's `localStorage` wishlist in the market's region and
- * language. Returns `null` when `features.wishlist` is off or the input is invalid.
+ * language. Returns `null` when `features.wishlist` is off, the input is invalid, or the caller is
+ * over the per-IP rate limit (M9 T133, SEC-06).
  */
 export async function renderGuestWishlistHandler(
   market: unknown,
   items: unknown,
 ): Promise<GuestWishlistAnswer | null> {
+  if (!checkActionLimit("guest-wishlist").allowed) return null;
   const parsed = renderGuestWishlistSchema.safeParse({ market, items });
   if (!parsed.success) return null;
   const context = await getMarketContext(parsed.data.market);

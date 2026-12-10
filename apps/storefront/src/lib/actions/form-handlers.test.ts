@@ -275,4 +275,31 @@ describe("submitFormAction: the limit and the challenge", () => {
       retryAfter: 3000,
     });
   });
+
+  it("never calls readForm for an unplaced form and skips postedFieldNames on rejection paths (SEC-06)", async () => {
+    placed.mockResolvedValueOnce([3]);
+    expect(await submitFormAction({ market: "en-us", form: "999", answers })).toMatchObject({
+      ok: false,
+      form: "not-found",
+    });
+    expect(readForm).not.toHaveBeenCalled();
+
+    // Rejection through submitForm on not-found / challenge does not trigger a second readForm.
+    placed.mockResolvedValue([3]);
+    const data = new FormData();
+    data.set("email", "ann@example.com");
+    const state = await submitForm({ market: "en-us", form: "999" }, { status: "idle" }, data);
+    expect(state).toMatchObject({ status: "error", form: "not-found", values: {} });
+    expect(readForm).not.toHaveBeenCalled();
+
+    // typedBack ignores prototype/forbidden keys (SEC-19).
+    const safeState = formState(
+      { ok: false, errors: { email: "pattern" } },
+      { email: "ann@example.com" },
+      ["email", "__proto__", "constructor", "toString"],
+    );
+    expect(safeState.status === "error" ? safeState.values : undefined).toEqual({
+      email: "ann@example.com",
+    });
+  });
 });

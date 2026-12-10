@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { verifyPreviewToken } from "../lib/cms/preview-token";
 import { greeceOnly, seeded, withDomains } from "../lib/markets/test-maps";
 import {
   LIVE_PREVIEW_BREAKPOINTS,
@@ -14,6 +15,14 @@ const getMarketMap = vi.hoisted(() => vi.fn());
 vi.mock("../lib/markets/get-market-map", () => ({ getMarketMap }));
 
 const base = { serverURL: "https://shop.example", secret: "s3cret", path: "/about" };
+
+function signedPath(rawUrl: string | null): string | undefined {
+  if (rawUrl === null) return undefined;
+  const url = new URL(rawUrl);
+  expect(url.searchParams.get("secret")).toBeNull();
+  expect(rawUrl).not.toContain(base.secret);
+  return verifyPreviewToken(url.searchParams.get("token"), base.secret)?.path;
+}
 
 describe("previewMarket", () => {
   it("takes the primary country when it speaks the language, else the first that does", () => {
@@ -46,14 +55,12 @@ describe("previewMarket", () => {
 });
 
 describe("previewUrl", () => {
-  it("opens /next/preview with the market's public path and the secret", () => {
-    const url = new URL(previewUrl({ ...base, map: seeded, language: "en" }) ?? "");
+  it("opens /next/preview with a short-lived signed token bound to the market's public path (never raw secret)", () => {
+    const raw = previewUrl({ ...base, map: seeded, language: "en" });
+    const url = new URL(raw ?? "");
     expect(url.origin + url.pathname).toBe("https://shop.example/next/preview");
-    expect(url.searchParams.get("path")).toBe("/us/about");
-    expect(url.searchParams.get("secret")).toBe("s3cret");
-    expect(
-      new URL(previewUrl({ ...base, map: seeded, language: "el" }) ?? "").searchParams.get("path"),
-    ).toBe("/about");
+    expect(signedPath(raw)).toBe("/us/about");
+    expect(signedPath(previewUrl({ ...base, map: seeded, language: "el" }))).toBe("/about");
   });
 
   it("is off without a secret or without a market for the language", () => {
@@ -66,24 +73,23 @@ describe("previewUrl", () => {
       ...greeceOnly,
       countries: greeceOnly.countries.map((country) => ({ ...country, domain: "shop.gr" })),
     };
-    const url = new URL(previewUrl({ ...base, map, language: "el" }) ?? "");
+    const raw = previewUrl({ ...base, map, language: "el" });
+    const url = new URL(raw ?? "");
     expect(url.origin + url.pathname).toBe("https://shop.example/next/preview");
-    expect(url.searchParams.get("path")).toBe("/el-gr/about");
-    const home = new URL(previewUrl({ ...base, path: "/", map, language: "el" }) ?? "");
-    expect(home.searchParams.get("path")).toBe("/el-gr");
-    const query = new URL(
-      previewUrl({ ...base, path: "/store?page=2", map, language: "el" }) ?? "",
+    expect(signedPath(raw)).toBe("/el-gr/about");
+    expect(signedPath(previewUrl({ ...base, path: "/", map, language: "el" }))).toBe("/el-gr");
+    expect(signedPath(previewUrl({ ...base, path: "/store?page=2", map, language: "el" }))).toBe(
+      "/el-gr/store?page=2",
     );
-    expect(query.searchParams.get("path")).toBe("/el-gr/store?page=2");
   });
 
   it("stays on the site's origin when another country has its own domain", () => {
-    const url = new URL(previewUrl({ ...base, map: withDomains, language: "de" }) ?? "");
-    expect(url.origin).toBe("https://shop.example");
-    expect(url.searchParams.get("path")).toBe("/de/about");
-    const greek = new URL(previewUrl({ ...base, map: withDomains, language: "el" }) ?? "");
-    expect(greek.origin).toBe("https://shop.example");
-    expect(greek.searchParams.get("path")).toBe("/el-cy/about");
+    const raw = previewUrl({ ...base, map: withDomains, language: "de" });
+    expect(new URL(raw ?? "").origin).toBe("https://shop.example");
+    expect(signedPath(raw)).toBe("/de/about");
+    const greekRaw = previewUrl({ ...base, map: withDomains, language: "el" });
+    expect(new URL(greekRaw ?? "").origin).toBe("https://shop.example");
+    expect(signedPath(greekRaw)).toBe("/el-cy/about");
   });
 
   it("offers D74's three frames", () => {

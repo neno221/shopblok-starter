@@ -1,5 +1,6 @@
 import "server-only";
 import { leaveFlash } from "../flash";
+import { localPath } from "../safe-redirect";
 import type { ActionResult } from "./action";
 import { formDataToObject } from "./action";
 import {
@@ -21,11 +22,14 @@ import { go, pageOf, typed } from "./forms";
 
 /**
  * Where a sign-in goes on to: the shop's own page the form carried (the account page that asked
- * for it), or the account. Only a path of this host: never `//host` or `/\host`.
+ * for it), or the account. Unified on `localPath()` (M9 T133, SEC-18): rejects `//host`, `/\host`,
+ * `/%2f/`, `/%5c/`, control chars, whitespace, non-market routes (`/admin`, `/api`, `/next`,
+ * `/_next`, `/design-system`), and paths over 512 chars.
  */
 export function safeNext(next: unknown, fallback: string): string {
-  if (typeof next !== "string" || next.length > 512) return fallback;
-  return /^\/(?![/\\])[^\s\\]*$/.test(next) ? next : fallback;
+  if (typeof next !== "string" || next.length > 512 || /\s/.test(next)) return fallback;
+  const parsed = localPath(next);
+  return parsed === null ? fallback : parsed.pathname + parsed.search;
 }
 
 async function failed(

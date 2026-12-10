@@ -153,6 +153,32 @@ describe("/api/revalidate", () => {
     }
   });
 
+  it("answers 413 over 32 KB and 408 when a streaming body stalls (SEC-06)", async () => {
+    const huge = JSON.stringify({ tags: ["search"], pad: "a".repeat(33 * 1024) });
+    const revalidate = vi.fn();
+    expect((await revalidateResponse(post(huge), revalidate, source)).status).toBe(413);
+    expect(revalidate).not.toHaveBeenCalled();
+
+    vi.useFakeTimers();
+    try {
+      const stalled = new ReadableStream<Uint8Array>({
+        start() {},
+      });
+      const req = new Request("https://shop.example/api/revalidate", {
+        method: "POST",
+        headers: { authorization: `Bearer ${SECRET}`, "content-type": "application/json" },
+        body: stalled,
+        duplex: "half",
+      } as RequestInit);
+      const pending = revalidateResponse(req, revalidate, source);
+      await vi.advanceTimersByTimeAsync(5_100);
+      expect((await pending).status).toBe(408);
+      expect(revalidate).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("accepts every tag the data layer and D58 use", () => {
     const tags = [
       "medusa:products",

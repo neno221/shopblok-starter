@@ -1,22 +1,56 @@
-// Masks the keys in log files before CI uploads them (M6 D114, T93): `integrations-live` runs the
-// servers with the integrations' test keys, and GitHub masks a secret in a step's output but not in
-// the files a job uploads. Run with plain `node scripts/mask-keys.ts <file or folder>...`; each text
-// file is rewritten in place with every key-shaped string (`lib/no-keys.ts`) and the value of every
-// variable named in `MASK_KEYS_FROM` (a comma-separated list of names, read from this process's
-// environment) replaced by `***`. A folder is read with everything below it. Prints how many it
-// masked, never what.
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+// Masks the keys in log files before CI uploads them (M6 D114, T93; expanded M9 T133, SEC-20):
+// GitHub masks a secret in a step's output but not in the files a job uploads. Run with plain
+// `node scripts/mask-keys.ts [--env-file <path>]... <file or folder>...`; each text file is
+// rewritten in place with every key-shaped string (`lib/no-keys.ts`), the value of every variable
+// named in `MASK_KEYS_FROM`, and secret-named values from any `--env-file` replaced by `***`. A
+// folder is read with everything below it. Prints how many it masked, never what.
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isBinary, maskKeys } from "./lib/no-keys.ts";
+
+const ENV_SECRET_NAME =
+  /(?:SECRET|PASSWORD|TOKEN|API_KEY|DATABASE_URL|DATABASE_URI|REDIS_URL|ACCESS_KEY|PRIVATE_KEY|MASTER_KEY)/i;
+
+const envFiles: string[] = [];
+const targets: string[] = [];
+const args = process.argv.slice(2);
+for (let index = 0; index < args.length; index += 1) {
+  const arg = args[index]!;
+  if (arg === "--env-file" && args[index + 1] !== undefined) {
+    envFiles.push(args[index + 1]!);
+    index += 1;
+  } else {
+    targets.push(arg);
+  }
+}
 
 const names = (process.env["MASK_KEYS_FROM"] ?? "")
   .split(",")
   .map((name) => name.trim())
   .filter((name) => name !== "");
-const values = names.flatMap((name) => {
-  const value = process.env[name];
-  return value === undefined || value.trim() === "" ? [] : [value.trim()];
-});
+const valueSet = new Set<string>(
+  names.flatMap((name) => {
+    const value = process.env[name];
+    return value === undefined || value.trim() === "" ? [] : [value.trim()];
+  }),
+);
+
+for (const envFile of envFiles) {
+  if (!existsSync(envFile)) continue;
+  for (const line of readFileSync(envFile, "utf8").split(/\r?\n/)) {
+    const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
+    if (!match) continue;
+    const key = match[1]!;
+    if (key.startsWith("NEXT_PUBLIC_") || !ENV_SECRET_NAME.test(key)) continue;
+    let raw = match[2]!.trim();
+    if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
+      raw = raw.slice(1, -1);
+    }
+    if (raw.length >= 8) valueSet.add(raw);
+  }
+}
+
+const values = [...valueSet];
 
 function files(target: string): string[] {
   let stat;
@@ -34,7 +68,7 @@ function files(target: string): string[] {
 
 let changed = 0;
 let read = 0;
-for (const file of process.argv.slice(2).flatMap(files)) {
+for (const file of targets.flatMap(files)) {
   const bytes = readFileSync(file);
   if (isBinary(bytes)) continue;
   read += 1;
@@ -46,5 +80,5 @@ for (const file of process.argv.slice(2).flatMap(files)) {
   }
 }
 console.log(
-  `mask-keys: ${read} files read, ${changed} masked (by pattern, and by the values of ${values.length} of ${names.length} named variables).`,
+  `mask-keys: ${read} files read, ${changed} masked (by pattern, and by ${values.length} secret values from ${names.length} named variables + ${envFiles.length} env files).`,
 );

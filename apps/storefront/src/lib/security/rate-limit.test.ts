@@ -50,7 +50,7 @@ describe("consumeLimit (M7 D142)", () => {
     ).toEqual({ allowed: false, retryAfter: 42 });
   });
 
-  it("lets the request through on any other answer, logging once a minute", async () => {
+  it("falls back to bounded per-instance memory limits when Medusa fails, logging once a minute (SEC-06)", async () => {
     const thrown = vi.fn<typeof fetch>(async () => {
       throw Object.assign(new Error("timeout"), { name: "TimeoutError" });
     });
@@ -61,15 +61,24 @@ describe("consumeLimit (M7 D142)", () => {
     ])
       expect(await consumeLimit("form", "1", visitor, fetcher)).toEqual({ allowed: true });
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0]?.[0])).toContain(
-      "requests pass without the storefront's limits",
-    );
+    expect(String(warn.mock.calls[0]?.[0])).toContain("falling back to per-instance memory limits");
+    // Remaining 7 of form's 10/hr address+form budget pass, then the 11th is refused locally.
+    for (let n = 0; n < 7; n += 1) {
+      expect(await consumeLimit("form", "1", visitor, thrown)).toEqual({ allowed: true });
+    }
+    const refused = await consumeLimit("form", "1", visitor, thrown);
+    expect(refused.allowed).toBe(false);
+    if (!refused.allowed) expect(refused.retryAfter).toBeGreaterThan(0);
   });
 
-  it("lets it through without the signing secret, never calling Medusa", async () => {
+  it("uses the local fallback without the signing secret, never calling Medusa", async () => {
     vi.stubEnv("STOREFRONT_SIGNING_SECRET", "");
     const fetcher = answer(200, { allowed: false, retryAfter: 9 });
-    expect(await consumeLimit("form", "1", visitor, fetcher)).toEqual({ allowed: true });
+    expect(await consumeLimit("form-no-script", undefined, visitor, fetcher)).toEqual({
+      allowed: true,
+    });
+    // form-no-script allows 1/hr per address locally.
+    expect((await consumeLimit("form-no-script", undefined, visitor, fetcher)).allowed).toBe(false);
     expect(fetcher).not.toHaveBeenCalled();
     expect(String(warn.mock.calls[0]?.[0])).toContain("STOREFRONT_SIGNING_SECRET is not set");
   });

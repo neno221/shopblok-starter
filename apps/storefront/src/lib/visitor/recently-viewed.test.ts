@@ -9,8 +9,15 @@ import {
   resetRecentlyViewed,
 } from "./recently-viewed";
 
-const [card] = pageFixtures.en.productDetail.related?.products ?? [];
-if (card === undefined) throw new Error("the fixtures have no related cards");
+const [fixtureCard] = pageFixtures.en.productDetail.related?.products ?? [];
+if (fixtureCard === undefined) throw new Error("the fixtures have no related cards");
+const card = {
+  ...fixtureCard,
+  images: fixtureCard.images.map((image, index) => ({
+    ...image,
+    src: `/media/product-${index}.jpg`,
+  })),
+};
 const KEY = "shopblok:recently-viewed";
 
 beforeEach(() => {
@@ -42,9 +49,26 @@ describe("recently viewed (D61)", () => {
     expect(
       isStoredCard({
         ...card,
-        images: [{ ...card.images[0], src: "javascript:x" }],
+        images: [{ ...card.images[0]!, src: "javascript:x" }],
       }),
     ).toBe(false);
+    expect(
+      isStoredCard({
+        ...card,
+        images: [{ ...card.images[0]!, src: "data:image/svg+xml,<svg onload=alert(1)/>" }],
+      }),
+    ).toBe(false);
+    expect(
+      isStoredCard({
+        ...card,
+        images: [
+          {
+            ...card.images[0]!,
+            src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4/vQJAAVnArFjlSldAAAAAElFTkSuQmCC",
+          },
+        ],
+      }),
+    ).toBe(true);
     window.localStorage.setItem(
       KEY,
       JSON.stringify({

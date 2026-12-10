@@ -126,22 +126,54 @@ const readPlacedForms = cmsRead(loadPlacedForms, {
   tags: (locale) => [...embeddingTags(locale), CATALOG_CONTENT_TAG],
 });
 
+/** Cooldown for uncached placed-forms rescans per locale so unknown form IDs cannot flood Payload. */
+export const PLACED_FORMS_REFRESH_COOLDOWN_MS = 30_000;
+
+const freshInFlight = new Map<string, Promise<number[]>>();
+const freshCache = new Map<string, { ids: number[]; expiresAt: number }>();
+
+/** For tests: clears the per-locale uncached refresh cooldown and in-flight promises. */
+export function resetPlacedFormsRefresh(): void {
+  freshInFlight.clear();
+  freshCache.clear();
+}
+
 /**
  * Whether a visitor can reach form `id` in the reader's language (`loadPlacedForms`). The cached
- * list first; a form missing from it is looked for again, uncached, since a publish only marks the
- * list stale (`revalidateTag(tag, "max")`) and a page published a moment ago takes posts at once.
- * Without a content database, no form is.
+ * list first; a form missing from it checks a per-locale single-flight cooldown refresh (30 s) so
+ * a page published a moment ago takes posts at once without letting fake IDs hammer Payload
+ * (M9 T133, SEC-06). Pass `{ refresh: false }` to inspect cached lists only.
  */
-export async function isFormPlaced(reader: CmsReader, id: number): Promise<boolean> {
+export async function isFormPlaced(
+  reader: CmsReader,
+  id: number,
+  options: { refresh?: boolean; now?: () => number } = {},
+): Promise<boolean> {
   const cached = await readPlacedForms(reader);
   if (cached === null) return false;
   if (cached.includes(id)) return true;
-  const fresh = await loadPlacedForms(await getPayloadClient(), {
-    locale: reader.market.language,
-    fallbackLocale: CMS_FALLBACK_LOCALE,
-    draft: false,
-    overrideAccess: false,
-    user: null,
-  });
+  const locale = reader.market.language;
+  const now = options.now ?? (() => performance.now());
+  const recent = freshCache.get(locale);
+  if (recent !== undefined && recent.expiresAt > now()) return recent.ids.includes(id);
+  if (options.refresh === false) return false;
+  let pending = freshInFlight.get(locale);
+  if (pending === undefined) {
+    pending = (async () => {
+      const ids = await loadPlacedForms(await getPayloadClient(), {
+        locale,
+        fallbackLocale: CMS_FALLBACK_LOCALE,
+        draft: false,
+        overrideAccess: false,
+        user: null,
+      });
+      freshCache.set(locale, { ids, expiresAt: now() + PLACED_FORMS_REFRESH_COOLDOWN_MS });
+      return ids;
+    })().finally(() => {
+      freshInFlight.delete(locale);
+    });
+    freshInFlight.set(locale, pending);
+  }
+  const fresh = await pending;
   return fresh.includes(id);
 }

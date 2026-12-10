@@ -9,7 +9,7 @@ import { confirmSubscription } from "../newsletter/confirm";
 import { subscribeAction } from "../newsletter/subscribe";
 import { MAX_TOKEN_LENGTH } from "../newsletter/token";
 import { formDataToObject } from "./action";
-import { formState, postedFieldNames } from "./form-handlers";
+import { formState, postedFieldNamesForResult } from "./form-handlers";
 import type { FormState } from "./form-state";
 
 // The newsletter's two actions (D122, T99). `subscribeNewsletter` is the footer's and the
@@ -30,7 +30,7 @@ export async function subscribeNewsletter(
     unknown
   >;
   const result = await subscribeAction({ market, form, answers });
-  return formState(result, answers, result.ok ? [] : await postedFieldNames({ market, form }));
+  return formState(result, answers, await postedFieldNamesForResult(result, { market, form }));
 }
 
 export async function confirmNewsletter(market: unknown, data: FormData): Promise<never> {

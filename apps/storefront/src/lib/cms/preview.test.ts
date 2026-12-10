@@ -2,20 +2,31 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { seeded, withDomains } from "../markets/test-maps";
 import { secretMatches } from "../secret";
 import { exitPreviewResponse, previewResponse, type PreviewDeps } from "./preview";
+import { PREVIEW_TOKEN_TTL_SECONDS, signPreviewToken } from "./preview-token";
 
 const enable = vi.fn();
 const disable = vi.fn();
 const staffSignedIn = vi.fn(async (_headers: Headers) => true);
 
+const NOW = 1_750_000_000_000;
+const SECRET = "s3cret";
+
 const deps: PreviewDeps = {
-  secret: "s3cret",
+  secret: SECRET,
   staffSignedIn,
   marketMap: async () => seeded,
   draftMode: async () => ({ enable, disable }),
+  now: () => NOW,
 };
+
+const tokenFor = (path: string, secret = SECRET, nowMs = NOW) =>
+  signPreviewToken(path, secret, nowMs);
 
 const preview = (query: string, d: PreviewDeps = deps) =>
   previewResponse(new Request(`https://shop.example/next/preview?${query}`), d);
+
+const previewSigned = (path: string, d: PreviewDeps = deps) =>
+  preview(`token=${encodeURIComponent(tokenFor(path))}`, d);
 
 beforeEach(() => {
   enable.mockReset();
@@ -36,8 +47,8 @@ describe("secretMatches", () => {
 });
 
 describe("GET /next/preview", () => {
-  it("turns Draft Mode on and answers 307 to the page, for staff with the secret", async () => {
-    const response = await preview("secret=s3cret&path=/us/about");
+  it("turns Draft Mode on and answers 307 to the page, for staff with a signed preview token", async () => {
+    const response = await previewSigned("/us/about");
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("/us/about");
     expect(enable).toHaveBeenCalledOnce();
@@ -46,16 +57,14 @@ describe("GET /next/preview", () => {
   it("sends staff to an own-domain market's page at its key on this host (M7 D148, 3)", async () => {
     const domains = { ...deps, marketMap: async () => withDomains };
     for (const path of ["/de-ch/about", "/fr-ch", "/el-cy/store?page=2"]) {
-      const response = await preview(`secret=s3cret&path=${encodeURIComponent(path)}`, domains);
+      const response = await previewSigned(path, domains);
       expect(response.status, path).toBe(307);
       expect(response.headers.get("location"), path).toBe(path);
     }
     // A market on this host is never at its key, and the key of a market with no domain is no page.
     for (const path of ["/de-de/about", "/el-cy/about", "//de-ch", "/de-ch/%2F%2Fx"]) {
       const map = path === "/el-cy/about" ? deps : domains;
-      expect((await preview(`secret=s3cret&path=${encodeURIComponent(path)}`, map)).status, path).toBe(
-        400,
-      );
+      expect((await previewSigned(path, map)).status, path).toBe(400);
     }
   });
 
@@ -72,38 +81,56 @@ describe("GET /next/preview", () => {
     expect(disable).toHaveBeenCalledOnce();
   });
 
-  it("answers 401 to a wrong or missing secret, before asking Payload", async () => {
-    for (const query of ["secret=nope&path=/", "path=/"]) {
-      expect((await preview(query)).status).toBe(401);
+  it("answers 401 to raw ?secret=, wrong/missing/expired tokens, or mismatched ?path=, before asking Payload", async () => {
+    const expired = signPreviewToken(
+      "/us/about",
+      SECRET,
+      NOW - (PREVIEW_TOKEN_TTL_SECONDS + 5) * 1000,
+    );
+    const wrongKey = signPreviewToken("/us/about", "other-secret", NOW);
+    const valid = tokenFor("/us/about");
+    for (const query of [
+      `secret=${SECRET}&path=/us/about`,
+      "secret=nope&path=/",
+      "path=/",
+      "token=not-a-token",
+      `token=${encodeURIComponent(wrongKey)}`,
+      `token=${encodeURIComponent(expired)}`,
+      `token=${encodeURIComponent(valid)}&path=/other`,
+    ]) {
+      expect((await preview(query)).status, query).toBe(401);
     }
     expect(staffSignedIn).not.toHaveBeenCalled();
     expect(enable).not.toHaveBeenCalled();
   });
 
-  it("answers 401 without a staff session: the secret alone shows nothing", async () => {
+  it("answers 401 without a staff session: the token alone shows nothing", async () => {
     staffSignedIn.mockResolvedValue(false);
-    expect((await preview("secret=s3cret&path=/")).status).toBe(401);
+    expect((await previewSigned("/")).status).toBe(401);
     expect(enable).not.toHaveBeenCalled();
   });
 
   it("hands Payload the request's headers (its cookie)", async () => {
-    const request = new Request("https://shop.example/next/preview?secret=s3cret&path=/", {
-      headers: { cookie: "payload-token=abc" },
-    });
+    const request = new Request(
+      `https://shop.example/next/preview?token=${encodeURIComponent(tokenFor("/"))}`,
+      {
+        headers: { cookie: "payload-token=abc" },
+      },
+    );
     await previewResponse(request, deps);
     expect(staffSignedIn.mock.calls[0]?.[0].get("cookie")).toBe("payload-token=abc");
   });
 
   it("answers 400 to a path that is not the shop's, and leaves Draft Mode off", async () => {
     for (const path of ["//evil.example", "https://evil.example", "/admin", "%2F%2Fevil.example"]) {
-      const response = await preview(`secret=s3cret&path=${encodeURIComponent(path)}`);
+      const response = await previewSigned(path);
       expect(response.status, path).toBe(400);
     }
     expect(enable).not.toHaveBeenCalled();
   });
 
   it("is not cached anywhere", async () => {
-    expect((await preview("secret=s3cret&path=/")).headers.get("cache-control")).toBe("no-store");
+    expect((await previewSigned("/")).headers.get("cache-control")).toBe("no-store");
   });
 });
 

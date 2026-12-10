@@ -16,6 +16,7 @@ import {
   resolveScope,
   scopeField,
 } from "../../../../lib/listing/listing";
+import { normalizeSearchQuery } from "../../../../lib/medusa/search";
 import { filterParams, parseListingQuery, withQuery } from "../../../../lib/listing/query";
 import { getMarketContext } from "../../../../lib/market-context";
 import { SHELL_PREFETCH } from "../../../../lib/site";
@@ -79,7 +80,8 @@ export default async function SearchPage({ searchParams }: Props) {
   const fallback = <SearchFallback messages={messages} action={url("/search")} />;
   const context = await getMarketContext(market.key);
   if (context === null) return fallback;
-  const query = parseListingQuery(params);
+  const rawQuery = parseListingQuery(params);
+  const query = { ...rawQuery, query: normalizeSearchQuery(rawQuery.query) };
   // A filter form from a listing keeps to it; a scope that is not one is the whole store.
   const resolved =
     (query.scope === null ? null : await resolveScope(context, messages, query.scope)) ??

@@ -41,9 +41,12 @@ export function clientSignature(secret: string, input: SignedInput): string {
 }
 
 export function clientHeader(secret: string, input: SignedInput): string {
-  return [SIGNATURE_VERSION, input.address, String(input.time), clientSignature(secret, input)].join(
-    ";",
-  );
+  return [
+    SIGNATURE_VERSION,
+    input.address,
+    String(input.time),
+    clientSignature(secret, input),
+  ].join(";");
 }
 
 /**
@@ -70,12 +73,26 @@ export function e2eClientIpAllowed(source: RawEnv = env): boolean {
 
 type HeaderReader = { get(name: string): string | null };
 
+const VALID_HEADER_NAME = /^[a-z0-9-]+$/i;
+
+function parseProxyHops(raw: string | undefined): number | undefined {
+  const trimmed = (raw ?? "").trim();
+  if (!/^[1-9]\d?$/.test(trimmed)) return undefined;
+  const hops = Number(trimmed);
+  return hops >= 1 && hops <= 10 ? hops : undefined;
+}
+
 /**
- * The visitor's address for a request's headers. On Vercel (`VERCEL_ENV` set), what Vercel's edge
- * saw (`@vercel/functions`' `ipAddress`, its `x-real-ip`; the first hop of `x-forwarded-for`,
- * which Vercel writes itself, if that is missing); `undefined` when neither is an address, and the
- * call goes unsigned (Medusa then counts it on this server's address). Elsewhere `127.0.0.1` (a
- * PC's `next dev` or `next start`), or `x-e2e-client-ip` where `e2eClientIpAllowed` says.
+ * The visitor's address for a request's headers (M7 D142, hardened M9 T133 SEC-05):
+ * - On Vercel (`VERCEL_ENV` set): only `@vercel/functions`' `ipAddress` (`x-real-ip`, written by
+ *   Vercel's edge). Never falls back to client-spoofable `x-forwarded-for[0]`; returns `undefined`
+ *   when missing so the call goes unsigned rather than trusting a spoofed header.
+ * - Off-Vercel:
+ *   1. `x-e2e-client-ip` when `e2eClientIpAllowed` is true (local CI `next start` only);
+ *   2. `TRUSTED_PROXY_HEADER` when set (single validated IP header written by the edge proxy);
+ *   3. Right-anchored `TRUSTED_PROXY_HOPS` (1..10) over `x-forwarded-for` when set (e.g. `1` takes
+ *      the rightmost entry appended by the single trusted reverse proxy);
+ *   4. `"127.0.0.1"` only when none of the proxy settings above is configured (local dev/CI).
  */
 export function visitorAddress(headers: HeaderReader, source: RawEnv = env): string | undefined {
   const valid = (value: string | null | undefined) => {
@@ -83,14 +100,26 @@ export function visitorAddress(headers: HeaderReader, source: RawEnv = env): str
     return isIP(trimmed) === 0 ? undefined : trimmed;
   };
   if ((source.VERCEL_ENV ?? "").trim() !== "") {
-    return (
-      valid(ipAddress(headers as Headers)) ??
-      valid(headers.get("x-forwarded-for")?.split(",")[0])
-    );
+    return valid(ipAddress(headers as Headers));
   }
   if (e2eClientIpAllowed(source)) {
     const named = valid(headers.get(E2E_CLIENT_IP_HEADER));
     if (named !== undefined) return named;
+  }
+  const trustedHeader = (source.TRUSTED_PROXY_HEADER ?? "").trim();
+  if (trustedHeader !== "") {
+    if (!VALID_HEADER_NAME.test(trustedHeader)) return undefined;
+    return valid(headers.get(trustedHeader));
+  }
+  const rawHops = (source.TRUSTED_PROXY_HOPS ?? "").trim();
+  if (rawHops !== "") {
+    const hops = parseProxyHops(rawHops);
+    if (hops === undefined) return undefined;
+    const xff = headers.get("x-forwarded-for");
+    if (!xff) return undefined;
+    const parts = xff.split(",").map((entry) => entry.trim());
+    const index = parts.length - hops;
+    return index < 0 ? undefined : valid(parts[index]);
   }
   return "127.0.0.1";
 }

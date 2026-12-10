@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const readComparisonTemplate = vi.fn();
 const readProductsByIds = vi.fn();
-const listProductMetadata = vi.fn();
-const getProductRatings = vi.fn();
+const readProductMetadata = vi.fn();
+const readProductRatings = vi.fn();
 
 vi.mock("./cms/templates", async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -17,11 +17,11 @@ vi.mock("./cms/templates", async (importOriginal) => {
 
 vi.mock("./medusa/products", () => ({
   readProductsByIds: (...args: unknown[]) => readProductsByIds(...args),
-  listProductMetadata: (...args: unknown[]) => listProductMetadata(...args),
+  readProductMetadata: (...args: unknown[]) => readProductMetadata(...args),
 }));
 
 vi.mock("./medusa/reviews", () => ({
-  getProductRatings: (...args: unknown[]) => getProductRatings(...args),
+  readProductRatings: (...args: unknown[]) => readProductRatings(...args),
 }));
 
 import { COMPARISON_DEFAULTS } from "./cms/templates";
@@ -84,8 +84,8 @@ describe("compare query & page builder (T123)", () => {
   beforeEach(() => {
     readComparisonTemplate.mockReset();
     readProductsByIds.mockReset();
-    listProductMetadata.mockReset();
-    getProductRatings.mockReset();
+    readProductMetadata.mockReset();
+    readProductRatings.mockReset();
   });
 
   it("validates, deduplicates, and caps ?ids= at 4", () => {
@@ -101,7 +101,7 @@ describe("compare query & page builder (T123)", () => {
     expect(result.products).toEqual([]);
     expect(result.storeHref).toBe("/en-us/store");
     expect(readProductsByIds).not.toHaveBeenCalled();
-    expect(getProductRatings).not.toHaveBeenCalled();
+    expect(readProductRatings).not.toHaveBeenCalled();
   });
 
   it("builds columns with rating, option, and metadata rows, variant info, and removeHrefs", () => {
@@ -137,7 +137,7 @@ describe("compare query & page builder (T123)", () => {
     ]);
   });
 
-  it("fetches ratings via getProductRatings only when reviewsEnabled and showRating are true", async () => {
+  it("fetches uncached ratings via readProductRatings only when reviewsEnabled and showRating are true (SEC-06)", async () => {
     readComparisonTemplate.mockResolvedValue({
       id: 1,
       updatedAt: "2026-12-05T12:00:00Z",
@@ -147,28 +147,28 @@ describe("compare query & page builder (T123)", () => {
       dto("prod_1", "shirt", true, 1),
       dto("prod_2", "jacket", true, 1),
     ]);
-    getProductRatings.mockResolvedValue({
+    readProductRatings.mockResolvedValue({
       prod_1: { average: 4.8, count: 5 },
     });
 
     const withReviews = await readComparePage(context, catalogs.en, "prod_1,prod_2", {
       reviewsEnabled: true,
     });
-    expect(getProductRatings).toHaveBeenCalledWith(["prod_1", "prod_2"]);
+    expect(readProductRatings).toHaveBeenCalledWith(["prod_1", "prod_2"]);
     expect(withReviews.rows[0]).toEqual({
       label: catalogs.en.templates.compare.rating,
       values: ["4.8 out of 5, 5 reviews", null],
     });
 
-    getProductRatings.mockReset();
+    readProductRatings.mockReset();
     const withoutReviews = await readComparePage(context, catalogs.en, "prod_1,prod_2", {
       reviewsEnabled: false,
     });
-    expect(getProductRatings).not.toHaveBeenCalled();
+    expect(readProductRatings).not.toHaveBeenCalled();
     expect(withoutReviews.rows).toEqual([{ label: "Size", values: ["S", "S"] }]);
   });
 
-  it("sorts product ids for listProductMetadata cache keys while preserving URL order, and forwards draft mode", async () => {
+  it("sorts product ids for uncached readProductMetadata while preserving URL order, and forwards draft mode", async () => {
     readComparisonTemplate.mockResolvedValue({
       id: 1,
       updatedAt: "2026-12-05T12:00:00Z",
@@ -182,7 +182,7 @@ describe("compare query & page builder (T123)", () => {
       dto("prod_2", "jacket", true, 1),
       dto("prod_1", "shirt", true, 1),
     ]);
-    listProductMetadata.mockResolvedValue({
+    readProductMetadata.mockResolvedValue({
       prod_1: { fabric: "Linen" },
       prod_2: { fabric: "Wool" },
     });
@@ -195,7 +195,7 @@ describe("compare query & page builder (T123)", () => {
       market: context.market,
       draft: true,
     });
-    expect(listProductMetadata).toHaveBeenCalledWith(["prod_1", "prod_2"], ["fabric"]);
+    expect(readProductMetadata).toHaveBeenCalledWith(["prod_1", "prod_2"], ["fabric"]);
     expect(page.products.map((p) => p.id)).toEqual(["prod_2", "prod_1"]);
     expect(page.rows).toEqual([{ label: "Fabric", values: ["Wool", "Linen"] }]);
   });

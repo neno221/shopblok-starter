@@ -8,12 +8,14 @@ import {
   capFor,
   logLine,
   parseCspReport,
+  sanitizeUserAgent,
   sentrySecurityUrl,
   violationKey,
   type CspViolation,
 } from "../../../lib/security/csp-report";
 import { visitorAddress } from "../../../lib/security/client-signature";
 import { memoryLimit } from "../../../lib/security/rate-limit";
+import { readCappedText } from "../../../lib/security/read-capped";
 
 // M7 D140 (T106): where the policy's `report-uri` and `report-to` send a violation. Both report
 // formats; a body over its cap is a 413 (8 KB for one report, 64 KB for a Reporting API batch,
@@ -24,14 +26,17 @@ import { memoryLimit } from "../../../lib/security/rate-limit";
 // Without a DSN, one log line per violation. The 204 goes back first: the forward runs in `after()`,
 // so the browser never waits on Sentry. Under `/next`, which the proxy's matcher skips. M7 D142
 // (T108): before any of that, at most `CSP_REPORTS_PER_ADDRESS` posts a minute per visitor's
-// address, counted in this instance's memory (a 429 past it); it never asks Medusa.
+// address, counted in this instance's memory (a 429 past it); it never asks Medusa. M9 T133
+// (SEC-17): inbound reads enforce a 3 s deadline via `readCappedText`, and `User-Agent` / fields
+// are stripped of control chars and length-capped.
 
 const recent = new RecentViolations();
 const budget = new ForwardBudget();
 
 const perAddress = memoryLimit(CSP_REPORTS_PER_ADDRESS, 60_000);
 
-/** How long Sentry gets before the forward gives up. */
+/** How long inbound body reads and outbound Sentry forwards get before giving up. */
+const READ_TIMEOUT_MS = 3_000;
 const FORWARD_TIMEOUT_MS = 3_000;
 
 const noContent = () => new Response(null, { status: 204 });
@@ -51,14 +56,14 @@ export async function POST(request: Request): Promise<Response> {
       headers: { "Content-Type": "text/plain; charset=utf-8", "Retry-After": "60" },
     });
   }
-  const declared = Number(request.headers.get("content-length") ?? "");
   const cap = capFor(type);
-  if (Number.isFinite(declared) && declared > cap) {
-    return plain(413, "Payload Too Large");
+  const read = await readCappedText(request, cap, READ_TIMEOUT_MS);
+  if (!read.ok) {
+    if (read.reason === "too-large") return plain(413, "Payload Too Large");
+    if (read.reason === "timeout") return plain(408, "Request Timeout");
+    return plain(400, "Bad Request");
   }
-  const text = await readCapped(request, cap);
-  if (text === undefined) return plain(413, "Payload Too Large");
-  const violations = parseCspReport(type, text);
+  const violations = parseCspReport(type, read.body);
   if (violations === undefined) return plain(400, "Bad Request");
 
   const now = Date.now();
@@ -83,30 +88,11 @@ export async function POST(request: Request): Promise<Response> {
     for (const violation of fresh) console.warn(logLine(violation));
     return noContent();
   }
-  const userAgent = request.headers.get("user-agent") ?? "";
+  const userAgent = sanitizeUserAgent(request.headers.get("user-agent"));
   after(async () => {
     await Promise.all(fresh.map((violation) => forward(target, violation, userAgent)));
   });
   return noContent();
-}
-
-/** The body as text, or `undefined` past `limit` bytes (a body sent without `Content-Length`). */
-async function readCapped(request: Request, limit: number): Promise<string | undefined> {
-  if (request.body === null) return "";
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      return undefined;
-    }
-    chunks.push(value);
-  }
-  return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
 async function forward(target: string, violation: CspViolation, userAgent: string) {

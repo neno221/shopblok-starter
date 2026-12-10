@@ -385,3 +385,86 @@ describe("an own-domain market's preview on this host (M7 D148, 3; T111)", () =>
     expect(getRewrittenUrl(response)).toBe("https://example.com/");
   });
 });
+
+describe("RSC transport suffixes (.rsc / .segments) and M8 nonce routes (M9 T133, SEC-12, SEC-16)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    proxyMap.current = undefined;
+  });
+
+  it("rejects raw market keys on .rsc and .segments transport paths with 404 rewrite + CSP", async () => {
+    for (const path of [
+      "/en-us.rsc",
+      "/en-us.RSC",
+      "/en-us/account/wishlist.rsc",
+      "/en-us.segments/_tree.segment.rsc",
+      "/el-cy/cart.rsc",
+    ]) {
+      const response = await proxy(new NextRequest(`https://example.com${path}`));
+      expect(getRewrittenUrl(response), path).toBe("https://example.com/");
+      expect(response.headers.get("content-security-policy"), path).toContain("default-src 'self'");
+    }
+  });
+
+  it("rewrites public .rsc/.segments paths and applies nonce CSP + private no-store to nonce routes (including /account/wishlist.rsc, /wishlist, /products/*/review)", async () => {
+    for (const [pub, expectedRewrite] of [
+      ["/us/account/wishlist.rsc", "https://example.com/en-us/account/wishlist.rsc"],
+      ["/us/wishlist", "https://example.com/en-us/wishlist"],
+      ["/us/wishlist.rsc", "https://example.com/en-us/wishlist.rsc"],
+      [
+        "/us/products/heritage-hoodie/review",
+        "https://example.com/en-us/products/heritage-hoodie/review",
+      ],
+      [
+        "/us/products/heritage-hoodie/review.rsc",
+        "https://example.com/en-us/products/heritage-hoodie/review.rsc",
+      ],
+      [
+        "/us/cart.segments/_tree.segment.rsc",
+        "https://example.com/en-us/cart.segments/_tree.segment.rsc",
+      ],
+    ] as const) {
+      const response = await proxy(new NextRequest(`https://example.com${pub}`));
+      expect(getRewrittenUrl(response), pub).toBe(expectedRewrite);
+      const policy = response.headers.get("content-security-policy") ?? "";
+      expect(policy, pub).toMatch(/'nonce-[^']+'/);
+      expect(policy, pub).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+      expect(response.headers.get("x-middleware-request-content-security-policy"), pub).toBe(
+        policy,
+      );
+      expect(response.headers.get("cache-control"), pub).toBe("private, no-store");
+    }
+
+    // Non-nonce .rsc keeps the static policy and preserves the suffix on rewrite.
+    const staticRsc = await proxy(new NextRequest("https://example.com/us.rsc"));
+    expect(getRewrittenUrl(staticRsc)).toBe("https://example.com/en-us.rsc");
+    expect(staticRsc.headers.get("content-security-policy") ?? "").not.toContain("'nonce-");
+
+    // Product detail pages stay static (only /products/*/review gets nonce).
+    const pdp = await proxy(new NextRequest("https://example.com/us/products/heritage-hoodie"));
+    expect(getRewrittenUrl(pdp)).toBe("https://example.com/en-us/products/heritage-hoodie");
+    expect(pdp.headers.get("content-security-policy") ?? "").not.toContain("'nonce-");
+  });
+
+  it("gates /design-system.rsc and /design-system.segments/* when DESIGN_SYSTEM_ENABLED is gated", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("PAYLOAD_SECRET", "proxy-test-secret");
+    for (const path of [
+      "/design-system.rsc",
+      "/design-system.RSC",
+      "/design-system.segments/_index.segment.rsc",
+    ]) {
+      const response = await proxy(new NextRequest(`https://example.com${path}`));
+      expect(getRewrittenUrl(response), path).toBe("https://example.com/");
+      expect(response.headers.get("cache-control"), path).toContain("no-store");
+    }
+  });
+
+  it("blocks /admin/create-first-user.rsc when firstUserClosed is active", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    const response = await proxy(
+      new NextRequest("https://example.com/admin/create-first-user.rsc"),
+    );
+    expect(response.status).toBe(403);
+  });
+});

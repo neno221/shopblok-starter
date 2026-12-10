@@ -8,6 +8,7 @@ import {
 import { normalizePath } from "../redirects/rules";
 import { findMarket } from "./market";
 import { resolve } from "./resolve";
+import { splitRscSuffix } from "./rsc-path";
 import type { MarketMap, Resolution } from "./types";
 import { buildPublicUrl } from "./url";
 
@@ -112,6 +113,7 @@ export function respondToMarketRequest(
   rewriteRequestHeaders?: (internalPath: string) => Headers | undefined,
 ): NextResponse {
   const { nextUrl } = req;
+  const { suffix } = splitRscSuffix(nextUrl.pathname);
   const resolution = resolve(nextUrl, req.headers.get("host") ?? "", map);
 
   // 307: the choice can change, so no browser may remember the redirect.
@@ -123,7 +125,7 @@ export function respondToMarketRequest(
       redirects === undefined ? undefined : cmsRedirect(req, resolution, map, redirects);
     if (redirect !== undefined) return redirect;
     const url = nextUrl.clone();
-    url.pathname = `/${resolution.market.key}${resolution.internalPath}`;
+    url.pathname = `/${resolution.market.key}${resolution.internalPath}${suffix}`;
     const headers = rewriteRequestHeaders?.(resolution.internalPath);
     return headers === undefined
       ? NextResponse.rewrite(url)

@@ -1,4 +1,5 @@
 import { findMarket, normalizeHost } from "./market";
+import { splitRscSuffix } from "./rsc-path";
 import type { Market, MarketMap } from "./types";
 import { localPath } from "../safe-redirect";
 
@@ -19,15 +20,16 @@ export type OwnDomainPreview = { market: Market; internalPath: string };
 
 /**
  * `/{key}/…` when `key` is an open market on a domain of its own that is not `host` (on its own
- * domain the key stays a 404, as `resolve` has it), else `undefined`. Empty segments are dropped,
- * as `resolve` drops them.
+ * domain the key stays a 404, as `resolve` has it), else `undefined`. Empty segments and Next RSC
+ * transport suffixes (`.rsc`, `.segments/…`) are dropped, as `resolve` drops them.
  */
 export function ownDomainPreview(
   pathname: string,
   host: string,
   map: MarketMap,
 ): OwnDomainPreview | undefined {
-  const segments = pathname.split("/").filter((segment) => segment !== "");
+  const { path } = splitRscSuffix(pathname);
+  const segments = path.split("/").filter((segment) => segment !== "");
   const key = segments[0];
   if (key === undefined) return undefined;
   const market = findMarket(map, key);
@@ -48,7 +50,8 @@ export function ownDomainPreviewPath(
   map: MarketMap,
 ): string | null {
   const url = localPath(target);
-  if (url === null || ownDomainPreview(url.pathname, host, map) === undefined) return null;
+  if (url === null || splitRscSuffix(url.pathname).suffix !== "") return null;
+  if (ownDomainPreview(url.pathname, host, map) === undefined) return null;
   return url.pathname + url.search;
 }
 
