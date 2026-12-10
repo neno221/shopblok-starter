@@ -255,12 +255,17 @@ describe("expressConfirmAction (the wallet's payment)", () => {
     amount: 2500,
   };
 
-  it("writes the e-mail, the address and the option, keeps the token last and answers the session", async () => {
+  it("writes address, shipping, then email after total matches, keeps token last and answers session (M9 LOG-11)", async () => {
     const order: string[] = [];
+    keepExpressBefore.mockImplementationOnce(async () => void order.push("keepExpressBefore"));
+    listShippingOptions.mockImplementationOnce(async () => {
+      order.push("listShippingOptions");
+      return OPTIONS;
+    });
     for (const [name, mock] of Object.entries({
-      setEmail,
       setAddresses,
       setShippingMethod,
+      setEmail,
       keepPaymentToken,
       prepareCompletion,
       ensurePaymentSession,
@@ -277,13 +282,16 @@ describe("expressConfirmAction (the wallet's payment)", () => {
       data: { clientSecret: "pi_1_secret_x", intentId: "pi_1" },
     });
     expect(order).toEqual([
-      "setEmail",
+      "keepExpressBefore",
       "setAddresses",
+      "listShippingOptions",
       "setShippingMethod",
+      "setEmail",
       "keepPaymentToken",
       "prepareCompletion",
       "ensurePaymentSession",
     ]);
+    expect(keepExpressBefore).toHaveBeenCalledWith(false, "en-US");
     expect(setEmail).toHaveBeenCalledWith("probe@example.com", "en-US", "visitor");
     expect(setAddresses).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -309,11 +317,28 @@ describe("expressConfirmAction (the wallet's payment)", () => {
     );
   });
 
+  it("defers total > 0 check until after shipping recalculation (100% item promo + paid shipping, M9 LOG-11)", async () => {
+    const zeroBeforeShipping = { ...cart, total: eur(0) };
+    getCart.mockResolvedValueOnce(zeroBeforeShipping);
+    moveCart.mockResolvedValueOnce(zeroBeforeShipping);
+    setShippingMethod.mockResolvedValueOnce({
+      ...zeroBeforeShipping,
+      shippingMethod: { optionId: "so_standard", name: "Standard", amount: eur(5) },
+      total: eur(5),
+    });
+    expect(await expressConfirmAction({ ...payment, amount: 500 })).toEqual({
+      ok: true,
+      data: { clientSecret: "pi_1_secret_x", intentId: "pi_1" },
+    });
+    expect(setEmail).toHaveBeenCalledWith("probe@example.com", "en-US", "visitor");
+  });
+
   it("refuses an address outside the region and writes nothing", async () => {
     expect(await expressConfirmAction({ ...payment, countryCode: "US" })).toEqual({
       ok: false,
       errors: { countryCode: "invalid" },
     });
+    expect(keepExpressBefore).not.toHaveBeenCalled();
     expect(setEmail).not.toHaveBeenCalled();
     expect(setAddresses).not.toHaveBeenCalled();
     expect(keepPaymentToken).not.toHaveBeenCalled();
@@ -325,31 +350,65 @@ describe("expressConfirmAction (the wallet's payment)", () => {
       ok: false,
       errors: { address1: "required" },
     });
+    expect(keepExpressBefore).not.toHaveBeenCalled();
     expect(keepPaymentToken).not.toHaveBeenCalled();
   });
 
-  it("refuses an option that is not the cart's", async () => {
+  it("refuses an option that is not the cart's, rolls back visitor cart, and never calls setEmail", async () => {
     expect(await expressConfirmAction({ ...payment, shippingOption: "so_other" })).toEqual({
       ok: false,
       errors: { shippingOption: "invalid" },
     });
+    expect(restoreExpressBefore).toHaveBeenCalledWith(expect.any(Function), "en-US");
+    expect(updateTag).toHaveBeenCalledWith("cart");
+    expect(setEmail).not.toHaveBeenCalled();
     expect(keepPaymentToken).not.toHaveBeenCalled();
   });
 
-  it("answers `changed` when the cart's total is not what the wallet showed, and keeps no token", async () => {
+  it("rolls back visitor cart on <= 0 recalculated total without calling setEmail (M9 LOG-11)", async () => {
+    setShippingMethod.mockResolvedValueOnce({ ...cart, total: eur(0) });
+    expect(await expressConfirmAction({ ...payment, amount: 0 })).toEqual({
+      ok: false,
+      errors: {},
+      form: "incomplete",
+    });
+    expect(restoreExpressBefore).toHaveBeenCalledWith(expect.any(Function), "en-US");
+    expect(updateTag).toHaveBeenCalledWith("cart");
+    expect(setEmail).not.toHaveBeenCalled();
+    expect(keepPaymentToken).not.toHaveBeenCalled();
+  });
+
+  it("answers `changed` when the cart's total is not what the wallet showed, rolls back visitor cart, and keeps no email/token (M9 LOG-11)", async () => {
     expect(await expressConfirmAction({ ...payment, amount: 2000 })).toEqual({
       ok: false,
       errors: {},
       form: "rejected",
       reason: "changed",
     });
+    expect(restoreExpressBefore).toHaveBeenCalledWith(expect.any(Function), "en-US");
+    expect(updateTag).toHaveBeenCalledWith("cart");
+    expect(setEmail).not.toHaveBeenCalled();
     expect(keepPaymentToken).not.toHaveBeenCalled();
     expect(ensurePaymentSession).not.toHaveBeenCalled();
+  });
+
+  it("does not roll back visitor cart when express source total mismatches (M9 LOG-11)", async () => {
+    expect(await expressConfirmAction({ ...payment, source: "express", amount: 2000 })).toEqual({
+      ok: false,
+      errors: {},
+      form: "rejected",
+      reason: "changed",
+    });
+    expect(keepExpressBefore).not.toHaveBeenCalled();
+    expect(restoreExpressBefore).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
+    expect(setEmail).not.toHaveBeenCalled();
   });
 
   it("refuses when the region does not offer Stripe, and writes nothing", async () => {
     listPaymentProviders.mockResolvedValue(["pp_system_default"]);
     expect(await expressConfirmAction(payment)).toMatchObject({ ok: false, form: "incomplete" });
+    expect(keepExpressBefore).not.toHaveBeenCalled();
     expect(setEmail).not.toHaveBeenCalled();
     expect(setAddresses).not.toHaveBeenCalled();
     expect(setShippingMethod).not.toHaveBeenCalled();

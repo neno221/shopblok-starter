@@ -201,7 +201,11 @@ describe("/api/payment-return", () => {
 
       vi.clearAllMocks();
       getMarketContext.mockResolvedValue(context);
-      readCartPayment.mockResolvedValue({ cartId: "cart_express", completed: false, intentId: "pi_1" });
+      readCartPayment.mockResolvedValue({
+        cartId: "cart_express",
+        completed: false,
+        intentId: "pi_1",
+      });
       readIntent.mockResolvedValue({ status: "requires_payment_method", reason: null });
       response = await back(`${intent}&express=demo-heritage-hoodie`);
       expect(response.headers.get("location")).toBe(
@@ -211,7 +215,11 @@ describe("/api/payment-return", () => {
 
       vi.clearAllMocks();
       getMarketContext.mockResolvedValue(context);
-      readCartPayment.mockResolvedValue({ cartId: "cart_express", completed: false, intentId: "pi_1" });
+      readCartPayment.mockResolvedValue({
+        cartId: "cart_express",
+        completed: false,
+        intentId: "pi_1",
+      });
       readIntent.mockResolvedValue({ status: "requires_capture", reason: null });
       completeCart.mockResolvedValue({ kind: "cart", error: "out of stock", cart: {} });
       response = await back(`${intent}&express=demo-heritage-hoodie`);
@@ -233,6 +241,74 @@ describe("/api/payment-return", () => {
         const res = await back(`${intent}&express=${encodeURIComponent(bad)}`);
         expect(res.status, bad).toBe(400);
       }
+    });
+  });
+
+  describe("MedusaRequestError fallback redirects (M9 LOG-05)", () => {
+    it("redirects to delivery with unavailable/rejected flash when readCartPayment throws MedusaRequestError", async () => {
+      const { MedusaRequestError } = await import("../../../lib/medusa/sdk");
+      readCartPayment.mockRejectedValueOnce(new MedusaRequestError("down", "unreachable"));
+      let response = await back(intent);
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe("/de/en/checkout/delivery?f=key1");
+      expect(leaveFlash).toHaveBeenCalledWith("/de/en/checkout/delivery", {
+        form: "unavailable",
+        errors: {},
+      });
+
+      vi.clearAllMocks();
+      getMarketContext.mockResolvedValue(context);
+      readCartPayment.mockRejectedValueOnce(new MedusaRequestError("bad", "rejected", 500));
+      response = await back(`${intent}&express=demo-heritage-hoodie`);
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe(
+        "/de/en/products/demo-heritage-hoodie?express=rejected",
+      );
+      expect(removeExpressCartId).toHaveBeenCalledTimes(1);
+    });
+
+    it("redirects cleanly when completeCart throws MedusaRequestError after Stripe is unreadable or paid", async () => {
+      const { MedusaRequestError } = await import("../../../lib/medusa/sdk");
+      readIntent.mockResolvedValueOnce(null);
+      completeCart.mockRejectedValueOnce(new MedusaRequestError("timeout", "unreachable"));
+      let response = await back(intent);
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe("/de/en/checkout/delivery?f=key1");
+      expect(leaveFlash).toHaveBeenCalledWith("/de/en/checkout/delivery", {
+        form: "unavailable",
+        errors: {},
+      });
+
+      vi.clearAllMocks();
+      getMarketContext.mockResolvedValue(context);
+      getExpressCartId.mockResolvedValue(undefined);
+      readCartPayment.mockResolvedValue({ cartId: "cart_1", completed: false, intentId: "pi_1" });
+      readIntent.mockResolvedValueOnce({ status: "requires_capture", reason: null });
+      completeCart.mockRejectedValueOnce(new MedusaRequestError("conflict", "rejected", 409));
+      response = await back(intent);
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe("/de/en/checkout/review?f=key1");
+      expect(leaveFlash).toHaveBeenCalledWith("/de/en/checkout/review", {
+        form: "rejected",
+        errors: {},
+      });
+
+      vi.clearAllMocks();
+      getMarketContext.mockResolvedValue(context);
+      readCartPayment.mockResolvedValue({
+        cartId: "cart_express",
+        completed: false,
+        intentId: "pi_1",
+      });
+      readIntent.mockResolvedValueOnce({ status: "requires_capture", reason: null });
+      completeCart.mockRejectedValueOnce(new MedusaRequestError("down", "unreachable"));
+      response = await back(`${intent}&express=demo-heritage-hoodie`);
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe(
+        "/de/en/products/demo-heritage-hoodie?express=rejected",
+      );
+      expect(removeExpressCartId).toHaveBeenCalledTimes(1);
+      expect(setReceipt).not.toHaveBeenCalled();
     });
   });
 });

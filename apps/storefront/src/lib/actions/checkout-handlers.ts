@@ -211,7 +211,16 @@ export const deliveryAction = action(
         medusaLocale,
         save ? { setup_future_usage: "off_session" } : {},
       );
-    } else await initiatePayment(wanted, medusaLocale);
+    } else {
+      if (
+        cart.paymentToken !== null ||
+        cart.savedMethod !== null ||
+        cart.paymentSave ||
+        cart.paymentPreview !== null
+      )
+        await forgetKeptPayment(medusaLocale);
+      await initiatePayment(wanted, medusaLocale);
+    }
     updateTag("cart");
     return { step: "review" as const };
   },
@@ -272,22 +281,38 @@ export const placeOrderSchema = z.object({ market: marketKey });
 
 /**
  * Step 3: places the order. Every step must be done; Medusa's refusal (stock gone, a payment that
- * needs more) comes back as `rejected` with the cart kept. On success the cart cookie is gone
- * (`completeCart`) and the receipt cookie names the order, for the confirmation page (D65).
+ * needs more) comes back as `rejected` with the cart kept. When a promotion leaves nothing to pay
+ * (`total <= 0`) after contact and shipping are complete, `pp_system_default` is auto-initiated if
+ * needed so a shopper with a stale or cleared Stripe session is never dead-ended (M9 LOG-04). On
+ * success the cart cookie is gone (`completeCart`) and the receipt cookie names the order, for the
+ * confirmation page (D65).
  */
 export const placeOrderAction = action(placeOrderSchema, async ({ market }) => {
   const context = await contextFor(market);
   const cart = await requireCart(context);
-  if (
-    cart.email === null ||
-    cart.shippingAddress === null ||
-    cart.shippingMethod === null ||
-    cart.paymentProviderId === null
-  )
+  if (cart.email === null || cart.shippingAddress === null || cart.shippingMethod === null)
     throw new ActionError("incomplete", "a step before the review is not done");
+  const locale = context.market.medusaLocale;
+  if (cart.total.amount <= 0) {
+    if (
+      cart.paymentToken !== null ||
+      cart.savedMethod !== null ||
+      cart.paymentSave ||
+      cart.paymentPreview !== null
+    )
+      await forgetKeptPayment(locale);
+    if (cart.paymentProviderId !== SYSTEM_PAYMENT_PROVIDER) {
+      const providers = await listPaymentProviders(context.region.id);
+      if (!providers.includes(SYSTEM_PAYMENT_PROVIDER))
+        throw new ActionError("incomplete", "a step before the review is not done");
+      await initiatePayment(SYSTEM_PAYMENT_PROVIDER, locale);
+    }
+  } else if (cart.paymentProviderId === null) {
+    throw new ActionError("incomplete", "a step before the review is not done");
+  }
   // The order's e-mails link to this market, in its language (T99, D122); the market's key goes
   // with it, for the order's analytics events (D124).
-  const answer = await completeCart(context.market.medusaLocale, {
+  const answer = await completeCart(locale, {
     ...mailTarget(context.market, context.map),
     key: context.market.key,
   });

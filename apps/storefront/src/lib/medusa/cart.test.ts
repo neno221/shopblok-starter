@@ -468,11 +468,24 @@ describe("the cart before a wallet opened (T102, D120)", () => {
     country_code: "cy",
   };
 
-  it("keeps an address's own fields, and `{}` for Medusa's empty one", async () => {
+  it("keeps an address's own fields, email, and `{}` for Medusa's empty address", async () => {
     const { addressInputOf, expressBeforeOf } = await import("./cart");
     expect(addressInputOf(saved)).toEqual(kept);
     expect(addressInputOf({ id: "caaddr_2", city: null, country_code: null })).toEqual({});
     expect(addressInputOf(null)).toEqual({});
+    expect(
+      expressBeforeOf({ email: "maria@example.com", address: kept, option: "so_pickup" }),
+    ).toEqual({
+      email: "maria@example.com",
+      address: kept,
+      option: "so_pickup",
+    });
+    expect(expressBeforeOf({ email: "", address: kept, option: null })).toEqual({
+      email: null,
+      address: kept,
+      option: null,
+    });
+    // Legacy snapshots without an `email` field stay valid and do not synthesize a null email.
     expect(expressBeforeOf({ address: kept, option: "so_pickup" })).toEqual({
       address: kept,
       option: "so_pickup",
@@ -493,39 +506,59 @@ describe("the cart before a wallet opened (T102, D120)", () => {
       vi.unstubAllGlobals();
     });
 
-    const cartWith = (metadata: Record<string, unknown>) => ({
+    const cartWith = (
+      metadata: Record<string, unknown>,
+      email: string | null = "maria@example.com",
+    ) => ({
       ...wireCart,
+      email,
       shipping_address: saved,
       shipping_methods: [{ id: "casm_1", shipping_option_id: "so_pickup" }],
       metadata,
     });
 
-    it("keeps the cart's address and option on the sheet's first address event", async () => {
+    it("keeps the cart's email, address and option on the sheet's first address event (M9 LOG-11)", async () => {
       const calls = stubMedusaFetch(() => ({
-        body: { cart: cartWith({ express_before: { address: {}, option: null } }) },
+        body: { cart: cartWith({ express_before: { email: null, address: {}, option: null } }) },
+      }));
+      const { keepExpressBefore } = await import("./cart");
+      await keepExpressBefore(true);
+      expect(calls[0]?.url.searchParams.get("fields")).toContain("email");
+      expect(calls.at(-1)?.body).toEqual({
+        metadata: {
+          express_before: { email: "maria@example.com", address: kept, option: "so_pickup" },
+        },
+      });
+    });
+
+    it("keeps email: null when the cart had no email before the sheet opened", async () => {
+      const calls = stubMedusaFetch(() => ({
+        body: { cart: cartWith({}, null) },
       }));
       const { keepExpressBefore } = await import("./cart");
       await keepExpressBefore(true);
       expect(calls.at(-1)?.body).toEqual({
-        metadata: { express_before: { address: kept, option: "so_pickup" } },
+        metadata: { express_before: { email: null, address: kept, option: "so_pickup" } },
       });
     });
 
     it("keeps nothing on a later event when a copy is kept already", async () => {
       const calls = stubMedusaFetch(() => ({
-        body: { cart: cartWith({ express_before: { address: {}, option: null } }) },
+        body: { cart: cartWith({ express_before: { email: null, address: {}, option: null } }) },
       }));
       const { keepExpressBefore } = await import("./cart");
       await keepExpressBefore(false);
       expect(calls.map((call) => call.method)).toEqual(["GET"]);
     });
 
-    it("writes the kept address back with the copy removed, then the kept option", async () => {
+    it("writes the kept email and address back with the copy removed, then the kept option (M9 LOG-11)", async () => {
       const calls = stubMedusaFetch(() => ({
         body: {
           cart: {
             ...wireCart,
-            metadata: { express_before: { address: kept, option: "so_pickup" } },
+            metadata: {
+              express_before: { email: "maria@example.com", address: kept, option: "so_pickup" },
+            },
           },
         },
       }));
@@ -537,11 +570,38 @@ describe("the cart before a wallet opened (T102, D120)", () => {
         [
           "POST",
           "/store/carts/cart_1",
-          { shipping_address: kept, billing_address: kept, metadata: { express_before: "" } },
+          {
+            email: "maria@example.com",
+            shipping_address: kept,
+            billing_address: kept,
+            metadata: { express_before: "" },
+          },
         ],
         ["POST", "/store/carts/cart_1/shipping-methods", { option_id: "so_pickup" }],
       ]);
       expect(canShip).toHaveBeenCalledWith("so_pickup");
+    });
+
+    it("clears the cart email back to null when the cart had no email before the sheet opened", async () => {
+      const calls = stubMedusaFetch(() => ({
+        body: {
+          cart: {
+            ...wireCart,
+            email: "wallet@example.com",
+            metadata: {
+              express_before: { email: null, address: {}, option: null },
+            },
+          },
+        },
+      }));
+      const { restoreExpressBefore } = await import("./cart");
+      await restoreExpressBefore(async () => false);
+      expect(calls.at(-1)?.body).toEqual({
+        email: null,
+        shipping_address: {},
+        billing_address: {},
+        metadata: { express_before: "" },
+      });
     });
 
     it("writes nothing back when nothing is kept", async () => {
@@ -650,7 +710,7 @@ describe("the express cart (M8 D166)", () => {
     expect(jar.values.get("_medusa_cart_id")).toBe("cart_visitor");
   });
 
-  it("reads payment session from the express cart when source is express", async () => {
+  it("reads active payment session from the express cart when source is express", async () => {
     jar.reset({ _medusa_cart_id: "cart_visitor", _shopblok_express_cart: "cart_express" });
     const calls = stubMedusaFetch(() => ({
       body: {
@@ -658,7 +718,9 @@ describe("the express cart (M8 D166)", () => {
           id: "cart_express",
           completed_at: null,
           payment_collection: {
-            payment_sessions: [{ provider_id: "pp_stripe_stripe", data: { id: "pi_exp" } }],
+            payment_sessions: [
+              { provider_id: "pp_stripe_stripe", status: "pending", data: { id: "pi_exp" } },
+            ],
           },
         },
       },
@@ -667,5 +729,137 @@ describe("the express cart (M8 D166)", () => {
     const payment = await readCartPayment("pp_stripe_stripe", "express");
     expect(calls[0]?.url.pathname).toBe("/store/carts/cart_express");
     expect(payment).toEqual({ cartId: "cart_express", completed: false, intentId: "pi_exp" });
+  });
+});
+
+describe("active payment session filtering and direct reuse (M9 LOG-12)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    jar.reset({ _medusa_cart_id: "cart_1" });
+    vi.stubEnv("MEDUSA_BACKEND_URL", "http://medusa.test:9000");
+    vi.stubEnv("NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY", PUBLISHABLE_KEY);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(["pending", "authorized", "captured", "requires_more", "pending_authorization"])(
+    "readCartPayment ignores canceled/error sessions and returns the active %s session",
+    async (activeStatus) => {
+      stubMedusaFetch(() => ({
+        body: {
+          cart: {
+            id: "cart_1",
+            completed_at: null,
+            payment_collection: {
+              payment_sessions: [
+                { provider_id: "pp_stripe_stripe", status: "canceled", data: { id: "pi_old" } },
+                { provider_id: "pp_stripe_stripe", status: "error", data: { id: "pi_err" } },
+                { provider_id: "pp_stripe_stripe", status: activeStatus, data: { id: "pi_live" } },
+              ],
+            },
+          },
+        },
+      }));
+      const { readCartPayment } = await import("./cart");
+      expect(await readCartPayment("pp_stripe_stripe")).toEqual({
+        cartId: "cart_1",
+        completed: false,
+        intentId: "pi_live",
+      });
+      vi.unstubAllGlobals();
+    },
+  );
+
+  it("readCartPayment returns intentId: null when only canceled, error, or statusless sessions exist", async () => {
+    stubMedusaFetch(() => ({
+      body: {
+        cart: {
+          id: "cart_1",
+          completed_at: null,
+          payment_collection: {
+            payment_sessions: [
+              { provider_id: "pp_stripe_stripe", status: "canceled", data: { id: "pi_old" } },
+              { provider_id: "pp_stripe_stripe", status: "error", data: { id: "pi_err" } },
+              { provider_id: "pp_stripe_stripe", data: { id: "pi_missing_status" } },
+            ],
+          },
+        },
+      },
+    }));
+    const { readCartPayment } = await import("./cart");
+    expect(await readCartPayment("pp_stripe_stripe")).toEqual({
+      cartId: "cart_1",
+      completed: false,
+      intentId: null,
+    });
+  });
+
+  it("ensurePaymentSession uses the initiated session intentId directly without a follow-up readCartPayment", async () => {
+    const calls = stubMedusaFetch((call) => {
+      if (call.method === "GET" && call.url.pathname === "/store/carts/cart_1") {
+        return {
+          body: {
+            cart: {
+              id: "cart_1",
+              total: 25,
+              payment_collection: {
+                id: "pay_col_1",
+                amount: 25,
+                payment_sessions: [
+                  {
+                    provider_id: "pp_stripe_stripe",
+                    status: "canceled",
+                    amount: 25,
+                    data: { id: "pi_old", client_secret: "pi_old_secret_x" },
+                  },
+                ],
+              },
+            },
+          },
+        };
+      }
+      if (
+        call.method === "POST" &&
+        call.url.pathname === "/store/payment-collections/pay_col_1/payment-sessions"
+      ) {
+        return {
+          body: {
+            payment_collection: {
+              id: "pay_col_1",
+              payment_sessions: [
+                {
+                  id: "ps_old",
+                  provider_id: "pp_stripe_stripe",
+                  status: "canceled",
+                  data: { id: "pi_old", client_secret: "pi_old_secret_x" },
+                },
+                {
+                  id: "ps_new",
+                  provider_id: "pp_stripe_stripe",
+                  status: "pending",
+                  data: { id: "pi_new", client_secret: "pi_new_secret_y" },
+                },
+              ],
+            },
+          },
+        };
+      }
+      return { status: 404, body: { message: `unexpected ${call.method} ${call.url.pathname}` } };
+    });
+
+    const { ensurePaymentSession } = await import("./cart");
+    expect(await ensurePaymentSession("pp_stripe_stripe", "en-US")).toEqual({
+      clientSecret: "pi_new_secret_y",
+      intentId: "pi_new",
+      amount: 25,
+    });
+    // Only the initial cart read + initiatePayment's cart read + POST payment-sessions (no trailing GET).
+    expect(calls.map((call) => [call.method, call.url.pathname])).toEqual([
+      ["GET", "/store/carts/cart_1"],
+      ["GET", "/store/carts/cart_1"],
+      ["POST", "/store/payment-collections/pay_col_1/payment-sessions"],
+    ]);
   });
 });

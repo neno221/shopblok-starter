@@ -5,6 +5,7 @@ import {
   getPendingCustomer,
   removeAuthToken,
   removeCartId,
+  removeExpressCartId,
   removePendingCustomer,
   setAuthToken,
   setPendingCustomer,
@@ -420,13 +421,29 @@ export async function resetPassword(email: string, password: string, token: stri
 }
 
 /**
- * Signs out: Medusa's session, the JWT cookie and the cart cookie. The cart is the customer's once
- * they signed in, so the next visitor on this browser must not keep it.
+ * Signs out: revokes Medusa's auth session when a token is present, logs any revocation failure,
+ * and always clears the JWT, cart, and express-cart cookies (`LOG-16`). Both carts belong to the
+ * customer once they signed in, so the next visitor on this browser must not keep either.
  */
 export async function logout(): Promise<void> {
-  await medusaRequest((sdk) => sdk.auth.logout()).catch(() => undefined);
-  await removeAuthToken();
-  await removeCartId();
+  const headers = await getAuthHeaders();
+  try {
+    if (headers !== undefined) {
+      await medusaRequest((sdk) =>
+        sdk.client.fetch("/auth/session", { method: "DELETE", headers }),
+      );
+    }
+  } catch (error) {
+    console.error(
+      `[auth] DELETE /auth/session failed on logout: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  } finally {
+    await removeAuthToken();
+    await removeCartId();
+    await removeExpressCartId();
+  }
 }
 
 /** Moves the guest cart to the signed-in customer, if there is one. */

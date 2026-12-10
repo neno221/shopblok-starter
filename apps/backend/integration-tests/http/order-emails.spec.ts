@@ -380,6 +380,55 @@ medusaIntegrationTestRunner({
         expect(mail.content?.text).toMatch(/Wir haben 12,50\s€ für die Bestellung/);
       });
 
+      it("payment.refunded: sends every concurrent refund oldest-first with zero drops and zero duplicates (M9 LOG-13)", async () => {
+        const email = "concurrent-refunds@example.com";
+        const order = await placeOrder({ email });
+        const payments = getContainer().resolve(Modules.PAYMENT);
+        const collection = await payments.createPaymentCollections({
+          currency_code: "eur",
+          amount: 107.5,
+        });
+        await getContainer()
+          .resolve(ContainerRegistrationKeys.LINK)
+          .create({
+            [Modules.ORDER]: { order_id: order.id },
+            [Modules.PAYMENT]: { payment_collection_id: collection.id },
+          });
+        const session = await payments.createPaymentSession(collection.id, {
+          provider_id: "pp_system_default",
+          currency_code: "eur",
+          amount: 107.5,
+          data: {},
+        });
+        const payment = await payments.authorizePaymentSession(session.id, {});
+        if (!payment) throw new Error("expected authorized payment");
+        await payments.capturePayment({ payment_id: payment.id, amount: 107.5 });
+
+        // Two refunds committed before subscribers catch up, followed by overlapping events.
+        await payments.refundPayment({ payment_id: payment.id, amount: 12.5 });
+        await payments.refundPayment({ payment_id: payment.id, amount: 20 });
+
+        await Promise.all([
+          emit("payment.refunded", { id: payment.id }),
+          emit("payment.refunded", { id: payment.id }),
+        ]);
+
+        const { value: delivered } = await until(
+          async () => {
+            const list = fake.sent.filter((each) => each.to.includes(email));
+            return list.length >= 2 ? list : undefined;
+          },
+          { what: `two refund-issued emails to ${email}` },
+        );
+        // Wait briefly to confirm the overlapping event does not emit a duplicate third mail.
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const allForRecipient = fake.sent.filter((each) => each.to.includes(email));
+        expect(allForRecipient).toHaveLength(2);
+        expect(delivered[0]?.text).toMatch(/Wir haben 12,50\s€ für die Bestellung/);
+        expect(delivered[1]?.text).toMatch(/Wir haben 20,00\s€ für die Bestellung/);
+        expect(await sentTo(email)).toHaveLength(2);
+      });
+
       it("customer.created (a sign-up): the welcome in the customer's market and language; a customer Medusa Admin creates gets none", async () => {
         const email = "welcome@example.com";
         await api.post(

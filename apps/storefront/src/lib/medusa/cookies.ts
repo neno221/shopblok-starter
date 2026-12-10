@@ -51,7 +51,7 @@ export function cookieAttributes(name: CookieName): CookieAttributes {
     case COOKIE.receipt:
       return { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 7 * DAY };
     case COOKIE.flash:
-      return { httpOnly: true, secure, sameSite: "strict", path: "/", maxAge: 60 };
+      return { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 60 };
   }
 }
 
@@ -198,7 +198,9 @@ export async function getReceiptOrderId(): Promise<string | undefined> {
 /**
  * What a failed form leaves for the page it redirects back to (T52's post-redirect-get): the
  * errors and what was typed, under a key the redirect's URL carries (`?f=`), so a reload shows them
- * again and another visit to the page does not. A minute, `strict`: it never leaves the shop.
+ * again and another visit to the page does not. A minute, `lax` (M9 LOG-10): browsers preserving a
+ * cross-site initiator across `/api/payment-return`'s 303 redirect after 3DS/wallet flows still
+ * send it so payment refusal banners are not dropped.
  */
 export const setFlash = (value: string) => write(COOKIE.flash, value);
 export const getFlash = () => read(COOKIE.flash);

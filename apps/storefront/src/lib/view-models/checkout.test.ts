@@ -81,15 +81,39 @@ describe("the steps a cart has done", () => {
   });
 
   it("counts a kept Stripe token as the payment once Medusa deleted the session (M6 D117)", () => {
-    const moved = { ...deliveryDone, paymentProviderId: null };
+    const moved = {
+      ...deliveryDone,
+      total: { amount: 25, currencyCode: "eur" },
+      paymentProviderId: null,
+    };
     expect(stepsDone(moved).delivery).toBe(false);
     expect(stepsDone({ ...moved, paymentToken: "ctoken_1" }).delivery).toBe(true);
     expect(stepsDone({ ...moved, savedMethod: "pm_card1" }).delivery).toBe(true);
   });
 
+  it("invalidates Stripe-only delivery when total drops to <= 0 while keeping Pay later valid (M9 LOG-04)", () => {
+    for (const amount of [0, -5]) {
+      const free: CartDto = { ...deliveryDone, total: { amount, currencyCode: "eur" } };
+      expect(stepsDone(free).delivery).toBe(true);
+      expect(canOpen(free, "review")).toBe(true);
+
+      for (const stale of [
+        { ...free, paymentProviderId: "pp_stripe_stripe", paymentToken: "ctoken_1" },
+        { ...free, paymentProviderId: null, paymentToken: "ctoken_1" },
+        { ...free, paymentProviderId: null, savedMethod: "pm_card1" },
+        { ...free, paymentProviderId: null },
+      ]) {
+        expect(stepsDone(stale).delivery).toBe(false);
+        expect(canOpen(stale, "review")).toBe(false);
+        expect(firstOpenStep(stale)).toBe("delivery");
+      }
+    }
+  });
+
   it("keeps a saved method, or saving, for the cart's own signed-in customer only (PR 142 review, item 2)", () => {
     const saved: CartDto = {
       ...deliveryDone,
+      total: { amount: 25, currencyCode: "eur" },
       paymentProviderId: "pp_stripe_stripe",
       savedMethod: "pm_card1",
       customerId: "cus_1",
@@ -352,6 +376,7 @@ describe("toReviewStep", () => {
   it("shows the kept token's card when Medusa deleted the Stripe session (PR 140 review, item 2)", () => {
     const refreshed: CartDto = {
       ...deliveryDone,
+      total: { amount: 25, currencyCode: "eur" },
       paymentProviderId: null,
       paymentToken: "ctoken_1",
       paymentPreview: { type: "card", brand: "visa", last4: "4242" },
@@ -360,6 +385,11 @@ describe("toReviewStep", () => {
       brand: "visa",
       last4: "4242",
     });
+    // On a <= 0 total, a stale Stripe token never displays as a card payment (M9 LOG-04).
+    expect(
+      toReviewStep({ ...refreshed, total: { amount: 0, currencyCode: "eur" } }, names, editHrefs)
+        ?.payment,
+    ).toEqual({ name: names.system });
   });
 });
 

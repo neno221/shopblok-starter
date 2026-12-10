@@ -210,24 +210,27 @@ describe("applyPromo", () => {
   });
 });
 
-describe("rememberMarket (D66)", () => {
-  it("keeps an open market's key in the cookie, for a year", async () => {
+describe("rememberMarket (D66, M9 LOG-16)", () => {
+  it("keeps an open market's key in the cookie, for a year, with cartMoved: false when there is no cart", async () => {
     medusa();
     const { rememberMarketAction } = await import("./market-handlers");
     expect(await rememberMarketAction({ market: "en-us" })).toEqual({
       ok: true,
-      data: { market: "en-us" },
+      data: { market: "en-us", cartMoved: false },
     });
     expect(jar.writes).toMatchObject([
       { name: "_shopblok_market", value: "en-us", options: { maxAge: 31_536_000 } },
     ]);
   });
 
-  it("moves the visitor's cart to the chosen market's region and language (T54)", async () => {
+  it("moves the visitor's cart to the chosen market's region and language (T54) and reports cartMoved: true", async () => {
     jar.reset({ _medusa_cart_id: "cart_1" });
     const calls = medusa();
     const { rememberMarketAction } = await import("./market-handlers");
-    expect(await rememberMarketAction({ market: "en-us" })).toMatchObject({ ok: true });
+    expect(await rememberMarketAction({ market: "en-us" })).toEqual({
+      ok: true,
+      data: { market: "en-us", cartMoved: true },
+    });
     const move = calls.find(
       (call) => call.method === "POST" && call.url.pathname === "/store/carts/cart_1",
     );
@@ -239,14 +242,20 @@ describe("rememberMarket (D66)", () => {
     jar.reset({ _medusa_cart_id: "cart_1" });
     const calls = medusa();
     const { rememberMarketAction } = await import("./market-handlers");
-    await rememberMarketAction({ market: "el-cy" });
+    expect(await rememberMarketAction({ market: "el-cy" })).toEqual({
+      ok: true,
+      data: { market: "el-cy", cartMoved: false },
+    });
     jar.reset();
-    await rememberMarketAction({ market: "en-us" });
+    expect(await rememberMarketAction({ market: "en-us" })).toEqual({
+      ok: true,
+      data: { market: "en-us", cartMoved: false },
+    });
     expect(calls.filter((call) => call.method === "POST")).toEqual([]);
     expect(updateTag).not.toHaveBeenCalled();
   });
 
-  it("keeps the choice when Medusa refuses the move, and logs it", async () => {
+  it("keeps the choice when Medusa refuses the move, logs it, and reports cartMoved: false", async () => {
     jar.reset({ _medusa_cart_id: "cart_1" });
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     stubMedusaFetch((call: MedusaCall) => {
@@ -257,7 +266,7 @@ describe("rememberMarket (D66)", () => {
     const { rememberMarketAction } = await import("./market-handlers");
     expect(await rememberMarketAction({ market: "en-us" })).toEqual({
       ok: true,
-      data: { market: "en-us" },
+      data: { market: "en-us", cartMoved: false },
     });
     expect(jar.writes).toMatchObject([{ name: "_shopblok_market", value: "en-us" }]);
     expect(error).toHaveBeenCalledWith(expect.stringContaining("not moved to en-us"));

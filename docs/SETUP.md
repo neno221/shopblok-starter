@@ -12868,3 +12868,30 @@ Before M8: `main` at `750bf05c` (T119 baseline, run [47413065926](https://github
   - Validated open markets (`findMarket(await getRenderMarketMap(), rawMarket)`) before `cachedOverlayResult()` in `src/lib/listing/handlers.ts`; rejected `.rsc`/`.segments` and `/admin-vendor`, `/ingest`, `/monitoring` in `src/lib/safe-redirect.ts`; aligned `[._-]?address`, `peer|customer`, and `JWT` auth token scrubbing across both `sentry-scrub.ts` copies and `packages/integrations/src/sentry-scrub-cases.json`.
   - Made the Turbopack Monaco loader path regex cross-platform (`[\\/]`) in `next.config.ts` (asserted in `src/next-config.test.ts`); added `**/proxy-env.*` and restricted `env-shared` imports in `src/components/**` and `src/app/**` in `apps/storefront/eslint.config.mjs`.
   - Hardened `scripts/mask-keys.ts` (`--secrets-file` to avoid Node 22 `--env-file` pre-parsing, fail-fast on missing argument, `node:util` `parseEnv`, `DSN` secret matching while skipping `NEXT_PUBLIC_*`) and updated `.github/workflows/ci.yml` to tail server logs only after `Mask the keys` in `e2e-smoke-part` / `e2e-remote-part` and mask reports before upload in `vercel-checks`.
+
+## M9 T134: Checkout Zero-Total, Payment-Return Fallback, Express Rollback, Capture/Refund & Cart/Logout Fixes
+
+- **Zero-total checkout (`LOG-04`)**:
+  - Updated `stepsDone()` and `cartPaymentProvider()` (`apps/storefront/src/lib/view-models/checkout.ts`) so `cart.total.amount <= 0` invalidates Stripe-only delivery completion (`paymentProviderId !== SYSTEM_PAYMENT_PROVIDER`).
+  - Updated checkout step rendering (`apps/storefront/src/app/(storefront)/[market]/checkout/[step]/page.tsx`) to clear stale Stripe sessions/metadata on `<= 0` totals (and stale `pp_system_default` when Stripe is active on positive totals) without hitting `getCustomer()` on free orders.
+  - Updated `deliveryAction` and `placeOrderAction` (`apps/storefront/src/lib/actions/checkout-handlers.ts`) to clear stale Stripe metadata via `forgetKeptPayment` and auto-initiate `pp_system_default` on `<= 0` totals when contact and shipping are complete.
+- **Payment return, flash cookie & active payment sessions (`LOG-05`, `LOG-10`, `LOG-12`)**:
+  - Wrapped `fetch` and `answer.json()` in `readIntent()` (`apps/storefront/src/lib/stripe/intent.ts`) so transport/JSON errors return `null` instead of throwing.
+  - Caught `MedusaRequestError` around `readCartPayment` and `completeCart` in `apps/storefront/src/app/api/payment-return/route.ts`, returning clean `303` redirects with flash cookies (visitor) or `/products/<handle>?express=rejected` + `removeExpressCartId()` (express).
+  - Changed `COOKIE.flash` in `apps/storefront/src/lib/medusa/cookies.ts` to `sameSite: "lax"` so 3DS/wallet cross-site redirects preserve flash errors.
+  - Filtered `readCartPayment()` (`apps/storefront/src/lib/medusa/cart.ts`) to active statuses (`pending`, `authorized`, `captured`, `requires_more`, `pending_authorization`), ignoring `canceled`/`error`, and reused `initiatePayment()`'s returned `clientSecret` and `intentId` directly in `ensurePaymentSession()`.
+- **Express checkout rollback (`LOG-11`)**:
+  - Extended `ExpressBefore` (`keepExpressBefore` / `restoreExpressBefore` in `apps/storefront/src/lib/medusa/cart.ts`) to snapshot and restore `email` (backwards-compatible with legacy snapshots lacking `email`).
+  - Updated `expressConfirmAction` (`apps/storefront/src/lib/actions/checkout-express.ts`) to defer the `total > 0` check until after `setAddresses` -> `listShippingOptions` -> `setShippingMethod`, rollback the visitor cart via `restoreExpressBefore` + `updateTag("cart")` on invalid option / `<= 0` / total mismatch, and call `setEmail` only after total matches.
+- **Capture retry & concurrent refunds (`LOG-13`, `D173`)**:
+  - Kept D118 full capture on first shipment in `apps/backend/src/subscribers/capture-on-shipment.ts` and added `isTransientCaptureError()` (inspecting structured Stripe/`MedusaError` fields and `@medusajs/payment-stripe` wrapped messages) so transient Stripe failures re-throw for Medusa event-bus retry while permanent errors log and swallow.
+  - Updated `apps/backend/src/subscribers/payment-refunded.ts` to serialize per payment with `Modules.LOCKING`, batch-check `Modules.NOTIFICATION` for existing non-failure `refund-issued-${refund.id}` `idempotency_key`s, and iterate all refunds oldest-first.
+- **Logout, market move & atomic cart line cap (`LOG-16`)**:
+  - Updated `logout()` (`apps/storefront/src/lib/medusa/customer.ts`) to send `getAuthHeaders()` to `DELETE /auth/session`, log failures, and clear `removeAuthToken()`, `removeCartId()`, and `removeExpressCartId()` in `finally`.
+  - Updated `rememberMarketAction` (`apps/storefront/src/lib/actions/market-handlers.ts`) to return `{ market, cartMoved }`.
+  - Added `apps/backend/src/workflows/hooks/cart-line-quantity.ts` enforcing atomic `<= 99` line quantity via `createCartWorkflow`, `addToCartWorkflow` (reading fresh `Modules.CART.listLineItems` inside Medusa's per-cart lock), and `updateLineItemInCartWorkflow` `validate` hooks.
+- **Verification**:
+  - `pnpm check:workspace && pnpm check:keys`, `pnpm typecheck` (**12/12**), `pnpm lint` (**13/13**, 0 errors), and `pnpm build` (**4/4**) clean; **931** UI strings, **0** DB migrations, **0** DS baseline redraws.
+  - Unit suites clean: `@shopblok/storefront` (**276/276** files, **5,379** tests) and `@shopblok/backend` `test:unit` (**46/46** suites, **476** tests).
+  - Backend HTTP integration (`MEDUSA_FF_CACHING=true pnpm -C apps/backend test:integration:http`, all **19/19** suites): **150** passed, **5** skipped (Stripe live-key tests without `STRIPE_API_KEY`), **0** failed, including `order-emails.spec.ts` (concurrent multi-refund idempotency) and `cart-line-quantity.spec.ts` (concurrent `<= 99` cap race).
+  - `check:first-load` (`D168`): unkeyed PDP `337.0 KB` / `339 KB` and listings `336.4 KB` / `340 KB`; keyed PDP `336.0 KB` / `339 KB` (**3.0 KB** headroom) and keyed listings `335.5 KB` / `340 KB` (**4.5 KB** headroom); 0 kept-out violations in both builds.

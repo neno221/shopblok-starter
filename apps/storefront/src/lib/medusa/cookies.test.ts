@@ -215,11 +215,11 @@ describe("the receipt (D65)", () => {
   });
 });
 
-describe("the flash (T52)", () => {
-  it("is strict and lasts a minute", () => {
+describe("the flash (T52, M9 LOG-10)", () => {
+  it("is lax (survives cross-site 3DS/wallet redirects) and lasts a minute", () => {
     expect(cookies.cookieAttributes("_shopblok_flash")).toMatchObject({
       httpOnly: true,
-      sameSite: "strict",
+      sameSite: "lax",
       maxAge: 60,
     });
   });
