@@ -108,8 +108,9 @@ describe("render (D121)", () => {
     };
     const email = await render("verify-email", input({ copy: { ...copy([]), body } }));
     expect(email.html).not.toContain("javascript:");
+    expect(email.text).not.toContain("javascript:");
     expect(email.html).toContain('href="https://shop.example/help"');
-    expect(email.text).toContain("bad (javascript:alert(1)) and help (https://shop.example/help)");
+    expect(email.text).toContain("bad and help (https://shop.example/help)");
   });
 
   it("writes Persian right to left: dir=rtl on the document and the frame", async () => {
@@ -250,5 +251,81 @@ describe("the form e-mail (T99, D122)", () => {
 
   it("refuses form-message without its form", async () => {
     await expect(render("form-message", input())).rejects.toThrow(/needs the form/);
+  });
+
+  it("strips CR/LF and C0/DEL control characters from subject and preheader", async () => {
+    const email = await render(
+      "verify-email",
+      input({
+        copy: {
+          ...copy(["Hello"]),
+          subject: "Verify\r\nBcc: evil@example.com\x00\x7f {{email}}",
+          preheader: "Pre\r\nHeader\x07\x1f {{email}}",
+        },
+        variables: { email: "ada\r\n@example.com" },
+      }),
+    );
+    expect(email.subject).toBe("VerifyBcc: evil@example.com ada@example.com");
+    expect(email.html).toContain("PreHeader ada@example.com");
+    expect(email.html).not.toContain("Pre\r\nHeader");
+
+    const formEmail = await render(
+      "form-message",
+      formInput({
+        subject: "Contact\r\nCc: bad@example.com\x00 from {{name}}",
+        answers: [{ name: "name", label: "Name", value: "Ada\nBcc: x" }],
+      }),
+    );
+    expect(formEmail.subject).toBe("ContactCc: bad@example.com from AdaBcc: x");
+  });
+
+  it("ignores prototype keys in variables and label languages", async () => {
+    const email = await render(
+      "form-message",
+      formInput({
+        subject: "{{toString}} {{name}}",
+        message: paragraphs(["Hi {{toString}} {{constructor}}"]),
+      }),
+    );
+    expect(email.subject).toBe("{{toString}} Ana");
+    expect(email.text).toContain("Hi {{toString}} {{constructor}}");
+
+    const protoLang = await render(
+      "form-message",
+      input({
+        language: "constructor",
+        copy: { ...copy(["A visitor sent {{form}}."]), subject: "New answer" },
+        variables: { form: "Contact" },
+        url: "https://shop.example/admin/collections/form-submissions/42",
+        form,
+      }),
+    );
+    expect(protoLang.text).toContain("Answers:");
+
+    const dirtyFormEmail = await render(
+      "form-message",
+      formInput({
+        message: {
+          root: {
+            type: "root",
+            children: [
+              null,
+              "ignored",
+              {
+                type: "paragraph",
+                children: [null, 0, [], { type: "text", text: "Hi {{name}} {{*}}", format: 0 }],
+              },
+            ],
+          },
+        } as never,
+      }),
+    );
+    expect(dirtyFormEmail.text).toContain("Hi Ana");
+
+    const arrayRootForm = await render(
+      "form-message",
+      formInput({ message: { root: [] } as never }),
+    );
+    expect(arrayRootForm.text).toContain("Answers:");
   });
 });

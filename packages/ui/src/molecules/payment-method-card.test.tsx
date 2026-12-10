@@ -359,5 +359,28 @@ describe("PaymentMethodCard", () => {
       expect(source).not.toMatch(/\b(?:ml|mr|pl|pr|left|right)-\d|text-(?:left|right)/);
       expect(source).not.toMatch(/\bdark:/);
     });
+
+    it("falls back cleanly when given an invalid locale (SEC-21)", () => {
+      setup(method(card), { locale: "not_a_locale!" });
+      expect(
+        screen.getByRole("radio", {
+          name: "Credit or debit card",
+          description: "Accepts Visa, Mastercard, and American Express",
+        }),
+      ).toBeTruthy();
+    });
+
+    it("ignores Object.prototype keys in brand labels for both description and icons (SEC-19)", () => {
+      const base = method(card);
+      const { container } = setup({ ...base, brands: ["toString" as never] });
+      expect(
+        screen.getByRole("radio", {
+          name: "Credit or debit card",
+          description: "Accepts toString",
+        }),
+      ).toBeTruthy();
+      const icon = container.querySelector('[data-brand="toString"]');
+      expect(icon?.getAttribute("aria-label")).toBe("toString");
+    });
   });
 });

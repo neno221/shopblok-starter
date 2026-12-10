@@ -16,9 +16,15 @@ function CheckoutStepFocus({ id, token }: { id: string; token?: string }) {
   useEffect(() => {
     if (window.location.hash !== `#${id}`) return;
     // `checkVisibility` is missing before Safari 17.4: there a box means it is drawn.
-    const target = [...document.querySelectorAll<HTMLElement>(`[id="${id}"]`)].find(
-      (each) => each.checkVisibility?.() ?? each.getClientRects().length > 0,
-    );
+    const visible = (each: HTMLElement) =>
+      each.checkVisibility?.() ?? each.getClientRects().length > 0;
+    const direct = document.getElementById(id);
+    const target =
+      direct !== null && visible(direct)
+        ? direct
+        : [...document.querySelectorAll<HTMLElement>("[id]")].find(
+            (each) => each.id === id && visible(each),
+          );
     if (target !== undefined && document.activeElement !== target)
       target.focus({ preventScroll: true });
   }, [id, token]);

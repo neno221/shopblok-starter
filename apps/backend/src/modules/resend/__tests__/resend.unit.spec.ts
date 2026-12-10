@@ -33,6 +33,7 @@ let baseUrl: string;
 const received: Received[] = [];
 /** What the fake answers next: Resend's id, or Resend's error. */
 let answer: { status: number; body: unknown } = { status: 200, body: { id: "fake-id" } };
+let delayMs = 0;
 
 beforeAll(async () => {
   server = createServer((request, response) => {
@@ -45,8 +46,17 @@ beforeAll(async () => {
         headers: request.headers,
         body: raw === "" ? undefined : JSON.parse(raw),
       });
-      response.writeHead(answer.status, { "content-type": "application/json" });
-      response.end(JSON.stringify(answer.body));
+      const finish = () => {
+        if (response.writableEnded || request.destroyed) return;
+        response.writeHead(answer.status, { "content-type": "application/json" });
+        response.end(JSON.stringify(answer.body));
+      };
+      if (delayMs > 0) {
+        const timer = setTimeout(finish, delayMs);
+        timer.unref();
+      } else {
+        finish();
+      }
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -60,6 +70,7 @@ afterAll(async () => {
 beforeEach(() => {
   received.length = 0;
   answer = { status: 200, body: { id: "fake-id" } };
+  delayMs = 0;
   payloadDown = false;
 });
 
@@ -228,5 +239,64 @@ describe("the Resend provider with a fake Resend (D121)", () => {
 
   it("takes every address out of a message", () => {
     expect(withoutAddresses("to a.b+c@d.example, (x@y.z)")).toBe("to <address>, (<address>)");
+  });
+
+  it("refuses CR/LF/NUL in headers without calling Resend, and times out stalled sends (SEC-08)", async () => {
+    for (const badFrom of ["a@b.c\r\nBcc: e@f", "a@b.c\x07", "a@b.c\x7f"]) {
+      expect(() =>
+        ResendNotificationProviderService.validateOptions({
+          api_key: "k",
+          from: badFrom,
+        }),
+      ).toThrow(/CR, LF, NUL/);
+    }
+
+    for (const badTo of ["", "   ", undefined as never]) {
+      await expect(
+        provider().send({
+          to: badTo,
+          channel: "email",
+          template: "x",
+          content: { subject: "S", html: "<p>H</p>" },
+        } as never),
+      ).rejects.toThrow(/recipient \(to\) is required/);
+    }
+
+    for (const bad of [
+      { to: "user@example.com\r\nBcc: evil@example.com" },
+      { to: "user@example.com\x7f" },
+      { from: "\n" },
+      { from: "Shop <a@b.c>\x00" },
+      { from: "Shop <a@b.c>\x1f" },
+      { content: { subject: "Hi\nBcc: evil@example.com", html: "<p>H</p>" } },
+      { content: { subject: "Hi\x07", html: "<p>H</p>" } },
+    ]) {
+      await expect(
+        provider().send({
+          to: ADDRESS,
+          channel: "email",
+          template: "x",
+          content: { subject: "S", html: "<p>H</p>" },
+          ...bad,
+        } as never),
+      ).rejects.toThrow(/CR, LF, NUL/);
+    }
+    expect(received).toHaveLength(0);
+
+    delayMs = 250;
+    const timed = new ResendNotificationProviderService({ logger } as never, {
+      api_key: "fake-key-for-the-fake-resend",
+      from: "Shop <onboarding@resend.dev>",
+      base_url: baseUrl,
+      timeout_ms: 40,
+    });
+    await expect(
+      timed.send({
+        to: ADDRESS,
+        channel: "email",
+        template: "x",
+        content: { subject: "S", html: "<p>H</p>" },
+      } as never),
+    ).rejects.toThrow(/not accepted/);
   });
 });

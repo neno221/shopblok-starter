@@ -86,7 +86,7 @@ const LABELS: Readonly<Record<string, EmailLabels>> = {
 /** The labels in `language` (`el`, `de-CH` reads `de`), or English. */
 export function labelsFor(language: string): EmailLabels {
   const base = language.toLowerCase().split("-")[0] ?? "";
-  return LABELS[base] ?? LABELS["en"]!;
+  return Object.hasOwn(LABELS, base) ? LABELS[base]! : LABELS["en"]!;
 }
 
 export const LABEL_LANGUAGES = Object.keys(LABELS);

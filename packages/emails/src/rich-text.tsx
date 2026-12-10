@@ -11,12 +11,16 @@ import { fillVariables } from "./variables";
 // filled in each text node before either is drawn, so a value is a text node: React escapes it in
 // the HTML, and the text part has it as written.
 
+const isNode = (value: unknown): value is LexicalNode =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 const childrenOf = (node: LexicalNode): LexicalNode[] =>
-  Array.isArray(node.children) ? (node.children as LexicalNode[]) : [];
+  Array.isArray(node.children) ? (node.children as unknown[]).filter(isNode) : [];
 
 const isDocument = (value: unknown): value is RichTextDocument => {
-  const root = (value as { root?: unknown } | null | undefined)?.root;
-  return typeof root === "object" && root !== null;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const root = (value as { root?: unknown }).root;
+  return isNode(root);
 };
 
 /** The document's text, or `""` when it is not Lexical JSON or has no text. */
@@ -51,6 +55,7 @@ export function fillRichText(
   allowed: readonly string[],
   values: Readonly<Record<string, string | undefined>>,
 ): RichTextDocument {
+  if (!isDocument(document)) return { root: { type: "root", children: [] } };
   const fill = (node: LexicalNode): LexicalNode => {
     const filled: LexicalNode = { ...node };
     if (node.type === "text" && typeof node.text === "string")
@@ -73,7 +78,7 @@ function inlineText(node: LexicalNode): string {
   if (node.type === "tab") return "\t";
   const text = childrenOf(node).map(inlineText).join("");
   if (node.type === "link" || node.type === "autolink") {
-    const url = linkUrl(node);
+    const url = safeLink(linkUrl(node), ["http:", "https:", "mailto:"]);
     return typeof url === "string" && url !== "" && url !== text ? `${text} (${url})` : text;
   }
   return text;
@@ -228,5 +233,6 @@ function blockElement(node: LexicalNode, key: number): ReactNode {
 
 /** A Lexical document as the e-mail's body: its blocks, without the empty ones. */
 export function RichText({ document }: { document: RichTextDocument }) {
+  if (!isDocument(document)) return null;
   return <>{childrenOf(document.root).filter(hasText).map(blockElement)}</>;
 }

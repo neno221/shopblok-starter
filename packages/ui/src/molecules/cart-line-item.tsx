@@ -22,6 +22,7 @@
 // client part.
 import { formatMessage, type Messages } from "@shopblok/i18n";
 import type { CartLine } from "@shopblok/registry/contracts";
+import { cachedIntl } from "@shopblok/ui/lib/intl-cache";
 import { IconButton } from "@shopblok/ui/atoms/icon-button";
 import { Image } from "@shopblok/ui/atoms/image";
 import { Input } from "@shopblok/ui/atoms/input";
@@ -77,12 +78,12 @@ const lists = new Map<string, Intl.ListFormat>();
 
 /** The options one after another in the locale's way (`Intl.ListFormat`, unit style). */
 function joinOptions(items: string[], locale: string): string {
-  let format = lists.get(locale);
-  if (format === undefined) {
-    format = new Intl.ListFormat(locale, { type: "unit", style: "short" });
-    lists.set(locale, format);
-  }
-  return format.format(items);
+  return cachedIntl(
+    lists,
+    locale,
+    () => new Intl.ListFormat(locale, { type: "unit", style: "short" }),
+    () => new Intl.ListFormat("en", { type: "unit", style: "short" }),
+  ).format(items);
 }
 
 /** What a line's parts say: its name for its controls, its options, its stock, its unit price. */
@@ -373,10 +374,7 @@ function CartLineUnitPrice({
 }
 
 /** The always-present polite region that says "Updating…" while the line is on its way. */
-function CartLineStatus({
-  copy,
-  pending = false,
-}: Pick<CartLineItemProps, "copy" | "pending">) {
+function CartLineStatus({ copy, pending = false }: Pick<CartLineItemProps, "copy" | "pending">) {
   return (
     <div role="status" aria-live="polite" data-slot="cart-line-item-status">
       {pending ? (

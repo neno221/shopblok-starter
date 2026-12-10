@@ -187,4 +187,32 @@ describe("formatMessage (D43)", () => {
     );
     expect(() => formatMessage("{value} out of {max}", { value: "4.5" }, "en-US")).toThrow();
   });
+
+  it("falls back safely on RangeError inputs and bounds the formatter caches (SEC-21)", () => {
+    expect(formatMoney(12.5, "EUR", "not_a_locale!")).toBe("€12.50");
+    expect(formatMoney(12.5, "BAD!", "en-US")).toBe("BAD! 12.5");
+    expect(
+      formatDate("2026-10-09T12:00:00Z", "not_a_locale!", { dateStyle: "medium", timeZone: "UTC" }),
+    ).toBe("Oct 9, 2026");
+    expect(formatNumber(4.5, "not_a_locale!")).toBe("4.5");
+    expect(formatNumberRange(1, 2, "not_a_locale!")).toBe("1–2");
+    expect(formatList(["A", "B"], "not_a_locale!")).toBe("A and B");
+    expect(countryName("cy", "not_a_locale!")).toBe("Cyprus");
+    expect(countryName("BAD!", "en-US")).toBe("BAD!");
+    expect(languageName("el", "not_a_locale!")).toBe("Greek");
+    expect(languageName("bad!code", "en-US")).toBe("bad!code");
+    expect(formatMessage("{count} left", { count: 2 }, "not_a_locale!")).toBe("2 left");
+
+    // Populate > 256 distinct keys across caches to confirm LRU eviction runs cleanly.
+    for (let i = 0; i < 270; i++) {
+      const locale = `en-US-u-nu-${i % 2 === 0 ? "latn" : "arab"}`;
+      expect(
+        formatNumber(i, locale, {
+          minimumFractionDigits: i % 5,
+          maximumFractionDigits: (i % 5) + 1,
+        }),
+      ).toBeTypeOf("string");
+      expect(formatMessage(`Item ${i}: {n}`, { n: i }, "en-US")).toBe(`Item ${i}: ${i}`);
+    }
+  });
 });

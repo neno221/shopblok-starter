@@ -328,6 +328,7 @@ describe("postBatch", () => {
     const [url, init] = send.mock.calls[0];
     expect(String(url)).toBe("http://localhost:8000/api/revalidate");
     expect(init.method).toBe("POST");
+    expect(init.redirect).toBe("manual");
     expect(init.headers.authorization).toBe("Bearer s3cret");
     expect(JSON.parse(init.body)).toEqual(batch);
   });
@@ -348,9 +349,11 @@ describe("postBatch", () => {
   it("logs and never throws when the storefront refuses, is down, or is not configured", async () => {
     const cases = [
       { fetch: jest.fn().mockResolvedValue(new Response("", { status: 401 })) },
+      { fetch: jest.fn().mockResolvedValue(new Response(null, { status: 302 })) },
       { fetch: jest.fn().mockRejectedValue(new Error("ECONNREFUSED")) },
       { secret: "" },
       { storefrontUrl: "localhost:8000" },
+      { storefrontUrl: "https://user:pass@shop.example" },
       { storefrontUrl: undefined },
     ];
     for (const overrides of cases) {
@@ -365,6 +368,22 @@ describe("postBatch", () => {
         }),
       ).resolves.toBe(false);
       expect(log.warn.mock.calls.length + log.error.mock.calls.length).toBe(1);
+    }
+
+    for (const redirectResponse of [
+      new Response(null, { status: 302 }),
+      { type: "opaqueredirect", status: 0, ok: false, body: null } as unknown as Response,
+    ]) {
+      const log = logger();
+      await expect(
+        postBatch(batch, {
+          storefrontUrl: "http://localhost:8000",
+          secret: "s",
+          logger: log,
+          fetch: jest.fn().mockResolvedValue(redirectResponse),
+        }),
+      ).resolves.toBe(false);
+      expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("redirect refused"));
     }
   });
 });

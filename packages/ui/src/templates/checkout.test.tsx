@@ -9,6 +9,8 @@ import { catalogs, formatMessage, LOCALES } from "@shopblok/i18n";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CheckoutTemplate, checkoutCopy, checkoutIds } from "./checkout";
+import { PaymentLine } from "./checkout/lines";
+import { CheckoutStepFocus } from "./checkout/step-focus";
 
 vi.mock("next/link", async () =>
   (await import("../test-support/next-link-stand-in")).nextLinkStandIn(),
@@ -372,5 +374,51 @@ describe("the express-rail layout's rail (T86; M6 T102)", () => {
   it("draws no rail without the provider's buttons", () => {
     renderCheckout("en", "contact", { variant: "express-rail" });
     expect(slot("checkout-express")).toBeNull();
+  });
+
+  it("ignores prototype keys in PaymentLine brand lookup (SEC-19)", () => {
+    render(
+      <PaymentLine
+        payment={{ brand: "toString", last4: "4242" }}
+        copy={{
+          ...checkoutCopy(catalogs.en).payment,
+          card: "{brand} ending in {last4}",
+        }}
+        locale="en-US"
+      />,
+    );
+    expect(screen.getByText("toString ending in 4242")).toBeTruthy();
+  });
+
+  it("matches CheckoutStepFocus ids with selector special chars without throwing (SEC-21)", () => {
+    const weirdId = 'step"foo]bar';
+    const locationSpy = vi.spyOn(window, "location", "get").mockReturnValue({
+      ...window.location,
+      hash: `#${weirdId}`,
+    } as Location);
+    try {
+      const { rerender } = render(
+        <div>
+          <section id={weirdId} tabIndex={-1} data-testid="focus-target">
+            Step
+          </section>
+        </div>,
+      );
+      const target = screen.getByTestId("focus-target") as HTMLElement & {
+        checkVisibility?: () => boolean;
+      };
+      target.checkVisibility = () => true;
+      rerender(
+        <div>
+          <section id={weirdId} tabIndex={-1} data-testid="focus-target">
+            Step
+          </section>
+          <CheckoutStepFocus id={weirdId} token="1" />
+        </div>,
+      );
+      expect(document.activeElement).toBe(target);
+    } finally {
+      locationSpy.mockRestore();
+    }
   });
 });

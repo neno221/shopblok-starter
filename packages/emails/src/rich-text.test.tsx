@@ -75,7 +75,7 @@ describe("the rich text (D121)", () => {
       ["email"],
       { email: "a@b.c", code: "1" },
     );
-    expect(lexicalToText(filled)).toBe("Hi a@b.c{{code}} (https://x.example/{{email}})");
+    expect(lexicalToText(filled)).toBe("Hi a@b.c{{code}} (https://x.example/%7B%7Bemail%7D%7D)");
   });
 
   it("knows a document with text from one without", () => {
@@ -83,5 +83,56 @@ describe("the rich text (D121)", () => {
     expect(richTextHasText(paragraphs([" "]))).toBe(false);
     expect(richTextHasText({ root: { children: [] } })).toBe(false);
     expect(richTextHasText("x")).toBe(false);
+  });
+
+  it("drops unsafe link schemes in plain text and tolerates malformed documents in fillRichText", () => {
+    const doc = {
+      root: {
+        type: "root",
+        children: [
+          {
+            type: "paragraph",
+            children: [
+              { type: "link", fields: { url: "data:text/html,hi" }, children: [text("bad")] },
+              text(" "),
+              {
+                type: "autolink",
+                fields: { url: "mailto:hi@example.com" },
+                children: [text("mail")],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    expect(lexicalToText(doc)).toBe("bad mail (mailto:hi@example.com)");
+    expect(fillRichText(null as unknown as never, ["email"], { email: "a@b.c" })).toEqual({
+      root: { type: "root", children: [] },
+    });
+
+    const arrayRoot = { root: [text("bad")] } as unknown as never;
+    expect(richTextHasText(arrayRoot)).toBe(false);
+    expect(lexicalToText(arrayRoot)).toBe("");
+    expect(fillRichText(arrayRoot, ["email"], { email: "a@b.c" })).toEqual({
+      root: { type: "root", children: [] },
+    });
+    expect(renderToStaticMarkup(<RichText document={arrayRoot} />)).toBe("");
+
+    const dirtyChildren = {
+      root: {
+        type: "root",
+        children: [
+          null,
+          "bad",
+          42,
+          [],
+          { type: "paragraph", children: [null, 1, [], text("Hi {{email}}")] },
+        ],
+      },
+    } as unknown as never;
+    expect(richTextHasText(dirtyChildren)).toBe(true);
+    const filledDirty = fillRichText(dirtyChildren, ["email"], { email: "a@b.c" });
+    expect(lexicalToText(filledDirty)).toBe("Hi a@b.c");
+    expect(renderToStaticMarkup(<RichText document={filledDirty} />)).toContain("Hi a@b.c");
   });
 });

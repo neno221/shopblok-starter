@@ -1,5 +1,7 @@
 import { s3Storage } from "@payloadcms/storage-s3";
-import type { Plugin } from "payload";
+import { APIError, Forbidden, type PayloadRequest, type Plugin } from "payload";
+import { staffUser } from "./access/roles";
+import { normalizeMediaMime, validateMediaUpload } from "./collections/media";
 
 // Payload's media on Cloudflare R2 (M6 D127, T95; SPEC §10.7), by env: with every `S3_*` key of the
 // integration's storefront part (`@shopblok/integrations`), `media`'s files go to `S3_BUCKET` over
@@ -29,6 +31,28 @@ export const PRIVATE_PREFIXES = { exports: "payload-exports", imports: "payload-
 /** How long a signed download link of an export or an import lives (seconds). */
 export const SIGNED_DOWNLOAD_SECONDS = 300;
 
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const ENCODED_UNSAFE_SEGMENT = /%(?:2e|2f|5c|7f|[01][0-9a-f])/i;
+
+function assertSafePathSegments(raw: string, label: string): string {
+  if (
+    typeof raw !== "string" ||
+    raw === "" ||
+    raw.startsWith("/") ||
+    raw.includes("\\") ||
+    CONTROL_CHARS.test(raw) ||
+    ENCODED_UNSAFE_SEGMENT.test(raw)
+  ) {
+    throw new APIError(`Invalid ${label}.`, 400);
+  }
+  const segments = raw.split("/");
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
+    throw new APIError(`Invalid ${label}.`, 400);
+  }
+  return raw;
+}
+
 const value = (env: StorageEnv, key: string): string => env[key]?.trim() ?? "";
 
 /** R2's settings when every key is set, else `undefined` (local disk). */
@@ -55,8 +79,46 @@ export function storageSettings(env: StorageEnv):
 
 /** A file's public URL: `S3_PUBLIC_URL/<prefix>/<filename>`, each segment encoded. */
 export function publicFileUrl(publicUrl: string, filename: string, prefix?: string): string {
-  const key = [prefix, filename].filter((part): part is string => Boolean(part)).join("/");
+  const safeFilename = assertSafePathSegments(filename, "filename");
+  const safePrefix = prefix ? assertSafePathSegments(prefix, "prefix") : undefined;
+  const key = [safePrefix, safeFilename].filter((part): part is string => Boolean(part)).join("/");
   return `${publicUrl}/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+export function validateSignedMediaUpload(body: unknown): Record<string, unknown> {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    throw new APIError("Signed upload request body must be a JSON object.", 400);
+  }
+  const record = body as Record<string, unknown>;
+  const { collectionSlug, docPrefix, filename, filesize, mimeType } = record;
+  if (collectionSlug !== "media") {
+    throw new APIError("Signed client uploads are only allowed for the media collection.", 400);
+  }
+  let normalizedDocPrefix: string | undefined;
+  if (docPrefix !== undefined && docPrefix !== "") {
+    if (typeof docPrefix !== "string") {
+      throw new APIError("Invalid docPrefix.", 400);
+    }
+    const trimmed = docPrefix.trim();
+    if (trimmed === "") {
+      throw new APIError("Invalid docPrefix.", 400);
+    }
+    normalizedDocPrefix = assertSafePathSegments(trimmed, "docPrefix");
+  }
+  if (
+    typeof filename !== "string" ||
+    typeof mimeType !== "string" ||
+    typeof filesize !== "number"
+  ) {
+    throw new APIError("filename, mimeType, and filesize are required for signed uploads.", 400);
+  }
+  validateMediaUpload({ filename, mimeType, filesize });
+  return {
+    ...record,
+    filename,
+    mimeType: normalizeMediaMime(mimeType),
+    ...(normalizedDocPrefix !== undefined ? { docPrefix: normalizedDocPrefix } : {}),
+  };
 }
 
 /**
@@ -64,20 +126,26 @@ export function publicFileUrl(publicUrl: string, filename: string, prefix?: stri
  * same with and without the keys (`alwaysInsertFields`: the plugin's `prefix` and `_objectKey`
  * fields; the import map always lists the client upload handler):
  *
- * - `clientUploads`: the admin's browser `PUT`s each file straight to R2 through a presigned URL
+ * - `clientUploads`: the admin's browser `PUT`s each file straight to R2 through a signed URL
  *   (so Vercel's 4.5 MB body cap does not apply), and Payload then reads it back from R2 to make the
  *   image sizes. The bucket's CORS rule must let the admin's origin do that: `pnpm r2:cors`.
+ *   Signed upload requests are restricted to staff (`users`), `collectionSlug: "media"`,
+ *   Media's allowed MIME/extension pairs, and 1..10 MiB file sizes.
  * - `disablePayloadAccessControl` and `generateFileURL`: a file's URL (and each size's) is on R2's
  *   public domain, not `/api/media/file/…`, so pictures never pass through the shop's server. Every
- *   media file is public (`media`'s `read` access is open), which this matches.
+ *   media file is public (`media`'s `read` access is open), which this matches. Because R2 public
+ *   domains serve directly without Payload headers, configure a Cloudflare Response Header Transform
+ *   Rule setting `X-Content-Type-Options: nosniff` on the public R2 custom domain (`docs/DEPLOY.md`).
  * - No ACL: R2 sets access per bucket and takes no `x-amz-acl`. Path-style requests, as R2 wants.
  */
 export function mediaStorage(env: StorageEnv): Plugin {
   const settings = storageSettings(env);
-  return s3Storage({
+  const plugin = s3Storage({
     enabled: settings !== undefined,
     alwaysInsertFields: true,
-    clientUploads: true,
+    clientUploads: {
+      access: ({ collectionSlug, req }) => collectionSlug === "media" && staffUser(req) !== null,
+    },
     bucket: settings?.bucket ?? "",
     collections: {
       media: {
@@ -97,6 +165,34 @@ export function mediaStorage(env: StorageEnv): Plugin {
       },
     },
   });
+  if (settings === undefined) return plugin;
+  return async (incomingConfig) => {
+    const config = await plugin(incomingConfig);
+    const endpoints = (config.endpoints ?? []).map((endpoint) => {
+      if (endpoint.method !== "post" || endpoint.path !== "/storage-s3-generate-signed-url") {
+        return endpoint;
+      }
+      const inner = endpoint.handler;
+      return {
+        ...endpoint,
+        handler: async (req: PayloadRequest) => {
+          if (staffUser(req) === null) {
+            throw new Forbidden();
+          }
+          if (typeof req.json !== "function") {
+            throw new APIError("Content-Type expected to be application/json", 400);
+          }
+          const body = await req.json();
+          const normalized = validateSignedMediaUpload(body);
+          const nextReq = Object.create(req, {
+            json: { value: async () => normalized, configurable: true },
+          });
+          return inner(nextReq);
+        },
+      };
+    });
+    return { ...config, endpoints };
+  };
 }
 
 /**

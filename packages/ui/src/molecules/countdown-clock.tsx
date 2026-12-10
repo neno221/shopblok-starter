@@ -18,6 +18,7 @@
 "use client";
 
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
+import { cachedIntl } from "@shopblok/ui/lib/intl-cache";
 import { cn } from "@shopblok/ui/lib/utils";
 import { useId, useMemo, useSyncExternalStore } from "react";
 import type * as React from "react";
@@ -101,27 +102,25 @@ function createClock(endsMs: number): Clock {
 // catalogs and the message formatter into the browser for these three calls.
 const formats = new Map<string, Intl.NumberFormat | Intl.ListFormat>();
 
-function cached<T extends Intl.NumberFormat | Intl.ListFormat>(key: string, make: () => T): T {
-  let format = formats.get(key) as T | undefined;
-  if (format === undefined) {
-    format = make();
-    formats.set(key, format);
-  }
-  return format;
-}
-
 const digitsOf = (locale: string) =>
-  cached(
+  cachedIntl(
+    formats,
     `${locale}|digits`,
     () =>
       new Intl.NumberFormat(locale, {
         minimumIntegerDigits: 2,
         useGrouping: false,
       }),
+    () =>
+      new Intl.NumberFormat("en", {
+        minimumIntegerDigits: 2,
+        useGrouping: false,
+      }),
   );
 
 const unitOf = (locale: string, unit: Unit, display: "short" | "long") =>
-  cached(
+  cachedIntl(
+    formats,
     `${locale}|${unit}|${display}`,
     () =>
       new Intl.NumberFormat(locale, {
@@ -129,10 +128,21 @@ const unitOf = (locale: string, unit: Unit, display: "short" | "long") =>
         unit,
         unitDisplay: display,
       }),
+    () =>
+      new Intl.NumberFormat("en", {
+        style: "unit",
+        unit,
+        unitDisplay: display,
+      }),
   );
 
 const listOf = (locale: string) =>
-  cached(`${locale}|list`, () => new Intl.ListFormat(locale, { type: "unit", style: "long" }));
+  cachedIntl(
+    formats,
+    `${locale}|list`,
+    () => new Intl.ListFormat(locale, { type: "unit", style: "long" }),
+    () => new Intl.ListFormat("en", { type: "unit", style: "long" }),
+  );
 
 /** The days, hours, minutes and seconds in `total` seconds, each as the locale writes it. */
 function describe(total: number, locale: string) {
