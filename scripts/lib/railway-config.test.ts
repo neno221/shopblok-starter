@@ -32,7 +32,7 @@ describe(".railway/railway.ts", () => {
     await expect(graph("production")).rejects.toThrow(/staging/);
   });
 
-  it("has the server, the worker, two Postgres, Redis and Meilisearch, all in the EU region", async () => {
+  it("has the server, the worker, Medusa Postgres, Redis and Meilisearch, all in the EU region (no Payload Postgres)", async () => {
     const { resources, byName } = await graph();
     expect(
       resources
@@ -41,7 +41,6 @@ describe(".railway/railway.ts", () => {
         .sort(),
     ).toEqual([
       "database.medusa-postgres",
-      "database.payload-postgres",
       "database.redis",
       "service.medusa",
       "service.medusa-worker",
@@ -107,11 +106,13 @@ describe(".railway/railway.ts", () => {
     expect(byName("meilisearch").variables?.MEILI_MASTER_KEY).toEqual({ type: "preserve" });
   });
 
-  it("opens only Payload's Postgres through the TCP proxy; Medusa's data stays private", async () => {
-    const { byName } = await graph();
-    expect(byName("payload-postgres").networking?.tcpProxies).toEqual({ "5432": {} });
-    for (const name of ["medusa-postgres", "redis", "meilisearch", "medusa-worker"])
-      expect(byName(name).networking?.tcpProxies, name).toBeUndefined();
+  it("keeps every Railway data store private with zero public tcpProxies (SEC-09, D172)", async () => {
+    const { resources } = await graph();
+    for (const node of resources) {
+      if ("networking" in node && node.networking) {
+        expect(node.networking.tcpProxies, node.name).toBeUndefined();
+      }
+    }
   });
 
   it("points Medusa at its private database and Redis, not at public addresses", async () => {

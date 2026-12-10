@@ -144,25 +144,68 @@ describe("secretFingerprintCheck (doctor --app)", () => {
   });
 });
 
-describe("Payload's database over TLS (D136, 4)", () => {
-  const base = "postgresql://postgres:pw@shortline.proxy.rlwy.net:41234/railway";
+describe("Payload's database over TLS (D136, D172)", () => {
+  const base = "postgresql://user:pw@ep-cool-breeze-1234-pooler.eu-central-1.aws.neon.tech/neondb";
 
-  it("reads the sslmode, and never returns the string", () => {
+  it("reads the sslmode, libpq and sslrootcert flags, and never returns the string", () => {
+    expect(postgresTls(`${base}?sslmode=verify-full`)).toEqual({
+      tls: true,
+      mode: "verify-full",
+      libpq: false,
+      rootCert: false,
+    });
     expect(postgresTls(`${base}?sslmode=require&uselibpqcompat=true`)).toEqual({
       tls: true,
       mode: "require",
       libpq: true,
+      rootCert: false,
+    });
+    expect(postgresTls(`${base}?sslmode=verify-full&sslrootcert=/tmp/ca.pem`)).toEqual({
+      tls: true,
+      mode: "verify-full",
+      libpq: false,
+      rootCert: true,
+    });
+    expect(postgresTls(`${base}?sslmode=verify-full&ssl=false`)).toEqual({
+      tls: false,
+      mode: "verify-full, ssl=false",
     });
     expect(postgresTls(`${base}?sslmode=prefer`)).toEqual({ tls: false, mode: "prefer" });
+    expect(postgresTls("postgresql:///neondb?sslmode=verify-full")).toBe("invalid");
+    expect(postgresTls(`${base}?host=localhost&sslmode=verify-full`)).toBe("invalid");
+    expect(postgresTls(`${base}?HOST=ep-other.aws.neon.tech&sslmode=verify-full`)).toBe("invalid");
+    expect(postgresTls(`${base}?sslmode=verify-full&sslmode=disable`)).toEqual({
+      tls: false,
+      mode: "duplicate sslmode (verify-full, disable)",
+    });
     expect(postgresTls("not a url")).toBe("invalid");
   });
 
-  it("on a deployment, is an error with no sslmode or one that falls back to plain text", () => {
+  it("on a deployment, errors on missing/plaintext/weaker TLS modes, duplicates, case variants, host overrides, uselibpqcompat, sslrootcert, or ssl=false/0", () => {
     for (const url of [
       base,
+      "postgresql:///neondb?sslmode=verify-full",
+      `${base}?host=localhost&sslmode=verify-full`,
+      `${base}?HOST=127.0.0.1&sslmode=verify-full`,
       `${base}?sslmode=disable`,
       `${base}?sslmode=allow`,
       `${base}?sslmode=prefer`,
+      `${base}?sslmode=require`,
+      `${base}?sslmode=require&uselibpqcompat=true`,
+      `${base}?sslmode=verify-ca`,
+      `${base}?sslmode=no-verify`,
+      `${base}?ssl=true`,
+      `${base}?ssl=false`,
+      `${base}?sslmode=verify-full&ssl=0`,
+      `${base}?sslmode=verify-full&SSL=false`,
+      `${base}?sslmode=verify-full&ssl=true&ssl=0`,
+      `${base}?sslmode=verify-full&sslmode=disable`,
+      `${base}?sslmode=disable&sslmode=verify-full`,
+      `${base}?sslmode=verify-full&SSLMODE=verify-full`,
+      `${base}?sslmode=verify-full&uselibpqcompat=true`,
+      `${base}?sslmode=verify-full&USELIBPQCOMPAT=true`,
+      `${base}?sslmode=verify-full&sslrootcert=/tmp/ca.crt`,
+      `${base}?sslmode=verify-full&SSLROOTCERT=/tmp/ca.crt`,
     ]) {
       const check = payloadDatabaseTlsCheck({ PAYLOAD_DATABASE_URL: url }, true);
       expect(check?.level, url).toBe("error");
@@ -170,13 +213,13 @@ describe("Payload's database over TLS (D136, 4)", () => {
     }
   });
 
-  it("passes libpq's require and the verifying modes; warns on node-postgres' require", () => {
-    const level = (query: string) =>
-      payloadDatabaseTlsCheck({ PAYLOAD_DATABASE_URL: `${base}?${query}` }, true)?.level;
-    expect(level("sslmode=require&uselibpqcompat=true")).toBe("ok");
-    expect(level("sslmode=verify-full")).toBe("ok");
-    expect(level("sslmode=no-verify")).toBe("ok");
-    expect(level("sslmode=require")).toBe("warn");
+  it("passes only sslmode=verify-full without uselibpqcompat or sslrootcert", () => {
+    const check = payloadDatabaseTlsCheck(
+      { PAYLOAD_DATABASE_URL: `${base}?sslmode=verify-full` },
+      true,
+    );
+    expect(check?.level).toBe("ok");
+    expect(check?.message).toContain("verify-full");
   });
 
   it("says nothing outside a deployment, and is an error for a missing address on one", () => {

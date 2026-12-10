@@ -1,8 +1,8 @@
-// `pnpm staging:secrets` (M7 D134, T114): generates staging's secrets and writes them, with the
-// integrations' test keys and Payload's database address, straight into Railway's `staging`
-// environment and Vercel's Production and Preview environments, through their APIs. The runner is
-// here, with every platform call behind `fetch`, so its test drives it against stand-ins for
-// Vercel, Railway and Stripe; `scripts/staging-secrets.ts` is the command.
+// `pnpm staging:secrets` (M7 D134, T114; M9 D172, T131): generates staging's secrets and writes
+// them, with the integrations' test keys and Neon Payload Postgres' URI, straight into Railway's
+// `staging` environment and Vercel's Production and Preview environments, through their APIs. The
+// runner is here, with every platform call behind `fetch`, so its test drives it against stand-ins
+// for Vercel, Railway and Stripe; `scripts/staging-secrets.ts` is the command.
 //
 // What it promises:
 // - it acts only on the projects in STAGING_VERCEL_PROJECT_ID and STAGING_RAILWAY_PROJECT_ID, on
@@ -10,9 +10,10 @@
 // - it prints names and outcomes only: every line goes through `maskKeys` (scripts/mask-keys.ts's
 //   masking) with every value it has generated, copied or been given;
 // - it never reads a secret back: whether a secret is set already is told by the fingerprints
-//   (SHOPBLOK_SECRET_FINGERPRINTS, a plain variable on Vercel, no secret) and Vercel's names. The
-//   two values it has to read are the ones it copies: Payload's database address from Railway
-//   (to Vercel) and Stripe's new webhook secret (to Railway), neither of which it prints or keeps.
+//   (SHOPBLOK_SECRET_FINGERPRINTS, a plain variable on Vercel and Railway), Vercel's target
+//   coverage (`production` and `preview`), and Railway's variable keys across `medusa`,
+//   `medusa-worker`, and `meilisearch` (sealed values return `null`, which still counts as set).
+import { hostOf, isLocalHost } from "./checks.ts";
 import {
   FINGERPRINTS_VARIABLE,
   SECRETS,
@@ -32,6 +33,7 @@ export type Env = Readonly<Record<string, string | undefined>>;
 export const VERCEL_API = "https://api.vercel.com";
 export const RAILWAY_API = "https://backboard.railway.com/graphql/v2";
 export const STRIPE_API = "https://api.stripe.com";
+const MAX_PAGES = 100;
 
 /** The Railway environment this script writes to; any other is refused (D134). */
 export const RAILWAY_ENVIRONMENT = "staging";
@@ -39,7 +41,6 @@ export const RAILWAY_ENVIRONMENT = "staging";
 export const RAILWAY_SERVICES = {
   backend: ["medusa", "medusa-worker"],
   meilisearch: ["meilisearch"],
-  payloadDatabase: "payload-postgres",
   server: "medusa",
 } as const;
 /** What staging's Vercel project builds (G11): this repository's storefront. */
@@ -61,10 +62,11 @@ export const WEBHOOK_RECORD = "STRIPE_WEBHOOK_SECRET";
 
 export const HELP = `pnpm staging:secrets [--dry-run] [--rotate=<NAME> [--force]]
 
-Generates staging's secrets and sets them, the integrations' test keys and Payload's database
-address in Railway's staging environment and Vercel's Production and Preview (D134). Prints names
-only. Needs VERCEL_TOKEN, RAILWAY_TOKEN (the staging environment's project token),
-STAGING_VERCEL_PROJECT_ID and STAGING_RAILWAY_PROJECT_ID, and acts on those two projects only.
+Generates staging's secrets and sets them, the integrations' test keys and Neon's Payload database
+URI (STAGING_PAYLOAD_DATABASE_URL / DATABASE_URI) in Railway's staging environment and Vercel's
+Production and Preview (D134, D172). Prints names only. Needs VERCEL_TOKEN, RAILWAY_TOKEN (the
+staging environment's project token), STAGING_VERCEL_PROJECT_ID and STAGING_RAILWAY_PROJECT_ID, and
+acts on those two projects only.
 
   --dry-run        say what it would do; writes nothing
   --rotate=<NAME>  a new value for one secret of the table, by its rotation rule
@@ -129,22 +131,31 @@ function targetsOf(home: SecretSpec["homes"][number]): Target[] {
 export type SecretDecision = { spec: SecretSpec; action: "kept" | "set" | "rotate" };
 
 /**
- * Which secrets get a new value: one with no fingerprint, or whose Vercel copy is missing by name,
- * is set; one with both is kept; `--rotate` sets its one again. A Railway copy that went missing
- * while its fingerprint stayed is what `doctor --app=backend` reports at the next predeploy
- * ("not set, but fingerprinted"), and `--rotate` sets it again.
+ * Which secrets get a new value: one with no fingerprint, whose Vercel copy does not cover every
+ * `VERCEL_TARGETS` (`production` and `preview`), or whose Railway copy is missing on any target
+ * service (`medusa`, `medusa-worker`, `meilisearch`) is set; `--rotate` sets it again. Railway
+ * sealed variables appear in GraphQL with value `null`, which still counts as set.
  */
 export function decideSecrets(input: {
   prints: ReadonlyMap<string, string>;
-  vercelNames: ReadonlySet<string>;
+  vercelTargets: ReadonlyMap<string, ReadonlySet<string>>;
+  railwayVars: ReadonlyMap<string, ReadonlyMap<string, string | null>>;
   rotate: string | undefined;
 }): SecretDecision[] {
   return SECRETS.map((spec) => {
     if (input.rotate === spec.name) return { spec, action: "rotate" };
-    const onVercel = spec.homes
-      .filter((home) => home.app === "storefront")
-      .every((home) => input.vercelNames.has(home.variable));
-    return { spec, action: input.prints.has(spec.name) && onVercel ? "kept" : "set" };
+    const hasTargets = spec.homes.every((home) => {
+      if (home.app === "storefront") {
+        const targets = input.vercelTargets.get(home.variable);
+        return VERCEL_TARGETS.every((target) => targets?.has(target) ?? false);
+      }
+      const services =
+        home.app === "backend" ? RAILWAY_SERVICES.backend : RAILWAY_SERVICES.meilisearch;
+      return services.every(
+        (service) => input.railwayVars.get(service)?.has(home.variable) ?? false,
+      );
+    });
+    return { spec, action: input.prints.has(spec.name) && hasTargets ? "kept" : "set" };
   });
 }
 
@@ -176,27 +187,40 @@ export function secretWrites(
  * lacks is `missing` (that integration stays on its fallback). Stripe's webhook secret and
  * Payload's database address have their own steps.
  */
-export function integrationWrites(env: Env): { writes: Write[]; missing: string[] } {
+export function integrationWrites(env: Env): {
+  writes: Write[];
+  missing: string[];
+  optionalMissing: string[];
+} {
   const rows = deployVariables().filter(
     (each) =>
       each.source === "integration" &&
       each.name !== WEBHOOK_RECORD &&
       each.name !== "PAYLOAD_DATABASE_URL",
   );
-  const byName = new Map<string, Target[]>();
+  const byName = new Map<string, { targets: Target[]; optional: boolean }>();
   for (const row of rows) {
     const targets = row.app === "backend" ? railway(RAILWAY_SERVICES.backend) : vercel();
-    byName.set(row.name, [...(byName.get(row.name) ?? []), ...targets]);
+    const prev = byName.get(row.name);
+    byName.set(row.name, {
+      targets: [...(prev?.targets ?? []), ...targets],
+      optional: prev === undefined ? Boolean(row.optional) : prev.optional && Boolean(row.optional),
+    });
   }
   const writes: Write[] = [];
   const missing: string[] = [];
-  for (const [variable, targets] of byName) {
+  const optionalMissing: string[] = [];
+  for (const [variable, { targets, optional }] of byName) {
     const from = variable.startsWith("S3_") ? `STAGING_${variable}` : variable;
     const found = value(env, from);
-    if (found === undefined) missing.push(from);
-    else writes.push({ variable, value: found, targets });
+    if (found === undefined) {
+      if (optional) optionalMissing.push(from);
+      else missing.push(from);
+    } else {
+      writes.push({ variable, value: found, targets });
+    }
   }
-  return { writes, missing };
+  return { writes, missing, optionalMissing };
 }
 
 /** Only test keys reach staging (D115): a live Stripe key is refused before anything is written. */
@@ -211,17 +235,40 @@ export function liveKeyRefusal(env: Env): string | undefined {
 }
 
 /**
- * Payload's database address for Vercel (D136, 4): Railway's public one (through the TCP proxy),
- * with TLS required the way node-postgres reads it (`sslmode=require&uselibpqcompat=true`,
- * libpq's meaning: encrypted, Railway's certificate not verified).
+ * Payload's database address for Vercel (D172): Neon (`aws-eu-central-1`), with TLS verified against
+ * the system CA bundle (Let's Encrypt ISRG Root X1) via `sslmode=verify-full` and zero
+ * `uselibpqcompat` or custom `sslrootcert` pinning.
  */
 export function withTls(url: string): string {
-  const parsed = new URL(url);
-  parsed.searchParams.set("sslmode", "require");
-  parsed.searchParams.set("uselibpqcompat", "true");
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    throw new Refusal("Payload's database address is not a postgres:// URL.");
+  }
+  if (!/^postgres(?:ql)?:$/.test(parsed.protocol))
+    throw new Refusal("Payload's database address is not a postgres:// URL.");
+  if (parsed.hostname === "") throw new Refusal("Payload's database address has no host.");
+  for (const [rawKey, rawVal] of parsed.searchParams.entries()) {
+    if (rawKey.toLowerCase() === "host") {
+      const bare = rawVal.trim().replace(/^\[(.*)\]$/, "$1");
+      if (bare === "" || isLocalHost(bare))
+        throw new Refusal(
+          "Payload's database address must not use a local or empty host parameter.",
+        );
+      throw new Refusal("Payload's database address must not override host in query parameters.");
+    }
+  }
+  const strip = new Set(["sslmode", "uselibpqcompat", "sslrootcert", "ssl"]);
+  for (const key of [...new Set(parsed.searchParams.keys())]) {
+    if (strip.has(key.toLowerCase())) parsed.searchParams.delete(key);
+  }
+  parsed.searchParams.set("sslmode", "verify-full");
   const result = parsed.toString();
   const tls = postgresTls(result);
-  if (tls === "invalid" || !tls.tls) throw new Refusal("Payload's database address has no TLS.");
+  if (tls === "invalid" || !tls.tls || tls.mode !== "verify-full" || tls.libpq || tls.rootCert) {
+    throw new Refusal("Payload's database address must enforce sslmode=verify-full.");
+  }
   return result;
 }
 
@@ -300,18 +347,34 @@ export class RailwayApi {
     return services;
   }
 
-  /** One variable of one service, rendered (Payload's database address). Never printed. */
+  /**
+   * Every non-empty variable on a service (`null` for sealed variables, string otherwise).
+   * Sealed variables still exist on Railway (`null`), so presence checks treat them as set.
+   */
+  async variables(
+    scope: { projectId: string; environmentId: string },
+    serviceId: string,
+  ): Promise<Map<string, string | null>> {
+    const data = await this.query(
+      "query ($projectId: String!, $environmentId: String!, $serviceId: String) { variables(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId) }",
+      { ...scope, serviceId },
+    );
+    const out = new Map<string, string | null>();
+    for (const [key, found] of Object.entries(record(data.variables))) {
+      if (found === null) out.set(key, null);
+      else if (typeof found === "string" && found.trim() !== "") out.set(key, found);
+    }
+    return out;
+  }
+
+  /** One variable of one service, rendered. Never printed. */
   async variable(
     scope: { projectId: string; environmentId: string },
     serviceId: string,
     name: string,
   ): Promise<string | undefined> {
-    const data = await this.query(
-      "query ($projectId: String!, $environmentId: String!, $serviceId: String) { variables(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId) }",
-      { ...scope, serviceId },
-    );
-    const found = record(data.variables)[name];
-    return typeof found === "string" && found.trim() !== "" ? found : undefined;
+    const found = (await this.variables(scope, serviceId)).get(name);
+    return typeof found === "string" ? found : undefined;
   }
 
   /** The service's public domain (Railway's or a custom one), for Stripe's webhook. */
@@ -391,16 +454,49 @@ export class VercelApi {
   }
 
   async envs(projectId: string): Promise<VercelEnvEntry[]> {
-    const envs = (await this.call(`/v10/projects/${encodeURIComponent(projectId)}/env`)).envs;
-    return (Array.isArray(envs) ? envs : []).map((each) => {
-      const entry = record(each);
-      return {
-        id: String(entry.id),
-        key: String(entry.key),
-        type: String(entry.type),
-        target: Array.isArray(entry.target) ? entry.target.map(String) : [],
-      };
-    });
+    const byId = new Map<string, VercelEnvEntry>();
+    const seenCursors = new Set<string>();
+    let until: string | undefined;
+    let completed = false;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const data = await this.call(
+        `/v10/projects/${encodeURIComponent(projectId)}/env`,
+        {},
+        until === undefined ? undefined : { until },
+      );
+      const envs = data.envs;
+      for (const each of Array.isArray(envs) ? envs : []) {
+        const entry = record(each);
+        const id = String(entry.id);
+        byId.set(id, {
+          id,
+          key: String(entry.key),
+          type: String(entry.type),
+          target: Array.isArray(entry.target) ? entry.target.map(String) : [],
+        });
+      }
+      const next = record(data.pagination).next;
+      if (typeof next !== "number" && typeof next !== "string") {
+        completed = true;
+        break;
+      }
+      const cursor = String(next);
+      if (cursor === "") {
+        completed = true;
+        break;
+      }
+      if (seenCursors.has(cursor)) {
+        throw new Refusal("Vercel env pagination repeated a cursor before reaching the end.");
+      }
+      seenCursors.add(cursor);
+      until = cursor;
+    }
+    if (!completed) {
+      throw new Refusal(
+        `Vercel env pagination exceeded ${MAX_PAGES} pages; refusing truncated results.`,
+      );
+    }
+    return [...byId.values()];
   }
 
   /** One plain variable's value: only ever the fingerprints, which are no secret. */
@@ -458,11 +554,37 @@ export class StripeApi {
 
   /** Every endpoint at `url` (an earlier roll that failed half-way can leave two). */
   async findEndpoints(url: string): Promise<string[]> {
-    const list = (await this.call("/v1/webhook_endpoints?limit=100")).data;
-    return (Array.isArray(list) ? list : [])
-      .map(record)
-      .filter((each) => each.url === url)
-      .map((each) => String(each.id));
+    const matches: string[] = [];
+    const seenCursors = new Set<string>();
+    let startingAfter: string | undefined;
+    let completed = false;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const path =
+        startingAfter === undefined
+          ? "/v1/webhook_endpoints?limit=100"
+          : `/v1/webhook_endpoints?limit=100&starting_after=${encodeURIComponent(startingAfter)}`;
+      const pageBody = await this.call(path);
+      const list = Array.isArray(pageBody.data) ? pageBody.data.map(record) : [];
+      for (const each of list) {
+        if (each.url === url) matches.push(String(each.id));
+      }
+      if (pageBody.has_more !== true || list.length === 0) {
+        completed = true;
+        break;
+      }
+      const lastId = String(list[list.length - 1]?.id ?? "");
+      if (lastId === "" || seenCursors.has(lastId)) {
+        throw new Refusal("Stripe webhook pagination stalled before reaching the end.");
+      }
+      seenCursors.add(lastId);
+      startingAfter = lastId;
+    }
+    if (!completed) {
+      throw new Refusal(
+        `Stripe webhook pagination exceeded ${MAX_PAGES} pages; refusing truncated results.`,
+      );
+    }
+    return matches;
   }
 
   /** A new endpoint; Stripe returns its signing secret this once. */
@@ -523,7 +645,7 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
   const env = input.env;
   // Everything the session holds that could be a value goes into the mask first.
   for (const [name, each] of Object.entries(env))
-    if (/TOKEN|KEY|SECRET|PASSWORD|DSN|EMAIL|_URL$|^STAGING_S3_/.test(name)) remember(each);
+    if (/TOKEN|KEY|SECRET|PASSWORD|DSN|EMAIL|_URL$|_URI$|^STAGING_S3_/.test(name)) remember(each);
 
   try {
     const required = [
@@ -569,23 +691,34 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
       `staging:secrets: Railway's ${RAILWAY_ENVIRONMENT} environment and Vercel's project, as named in the session.`,
     );
 
-    // 2. What is there, by name.
+    // 2. What is there, by name and target.
     const services = await railwayApi.services(scope.projectId);
-    const needed = [
-      ...RAILWAY_SERVICES.backend,
-      ...RAILWAY_SERVICES.meilisearch,
-      RAILWAY_SERVICES.payloadDatabase,
-    ];
+    const needed = [...RAILWAY_SERVICES.backend, ...RAILWAY_SERVICES.meilisearch];
     const lacking = needed.filter((name) => !services.has(name));
     if (lacking.length > 0)
       throw new Refusal(
         `Railway's project has no ${lacking.join(", ")}: run \`railway config apply\` first (DEPLOY.md).`,
       );
+    const railwayVars = new Map<string, Map<string, string | null>>();
+    for (const service of needed) {
+      railwayVars.set(service, await railwayApi.variables(projectScope, services.get(service)!));
+    }
     const envs = await vercelApi.envs(wantVercel);
-    const vercelNames = new Set(envs.map((each) => each.key));
-    const printsEntry = envs.find((each) => each.key === FINGERPRINTS_VARIABLE);
+    const vercelTargets = new Map<string, Set<string>>();
+    for (const entry of envs) {
+      const targets = vercelTargets.get(entry.key) ?? new Set<string>();
+      for (const target of entry.target) targets.add(target);
+      vercelTargets.set(entry.key, targets);
+    }
+    const hasAllVercelTargets = (key: string) =>
+      VERCEL_TARGETS.every((target) => vercelTargets.get(key)?.has(target) ?? false);
+    const printEntries = envs.filter((each) => each.key === FINGERPRINTS_VARIABLE);
+    const printValues = await Promise.all(
+      printEntries.map((each) => vercelApi.plainValue(wantVercel, each)),
+    );
+    const prodPrintIdx = printEntries.findIndex((each) => each.target.includes("production"));
     const printsText =
-      printsEntry === undefined ? undefined : await vercelApi.plainValue(wantVercel, printsEntry);
+      printEntries.length === 0 ? undefined : printValues[prodPrintIdx >= 0 ? prodPrintIdx : 0];
     const parsedPrints = parseFingerprints(printsText);
     if (typeof parsedPrints === "string")
       throw new Refusal(
@@ -593,7 +726,12 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
       );
 
     // 3. The plan.
-    const decisions = decideSecrets({ prints: parsedPrints, vercelNames, rotate: options.rotate });
+    const decisions = decideSecrets({
+      prints: parsedPrints,
+      vercelTargets,
+      railwayVars,
+      rotate: options.rotate,
+    });
     const secrets = secretWrites(decisions, parsedPrints, input.generate);
     for (const write of secrets.writes) remember(write.value);
     const integrations = integrationWrites(env);
@@ -611,25 +749,57 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
       say(`  set      ${write.variable}  → ${where(write.targets)}`);
     for (const name of integrations.missing)
       say(`  missing  ${name} (that integration stays on its fallback)`);
+    for (const name of integrations.optionalMissing)
+      say(`  optional ${name} (not set; using integration default)`);
 
-    // Payload's database address, copied with TLS.
-    const payloadUrl = await railwayApi.variable(
-      projectScope,
-      services.get(RAILWAY_SERVICES.payloadDatabase)!,
-      "DATABASE_PUBLIC_URL",
-    );
+    // Payload's database URI from Neon (D172): read from staging input, validated for remote host
+    // and sslmode=verify-full before any platform mutation.
+    const payloadInputs = [
+      ["STAGING_PAYLOAD_DATABASE_URL", value(env, "STAGING_PAYLOAD_DATABASE_URL")],
+      ["DATABASE_URI", value(env, "DATABASE_URI")],
+    ] as const;
+    const payloadInput = payloadInputs.find(([, each]) => each !== undefined);
+    const payloadKey = payloadInput?.[0];
+    const payloadUrl = payloadInput?.[1];
     remember(payloadUrl);
     const databaseWrites: Write[] = [];
-    if (payloadUrl === undefined)
-      say(
-        "  missing  PAYLOAD_DATABASE_URL: payload-postgres has no DATABASE_PUBLIC_URL (its TCP proxy, G11)",
-      );
-    else {
+    if (payloadUrl === undefined) {
+      if (hasAllVercelTargets("PAYLOAD_DATABASE_URL"))
+        say(
+          "  kept     PAYLOAD_DATABASE_URL (already on Vercel; pass STAGING_PAYLOAD_DATABASE_URL to update)",
+        );
+      else
+        say(
+          "  missing  PAYLOAD_DATABASE_URL: set STAGING_PAYLOAD_DATABASE_URL (or DATABASE_URI) to Neon's pooled aws-eu-central-1 URI (G11)",
+        );
+    } else {
+      let rawParsed: URL | undefined;
+      try {
+        rawParsed = new URL(payloadUrl);
+      } catch {
+        rawParsed = undefined;
+      }
+      if (rawParsed !== undefined && /^postgres(?:ql)?:$/.test(rawParsed.protocol)) {
+        const rawHost = hostOf(payloadUrl) ?? "";
+        if (rawHost === "" || isLocalHost(rawHost))
+          throw new Refusal(
+            `${payloadKey} points to a local or empty host; staging requires Neon Postgres (aws-eu-central-1).`,
+          );
+        for (const [k, v] of rawParsed.searchParams.entries()) {
+          if (k.toLowerCase() === "host") {
+            const qHost = v.trim().replace(/^\[(.*)\]$/, "$1");
+            if (qHost === "" || isLocalHost(qHost))
+              throw new Refusal(
+                `${payloadKey} uses a local or empty host query parameter; staging requires Neon Postgres (aws-eu-central-1).`,
+              );
+          }
+        }
+      }
       const copied = withTls(payloadUrl);
       remember(copied);
       databaseWrites.push({ variable: "PAYLOAD_DATABASE_URL", value: copied, targets: vercel() });
       say(
-        `  set      PAYLOAD_DATABASE_URL (Railway's payload-postgres, with TLS)  → ${where(vercel())}`,
+        `  set      PAYLOAD_DATABASE_URL (Neon Postgres, sslmode=verify-full)  → ${where(vercel())}`,
       );
     }
 
@@ -648,8 +818,15 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
     else {
       const url = `https://${domain}${STRIPE_WEBHOOK_PATH}`;
       const endpoints = await new StripeApi(input.fetch, stripeKey).findEndpoints(url);
+      const webhookOnRailway = RAILWAY_SERVICES.backend.every(
+        (service) => railwayVars.get(service)?.has(WEBHOOK_RECORD) ?? false,
+      );
       const action =
-        endpoints.length === 0 ? "create" : parsedPrints.has(WEBHOOK_RECORD) ? "kept" : "roll";
+        endpoints.length === 0
+          ? "create"
+          : parsedPrints.has(WEBHOOK_RECORD) && webhookOnRailway
+            ? "kept"
+            : "roll";
       webhook = { url, endpoints, action };
       say(
         action === "kept"
@@ -665,57 +842,95 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
       return 0;
     }
 
-    // 4. The writes. Stripe's new endpoint first, since its secret joins the Railway writes and
-    // the prints; a rolled endpoint's old ones go only after every write has landed, so a failed
-    // write leaves the endpoint Medusa's server verifies with (PR 149's review, item 4).
+    // 4. The writes. Stripe's new endpoint first so its secret joins the Railway writes; on any
+    // failure before fingerprints commit, best-effort delete that newly created endpoint. Write
+    // SHOPBLOK_SECRET_FINGERPRINTS only as a separate final commit step after all Railway and
+    // Vercel secret/integration mutations succeed; old rolled endpoints go last outside rollback.
     const writes = [...secrets.writes, ...integrations.writes, ...databaseWrites];
     const prints = secrets.prints;
     const stripe = stripeKey === undefined ? undefined : new StripeApi(input.fetch, stripeKey);
-    if (webhook !== undefined && webhook.action !== "kept" && stripe !== undefined) {
-      const created = await stripe.create(webhook.url);
-      remember(created.secret);
-      if (created.secret === "")
-        throw new Refusal("Stripe returned no signing secret for the new endpoint.");
-      writes.push({
-        variable: WEBHOOK_RECORD,
-        value: created.secret,
-        targets: railway(RAILWAY_SERVICES.backend),
-      });
-      prints.set(WEBHOOK_RECORD, fingerprint(WEBHOOK_RECORD, created.secret));
-    }
-    const printsValue = formatFingerprints(prints);
-    writes.push({
-      variable: FINGERPRINTS_VARIABLE,
-      value: printsValue,
-      targets: [...railway(RAILWAY_SERVICES.backend), ...vercel(false)],
-    });
-
-    const byService = new Map<string, Record<string, string>>();
-    const toVercel: { key: string; value: string; sensitive: boolean }[] = [];
-    for (const write of writes)
-      for (const target of write.targets) {
-        if (target.platform === "railway")
-          byService.set(target.service, {
-            ...byService.get(target.service),
-            [write.variable]: write.value,
-          });
-        else
-          toVercel.push({ key: write.variable, value: write.value, sensitive: target.sensitive });
+    let createdWebhookId: string | undefined;
+    try {
+      if (webhook !== undefined && webhook.action !== "kept" && stripe !== undefined) {
+        const created = await stripe.create(webhook.url);
+        createdWebhookId = created.id;
+        remember(created.secret);
+        if (created.secret === "")
+          throw new Refusal("Stripe returned no signing secret for the new endpoint.");
+        writes.push({
+          variable: WEBHOOK_RECORD,
+          value: created.secret,
+          targets: railway(RAILWAY_SERVICES.backend),
+        });
+        prints.set(WEBHOOK_RECORD, fingerprint(WEBHOOK_RECORD, created.secret));
       }
-    for (const [service, variables] of byService) {
-      await railwayApi.upsert(projectScope, services.get(service)!, variables);
-      say(`Railway ${service}: ${Object.keys(variables).length} variables set (no redeploy).`);
+
+      const byService = new Map<string, Record<string, string>>();
+      const toVercel: { key: string; value: string; sensitive: boolean }[] = [];
+      for (const write of writes)
+        for (const target of write.targets) {
+          if (target.platform === "railway")
+            byService.set(target.service, {
+              ...byService.get(target.service),
+              [write.variable]: write.value,
+            });
+          else
+            toVercel.push({ key: write.variable, value: write.value, sensitive: target.sensitive });
+        }
+      for (const [service, variables] of byService) {
+        await railwayApi.upsert(projectScope, services.get(service)!, variables);
+        say(`Railway ${service}: ${Object.keys(variables).length} variables set (no redeploy).`);
+      }
+      if (toVercel.length > 0) {
+        await vercelApi.upsert(wantVercel, toVercel);
+        say(`Vercel: ${toVercel.length} variables set (${VERCEL_TARGETS.join(", ")}).`);
+      }
+
+      const printsValue = formatFingerprints(prints);
+      const vercelHasAllPrints =
+        printEntries.length === 1 &&
+        hasAllVercelTargets(FINGERPRINTS_VARIABLE) &&
+        printValues.every((each) => each === printsValue);
+      const railwayPrintServices = RAILWAY_SERVICES.backend.filter((service) => {
+        const current = railwayVars.get(service)?.get(FINGERPRINTS_VARIABLE);
+        if (current === null) return printsText !== printsValue;
+        return current !== printsValue;
+      });
+      if (prints.size > 0 && (!vercelHasAllPrints || railwayPrintServices.length > 0)) {
+        for (const service of railwayPrintServices) {
+          await railwayApi.upsert(projectScope, services.get(service)!, {
+            [FINGERPRINTS_VARIABLE]: printsValue,
+          });
+          say(`Railway ${service}: ${FINGERPRINTS_VARIABLE} committed (no redeploy).`);
+        }
+        if (!vercelHasAllPrints) {
+          await vercelApi.upsert(wantVercel, [
+            { key: FINGERPRINTS_VARIABLE, value: printsValue, sensitive: false },
+          ]);
+          say(`Vercel: ${FINGERPRINTS_VARIABLE} committed (${VERCEL_TARGETS.join(", ")}).`);
+        }
+      }
+      // Disarm webhook rollback once secrets and fingerprints have committed cleanly.
+      createdWebhookId = undefined;
+    } catch (error) {
+      if (createdWebhookId !== undefined && stripe !== undefined) {
+        try {
+          await stripe.remove(createdWebhookId);
+          say("Stripe: rolled back the newly created webhook endpoint after failure.");
+        } catch {
+          // Best-effort cleanup so the original error surfaces.
+        }
+      }
+      throw error;
     }
-    if (toVercel.length > 0) {
-      await vercelApi.upsert(wantVercel, toVercel);
-      say(`Vercel: ${toVercel.length} variables set (${VERCEL_TARGETS.join(", ")}).`);
-    }
+
     if (webhook?.action === "roll" && stripe !== undefined) {
       for (const endpoint of webhook.endpoints) await stripe.remove(endpoint);
       say(
         `Stripe: the old webhook endpoint removed. Redeploy Medusa's server now: until it runs with the new ${WEBHOOK_RECORD}, its signature check refuses Stripe's events, which Stripe retries (for up to three days).`,
       );
     }
+
     const rotated = decisions.find((each) => each.action === "rotate");
     const redeploy = (spec: SecretSpec): string => {
       const apps = new Set(spec.homes.map((home) => home.app));

@@ -23,7 +23,7 @@ import { Products } from "./payload/collections/products";
 import { UiStrings } from "./payload/collections/ui-strings";
 import { Users } from "./payload/collections/users";
 import { cronOrAdmin } from "./payload/access/jobs";
-import { payloadDbSettings } from "./payload/db-env";
+import { payloadDbSettings, payloadPoolOptions } from "./payload/db-env";
 import { filterAvailableLocales } from "./payload/filter-available-locales";
 import { formBuilder } from "./payload/forms";
 import { CONTENT_GLOBALS } from "./payload/globals/content-global";
@@ -134,30 +134,36 @@ export default buildConfig({
     filterAvailableLocales,
   },
   db: postgresAdapter({
-    pool: {
-      connectionString: process.env.PAYLOAD_DATABASE_URL ?? DEFAULT_DATABASE_URL,
-      // pg waits for ever by default, so a database host that has gone silent would hang everything
-      // that needs Payload, and `getPayload` would keep awaiting the same attempt. With a limit the
-      // attempt fails and the next call starts a new one.
-      connectionTimeoutMillis: 10_000,
-      // No JIT on Payload's connections: a read of a document with many blocks fields (the
-      // `templates` global since T87 joins about 270 block tables) is one large query whose
-      // estimated cost passes Postgres' JIT threshold on tables never analyzed yet (a fresh
-      // database), and compiling it took about 4 s for a query that runs in 10 ms (PR 127's CI:
-      // every templates save and read). Payload's queries are short, so JIT never pays off here.
-      options: "-c jit=off",
-      // W6 item 7: each `next build` worker has its own pool, so the build keeps it small (pg's
-      // default, 10, otherwise); src/lib/build-workers.ts says why. On a deployment (M7 D136),
-      // each Vercel function instance holds its own pool against Railway's Postgres, so it keeps
-      // 3 connections, and lets idle ones go after 5 s (`attachDatabasePool` below keeps the
-      // instance alive that long, so they are closed instead of leaked). TLS comes from the
-      // connection string (`sslmode`), which `doctor --app=storefront` checks on a deployment.
-      ...(isBuildPhase()
-        ? { max: BUILD_DB_POOL_MAX }
-        : firstUserClosed()
-          ? { max: DEPLOYED_POOL_MAX, idleTimeoutMillis: 5_000 }
-          : {}),
-    },
+    pool: (() => {
+      const connectionString = process.env.PAYLOAD_DATABASE_URL ?? DEFAULT_DATABASE_URL;
+      const options = payloadPoolOptions(connectionString);
+      return {
+        connectionString,
+        // pg waits for ever by default, so a database host that has gone silent would hang everything
+        // that needs Payload, and `getPayload` would keep awaiting the same attempt. With a limit the
+        // attempt fails and the next call starts a new one.
+        connectionTimeoutMillis: 10_000,
+        // No JIT on Payload's connections: a read of a document with many blocks fields (the
+        // `templates` global since T87 joins about 270 block tables) is one large query whose
+        // estimated cost passes Postgres' JIT threshold on tables never analyzed yet (a fresh
+        // database), and compiling it took about 4 s for a query that runs in 10 ms (PR 127's CI:
+        // every templates save and read). Payload's queries are short, so JIT never pays off here.
+        // Neon's built-in PgBouncer pooler rejects `options=-c jit=off` at startup (D172 / T131), so
+        // `payloadPoolOptions` omits it for pooled URIs (disable JIT via role setting in Neon).
+        ...(options !== undefined ? { options } : {}),
+        // W6 item 7: each `next build` worker has its own pool, so the build keeps it small (pg's
+        // default, 10, otherwise); src/lib/build-workers.ts says why. On a deployment (M7 D136,
+        // D172), each Vercel function instance holds its own pool against Neon Postgres, so it keeps
+        // 3 connections, and lets idle ones go after 5 s (`attachDatabasePool` below keeps the
+        // instance alive that long, so they are closed instead of leaked). TLS comes from the
+        // connection string (`sslmode=verify-full`), which `doctor --app=storefront` checks.
+        ...(isBuildPhase()
+          ? { max: BUILD_DB_POOL_MAX }
+          : firstUserClosed()
+            ? { max: DEPLOYED_POOL_MAX, idleTimeoutMillis: 5_000 }
+            : {}),
+      };
+    })(),
     // D9: schema changes are saved migrations. Dev push is for experiments only and forbidden on
     // any deployment (`deployEnv()`).
     ...payloadDbSettings(),

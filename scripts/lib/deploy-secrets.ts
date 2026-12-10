@@ -243,7 +243,7 @@ export function secretFingerprintCheck(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Payload's database over TLS (D136, 4)
+// Payload's database over TLS (D136, D172)
 
 /** The `sslmode`s that encrypt: libpq's `require` and above, and node-postgres' `no-verify`. */
 const TLS_MODES = ["require", "verify-ca", "verify-full", "no-verify"];
@@ -253,7 +253,7 @@ export function postgresTls(
   url: string | undefined,
 ):
   | { tls: false; mode: string | undefined }
-  | { tls: true; mode: string; libpq: boolean }
+  | { tls: true; mode: string; libpq: boolean; rootCert: boolean }
   | "invalid" {
   let parsed: URL;
   try {
@@ -262,23 +262,54 @@ export function postgresTls(
     return "invalid";
   }
   if (!/^postgres(?:ql)?:$/.test(parsed.protocol)) return "invalid";
-  const mode = parsed.searchParams.get("sslmode") ?? undefined;
-  const ssl = parsed.searchParams.get("ssl");
-  if (mode !== undefined && TLS_MODES.includes(mode))
-    return { tls: true, mode, libpq: parsed.searchParams.get("uselibpqcompat") === "true" };
-  if (mode === undefined && (ssl === "true" || ssl === "1"))
-    return { tls: true, mode: "ssl=true", libpq: false };
-  return { tls: false, mode };
+  if (parsed.hostname === "") return "invalid";
+
+  const modes: string[] = [];
+  const sslFlags: string[] = [];
+  let libpq = false;
+  let rootCert = false;
+
+  for (const [rawKey, rawVal] of parsed.searchParams.entries()) {
+    const key = rawKey.toLowerCase();
+    const val = rawVal.trim().toLowerCase();
+    if (key === "host") return "invalid";
+    if (key === "sslrootcert") rootCert = true;
+    else if (key === "uselibpqcompat") {
+      if (val !== "false" && val !== "0") libpq = true;
+    } else if (key === "sslmode") {
+      modes.push(val);
+    } else if (key === "ssl") {
+      sslFlags.push(val);
+    }
+  }
+
+  const badSsl = sslFlags.find((v) => v !== "true" && v !== "1");
+  if (badSsl !== undefined) {
+    return {
+      tls: false,
+      mode: modes.length > 0 ? `${modes.join(", ")}, ssl=${badSsl}` : `ssl=${badSsl}`,
+    };
+  }
+  if (modes.length > 1) {
+    return { tls: false, mode: `duplicate sslmode (${modes.join(", ")})` };
+  }
+  if (modes.length === 1) {
+    const mode = modes[0]!;
+    if (TLS_MODES.includes(mode)) return { tls: true, mode, libpq, rootCert };
+    return { tls: false, mode };
+  }
+  if (sslFlags.length > 0) return { tls: true, mode: "ssl=true", libpq, rootCert };
+  return { tls: false, mode: undefined };
 }
 
 const PAYLOAD_TLS = { id: "payload-database-tls", title: "Payload's database over TLS" } as const;
 
 /**
- * On a deployment, Payload reaches its Postgres through Railway's TCP proxy, over the internet, so
- * its connection string must require TLS (D136, 4): no `sslmode`, or `disable`, `allow` or `prefer`
- * (which fall back to plain text), is an error. `require` without `uselibpqcompat=true` is a
- * warning: node-postgres then verifies the certificate against the system's CAs, which Railway's
- * self-signed one fails (DEPLOY.md, "Payload's database"). Outside a deployment, nothing to say.
+ * On a deployment, Payload reaches Neon Postgres (`aws-eu-central-1`) over the internet, so its
+ * connection string must enforce `sslmode=verify-full` (verified via Let's Encrypt ISRG Root X1,
+ * zero `uselibpqcompat` and zero `sslrootcert` pinning; D172). Any missing/plaintext/weaker mode
+ * (`disable`, `allow`, `prefer`, `require`, `verify-ca`, `no-verify`, `ssl=true`, `ssl=false`/`0`),
+ * `uselibpqcompat=true`, or `sslrootcert` is an error. Outside a deployment, nothing to say.
  */
 export function payloadDatabaseTlsCheck(env: EnvLike, deployed: boolean): Check | undefined {
   if (!deployed) return undefined;
@@ -288,7 +319,7 @@ export function payloadDatabaseTlsCheck(env: EnvLike, deployed: boolean): Check 
       ...PAYLOAD_TLS,
       level: "error",
       message: "PAYLOAD_DATABASE_URL is not set on this deployment.",
-      fix: "Run `pnpm staging:secrets`: it copies the address from Railway, with TLS required.",
+      fix: "Set `STAGING_PAYLOAD_DATABASE_URL` to Neon's pooled `aws-eu-central-1` URI and run `pnpm staging:secrets`.",
     };
   const tls = postgresTls(url);
   if (tls === "invalid")
@@ -296,22 +327,37 @@ export function payloadDatabaseTlsCheck(env: EnvLike, deployed: boolean): Check 
       ...PAYLOAD_TLS,
       level: "error",
       message: "PAYLOAD_DATABASE_URL is not a postgres:// connection string.",
-      fix: "Run `pnpm staging:secrets`: it copies the address from Railway, with TLS required.",
+      fix: "Set `STAGING_PAYLOAD_DATABASE_URL` to Neon's pooled `aws-eu-central-1` URI and run `pnpm staging:secrets`.",
     };
   if (!tls.tls)
     return {
       ...PAYLOAD_TLS,
       level: "error",
-      message: `PAYLOAD_DATABASE_URL does not require TLS (sslmode ${tls.mode ?? "not set"}), so Payload's queries and its database password would cross the internet in plain text.`,
-      fix: "Add `sslmode=require&uselibpqcompat=true` to it, or run `pnpm staging:secrets`, which does.",
+      message: `PAYLOAD_DATABASE_URL does not enforce TLS (${tls.mode ?? "not set"}), so Payload's queries and its database password could cross the internet in plain text.`,
+      fix: "Set `sslmode=verify-full` on the Neon URI (or run `pnpm staging:secrets`, which sets it).",
     };
-  if (tls.mode === "require" && !tls.libpq)
+  if (tls.mode !== "verify-full")
     return {
       ...PAYLOAD_TLS,
-      level: "warn",
-      message:
-        "PAYLOAD_DATABASE_URL has sslmode=require without uselibpqcompat=true: node-postgres then verifies the certificate as verify-full does, which Railway's self-signed one fails.",
-      fix: "Add `uselibpqcompat=true` (libpq's meaning of require: encrypted, certificate not checked).",
+      level: "error",
+      message: `PAYLOAD_DATABASE_URL uses ${tls.mode}, which skips full certificate/hostname verification; Neon requires sslmode=verify-full (ISRG Root X1).`,
+      fix: "Replace the TLS query parameters with `sslmode=verify-full` (or run `pnpm staging:secrets`).",
     };
-  return { ...PAYLOAD_TLS, level: "ok", message: `TLS required (${tls.mode}).` };
+  if (tls.libpq)
+    return {
+      ...PAYLOAD_TLS,
+      level: "error",
+      message:
+        "PAYLOAD_DATABASE_URL sets uselibpqcompat=true, which is disallowed under the Neon sslmode=verify-full policy.",
+      fix: "Remove `uselibpqcompat=true` and keep only `sslmode=verify-full`.",
+    };
+  if (tls.rootCert)
+    return {
+      ...PAYLOAD_TLS,
+      level: "error",
+      message:
+        "PAYLOAD_DATABASE_URL pins sslrootcert, which is disallowed; Neon verifies against the system CA bundle (Let's Encrypt ISRG Root X1).",
+      fix: "Remove `sslrootcert` and use `sslmode=verify-full` with the system trust store.",
+    };
+  return { ...PAYLOAD_TLS, level: "ok", message: "TLS verified (sslmode=verify-full)." };
 }

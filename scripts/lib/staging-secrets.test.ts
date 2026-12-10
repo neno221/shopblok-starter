@@ -16,23 +16,20 @@ import {
 
 const RAILWAY_PROJECT = "rw-project-1";
 const VERCEL_PROJECT = "prj_staging";
-const SERVICES = ["medusa", "medusa-worker", "meilisearch", "payload-postgres", "redis"];
-const PAYLOAD_PUBLIC_URL =
-  "postgresql://postgres:pg-password-1234@shuttle.proxy.rlwy.net:15140/railway";
+const SERVICES = ["medusa", "medusa-worker", "meilisearch", "redis"];
+const NEON_PAYLOAD_URL =
+  "postgresql://neondb_owner:pg-password-1234@ep-cool-breeze-1234-pooler.eu-central-1.aws.neon.tech/neondb";
 
 type VercelEnv = { id: string; key: string; type: string; target: string[]; value: string };
 
 /** The three platforms' state, and every request that changed it. */
-function platforms() {
+function platforms(opts?: { vercelPageSize?: number; stripePageSize?: number }) {
   const state = {
     railway: {
       projectId: RAILWAY_PROJECT,
       environmentName: "staging",
-      variables: new Map<string, Record<string, string>>(
-        SERVICES.map((name): [string, Record<string, string>] => [
-          name,
-          name === "payload-postgres" ? { DATABASE_PUBLIC_URL: PAYLOAD_PUBLIC_URL } : {},
-        ]),
+      variables: new Map<string, Record<string, string | null>>(
+        SERVICES.map((name): [string, Record<string, string | null>] => [name, {}]),
       ),
       domain: "medusa-staging.up.railway.app" as string | undefined,
     },
@@ -120,8 +117,15 @@ function platforms() {
       expect(parsed.searchParams.get("teamId")).toBe("team_1");
       if (path === `/v9/projects/${VERCEL_PROJECT}`) return reply(state.vercel.project);
       if (path.startsWith("/v9/projects/")) return reply({ error: "not found" }, 404);
-      if (path === `/v10/projects/${VERCEL_PROJECT}/env` && method === "GET")
-        return reply({ envs: state.vercel.envs.map(({ value: _value, ...rest }) => rest) });
+      if (path === `/v10/projects/${VERCEL_PROJECT}/env` && method === "GET") {
+        const all = state.vercel.envs.map(({ value: _value, ...rest }) => rest);
+        const pageSize = opts?.vercelPageSize;
+        if (!pageSize) return reply({ envs: all });
+        const offset = Number(parsed.searchParams.get("until") ?? "0");
+        const slice = all.slice(offset, offset + pageSize);
+        const next = offset + pageSize < all.length ? offset + pageSize : null;
+        return reply({ envs: slice, pagination: { next } });
+      }
       const single = /^\/v1\/projects\/prj_staging\/env\/(.+)$/.exec(path);
       if (single) {
         const entry = state.vercel.envs.find((each) => each.id === single[1]);
@@ -140,9 +144,18 @@ function platforms() {
       return reply({ error: `unknown ${method} ${path}` }, 404);
     }
     if (url.startsWith(STRIPE_API)) {
-      const path = new URL(url).pathname;
-      if (path === "/v1/webhook_endpoints" && method === "GET")
-        return reply({ data: state.stripe.endpoints.map(({ id, url }) => ({ id, url })) });
+      const parsed = new URL(url);
+      const path = parsed.pathname;
+      if (path === "/v1/webhook_endpoints" && method === "GET") {
+        const all = state.stripe.endpoints.map(({ id, url }) => ({ id, url }));
+        const pageSize = opts?.stripePageSize;
+        if (!pageSize) return reply({ data: all, has_more: false });
+        const startingAfter = parsed.searchParams.get("starting_after");
+        const startIdx =
+          startingAfter === null ? 0 : all.findIndex((each) => each.id === startingAfter) + 1;
+        const slice = all.slice(startIdx, startIdx + pageSize);
+        return reply({ data: slice, has_more: startIdx + pageSize < all.length });
+      }
       if (path === "/v1/webhook_endpoints" && method === "POST") {
         const form = new URLSearchParams(body);
         const endpoint = {
@@ -172,6 +185,7 @@ const session = {
   RAILWAY_TOKEN: "railway-token-abcdefgh",
   STAGING_VERCEL_PROJECT_ID: VERCEL_PROJECT,
   STAGING_RAILWAY_PROJECT_ID: RAILWAY_PROJECT,
+  STAGING_PAYLOAD_DATABASE_URL: NEON_PAYLOAD_URL,
   STRIPE_API_KEY: `sk_test_${"a".repeat(24)}`,
   NEXT_PUBLIC_STRIPE_KEY: `pk_test_${"b".repeat(24)}`,
   RESEND_API_KEY: `re_${"c".repeat(24)}`,
@@ -211,14 +225,17 @@ function values(state: ReturnType<typeof platforms>["state"]): string[] {
     ...state.vercel.envs.map((each) => each.value),
     ...state.stripe.endpoints.map((each) => each.secret),
     ...Object.values(session),
-  ].filter((each) => each.length >= 8 && !/^shopblok-staging/.test(each));
+  ].filter(
+    (each): each is string =>
+      typeof each === "string" && each.length >= 8 && !/^shopblok-staging/.test(each),
+  );
 }
 
 function expectNoValue(output: string, state: ReturnType<typeof platforms>["state"]) {
   for (const each of values(state)) expect(output, "a value was printed").not.toContain(each);
 }
 
-describe("pnpm staging:secrets (D134)", () => {
+describe("pnpm staging:secrets (D134, D172)", () => {
   let world: ReturnType<typeof platforms>;
   beforeEach(() => {
     world = platforms();
@@ -264,15 +281,23 @@ describe("pnpm staging:secrets (D134)", () => {
     expect(medusa.SHOPBLOK_SECRET_FINGERPRINTS).toBe(
       vercelValue("SHOPBLOK_SECRET_FINGERPRINTS")?.value,
     );
-    expect(prints.get("CRON_SECRET")).toBe(fingerprint("CRON_SECRET", medusa.CRON_SECRET!));
-    // The integrations' keys, R2's under the apps' names; Payload's database with TLS.
+    expect(worker.SHOPBLOK_SECRET_FINGERPRINTS).toBe(
+      vercelValue("SHOPBLOK_SECRET_FINGERPRINTS")?.value,
+    );
+    expect(prints.get("CRON_SECRET")).toBe(fingerprint("CRON_SECRET", String(medusa.CRON_SECRET)));
+    // The integrations' keys, R2's under the apps' names; Payload's Neon database with verify-full TLS.
     expect(medusa.STRIPE_API_KEY).toBe(session.STRIPE_API_KEY);
     expect(medusa.S3_PRIVATE_BUCKET).toBe(session.STAGING_S3_PRIVATE_BUCKET);
     expect(vercelValue("S3_BUCKET")?.value).toBe(session.STAGING_S3_BUCKET);
     expect(vercelValue("NEXT_PUBLIC_STRIPE_KEY")?.value).toBe(session.NEXT_PUBLIC_STRIPE_KEY);
     expect(vercelValue("STRIPE_API_KEY")).toBeUndefined();
     const database = vercelValue("PAYLOAD_DATABASE_URL")?.value;
-    expect(postgresTls(database)).toEqual({ tls: true, mode: "require", libpq: true });
+    expect(postgresTls(database)).toEqual({
+      tls: true,
+      mode: "verify-full",
+      libpq: false,
+      rootCert: false,
+    });
     // Stripe's webhook, for Medusa's public address, its secret in both Medusa services.
     expect(stripe.endpoints.map((each) => each.url)).toEqual([
       `https://medusa-staging.up.railway.app${STRIPE_WEBHOOK_PATH}`,
@@ -282,7 +307,7 @@ describe("pnpm staging:secrets (D134)", () => {
     expectNoValue(output, world.state);
   });
 
-  it("keeps everything on a second run: no new secret and no new webhook", async () => {
+  it("keeps everything on a second run: no new secret, no new webhook, and no fingerprint rewrite", async () => {
     await run(world.fetch);
     const before = structuredClone([...world.state.railway.variables]);
     world.state.writes = [];
@@ -291,6 +316,7 @@ describe("pnpm staging:secrets (D134)", () => {
     for (const spec of SECRETS) expect(output).toContain(`kept     ${spec.name}`);
     expect(output).toMatch(/kept {5}STRIPE_WEBHOOK_SECRET/);
     expect(world.state.writes).not.toContain("stripe create");
+    expect(output).not.toContain("SHOPBLOK_SECRET_FINGERPRINTS committed");
     expect([...world.state.railway.variables]).toEqual(before);
     expectNoValue(output, world.state);
   });
@@ -306,8 +332,14 @@ describe("pnpm staging:secrets (D134)", () => {
     expect(world.state.vercel.envs.find((each) => each.key === "REVALIDATE_SECRET")?.value).toBe(
       now.REVALIDATE_SECRET,
     );
-    const before = parseFingerprints(old.SHOPBLOK_SECRET_FINGERPRINTS) as Map<string, string>;
-    const after = parseFingerprints(now.SHOPBLOK_SECRET_FINGERPRINTS) as Map<string, string>;
+    const before = parseFingerprints(old.SHOPBLOK_SECRET_FINGERPRINTS as string) as Map<
+      string,
+      string
+    >;
+    const after = parseFingerprints(now.SHOPBLOK_SECRET_FINGERPRINTS as string) as Map<
+      string,
+      string
+    >;
     for (const [name, print] of after)
       if (name === "REVALIDATE_SECRET") expect(print).not.toBe(before.get(name));
       else expect(print).toBe(before.get(name));
@@ -334,7 +366,7 @@ describe("pnpm staging:secrets (D134)", () => {
     expect(output).toMatch(/Redeploy Medusa's server now/);
   });
 
-  it("keeps the old webhook endpoint when a write after the new one fails (PR 149's review, 4)", async () => {
+  it("rolls back newly created webhook and withholds fingerprints when Vercel write fails, preserving old webhook", async () => {
     world.state.stripe.endpoints.push({
       id: "we_old",
       url: `https://medusa-staging.up.railway.app${STRIPE_WEBHOOK_PATH}`,
@@ -349,15 +381,355 @@ describe("pnpm staging:secrets (D134)", () => {
     };
     const failed = await run(failing);
     expect(failed.code).toBe(1);
-    expect(world.state.stripe.endpoints.map((each) => each.id)).toContain("we_old");
-    expect(world.state.writes).not.toContain("stripe delete");
-    // The next run finds both endpoints at the address, rolls again and removes both old ones.
+    expect(world.state.stripe.endpoints.map((each) => each.id)).toEqual(["we_old"]);
+    expect(world.state.writes).toContain("stripe delete");
+    expect(
+      world.state.railway.variables.get("medusa")!.SHOPBLOK_SECRET_FINGERPRINTS,
+    ).toBeUndefined();
+    expect(
+      world.state.vercel.envs.find((each) => each.key === "SHOPBLOK_SECRET_FINGERPRINTS"),
+    ).toBeUndefined();
+    // Next run rolls cleanly from we_old, sets everything, and commits fingerprints last.
     const again = await run(world.fetch);
     expect(again.code, again.output).toBe(0);
     expect(world.state.stripe.endpoints).toHaveLength(1);
+    expect(world.state.stripe.endpoints[0]!.id).not.toBe("we_old");
     expect(world.state.railway.variables.get("medusa")!.STRIPE_WEBHOOK_SECRET).toBe(
       world.state.stripe.endpoints[0]!.secret,
     );
+    expect(
+      world.state.vercel.envs.find((each) => each.key === "SHOPBLOK_SECRET_FINGERPRINTS")?.value,
+    ).toBeDefined();
+  });
+
+  it("rolls back newly created webhook and commits no fingerprints when Railway or final commit fails", async () => {
+    // Failure mid-Railway (medusa-worker upsert fails).
+    const failingRailway: Fetch = async (url, init) => {
+      if (url === RAILWAY_API && typeof init?.body === "string") {
+        const parsed = JSON.parse(init.body) as {
+          query: string;
+          variables?: { input?: { serviceId?: string } };
+        };
+        if (
+          parsed.query.includes("variableCollectionUpsert") &&
+          parsed.variables?.input?.serviceId === "svc-medusa-worker"
+        ) {
+          return new Response(JSON.stringify({ errors: [{ message: "railway write error" }] }), {
+            status: 200,
+          });
+        }
+      }
+      return world.fetch(url, init);
+    };
+    const failedRailway = await run(failingRailway);
+    expect(failedRailway.code).toBe(1);
+    expect(world.state.stripe.endpoints).toEqual([]);
+    expect(
+      world.state.railway.variables.get("medusa")!.SHOPBLOK_SECRET_FINGERPRINTS,
+    ).toBeUndefined();
+    expect(
+      world.state.vercel.envs.find((each) => each.key === "SHOPBLOK_SECRET_FINGERPRINTS"),
+    ).toBeUndefined();
+
+    // Failure during final Vercel fingerprint commit (first Vercel POST succeeds, second fails).
+    const secondWorld = platforms();
+    let vercelPosts = 0;
+    const failingCommit: Fetch = async (url, init) => {
+      if (String(url).startsWith(VERCEL_API) && init?.method === "POST") {
+        vercelPosts++;
+        if (vercelPosts === 2) {
+          return new Response(JSON.stringify({ error: { message: "commit failed" } }), {
+            status: 500,
+          });
+        }
+      }
+      return secondWorld.fetch(url, init);
+    };
+    const failedCommit = await run(failingCommit);
+    expect(failedCommit.code).toBe(1);
+    expect(secondWorld.state.stripe.endpoints).toEqual([]);
+    expect(
+      secondWorld.state.vercel.envs.find((each) => each.key === "SHOPBLOK_SECRET_FINGERPRINTS"),
+    ).toBeUndefined();
+
+    // Failure deleting old webhook AFTER fingerprints committed -> preserves new endpoint & prints.
+    const thirdWorld = platforms();
+    thirdWorld.state.stripe.endpoints.push({
+      id: "we_old",
+      url: `https://medusa-staging.up.railway.app${STRIPE_WEBHOOK_PATH}`,
+      secret: "whsec_lost_lost_lost_lost",
+    });
+    const failingOldDelete: Fetch = async (url, init) => {
+      if (String(url).includes("/v1/webhook_endpoints/we_old") && init?.method === "DELETE") {
+        return new Response(JSON.stringify({ error: { message: "stripe delete error" } }), {
+          status: 500,
+        });
+      }
+      return thirdWorld.fetch(url, init);
+    };
+    const postCommitFail = await run(failingOldDelete);
+    expect(postCommitFail.code).toBe(1);
+    expect(thirdWorld.state.stripe.endpoints.map((each) => each.id)).toContain("we_old");
+    expect(thirdWorld.state.stripe.endpoints).toHaveLength(2);
+    expect(
+      thirdWorld.state.vercel.envs.find((each) => each.key === "SHOPBLOK_SECRET_FINGERPRINTS")
+        ?.value,
+    ).toBeDefined();
+  });
+
+  it("reads Neon URI from STAGING_PAYLOAD_DATABASE_URL or DATABASE_URI, drops PAYLOAD_DATABASE_URL fallback, and reports env key on local/empty host", async () => {
+    // Missing in session and missing on Vercel -> reports missing; ignores PAYLOAD_DATABASE_URL.
+    const { STAGING_PAYLOAD_DATABASE_URL: _drop, ...withoutDb } = session;
+    const missing = await run(world.fetch, [], {
+      ...withoutDb,
+      PAYLOAD_DATABASE_URL: `${NEON_PAYLOAD_URL}?sslmode=verify-full`,
+    });
+    expect(missing.code, missing.output).toBe(0);
+    expect(missing.output).toMatch(/missing {2}PAYLOAD_DATABASE_URL/);
+
+    // Provided via DATABASE_URI fallback -> masked & upgraded to sslmode=verify-full.
+    const fallbackUri = `postgresql://neon:supersecret_db_pw@ep-fallback.eu-central-1.aws.neon.tech/neondb?sslmode=require&uselibpqcompat=true`;
+    const withFallback = await run(world.fetch, [], { ...withoutDb, DATABASE_URI: fallbackUri });
+    expect(withFallback.code, withFallback.output).toBe(0);
+    expect(withFallback.output).not.toContain("supersecret_db_pw");
+    expect(world.state.vercel.envs.find((each) => each.key === "PAYLOAD_DATABASE_URL")?.value).toBe(
+      "postgresql://neon:supersecret_db_pw@ep-fallback.eu-central-1.aws.neon.tech/neondb?sslmode=verify-full",
+    );
+
+    // Subsequent run without DB var in session -> reports kept PAYLOAD_DATABASE_URL.
+    const keptRun = await run(world.fetch, [], withoutDb);
+    expect(keptRun.code, keptRun.output).toBe(0);
+    expect(keptRun.output).toContain("kept     PAYLOAD_DATABASE_URL");
+
+    // Local/empty host and ?host=localhost refused before any write, reporting matched env key.
+    for (const [key, badUrl] of [
+      ["STAGING_PAYLOAD_DATABASE_URL", "postgresql://postgres:secret_local_pw@localhost:5432/app"],
+      ["DATABASE_URI", "postgresql://postgres:secret_local_pw@127.0.0.1:5432/app"],
+      ["STAGING_PAYLOAD_DATABASE_URL", "postgresql:///neondb?sslmode=verify-full"],
+      [
+        "STAGING_PAYLOAD_DATABASE_URL",
+        "postgresql://neon:secret_local_pw@ep-1.aws.neon.tech/neondb?host=localhost",
+      ],
+    ] as const) {
+      const fresh = platforms();
+      const res = await run(fresh.fetch, [], { ...withoutDb, [key]: badUrl });
+      expect(res.code).toBe(1);
+      expect(res.output).toContain(key);
+      expect(res.output).not.toContain("secret_local_pw");
+      expect(fresh.state.writes).toEqual([]);
+    }
+  });
+
+  it("rewrites secrets whose Vercel entry misses any VERCEL_TARGETS (production or preview)", async () => {
+    await run(world.fetch);
+    const oldSecret = world.state.vercel.envs.find((each) => each.key === "CRON_SECRET")!.value;
+    // Simulate CRON_SECRET existing on preview only (missing production).
+    world.state.vercel.envs = world.state.vercel.envs.map((each) =>
+      each.key === "CRON_SECRET" ? { ...each, target: ["preview"] } : each,
+    );
+    const { code, output } = await run(world.fetch);
+    expect(code, output).toBe(0);
+    expect(output).toContain("set      CRON_SECRET");
+    const updated = world.state.vercel.envs.find((each) => each.key === "CRON_SECRET")!;
+    expect(updated.target).toEqual(["production", "preview"]);
+    expect(updated.value).not.toBe(oldSecret);
+    expect(world.state.railway.variables.get("medusa")!.CRON_SECRET).toBe(updated.value);
+    expect(world.state.railway.variables.get("medusa-worker")!.CRON_SECRET).toBe(updated.value);
+  });
+
+  it("rewrites multi-entry SHOPBLOK_SECRET_FINGERPRINTS on Vercel when a separate preview entry is stale", async () => {
+    await run(world.fetch);
+    const currentPrints = world.state.vercel.envs.find(
+      (each) => each.key === "SHOPBLOK_SECRET_FINGERPRINTS",
+    )!.value;
+    world.state.vercel.envs = [
+      ...world.state.vercel.envs.filter((each) => each.key !== "SHOPBLOK_SECRET_FINGERPRINTS"),
+      {
+        id: "env_fp_prod",
+        key: "SHOPBLOK_SECRET_FINGERPRINTS",
+        type: "encrypted",
+        target: ["production"],
+        value: currentPrints,
+      },
+      {
+        id: "env_fp_preview",
+        key: "SHOPBLOK_SECRET_FINGERPRINTS",
+        type: "encrypted",
+        target: ["preview"],
+        value: "CRON_SECRET=stale",
+      },
+    ];
+    const { code, output } = await run(world.fetch);
+    expect(code, output).toBe(0);
+    expect(output).toContain("Vercel: SHOPBLOK_SECRET_FINGERPRINTS committed");
+    const consolidated = world.state.vercel.envs.filter(
+      (each) => each.key === "SHOPBLOK_SECRET_FINGERPRINTS",
+    );
+    expect(consolidated).toHaveLength(1);
+    expect(consolidated[0]!.target).toEqual(["production", "preview"]);
+    expect(consolidated[0]!.value).toBe(currentPrints);
+  });
+
+  it("inspects Railway across medusa, medusa-worker, meilisearch and treats sealed null variables as set", async () => {
+    await run(world.fetch);
+    // Seal every secret/integration on Railway (`null` returned by Railway GraphQL).
+    for (const svc of ["medusa", "medusa-worker", "meilisearch"]) {
+      const vars = { ...world.state.railway.variables.get(svc) };
+      for (const key of Object.keys(vars)) {
+        if (key !== "SHOPBLOK_SECRET_FINGERPRINTS") vars[key] = null;
+      }
+      world.state.railway.variables.set(svc, vars);
+    }
+    const sealedRun = await run(world.fetch);
+    expect(sealedRun.code, sealedRun.output).toBe(0);
+    for (const spec of SECRETS) expect(sealedRun.output).toContain(`kept     ${spec.name}`);
+    expect(sealedRun.output).toMatch(/kept {5}STRIPE_WEBHOOK_SECRET/);
+
+    // Delete CRON_SECRET on medusa-worker only -> triggers set.
+    const workerVars = { ...world.state.railway.variables.get("medusa-worker") };
+    delete workerVars.CRON_SECRET;
+    world.state.railway.variables.set("medusa-worker", workerVars);
+    const missingWorker = await run(world.fetch);
+    expect(missingWorker.code, missingWorker.output).toBe(0);
+    expect(missingWorker.output).toContain("set      CRON_SECRET");
+    expect(missingWorker.output).toContain("kept     JWT_SECRET");
+
+    // Delete MEILI_MASTER_KEY on meilisearch -> triggers set.
+    const meiliVars = { ...world.state.railway.variables.get("meilisearch") };
+    delete meiliVars.MEILI_MASTER_KEY;
+    world.state.railway.variables.set("meilisearch", meiliVars);
+    const missingMeili = await run(world.fetch);
+    expect(missingMeili.code, missingMeili.output).toBe(0);
+    expect(missingMeili.output).toContain("set      MEILI_MASTER_KEY");
+
+    // Delete STRIPE_WEBHOOK_SECRET on medusa-worker -> triggers webhook roll.
+    const workerVars2 = { ...world.state.railway.variables.get("medusa-worker") };
+    delete workerVars2.STRIPE_WEBHOOK_SECRET;
+    world.state.railway.variables.set("medusa-worker", workerVars2);
+    const oldId = world.state.stripe.endpoints[0]!.id;
+    const missingHook = await run(world.fetch);
+    expect(missingHook.code, missingHook.output).toBe(0);
+    expect(missingHook.output).toMatch(/roll {5}Stripe's webhook/);
+    expect(world.state.stripe.endpoints).toHaveLength(1);
+    expect(world.state.stripe.endpoints[0]!.id).not.toBe(oldId);
+  });
+
+  it("paginates multi-page VercelApi.envs and StripeApi.findEndpoints responses and fails closed at MAX_PAGES", async () => {
+    const paged = platforms({ vercelPageSize: 3, stripePageSize: 2 });
+    paged.state.stripe.endpoints.push(
+      {
+        id: "we_other_1",
+        url: "https://other1.example.com/hook",
+        secret: "whsec_other_1111111111",
+      },
+      {
+        id: "we_other_2",
+        url: "https://other2.example.com/hook",
+        secret: "whsec_other_2222222222",
+      },
+      {
+        id: "we_other_3",
+        url: "https://other3.example.com/hook",
+        secret: "whsec_other_3333333333",
+      },
+    );
+    const first = await run(paged.fetch);
+    expect(first.code, first.output).toBe(0);
+    paged.state.seen = [];
+    const second = await run(paged.fetch);
+    expect(second.code, second.output).toBe(0);
+    for (const spec of SECRETS) expect(second.output).toContain(`kept     ${spec.name}`);
+    expect(second.output).toMatch(/kept {5}STRIPE_WEBHOOK_SECRET/);
+    expect(paged.state.seen.some((each) => each.includes("until="))).toBe(true);
+    expect(paged.state.seen.some((each) => each.includes("starting_after="))).toBe(true);
+
+    // Vercel > MAX_PAGES -> fails closed before any write.
+    let vPage = 0;
+    const vercelOverflow: Fetch = async (url, init) => {
+      if (
+        String(url).includes(`/v10/projects/${VERCEL_PROJECT}/env`) &&
+        (init?.method ?? "GET") === "GET"
+      ) {
+        vPage++;
+        return new Response(JSON.stringify({ envs: [], pagination: { next: vPage } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return world.fetch(url, init);
+    };
+    const vFail = await run(vercelOverflow);
+    expect(vFail.code).toBe(1);
+    expect(vFail.output).toMatch(/exceeded 100 pages/);
+    expect(world.state.writes).toEqual([]);
+
+    // Stripe > MAX_PAGES -> fails closed before any write.
+    let sPage = 0;
+    const stripeOverflow: Fetch = async (url, init) => {
+      if (String(url).includes("/v1/webhook_endpoints") && (init?.method ?? "GET") === "GET") {
+        sPage++;
+        return new Response(
+          JSON.stringify({
+            data: [{ id: `we_page_${sPage}`, url: "https://other.example.com" }],
+            has_more: true,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return world.fetch(url, init);
+    };
+    const sFail = await run(stripeOverflow);
+    expect(sFail.code).toBe(1);
+    expect(sFail.output).toMatch(/exceeded 100 pages/);
+    expect(world.state.writes).toEqual([]);
+  });
+
+  it("distinguishes unset optional settings from required missing keys and copies optional integration keys", async () => {
+    const baseRun = await run(world.fetch);
+    expect(baseRun.code, baseRun.output).toBe(0);
+    expect(baseRun.output).toMatch(
+      /missing {2}NEXT_PUBLIC_POSTHOG_KEY \(that integration stays on its fallback\)/,
+    );
+    expect(baseRun.output).toContain(
+      "optional STAGING_S3_REGION (not set; using integration default)",
+    );
+    expect(baseRun.output).toContain("optional POSTHOG_HOST (not set; using integration default)");
+    expect(baseRun.output).not.toContain(
+      "STAGING_S3_REGION (that integration stays on its fallback)",
+    );
+
+    const withOptional = {
+      ...session,
+      STAGING_S3_REGION: "eu-central",
+      POSTHOG_HOST: "https://eu.i.posthog.com",
+      NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com",
+      RESEND_NEWSLETTER_SEGMENT_ID: "seg_1234567890",
+      SENTRY_TRACES_SAMPLE_RATE: "0.25",
+      SENTRY_RELEASE: "shopblok@1.2.3",
+      SENTRY_AUTH_TOKEN: "sntrys_super_secret_auth_token_1234",
+      SENTRY_ORG: "shopblok-org",
+      SENTRY_PROJECT: "shopblok-storefront",
+    };
+    const { code, output } = await run(world.fetch, [], withOptional);
+    expect(code, output).toBe(0);
+    expect(output).not.toContain("sntrys_super_secret_auth_token_1234");
+    const medusa = world.state.railway.variables.get("medusa")!;
+    const worker = world.state.railway.variables.get("medusa-worker")!;
+    const vercelValue = (key: string) =>
+      world.state.vercel.envs.find((each) => each.key === key)?.value;
+    expect(medusa.S3_REGION).toBe("eu-central");
+    expect(worker.S3_REGION).toBe("eu-central");
+    expect(medusa.POSTHOG_HOST).toBe("https://eu.i.posthog.com");
+    expect(medusa.SENTRY_TRACES_SAMPLE_RATE).toBe("0.25");
+    expect(medusa.SENTRY_RELEASE).toBe("shopblok@1.2.3");
+    expect(vercelValue("S3_REGION")).toBe("eu-central");
+    expect(vercelValue("NEXT_PUBLIC_POSTHOG_HOST")).toBe("https://eu.i.posthog.com");
+    expect(vercelValue("RESEND_NEWSLETTER_SEGMENT_ID")).toBe("seg_1234567890");
+    expect(vercelValue("SENTRY_TRACES_SAMPLE_RATE")).toBe("0.25");
+    expect(vercelValue("SENTRY_RELEASE")).toBe("shopblok@1.2.3");
+    expect(vercelValue("SENTRY_AUTH_TOKEN")).toBe("sntrys_super_secret_auth_token_1234");
+    expect(vercelValue("SENTRY_ORG")).toBe("shopblok-org");
+    expect(vercelValue("SENTRY_PROJECT")).toBe("shopblok-storefront");
   });
 
   it("writes nothing on --dry-run", async () => {
@@ -429,9 +801,18 @@ describe("parseArgs", () => {
 });
 
 describe("withTls", () => {
-  it("requires TLS the way node-postgres reads libpq's sslmode", () => {
-    const url = withTls(`${PAYLOAD_PUBLIC_URL}?sslmode=disable`);
-    expect(new URL(url).searchParams.get("sslmode")).toBe("require");
-    expect(new URL(url).searchParams.get("uselibpqcompat")).toBe("true");
+  it("sets sslmode=verify-full, strips case-variant duplicates, and rejects empty/query hosts", () => {
+    const url = withTls(
+      `${NEON_PAYLOAD_URL}?SSLMODE=disable&sslmode=require&USELIBPQCOMPAT=true&uselibpqcompat=1&SSLROOTCERT=/tmp/ca.pem&SSL=false&ssl=0`,
+    );
+    const parsed = new URL(url);
+    expect(parsed.searchParams.getAll("sslmode")).toEqual(["verify-full"]);
+    expect([...parsed.searchParams.keys()].map((k) => k.toLowerCase())).toEqual(["sslmode"]);
+    expect(() => withTls("https://not-postgres.example.com")).toThrow();
+    expect(() => withTls("not a url")).toThrow();
+    expect(() => withTls("postgresql:///neondb?sslmode=verify-full")).toThrow();
+    expect(() => withTls(`${NEON_PAYLOAD_URL}?host=localhost`)).toThrow();
+    expect(() => withTls(`${NEON_PAYLOAD_URL}?HOST=`)).toThrow();
+    expect(() => withTls(`${NEON_PAYLOAD_URL}?host=ep-other.aws.neon.tech`)).toThrow();
   });
 });

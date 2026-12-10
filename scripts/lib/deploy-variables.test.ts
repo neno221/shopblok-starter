@@ -29,20 +29,52 @@ const names = (app: "backend" | "storefront", sources?: readonly string[]) => [
 describe("deployVariables", () => {
   it("names exactly what railway.ts gives Medusa's server, by hand-set shared variables aside", async () => {
     const server = await railwayVariables("medusa");
-    // The worker's switch is the worker's only; S3_REGION is R2's optional key (`auto` when blank),
-    // which railway.ts keeps if set.
+    // The worker's switch is the worker's only.
     const table = names("backend", ["config", "secret", "integration", "seed"]).filter(
       (name) => name !== "DISABLE_MEDUSA_ADMIN",
     );
-    expect(server.filter((name) => name !== "S3_REGION")).toEqual([...table].sort());
+    expect(server).toEqual([...table].sort());
   });
 
   it("gives the worker the same and its admin switch, without the seed's", async () => {
     const worker = await railwayVariables("medusa-worker");
     const seed = names("backend", ["seed"]);
     const table = names("backend", ["config", "secret", "integration"]);
-    expect(worker.filter((name) => name !== "S3_REGION")).toEqual([...table].sort());
+    expect(worker).toEqual([...table].sort());
     expect(seed.some((name) => worker.includes(name))).toBe(false);
+  });
+
+  it("includes optional integration keys (part.optionalMissing) without duplicating config/by-hand keys", () => {
+    const backendIntegrations = names("backend", ["integration"]);
+    const storefrontIntegrations = names("storefront", ["integration"]);
+    expect(backendIntegrations).toEqual(
+      expect.arrayContaining([
+        "S3_REGION",
+        "POSTHOG_HOST",
+        "SENTRY_TRACES_SAMPLE_RATE",
+        "SENTRY_RELEASE",
+      ]),
+    );
+    expect(storefrontIntegrations).toEqual(
+      expect.arrayContaining([
+        "PAYLOAD_DATABASE_URL",
+        "S3_REGION",
+        "NEXT_PUBLIC_POSTHOG_HOST",
+        "RESEND_NEWSLETTER_SEGMENT_ID",
+        "SENTRY_TRACES_SAMPLE_RATE",
+        "SENTRY_RELEASE",
+        "SENTRY_AUTH_TOKEN",
+        "SENTRY_ORG",
+        "SENTRY_PROJECT",
+      ]),
+    );
+    expect(backendIntegrations).not.toContain("SENTRY_ENVIRONMENT");
+    expect(storefrontIntegrations).not.toContain("SENTRY_ENVIRONMENT");
+    const all = deployVariables();
+    expect(all.find((each) => each.name === "POSTHOG_HOST")?.optional).toBe(true);
+    expect(all.find((each) => each.name === "S3_REGION")?.optional).toBe(true);
+    expect(all.find((each) => each.name === "STRIPE_API_KEY")?.optional).toBeUndefined();
+    expect(all.find((each) => each.name === "PAYLOAD_DATABASE_URL")?.optional).toBeUndefined();
   });
 
   it("lists every generated secret of each app, and the fingerprints", () => {

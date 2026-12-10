@@ -707,18 +707,31 @@ describe("configChecks with an app (doctor --app, M7 D135)", () => {
     expect(find(scoped(envs, "backend"), "secrets")?.level).toBe("warn");
   });
 
-  it("on a deployment, checks the fingerprints and (storefront) Payload's TLS", () => {
+  it("on a deployment, checks the fingerprints and (storefront) Payload's Neon verify-full TLS", () => {
     const storefront = { ...bootstrapped.storefront, DEPLOY_ENV: "staging" };
-    const envs: AppEnvs = {
-      backend: {},
-      storefront: {
-        ...storefront,
-        PAYLOAD_DATABASE_URL: "postgres://u:p@h.proxy.rlwy.net:1/railway",
+    const neonBase = "postgres://u:p@ep-cool-1234-pooler.eu-central-1.aws.neon.tech/neondb";
+    const checks = scoped(
+      {
+        backend: {},
+        storefront: {
+          ...storefront,
+          PAYLOAD_DATABASE_URL: `${neonBase}?sslmode=require&uselibpqcompat=true`,
+        },
       },
-    };
-    const checks = scoped(envs, "storefront", { deployed: true });
+      "storefront",
+      { deployed: true },
+    );
     expect(find(checks, "secret-fingerprints")?.level).toBe("error");
     expect(find(checks, "payload-database-tls")?.level).toBe("error");
+    const valid = scoped(
+      {
+        backend: {},
+        storefront: { ...storefront, PAYLOAD_DATABASE_URL: `${neonBase}?sslmode=verify-full` },
+      },
+      "storefront",
+      { deployed: true },
+    );
+    expect(find(valid, "payload-database-tls")?.level).toBe("ok");
     const backend = scoped({ backend: { DEPLOY_ENV: "staging" }, storefront: {} }, "backend", {
       deployed: true,
     });

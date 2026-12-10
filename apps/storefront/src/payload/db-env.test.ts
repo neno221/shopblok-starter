@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EnvError } from "../lib/env";
-import { payloadDbSettings } from "./db-env";
+import { payloadDbSettings, payloadPoolOptions } from "./db-env";
 
 describe("payloadDbSettings (SEC-15)", () => {
   it("allows PAYLOAD_DB_PUSH and database creation only when deployEnv() is undefined", () => {
@@ -44,5 +44,38 @@ describe("payloadDbSettings (SEC-15)", () => {
 
   it("throws EnvError on an invalid DEPLOY_ENV", () => {
     expect(() => payloadDbSettings({ DEPLOY_ENV: "prod" })).toThrow(EnvError);
+  });
+});
+
+describe("payloadPoolOptions (T131 / D172)", () => {
+  it("omits -c jit=off for Neon pooled hosts, PgBouncer ports, and pgbouncer=true", () => {
+    expect(
+      payloadPoolOptions(
+        "postgresql://user:pass@ep-cool-breeze-1234-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=verify-full",
+      ),
+    ).toBeUndefined();
+    expect(
+      payloadPoolOptions("postgresql://user:pass@db.example.com:6543/app?sslmode=verify-full"),
+    ).toBeUndefined();
+    expect(
+      payloadPoolOptions("postgresql://user:pass@db.example.com:6432/app?sslmode=verify-full"),
+    ).toBeUndefined();
+    expect(
+      payloadPoolOptions(
+        "postgresql://user:pass@db.example.com/app?pgbouncer=true&sslmode=verify-full",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("keeps -c jit=off for local and direct/unpooled connections", () => {
+    expect(payloadPoolOptions(undefined)).toBe("-c jit=off");
+    expect(payloadPoolOptions("postgres://payload:payload@localhost:5432/payload")).toBe(
+      "-c jit=off",
+    );
+    expect(
+      payloadPoolOptions(
+        "postgresql://user:pass@ep-cool-breeze-1234.eu-central-1.aws.neon.tech/neondb?sslmode=verify-full",
+      ),
+    ).toBe("-c jit=off");
   });
 });
