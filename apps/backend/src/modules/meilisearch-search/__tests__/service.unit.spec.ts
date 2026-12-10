@@ -249,7 +249,9 @@ describe("MeilisearchSearchService", () => {
         documents: [doc("prod_2", { "en-US": "Hoodie", "it-IT": "Felpa", "fr-FR": "Sweat" })],
       });
       expect(fake.indexes.has("product_v2__fr-FR")).toBe(false);
-      expect(fake.indexes.get("product_v2__it-IT")!.docs.get("prod_2")).toMatchObject({ title: "Felpa" });
+      expect(fake.indexes.get("product_v2__it-IT")!.docs.get("prod_2")).toMatchObject({
+        title: "Felpa",
+      });
 
       // A seed makes it, and a live write then keeps it up to date.
       await service.upsertDocuments({
@@ -522,6 +524,45 @@ describe("MeilisearchSearchService", () => {
         highlightPreTag: "<b>",
         highlightPostTag: "</b>",
       });
+    });
+
+    it("refuses unsafe range facet field names and >20 range buckets (SEC-23)", async () => {
+      const { service } = await seeded();
+
+      await expect(
+        service.search(
+          query({
+            search_options: {
+              facets: [
+                {
+                  field: "min_price_eur >= 0 OR secret = 1",
+                  type: "range",
+                  ranges: [{ from: 10 }],
+                },
+              ],
+            },
+          }),
+        ),
+      ).rejects.toThrow(/not a valid range field/);
+
+      await expect(
+        service.search(
+          query({
+            search_options: {
+              facets: [
+                {
+                  field: "min_price_eur",
+                  type: "range",
+                  ranges: Array.from({ length: 21 }, (_, i) => ({
+                    from: i * 10,
+                    to: (i + 1) * 10,
+                  })),
+                },
+              ],
+            },
+          }),
+        ),
+      ).rejects.toThrow(/at most 20/);
     });
   });
 });

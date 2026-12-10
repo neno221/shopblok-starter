@@ -13,9 +13,14 @@ export type ResendOptions = {
   from: string;
   /** Resend's API; only a test's fake sets it (the SDK also reads `RESEND_BASE_URL`). */
   base_url?: string;
+  /** Request timeout in milliseconds (default 10 s). */
+  timeout_ms?: number;
 };
 
 type InjectedDependencies = { logger: Logger };
+
+const HEADER_FORBIDDEN = /[\r\n\u0000]/;
+const DEFAULT_SEND_TIMEOUT_MS = 10_000;
 
 /** Resend's error messages can quote an address (the recipient's, the account's): never logged. */
 const ADDRESS = /[^\s@<>"(),;:]+@[^\s@<>"'(),;:]*[^\s@<>"'(),;:.]/g;
@@ -54,6 +59,12 @@ export class ResendNotificationProviderService extends AbstractNotificationProvi
           `The Resend notification provider needs the option ${key} (RESEND_API_KEY and RESEND_FROM_EMAIL).`,
         );
       }
+      if (key === "from" && HEADER_FORBIDDEN.test(value)) {
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          "resend: the from option must not contain CR, LF, or NUL.",
+        );
+      }
     }
   }
 
@@ -67,13 +78,28 @@ export class ResendNotificationProviderService extends AbstractNotificationProvi
         `resend: the ${notification.template ?? "e-mail"} notification has no rendered content (subject and HTML), so nothing was sent.`,
       );
     }
-    const { data, error } = await this.client_.emails.send({
-      from: notification.from?.trim() || this.options_.from,
-      to: [notification.to],
-      subject: content.subject,
-      html: content.html,
-      ...(content.text ? { text: content.text } : {}),
-    });
+    const from = notification.from?.trim() || this.options_.from;
+    if (
+      HEADER_FORBIDDEN.test(from) ||
+      HEADER_FORBIDDEN.test(notification.to) ||
+      HEADER_FORBIDDEN.test(content.subject)
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "resend: e-mail headers must not contain CR, LF, or NUL.",
+      );
+    }
+    const timeoutMs = this.options_.timeout_ms ?? DEFAULT_SEND_TIMEOUT_MS;
+    const { data, error } = await this.client_.emails.send(
+      {
+        from,
+        to: [notification.to],
+        subject: content.subject,
+        html: content.html,
+        ...(content.text ? { text: content.text } : {}),
+      },
+      { signal: AbortSignal.timeout(timeoutMs) },
+    );
     if (error || !data?.id) {
       const reason = error
         ? withoutAddresses(`${error.name}: ${error.message}`)

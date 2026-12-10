@@ -49,7 +49,9 @@ function PaymentLine({
   const brand =
     payment.brand === undefined
       ? undefined
-      : (copy.brands[payment.brand as keyof PaymentLineCopy["brands"]] ?? payment.brand);
+      : Object.hasOwn(copy.brands, payment.brand)
+        ? copy.brands[payment.brand as keyof PaymentLineCopy["brands"]]
+        : payment.brand;
   return (
     <p className="wrap-anywhere">
       {brand !== undefined && payment.last4 !== undefined

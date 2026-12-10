@@ -24,15 +24,21 @@ import type {
 } from "@shopblok/registry/contracts";
 import type { StockStatus } from "@shopblok/ui/atoms/stock-indicator";
 
+const ownValue = (record: Readonly<Record<string, string>>, key: string): string | undefined =>
+  Object.hasOwn(record, key) ? record[key] : undefined;
+
 /** Whether two choices name the same value for the same options, in whatever order they list them. */
 export function sameSelection(a: VariantSelection, b: VariantSelection): boolean {
   const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => ownValue(a, key) === ownValue(b, key) && Object.hasOwn(b, key))
+  );
 }
 
 /** Whether the choice holds a value that the option really has. */
 function hasValue(option: ProductOption, chosen: VariantSelection): boolean {
-  const valueId = chosen[option.id];
+  const valueId = ownValue(chosen, option.id);
   return valueId !== undefined && option.values.some((value) => value.id === valueId);
 }
 
@@ -54,7 +60,9 @@ export function variantFor(
 ): ProductVariant | undefined {
   if (missingOptions(product, chosen).length > 0) return undefined;
   return product.variants.find((variant) =>
-    product.options.every((option) => variant.options[option.id] === chosen[option.id]),
+    product.options.every(
+      (option) => ownValue(variant.options, option.id) === ownValue(chosen, option.id),
+    ),
   );
 }
 
@@ -64,7 +72,7 @@ export function chosenValueIds(
   chosen: VariantSelection,
 ): string[] {
   return product.options.flatMap((option) =>
-    hasValue(option, chosen) ? [chosen[option.id] as string] : [],
+    hasValue(option, chosen) ? [ownValue(chosen, option.id) as string] : [],
   );
 }
 
@@ -110,7 +118,8 @@ export function stickyFor(
 ): MobileStickyATC {
   const variant = variantFor(product, chosen);
   const choice = product.options.flatMap((option) => {
-    const value = option.values.find((each) => each.id === chosen[option.id]);
+    const selected = ownValue(chosen, option.id);
+    const value = option.values.find((each) => each.id === selected);
     return value === undefined ? [] : [value.label];
   });
   const [first] = product.media;

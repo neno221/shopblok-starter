@@ -11,6 +11,7 @@ import type {
 } from "@medusajs/framework/types";
 import { AbstractFileProviderService, MedusaError } from "@medusajs/framework/utils";
 import S3FileProvider from "@medusajs/medusa/file-s3";
+import { posix } from "node:path";
 import type { Readable } from "node:stream";
 
 /** The provider's options (`modules.ts`, from the `S3_*` keys; M6 D127). */
@@ -28,6 +29,8 @@ export type R2FileOptions = {
   file_url: string;
   /** How long a presigned download link lives, in seconds (file-s3's default: an hour). */
   download_file_duration?: number;
+  /** Maximum buffered download size for `getAsBuffer` (default 25 MiB). */
+  max_buffer_bytes?: number;
 };
 
 /** Where a public file's key starts, in `bucket`. */
@@ -42,8 +45,92 @@ export const PUBLIC_PREFIX = "medusa/";
  */
 export const PRIVATE_PREFIX = "private/";
 
-/** The private bucket holds the key (`PRIVATE_PREFIX`); every other key is in the public one. */
-export const isPrivateKey = (key: string): boolean => key.startsWith(PRIVATE_PREFIX);
+const DEFAULT_MAX_BUFFER_BYTES = 25 * 1024 * 1024;
+
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+const PUBLIC_RASTER_MIME_EXTENSIONS = new Map<string, readonly string[]>([
+  ["image/jpeg", [".jpg", ".jpeg"]],
+  ["image/png", [".png"]],
+  ["image/webp", [".webp"]],
+  ["image/avif", [".avif"]],
+  ["image/gif", [".gif"]],
+]);
+
+const PUBLIC_RASTER_EXTENSIONS = new Set([...PUBLIC_RASTER_MIME_EXTENSIONS.values()].flat());
+
+function validateRelativeObjectPath(raw: string, label: string): string {
+  if (
+    typeof raw !== "string" ||
+    raw === "" ||
+    raw.startsWith("/") ||
+    raw.includes("\\") ||
+    CONTROL_CHARS.test(raw)
+  ) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, `r2: invalid ${label}.`);
+  }
+  const segments = raw.split("/");
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, `r2: invalid ${label}.`);
+  }
+  const canonical = posix.normalize(raw);
+  if (
+    canonical !== raw ||
+    canonical.startsWith("/") ||
+    canonical === "." ||
+    canonical === ".." ||
+    canonical.startsWith("../")
+  ) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, `r2: invalid ${label}.`);
+  }
+  return canonical;
+}
+
+function assertPublicRasterFile(
+  filename: string,
+  mimeType: string | undefined,
+  requireMime: boolean,
+): void {
+  const ext = posix.extname(filename).toLowerCase();
+  if (!PUBLIC_RASTER_EXTENSIONS.has(ext)) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `r2: public uploads only allow raster image extensions (${[...PUBLIC_RASTER_EXTENSIONS].join(", ")}).`,
+    );
+  }
+  const normalizedMime = mimeType?.trim().toLowerCase().split(";")[0]?.trim();
+  if (normalizedMime === undefined || normalizedMime === "") {
+    if (requireMime) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "r2: public uploads require a raster image MIME type.",
+      );
+    }
+    return;
+  }
+  const allowedExts = PUBLIC_RASTER_MIME_EXTENSIONS.get(normalizedMime);
+  if (allowedExts === undefined) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `r2: public uploads do not allow MIME type "${normalizedMime}".`,
+    );
+  }
+  if (!allowedExts.includes(ext)) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `r2: extension "${ext}" does not match MIME type "${normalizedMime}".`,
+    );
+  }
+}
+
+/** The private bucket holds the key (`PRIVATE_PREFIX`); every other safe key is in the public one. */
+export const isPrivateKey = (key: string): boolean => {
+  try {
+    return validateRelativeObjectPath(key, "fileKey").startsWith(PRIVATE_PREFIX);
+  } catch {
+    return false;
+  }
+};
 
 /**
  * Medusa's own S3 provider (`@medusajs/file-s3`, 2.22.6), whose class is not exported on its own:
@@ -81,6 +168,7 @@ export class R2FileProviderService extends AbstractFileProviderService {
   protected readonly logger_: Logger;
   protected readonly public_: IFileProvider;
   protected readonly private_: IFileProvider;
+  protected readonly maxBufferBytes_: number;
 
   static validateOptions(options: Record<string, unknown>): void {
     const missing = [
@@ -109,6 +197,7 @@ export class R2FileProviderService extends AbstractFileProviderService {
     super();
     R2FileProviderService.validateOptions(options);
     this.logger_ = logger;
+    this.maxBufferBytes_ = options.max_buffer_bytes ?? DEFAULT_MAX_BUFFER_BYTES;
     const shared = {
       endpoint: options.endpoint,
       region: options.region || "auto",
@@ -149,29 +238,45 @@ export class R2FileProviderService extends AbstractFileProviderService {
     return access === "public" ? this.public_ : this.private_;
   }
 
-  /** The store that holds a file, from its key. */
+  /** The store that holds a file, from its validated key. */
   protected storeOf(key: string): IFileProvider {
-    return isPrivateKey(key) ? this.private_ : this.public_;
+    const safeKey = validateRelativeObjectPath(key, "fileKey");
+    return safeKey.startsWith(PRIVATE_PREFIX) ? this.private_ : this.public_;
   }
 
   async upload(file: ProviderUploadFileDTO): Promise<ProviderFileResultDTO> {
-    return this.storeFor(file.access).upload(file);
+    const filename = validateRelativeObjectPath(file.filename, "filename");
+    if (file.access === "public") assertPublicRasterFile(filename, file.mimeType, true);
+    return this.storeFor(file.access).upload({ ...file, filename });
   }
 
   async getUploadStream(fileData: ProviderUploadStreamDTO) {
-    return this.storeFor(fileData.access).getUploadStream(fileData);
+    const filename = validateRelativeObjectPath(fileData.filename, "filename");
+    if (fileData.access === "public") assertPublicRasterFile(filename, fileData.mimeType, true);
+    return this.storeFor(fileData.access).getUploadStream({ ...fileData, filename });
   }
 
   async getPresignedUploadUrl(
     fileData: ProviderGetPresignedUploadUrlDTO,
   ): Promise<ProviderFileResultDTO> {
-    return this.storeFor(fileData.access).getPresignedUploadUrl!(fileData);
+    const filename = validateRelativeObjectPath(fileData.filename, "filename");
+    if (fileData.access === "public") {
+      assertPublicRasterFile(
+        filename,
+        (fileData as ProviderGetPresignedUploadUrlDTO & { mimeType?: string }).mimeType,
+        false,
+      );
+    }
+    return this.storeFor(fileData.access).getPresignedUploadUrl!({ ...fileData, filename });
   }
 
   async delete(files: ProviderDeleteFileDTO | ProviderDeleteFileDTO[]): Promise<void> {
-    const list = Array.isArray(files) ? files : [files];
-    const priv = list.filter((file) => isPrivateKey(file.fileKey));
-    const pub = list.filter((file) => !isPrivateKey(file.fileKey));
+    const list = (Array.isArray(files) ? files : [files]).map((file) => ({
+      ...file,
+      fileKey: validateRelativeObjectPath(file.fileKey, "fileKey"),
+    }));
+    const priv = list.filter((file) => file.fileKey.startsWith(PRIVATE_PREFIX));
+    const pub = list.filter((file) => !file.fileKey.startsWith(PRIVATE_PREFIX));
     await Promise.all([
       priv.length > 0 ? this.private_.delete(priv) : undefined,
       pub.length > 0 ? this.public_.delete(pub) : undefined,
@@ -179,14 +284,37 @@ export class R2FileProviderService extends AbstractFileProviderService {
   }
 
   async getPresignedDownloadUrl(fileData: ProviderGetFileDTO): Promise<string> {
-    return this.storeOf(fileData.fileKey).getPresignedDownloadUrl(fileData);
+    const fileKey = validateRelativeObjectPath(fileData.fileKey, "fileKey");
+    return this.storeOf(fileKey).getPresignedDownloadUrl({ ...fileData, fileKey });
   }
 
   async getDownloadStream(fileData: ProviderGetFileDTO): Promise<Readable> {
-    return this.storeOf(fileData.fileKey).getDownloadStream(fileData);
+    const fileKey = validateRelativeObjectPath(fileData.fileKey, "fileKey");
+    return this.storeOf(fileKey).getDownloadStream({ ...fileData, fileKey });
   }
 
   async getAsBuffer(fileData: ProviderGetFileDTO): Promise<Buffer> {
-    return this.storeOf(fileData.fileKey).getAsBuffer(fileData);
+    const fileKey = validateRelativeObjectPath(fileData.fileKey, "fileKey");
+    const stream = await this.storeOf(fileKey).getDownloadStream({ ...fileData, fileKey });
+    const limit = this.maxBufferBytes_;
+    const chunks: Buffer[] = [];
+    let total = 0;
+    try {
+      for await (const chunk of stream) {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        total += buf.byteLength;
+        if (total > limit) {
+          stream.destroy();
+          throw new MedusaError(
+            MedusaError.Types.INVALID_DATA,
+            `r2: "${fileKey}" exceeds maximum buffer size of ${limit} bytes.`,
+          );
+        }
+        chunks.push(buf);
+      }
+      return Buffer.concat(chunks, total);
+    } finally {
+      if (!stream.destroyed) stream.destroy();
+    }
   }
 }

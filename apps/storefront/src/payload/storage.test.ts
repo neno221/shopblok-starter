@@ -86,6 +86,48 @@ describe("mediaStorage", () => {
     ]);
     expect(JSON.stringify(on.admin?.components?.providers)).toContain('"prefix":"media"');
   });
+
+  it("refuses unsafe filenames in publicFileUrl and enforces media allowlist/staff on signed uploads (SEC-14)", async () => {
+    expect(() => publicFileUrl("https://pub-abc.r2.dev", "../secret.png", MEDIA_PREFIX)).toThrow();
+    expect(() => publicFileUrl("https://pub-abc.r2.dev", "bad\x00.png", MEDIA_PREFIX)).toThrow();
+
+    const on = await apply(R2);
+    const endpoint = on.endpoints?.find((e) => e.path === "/storage-s3-generate-signed-url");
+    expect(endpoint).toBeDefined();
+
+    // Non-staff user (e.g., anonymous or integrations API key) is refused.
+    await expect(
+      endpoint!.handler({
+        user: { collection: "integrations", id: 1, role: "medusa-sync" },
+        json: async () => ({
+          collectionSlug: "media",
+          filename: "pic.webp",
+          mimeType: "image/webp",
+          filesize: 1024,
+        }),
+      } as never),
+    ).rejects.toThrow(/not allowed/i);
+
+    const staff = { collection: "users", id: 1, role: "admin" };
+    for (const bad of [
+      { collectionSlug: "exports", filename: "a.webp", mimeType: "image/webp", filesize: 100 },
+      { collectionSlug: "media", filename: "bad.svg", mimeType: "image/svg+xml", filesize: 100 },
+      { collectionSlug: "media", filename: "bad.html", mimeType: "text/html", filesize: 100 },
+      { collectionSlug: "media", filename: "../x.png", mimeType: "image/png", filesize: 100 },
+      { collectionSlug: "media", filename: "pic.jpg", mimeType: "image/png", filesize: 100 },
+      {
+        collectionSlug: "media",
+        filename: "big.png",
+        mimeType: "image/png",
+        filesize: 11 * 1024 * 1024,
+      },
+    ]) {
+      await expect(
+        endpoint!.handler({ user: staff, json: async () => bad } as never),
+        JSON.stringify(bad),
+      ).rejects.toThrow();
+    }
+  });
 });
 
 describe("privateFileStorage (M7 D148, 2; T111)", () => {

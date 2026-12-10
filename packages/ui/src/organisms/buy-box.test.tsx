@@ -23,6 +23,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { CLIPPING_CLASSES, longLabels } from "../test-support/long-labels";
 import { BuyBox, type BuyBoxCopy, type BuyBoxProps } from "./buy-box";
+import { sameSelection, stickyFor, variantFor } from "./buy-box-choice";
 
 const htmlLang = { en: "en-US", el: "el-CY", de: "de-DE", fr: "fr-CH" } as const;
 const EM_DASH = String.fromCharCode(0x2014);
@@ -954,5 +955,36 @@ describe("BuyBox: nothing happens by itself", () => {
     expect(actionsSlot).not.toBeNull();
     expect(actionsSlot.textContent).toContain("Compare");
     expect(actionsSlot.className).toContain("empty:hidden");
+  });
+
+  it("ignores Object.prototype keys in selection and variant option lookups (SEC-19)", () => {
+    const product = {
+      title: "Tee",
+      media: [],
+      price: { price: { amount: 10, currencyCode: "EUR" }, varies: false },
+      options: [
+        {
+          id: "toString",
+          kind: "other" as const,
+          title: "Option",
+          values: [{ id: "a", label: "A" }],
+        },
+      ],
+      variants: [
+        {
+          id: "v1",
+          title: "A",
+          options: {},
+          available: true,
+          price: { amount: 10, currencyCode: "EUR" },
+          stock: { status: "in-stock" as const },
+        },
+      ],
+    };
+    expect(
+      sameSelection({ toString: Object.prototype.toString as unknown as string }, { other: "1" }),
+    ).toBe(false);
+    expect(variantFor(product, {})).toBeUndefined();
+    expect(stickyFor(product, {}).choice).toEqual([]);
   });
 });

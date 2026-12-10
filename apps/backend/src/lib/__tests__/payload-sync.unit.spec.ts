@@ -149,6 +149,7 @@ describe("the Payload client", () => {
       "http://payload.test/api/products?depth=0&where%5BmedusaId%5D%5Bequals%5D=prod_1&limit=1",
     );
     expect(init.headers).toEqual({ Authorization: "integrations API-Key key-1" });
+    expect(init.redirect).toBe("manual");
     expect(url).not.toContain("is_from_medusa");
   });
 
@@ -167,5 +168,29 @@ describe("the Payload client", () => {
       fetch: (() => ok({ nothing: true })) as typeof fetch,
     });
     await expect(odd.update("products", 1, {})).rejects.toBeInstanceOf(PayloadRequestError);
+  });
+
+  it("rejects non-http(s) serverUrls, path traversal, and redirects (SEC-23)", async () => {
+    expect(() => createPayloadClient({ serverUrl: "ftp://payload.test", apiKey: "k" })).toThrow(
+      /http\(s\) URL/,
+    );
+    expect(() =>
+      createPayloadClient({ serverUrl: "https://user:pass@payload.test", apiKey: "k" }),
+    ).toThrow(/without credentials/);
+
+    const send = jest.fn(() => Promise.resolve(new Response(null, { status: 302 })));
+    const client = createPayloadClient({
+      serverUrl: "http://payload.test",
+      apiKey: "key-1",
+      fetch: send as unknown as typeof fetch,
+    });
+    await expect(client.find("../users")).rejects.toThrow(/Invalid Payload collection/);
+    await expect(client.update("products", "1/../../users", {})).rejects.toThrow(
+      /Invalid Payload id/,
+    );
+    expect(send).not.toHaveBeenCalled();
+
+    await expect(client.find("products")).rejects.toThrow(/refused redirect \(302\)/);
+    expect((send.mock.calls[0] as unknown as [string, RequestInit])[1].redirect).toBe("manual");
   });
 });

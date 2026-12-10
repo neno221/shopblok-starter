@@ -489,7 +489,8 @@ export const NewsletterSection = z
  * digits, `-` and `_`, starting with a letter, so it can never be one of Next's own fields
  * (`$ACTION_…`).
  */
-export const FORM_FIELD_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
+export const FORM_FIELD_NAME =
+  /^(?!(?:__proto__|constructor|prototype|toString|valueOf|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|toLocaleString)$)[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 
 /** The kinds of field an editor may put in a form (D81): no payment, no upload. */
 export const FORM_FIELD_KINDS = [

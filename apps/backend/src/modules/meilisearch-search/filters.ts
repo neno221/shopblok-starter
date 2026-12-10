@@ -9,7 +9,7 @@ type Filters = Record<string, unknown>;
 
 // Field paths come from the index definition (the Search Module checks them before a provider sees
 // them); this is a second fence, since a path is written into the expression as it is.
-const FIELD_PATTERN = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/;
+export const FIELD_PATTERN = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/;
 
 const refuse = (message: string): never => {
   throw new MedusaError(MedusaError.Types.INVALID_DATA, `Meilisearch: ${message}`);

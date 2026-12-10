@@ -37,7 +37,7 @@ import type {
   SearchResponse,
 } from "meilisearch" with { "resolution-mode": "import" };
 
-import { compileFilters, idsOnly } from "./filters";
+import { compileFilters, FIELD_PATTERN, idsOnly } from "./filters";
 import {
   isLocaleCode,
   localeIndexUid,
@@ -324,7 +324,10 @@ export class MeilisearchSearchService extends AbstractSearchProviderService {
 
     if (!seeding) {
       for (const locale of byLocale.keys()) {
-        if (locale !== own.default_locale && !(await this.indexExists(localeIndexUid(index, locale)))) {
+        if (
+          locale !== own.default_locale &&
+          !(await this.indexExists(localeIndexUid(index, locale)))
+        ) {
           leftToDefault.add(locale);
         }
       }
@@ -776,8 +779,21 @@ export class MeilisearchSearchService extends AbstractSearchProviderService {
     primaryKey: string,
   ): Promise<Map<string, number[]>> {
     const counts = new Map<string, number[]>();
-    const asks = ranges.flatMap((facet) =>
-      facet.ranges.map((range) => {
+    const totalRanges = ranges.reduce((sum, facet) => sum + facet.ranges.length, 0);
+    if (totalRanges > 20) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `Meilisearch: at most 20 range facet buckets are allowed (got ${totalRanges})`,
+      );
+    }
+    const asks = ranges.flatMap((facet) => {
+      if (!FIELD_PATTERN.test(facet.field)) {
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          `Meilisearch: "${facet.field}" is not a valid range field`,
+        );
+      }
+      return facet.ranges.map((range) => {
         const bounds = [
           range.from !== undefined ? `${facet.field} >= ${Number(range.from)}` : undefined,
           range.to !== undefined ? `${facet.field} < ${Number(range.to)}` : undefined,
@@ -800,8 +816,8 @@ export class MeilisearchSearchService extends AbstractSearchProviderService {
           .join(" AND ");
 
         return { field: facet.field, filter };
-      }),
-    );
+      });
+    });
 
     if (!asks.length) {
       return counts;
@@ -816,14 +832,12 @@ export class MeilisearchSearchService extends AbstractSearchProviderService {
     const totals = await Promise.all(
       asks.map(async ({ filter }) => {
         if (targets.length === 1) {
-          const response = await client
-            .index(targets[0]!.uid)
-            .search(base.q ?? "", {
-              ...base,
-              ...(filter ? { filter } : {}),
-              page: 1,
-              hitsPerPage: 0,
-            });
+          const response = await client.index(targets[0]!.uid).search(base.q ?? "", {
+            ...base,
+            ...(filter ? { filter } : {}),
+            page: 1,
+            hitsPerPage: 0,
+          });
 
           return response.totalHits ?? 0;
         }

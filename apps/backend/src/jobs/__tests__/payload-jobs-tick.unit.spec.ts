@@ -133,4 +133,20 @@ describe("payload-jobs-tick (M7 D148, 1)", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]?.authorization).toBe(`Bearer ${SECRET}`);
   });
+
+  it("rejects non-http(s) URLs and refuses redirects with redirect: manual (SEC-23)", async () => {
+    expect(
+      tickSettings({ PAYLOAD_SERVER_URL: "ftp://payload.test", CRON_SECRET: SECRET }),
+    ).toBeUndefined();
+    expect(
+      tickSettings({ PAYLOAD_SERVER_URL: "https://user:pass@payload.test", CRON_SECRET: SECRET }),
+    ).toBeUndefined();
+
+    const fetchMock = jest.fn().mockResolvedValue(new Response(null, { status: 302 }));
+    const log = logger();
+    const tick = createPayloadJobsTick({ fetch: fetchMock as unknown as typeof fetch });
+    await expect(tick(env(), log)).resolves.toBe("failed");
+    expect((fetchMock.mock.calls[0] as [string, RequestInit])[1].redirect).toBe("manual");
+    expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("redirect refused"));
+  });
 });

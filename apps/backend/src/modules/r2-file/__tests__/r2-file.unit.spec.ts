@@ -233,4 +233,79 @@ describe("R2FileProviderService", () => {
         ),
     ).toThrow(/another bucket/);
   });
+
+  it("rejects path traversal, leading slashes, backslashes, and control characters (SEC-14)", async () => {
+    const service = provider();
+    for (const bad of [
+      "../secret.png",
+      "medusa/../private/a.png",
+      "/leading.png",
+      "back\\slash.png",
+      "double//slash.png",
+      "nul\x00byte.png",
+      "del\x7f.png",
+      ".",
+      "",
+    ]) {
+      expect(isPrivateKey(bad)).toBe(false);
+      await expect(
+        service.upload({ filename: bad, mimeType: "image/png", content: png, access: "public" }),
+      ).rejects.toThrow(/invalid/);
+      await expect(service.getPresignedDownloadUrl({ fileKey: bad })).rejects.toThrow(/invalid/);
+      await expect(service.getDownloadStream({ fileKey: bad })).rejects.toThrow(/invalid/);
+      await expect(service.getAsBuffer({ fileKey: bad })).rejects.toThrow(/invalid/);
+      await expect(service.delete({ fileKey: bad })).rejects.toThrow(/invalid/);
+    }
+    expect(isPrivateKey("private/../medusa/x.png")).toBe(false);
+    expect(received).toHaveLength(0);
+  });
+
+  it("enforces raster MIME/extension allowlist on access: public uploads (SEC-14)", async () => {
+    const service = provider();
+    await expect(
+      service.upload({
+        filename: "payload.svg",
+        mimeType: "image/svg+xml",
+        content: Buffer.from("<svg/>").toString("base64"),
+        access: "public",
+      }),
+    ).rejects.toThrow(/raster image/);
+    await expect(
+      service.upload({
+        filename: "page.html",
+        mimeType: "text/html",
+        content: Buffer.from("<script/>").toString("base64"),
+        access: "public",
+      }),
+    ).rejects.toThrow(/raster image/);
+    await expect(
+      service.upload({
+        filename: "mismatch.jpg",
+        mimeType: "image/png",
+        content: png,
+        access: "public",
+      }),
+    ).rejects.toThrow(/does not match/);
+    await expect(
+      service.getUploadStream({ filename: "bad.svg", mimeType: "image/svg+xml", access: "public" }),
+    ).rejects.toThrow(/raster image/);
+    await expect(
+      service.getPresignedUploadUrl({
+        filename: "bad.html",
+        mimeType: "text/html",
+        access: "public",
+      }),
+    ).rejects.toThrow(/raster image/);
+    expect(received).toHaveLength(0);
+  });
+
+  it("bounds getAsBuffer by max_buffer_bytes (SEC-14)", async () => {
+    const bounded = new R2FileProviderService(
+      { logger: logger as never },
+      { ...options(), max_buffer_bytes: 4 },
+    );
+    await expect(bounded.getAsBuffer({ fileKey: "private/export-01.csv" })).rejects.toThrow(
+      /maximum buffer size/,
+    );
+  });
 });

@@ -216,4 +216,24 @@ describe("FormBlockSection", () => {
       expect(screen.getByRole("status").textContent).toBe(words.unavailable);
     });
   });
+
+  it("ignores prototype keys in messages, errors, and values (SEC-19)", () => {
+    const { section } = sectionFixtures.en.formBlock;
+    const { container } = setup({
+      form: {
+        ...section.form,
+        fields: [
+          { kind: "message", id: "toString" },
+          { kind: "text", name: "constructor", label: "Custom", required: false, width: "full" },
+        ],
+      },
+      messages: {},
+      errors: {},
+      values: {},
+    });
+    expect(container.querySelector("[data-slot=form-block-message]")?.textContent).toBe("");
+    const input = container.querySelector<HTMLInputElement>("input[name=constructor]")!;
+    expect(input.defaultValue).toBe("");
+    expect(container.querySelector("[data-slot=form-block-error]")).toBeNull();
+  });
 });
