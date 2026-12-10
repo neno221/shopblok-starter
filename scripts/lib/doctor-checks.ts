@@ -102,7 +102,7 @@ function emailVerification(statuses: readonly IntegrationStatus[], envs: AppEnvs
     message:
       "Sign-up requires email verification, but the backend has no Resend key: verification links are only printed in the backend's console (notification-local).",
     fix: acceptedOnStaging
-      ? "Accepted on staging without Resend (D133). Before opening sign-ups or running SEED_ON_DEPLOY=medusa, verify a sending domain with Resend and set RESEND_API_KEY and RESEND_FROM_EMAIL in both apps (GO-LIVE.md, step 5)."
+      ? "Accepted on staging without Resend (D133). Before running SEED_ON_DEPLOY=medusa, set RESEND_API_KEY and RESEND_FROM_EMAIL (e.g. onboarding@resend.dev on staging, DEPLOY.md); before opening customer sign-ups, verify a sending domain with Resend and set both apps' keys (GO-LIVE.md, step 5)."
       : "Fine for development. Before opening sign-ups, verify a sending domain with Resend and set RESEND_API_KEY and RESEND_FROM_EMAIL in both apps (GO-LIVE.md, step 5).",
   };
 }
@@ -799,6 +799,7 @@ export async function fetchAllRegions(
   pageSize = 100,
 ): Promise<HttpResult> {
   const all: unknown[] = [];
+  const seenIds = new Set<string>();
   let offset = 0;
   for (let page = 0; page < MAX_MEDUSA_PAGES; page++) {
     const params = new URLSearchParams({
@@ -808,15 +809,29 @@ export async function fetchAllRegions(
     });
     const answer = await ask(`${medusaUrl}/store/regions?${params}`);
     if (answer.kind !== "response" || answer.status !== 200) return answer;
-    const body = jsonOf(answer) as { regions?: unknown; count?: unknown } | undefined;
+    const body = jsonOf(answer) as
+      { regions?: unknown; count?: unknown; limit?: unknown } | undefined;
     if (!Array.isArray(body?.regions)) return answer;
-    all.push(...body.regions);
+    if (body.regions.length === 0) break;
+    const fresh: unknown[] = [];
+    let addedNew = false;
+    for (const item of body.regions) {
+      const id = (item as { id?: unknown } | null | undefined)?.id;
+      if (typeof id === "string" && id !== "") {
+        if (seenIds.has(id)) continue;
+        seenIds.add(id);
+        addedNew = true;
+      } else {
+        addedNew = true;
+      }
+      fresh.push(item);
+    }
+    if (!addedNew) break;
+    all.push(...fresh);
     const total = typeof body.count === "number" ? body.count : undefined;
-    if (
-      body.regions.length === 0 ||
-      body.regions.length < pageSize ||
-      (total !== undefined && all.length >= total)
-    ) {
+    const effectiveLimit =
+      typeof body.limit === "number" && body.limit > 0 ? Math.min(pageSize, body.limit) : pageSize;
+    if (total !== undefined ? all.length >= total : body.regions.length < effectiveLimit) {
       break;
     }
     offset += body.regions.length;
@@ -1332,14 +1347,19 @@ export function resendDomainState(
   | { kind: "verified" | "not-verified"; status: string }
   | { kind: "missing" }
   | { kind: "restricted" }
+  | { kind: "transient"; reason: string }
   | { kind: "unknown"; reason: string } {
   if (answer.kind !== "response")
-    return { kind: "unknown", reason: `Resend ${describeUnreachable(answer)}` };
+    return { kind: "transient", reason: `Resend ${describeUnreachable(answer)}` };
   const body = jsonOf(answer) as { name?: unknown; data?: unknown } | undefined;
   // A key with sending access only (Resend's "restricted_api_key") cannot list the domains.
   if (answer.status === 401 && body?.name === "restricted_api_key") return { kind: "restricted" };
-  if (answer.status !== 200 || !Array.isArray(body?.data))
+  if (answer.status === 429 || answer.status >= 500)
+    return { kind: "transient", reason: `Resend answered HTTP ${answer.status}` };
+  if (answer.status !== 200)
     return { kind: "unknown", reason: `Resend answered HTTP ${answer.status}` };
+  if (!Array.isArray(body?.data))
+    return { kind: "transient", reason: "Resend answered HTTP 200 without a domain list" };
   const found = (body.data as { name?: unknown; status?: unknown }[]).find(
     (entry) => typeof entry?.name === "string" && entry.name.toLowerCase() === domain,
   );
@@ -1424,12 +1444,17 @@ export function resendDomainCheck(
         message: `not checked: this RESEND_API_KEY can only send, so it cannot list the domains to find ${domain}.`,
         fix: "Look in Resend's Domains page, or run doctor once with a full-access key.",
       });
-    default:
+    case "transient":
       return check({
         level: "warn",
         ...(apps.includes("storefront") && !apps.includes("backend")
           ? { byHand: true as const }
           : {}),
+        message: `not checked: ${state.reason}.`,
+      });
+    default:
+      return check({
+        level: "warn",
         message: `not checked: ${state.reason}.`,
       });
   }

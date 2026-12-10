@@ -69,9 +69,15 @@ describe("schema-gate.mjs", () => {
   });
 
   describe("clientConfig TLS handling", () => {
-    it("disables SSL for localhost or explicit sslmode=disable", () => {
+    it("disables SSL for localhost, IPv6 [::1], explicit sslmode=disable, or ?ssl=false", () => {
       expect(
         schemaGate.clientConfig("postgres://postgres:postgres@localhost:15432/medusa", {}),
+      ).toMatchObject({ ssl: false });
+      expect(
+        schemaGate.clientConfig("postgres://postgres:postgres@[::1]:15432/medusa", {}),
+      ).toMatchObject({ ssl: false });
+      expect(
+        schemaGate.clientConfig("postgres://postgres:postgres@LOCALHOST:15432/medusa", {}),
       ).toMatchObject({ ssl: false });
       expect(
         schemaGate.clientConfig(
@@ -79,9 +85,12 @@ describe("schema-gate.mjs", () => {
           {},
         ),
       ).toMatchObject({ ssl: false });
+      expect(
+        schemaGate.clientConfig("postgres://u:p@db.example.com:5432/medusa?ssl=false", {}),
+      ).toMatchObject({ ssl: false });
     });
 
-    it("keeps private network require fallback when sslmode is unset or require", () => {
+    it("keeps private network require fallback when sslmode is unset or require, and respects ?ssl= only without sslmode", () => {
       expect(
         schemaGate.clientConfig(
           "postgres://postgres:p@medusa-postgres.railway.internal:5432/medusa",
@@ -92,6 +101,30 @@ describe("schema-gate.mjs", () => {
         schemaGate.clientConfig("postgres://u:p@db.example.com:5432/medusa?sslmode=require", {})
           .ssl,
       ).toEqual({ rejectUnauthorized: false });
+
+      const localWithSsl = schemaGate.clientConfig(
+        "postgres://postgres:postgres@localhost:15432/medusa?ssl=true",
+        {},
+      );
+      expect(localWithSsl.ssl).toEqual({ rejectUnauthorized: false });
+      expect(localWithSsl.connectionString).not.toContain("ssl=");
+
+      const disabledWithSsl = schemaGate.clientConfig(
+        "postgres://u:p@db.example.com:5432/medusa?sslmode=disable&ssl=true",
+        {},
+      );
+      expect(disabledWithSsl.ssl).toBe(false);
+      expect(disabledWithSsl.connectionString).not.toContain("ssl=");
+
+      const verifyCaWithSsl = schemaGate.clientConfig(
+        "postgres://u:p@db.example.com:5432/medusa?sslmode=verify-ca&ssl=true",
+        {},
+      );
+      expect(verifyCaWithSsl.ssl).toMatchObject({ rejectUnauthorized: true });
+      expect(
+        typeof (verifyCaWithSsl.ssl as { checkServerIdentity?: unknown }).checkServerIdentity,
+      ).toBe("function");
+      expect(verifyCaWithSsl.connectionString).not.toContain("ssl=");
     });
 
     it("enforces certificate verification for sslmode=verify-full and verify-ca with optional CA cert", () => {

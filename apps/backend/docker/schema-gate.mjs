@@ -37,10 +37,12 @@ export function parseWaitSeconds(raw = process.env.SCHEMA_WAIT_SECONDS) {
 
 export function clientConfig(url, env = process.env) {
   const parsed = new URL(url);
-  const local = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+  const local = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(parsed.hostname.toLowerCase());
   const sslmode = (parsed.searchParams.get("sslmode") ?? env.PGSSLMODE ?? "").trim().toLowerCase();
+  const sslParam = (parsed.searchParams.get("ssl") ?? "").trim().toLowerCase();
   const rootCertPath = (parsed.searchParams.get("sslrootcert") ?? env.PGSSLROOTCERT ?? "").trim();
   parsed.searchParams.delete("sslmode");
+  parsed.searchParams.delete("ssl");
   parsed.searchParams.delete("sslrootcert");
   parsed.searchParams.delete("uselibpqcompat");
 
@@ -52,7 +54,13 @@ export function clientConfig(url, env = process.env) {
       ...(sslmode === "verify-ca" ? { checkServerIdentity: () => undefined } : {}),
       ...(ca !== undefined ? { ca } : {}),
     };
-  } else if (sslmode === "disable" || (local && sslmode === "")) {
+  } else if (sslmode === "disable") {
+    ssl = false;
+  } else if (sslmode === "" && (sslParam === "true" || sslParam === "1")) {
+    ssl = { rejectUnauthorized: false };
+  } else if (sslmode === "" && (sslParam === "false" || sslParam === "0")) {
+    ssl = false;
+  } else if (local && sslmode === "") {
     ssl = false;
   } else {
     ssl = { rejectUnauthorized: false };

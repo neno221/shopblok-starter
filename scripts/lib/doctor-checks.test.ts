@@ -917,6 +917,74 @@ describe("readRegions and readLocales", () => {
       2,
     );
     expect(failed).toEqual({ kind: "response", status: 503, text: "unavailable" });
+
+    // Server-capped limit (< pageSize) without `count` continues until a page is shorter than server limit.
+    const cappedOffsets: string[] = [];
+    const capped = await fetchAllRegions(
+      "https://medusa.test",
+      "id,name",
+      {},
+      async (url) => {
+        const offset = new URL(url).searchParams.get("offset") ?? "0";
+        cappedOffsets.push(offset);
+        return offset === "0"
+          ? {
+              kind: "response",
+              status: 200,
+              text: JSON.stringify({
+                limit: 2,
+                regions: [
+                  { id: "reg_1", name: "A" },
+                  { id: "reg_2", name: "B" },
+                ],
+              }),
+            }
+          : {
+              kind: "response",
+              status: 200,
+              text: JSON.stringify({
+                limit: 2,
+                regions: [{ id: "reg_3", name: "C" }],
+              }),
+            };
+      },
+      10,
+    );
+    expect(cappedOffsets).toEqual(["0", "2"]);
+    expect(capped.kind === "response" && JSON.parse(capped.text).regions).toEqual([
+      { id: "reg_1", name: "A" },
+      { id: "reg_2", name: "B" },
+      { id: "reg_3", name: "C" },
+    ]);
+
+    // Repeated identical page breaks immediately before pushing duplicates.
+    let repeatCalls = 0;
+    const repeated = await fetchAllRegions(
+      "https://medusa.test",
+      "id,name",
+      {},
+      async () => {
+        repeatCalls++;
+        return {
+          kind: "response",
+          status: 200,
+          text: JSON.stringify({
+            count: 4,
+            limit: 2,
+            regions: [
+              { id: "reg_1", name: "A" },
+              { id: "reg_2", name: "B" },
+            ],
+          }),
+        };
+      },
+      2,
+    );
+    expect(repeatCalls).toBe(2);
+    expect(repeated.kind === "response" && JSON.parse(repeated.text).regions).toEqual([
+      { id: "reg_1", name: "A" },
+      { id: "reg_2", name: "B" },
+    ]);
   });
 });
 
@@ -1515,9 +1583,65 @@ describe("--online: Resend's sender domain (T98)", () => {
       byHand: true,
     });
     expect(resendDomainState("shop.example", ok({ error: "x" }, 500))).toEqual({
-      kind: "unknown",
+      kind: "transient",
       reason: "Resend answered HTTP 500",
     });
+    expect(resendDomainState("shop.example", ok({ error: "rate" }, 429))).toEqual({
+      kind: "transient",
+      reason: "Resend answered HTTP 429",
+    });
+    expect(
+      resendDomainCheck(["storefront"], "o@shop.example", ok({ error: "rate" }, 429), prod),
+    ).toMatchObject({
+      level: "warn",
+      byHand: true,
+    });
+    expect(
+      resendDomainCheck(
+        ["storefront"],
+        "o@shop.example",
+        { kind: "response", status: 200, text: "<html>ok</html>" },
+        prod,
+      ),
+    ).toMatchObject({
+      level: "warn",
+      byHand: true,
+    });
+
+    const invalidKey = ok(
+      { statusCode: 401, name: "invalid_api_key", message: "API key is invalid" },
+      401,
+    );
+    expect(resendDomainState("shop.example", invalidKey)).toEqual({
+      kind: "unknown",
+      reason: "Resend answered HTTP 401",
+    });
+    const storefrontInvalidKey = resendDomainCheck(
+      ["storefront"],
+      "o@shop.example",
+      invalidKey,
+      prod,
+    );
+    expect(storefrontInvalidKey.level).toBe("warn");
+    expect(storefrontInvalidKey.byHand).toBeUndefined();
+
+    const storefrontForbidden = resendDomainCheck(
+      ["storefront"],
+      "o@shop.example",
+      ok({ error: "forbidden" }, 403),
+      prod,
+    );
+    expect(storefrontForbidden.level).toBe("warn");
+    expect(storefrontForbidden.byHand).toBeUndefined();
+
+    const storefrontBadRequest = resendDomainCheck(
+      ["storefront"],
+      "o@shop.example",
+      ok({ error: "bad_request" }, 400),
+      prod,
+    );
+    expect(storefrontBadRequest.level).toBe("warn");
+    expect(storefrontBadRequest.byHand).toBeUndefined();
   });
 });
 
