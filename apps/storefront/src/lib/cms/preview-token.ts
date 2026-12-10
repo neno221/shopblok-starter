@@ -30,9 +30,11 @@ export function signPreviewToken(
   nowMs = Date.now(),
   ttlSeconds = PREVIEW_TOKEN_TTL_SECONDS,
 ): string {
+  const trimmedSecret = secret.trim();
+  if (trimmedSecret === "") throw new Error("preview signing secret must not be blank");
   const exp = Math.floor(nowMs / 1000) + ttlSeconds;
   const body = Buffer.from(JSON.stringify({ path, exp }), "utf8").toString("base64url");
-  return `${body}.${signBody(body, secret)}`;
+  return `${body}.${signBody(body, trimmedSecret)}`;
 }
 
 /**

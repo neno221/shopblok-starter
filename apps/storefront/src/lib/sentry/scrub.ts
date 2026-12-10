@@ -20,7 +20,7 @@ export function sensitiveName(name: string): boolean {
   return (
     lower === "code" ||
     /token|e-?mail|secret|passw|auth|key|signature|session|cookie|shopblok-client/.test(lower) ||
-    /(?:^|[._-])(?:first_?name|last_?name|full_?name|given_?name|family_?name|customer_?name|phone|mobile|telephone|(?:client|billing|shipping|street|home|postal|mail(?:ing)?)_?address|address_?[12]|address_?line\d*|street|postal_?code|zip(?:_?code)?|city|ip_?address|client_?ip|remote_?ip|tax_?id|vat(?:_?number)?|card_?number|cv[cv]|iban)(?:$|[._-])/.test(
+    /(?:^|[._-])(?:first_?name|last_?name|full_?name|given_?name|family_?name|customer_?name|phone|mobile|telephone|(?:client|peer|customer|billing|shipping|street|home|postal|mail(?:ing)?)[._-]?address|address_?[12]|address_?line\d*|street|postal_?code|zip(?:_?code)?|city|ip_?address|client_?ip|remote_?ip|tax_?id|vat(?:_?number)?|card_?number|cv[cv]|iban)(?:$|[._-])/.test(
       lower,
     ) ||
     lower === "address"
@@ -37,7 +37,7 @@ const ADDRESS = /[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A
 const CLIENT_SIGNATURE = /v1;[^;\s"'<>]{1,64};\d{1,12};[0-9a-f]{64}/g;
 
 // M9 T133 (SEC-20): raw credentials, payment secrets, and URI passwords in free text / error messages.
-const AUTH_SCHEME_TOKEN = /\b(Bearer|API-Key|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi;
+const AUTH_SCHEME_TOKEN = /\b(Bearer|API-Key|Basic|JWT)\s+[A-Za-z0-9._~+/=-]{8,}/gi;
 const RAW_SECRET_TOKENS =
   /(?<![A-Za-z0-9_])(?:(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9]{16,}|(?:pi|seti|cs)_[A-Za-z0-9]+_secret_[A-Za-z0-9]+|re_[A-Za-z0-9_]{16,}|phx_[A-Za-z0-9]{16,})/g;
 const URI_CREDENTIALS = /((?:postgres(?:ql)?|rediss?|https?):\/\/[^:@/\s"'<>]*:)[^@/\s"'<>]+(@)/gi;

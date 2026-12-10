@@ -32,7 +32,7 @@ export async function readCappedBytes(
     return { ok: true, body: new Uint8Array(new ArrayBuffer(0)) };
   }
 
-  const reader = request.body.getReader();
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   const chunks: Uint8Array[] = [];
   let total = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -46,6 +46,7 @@ export async function readCappedBytes(
   });
 
   try {
+    reader = request.body.getReader();
     for (;;) {
       const next = await Promise.race([reader.read(), deadline]);
       if (next === TIMEOUT_SENTINEL) {
@@ -61,7 +62,7 @@ export async function readCappedBytes(
       chunks.push(next.value);
     }
   } catch {
-    await reader.cancel().catch(() => undefined);
+    await reader?.cancel().catch(() => undefined);
     return { ok: false, reason: timedOut ? "timeout" : "read-error" };
   } finally {
     if (timer !== undefined) clearTimeout(timer);

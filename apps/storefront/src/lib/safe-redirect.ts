@@ -1,8 +1,19 @@
 import { resolve } from "./markets/resolve";
+import { splitRscSuffix } from "./markets/rsc-path";
 import type { MarketMap } from "./markets/types";
 
 /** First segments that are never a market's page: Payload, the DS, Next's own and the routes here. */
-const NOT_A_MARKET = new Set(["admin", "api", "design-system", "next", "_next", "_vercel"]);
+const NOT_A_MARKET = new Set([
+  "admin",
+  "admin-vendor",
+  "api",
+  "design-system",
+  "ingest",
+  "monitoring",
+  "next",
+  "_next",
+  "_vercel",
+]);
 
 /** Any character below a space or DEL: browsers drop or reinterpret them in a `Location`. */
 // eslint-disable-next-line no-control-regex
@@ -35,8 +46,9 @@ export function safeRedirect(
 /**
  * `target` parsed as a path on this origin, or `null`: the checks `safeRedirect` makes before it
  * asks the market map (one leading `/`, no backslash, control character or encoded slash or
- * backslash, the same origin once parsed, and a first segment that is no route of Payload, the DS
- * or Next). Shared with the own-domain preview's paths (`lib/markets/preview-market.ts`).
+ * backslash, no `.rsc`/`.segments` flight suffix, the same origin once parsed, and a first segment
+ * that is no route of Payload, the DS, proxies, or Next). Shared with `safeNext` and own-domain
+ * preview paths (`lib/markets/preview-market.ts`).
  */
 export function localPath(target: string | null | undefined): URL | null {
   if (typeof target !== "string" || !target.startsWith("/")) return null;
@@ -51,6 +63,7 @@ export function localPath(target: string | null | undefined): URL | null {
     return null;
   }
   if (url.origin !== "http://origin.invalid") return null;
+  if (splitRscSuffix(url.pathname).suffix !== "") return null;
   const head = url.pathname.split("/")[1] ?? "";
   if (NOT_A_MARKET.has(head.toLowerCase())) return null;
   return url;

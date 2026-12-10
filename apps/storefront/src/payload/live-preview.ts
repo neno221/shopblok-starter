@@ -50,7 +50,8 @@ export function previewUrl(args: {
 }): string | null {
   const { map, language, path, serverURL, secret } = args;
   const market = previewMarket(map, language);
-  if (market === undefined || !secret) return null;
+  const trimmedSecret = secret?.trim() ?? "";
+  if (market === undefined || trimmedSecret === "") return null;
   const target = new URL(
     market.domain === undefined
       ? buildPublicUrl(market, path, map)
@@ -58,7 +59,7 @@ export function previewUrl(args: {
     serverURL,
   );
   const url = new URL("/next/preview", serverURL);
-  url.searchParams.set("token", signPreviewToken(target.pathname + target.search, secret));
+  url.searchParams.set("token", signPreviewToken(target.pathname + target.search, trimmedSecret));
   return url.toString();
 }
 

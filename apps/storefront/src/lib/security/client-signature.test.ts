@@ -4,6 +4,7 @@ import {
   clientHeader,
   clientSignature,
   e2eClientIpAllowed,
+  normalizeIp,
   signedClientHeader,
   visitorAddress,
 } from "./client-signature";
@@ -100,6 +101,43 @@ describe("visitorAddress (M7 D142)", () => {
     expect(visitorAddress(xff, { TRUSTED_PROXY_HOPS: "4" })).toBe(undefined);
     expect(visitorAddress(xff, { TRUSTED_PROXY_HOPS: "0" })).toBe(undefined);
     expect(visitorAddress(headersOf({}), { TRUSTED_PROXY_HOPS: "1" })).toBe(undefined);
+  });
+
+  it("normalizes bracketed IPv6 and ip:port values while rejecting invalid ports (MF-4)", () => {
+    expect(normalizeIp("  [2001:db8::1]  ")).toBe("2001:db8::1");
+    expect(normalizeIp("[2001:db8::1]:443")).toBe("2001:db8::1");
+    expect(normalizeIp("203.0.113.7:12345")).toBe("203.0.113.7");
+    expect(normalizeIp(" 203.0.113.7 ")).toBe("203.0.113.7");
+
+    for (const bad of [
+      "",
+      "   ",
+      "[2001:db8::1]:0",
+      "[2001:db8::1]:70000",
+      "[2001:db8::1]:abc",
+      "[2001:db8::1]:0443",
+      "203.0.113.7:0",
+      "203.0.113.7:70000",
+      "203.0.113.7:abc",
+      "203.0.113.7:080",
+      "[203.0.113.7]:443",
+    ]) {
+      expect(normalizeIp(bad), bad).toBe(undefined);
+    }
+
+    expect(
+      visitorAddress(
+        headersOf({ "x-forwarded-for": "1.2.3.4, [2001:db8::1]:443, 10.0.0.2:8080" }),
+        {
+          TRUSTED_PROXY_HOPS: "2",
+        },
+      ),
+    ).toBe("2001:db8::1");
+    expect(
+      visitorAddress(headersOf({ "cf-connecting-ip": "203.0.113.7:12345" }), {
+        TRUSTED_PROXY_HEADER: "cf-connecting-ip",
+      }),
+    ).toBe("203.0.113.7");
   });
 });
 

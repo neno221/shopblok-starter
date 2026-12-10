@@ -82,6 +82,32 @@ describe("consumeLimit (M7 D142)", () => {
     expect(fetcher).not.toHaveBeenCalled();
     expect(String(warn.mock.calls[0]?.[0])).toContain("STOREFRONT_SIGNING_SECRET is not set");
   });
+
+  it("logs missing visitor address distinctly from missing secret on Vercel (Opt-2)", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    const fetcher = answer(200, { allowed: true, retryAfter: 0 });
+    expect(await consumeLimit("form", "1", new Headers({}), fetcher)).toEqual({ allowed: true });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(String(warn.mock.calls[0]?.[0])).toContain("visitor address is unavailable");
+    expect(String(warn.mock.calls[0]?.[0])).not.toContain("STOREFRONT_SIGNING_SECRET is not set");
+  });
+
+  it("falls back when Medusa returns a non-finite retryAfter (Opt-2)", async () => {
+    const fetcher = answer(200, { allowed: false, retryAfter: null });
+    expect(await consumeLimit("form", "1", visitor, fetcher)).toEqual({ allowed: true });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("Medusa answered an invalid decision");
+  });
+
+  it("ignores blank key strings in local fallback without creating empty-key buckets (Opt-2)", async () => {
+    vi.stubEnv("STOREFRONT_SIGNING_SECRET", "");
+    const fetcher = answer(200, { allowed: true, retryAfter: 0 });
+    // `payload-reset` has address: 5/hr and key: 3/hr. With blank key "", only address applies
+    // (so 4 hits still succeed instead of hitting the 3/hr key cap on hit 4).
+    for (let n = 0; n < 4; n += 1) {
+      expect(await consumeLimit("payload-reset", "", visitor, fetcher)).toEqual({ allowed: true });
+    }
+  });
 });
 
 describe("emailKey", () => {

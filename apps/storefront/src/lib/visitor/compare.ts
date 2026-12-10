@@ -15,71 +15,52 @@ export function compareStorageKey(market: string): string {
   return `${KEY_PREFIX}${market}`;
 }
 
-function isSafePath(value: unknown): value is string {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//");
-}
+// eslint-disable-next-line no-control-regex
+const BAD = /[\x00-\x1f\x7f\\\s]/;
+const hasWin = () => typeof window !== "undefined";
+const isStr = (v: unknown): v is string => typeof v === "string";
+const isPos = (v: unknown): v is number => typeof v === "number" && v > 0;
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-function isSafeImageSrc(value: unknown): value is string {
+/** Validates a stored relative path (`0`), http(s)/png image (`1`), or https/png image (`2`). */
+export function isSafeUrl(value: unknown, mode: 0 | 1 | 2): value is string {
+  if (!isStr(value) || BAD.test(value)) return false;
+  if (value[0] === "/") return value[1] !== "/" && !/%(?:2f|5c)/i.test(value);
   return (
-    isSafePath(value) ||
-    (typeof value === "string" &&
-      (/^https?:\/\//i.test(value) || value.startsWith("data:image/png;base64,")))
+    mode > 0 &&
+    (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(value) ||
+      (mode > 1 ? value.startsWith("https://") && value.length > 8 : /^https?:\/\/./i.test(value)))
   );
 }
 
 export function isStoredCompareItem(value: unknown): value is CompareItem {
-  if (typeof value !== "object" || value === null) return false;
-  const candidate = value as Record<string, unknown>;
-  if (typeof candidate.id !== "string" || candidate.id.length === 0) return false;
-  if (typeof candidate.title !== "string" || candidate.title.length === 0) return false;
-  if (!isSafePath(candidate.href)) return false;
-  if (candidate.image !== undefined) {
-    if (typeof candidate.image !== "object" || candidate.image === null) return false;
-    const img = candidate.image as Record<string, unknown>;
-    if (
-      !isSafeImageSrc(img.src) ||
-      typeof img.alt !== "string" ||
-      typeof img.width !== "number" ||
-      img.width <= 0 ||
-      typeof img.height !== "number" ||
-      img.height <= 0
-    ) {
-      return false;
-    }
-  }
-  return true;
+  if (!isObj(value) || !isStr(value.id) || !value.id || !isStr(value.title) || !value.title)
+    return false;
+  if (!isSafeUrl(value.href, 0)) return false;
+  const img = value.image;
+  return (
+    img === undefined ||
+    (isObj(img) && isSafeUrl(img.src, 1) && isStr(img.alt) && isPos(img.width) && isPos(img.height))
+  );
 }
 
-function sanitizeCompareItem(item: CompareItem): CompareItem {
-  return {
-    id: item.id,
-    title: item.title,
-    href: item.href,
-    ...(item.image === undefined
-      ? {}
-      : {
-          image: {
-            src: item.image.src,
-            alt: item.image.alt,
-            width: item.image.width,
-            height: item.image.height,
-          },
-        }),
-  };
+function sanitizeCompareItem({ id, title, href, image }: CompareItem): CompareItem {
+  const out: CompareItem = { id, title, href };
+  if (image)
+    out.image = { src: image.src, alt: image.alt, width: image.width, height: image.height };
+  return out;
 }
 
 function readFromStorage(market: string): readonly CompareItem[] {
-  if (typeof window === "undefined") return EMPTY;
+  if (!hasWin()) return EMPTY;
   try {
     const raw = window.localStorage.getItem(compareStorageKey(market));
-    if (raw === null) return EMPTY;
+    if (!raw) return EMPTY;
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return EMPTY;
-    const seen = new Set<string>();
     const valid: CompareItem[] = [];
     for (const entry of parsed) {
-      if (!isStoredCompareItem(entry) || seen.has(entry.id)) continue;
-      seen.add(entry.id);
+      if (!isStoredCompareItem(entry) || valid.some((x) => x.id === entry.id)) continue;
       valid.push(sanitizeCompareItem(entry));
       if (valid.length >= MAX_COMPARE) break;
     }
@@ -92,11 +73,12 @@ function readFromStorage(market: string): readonly CompareItem[] {
 function writeToStorage(market: string, items: readonly CompareItem[]): readonly CompareItem[] {
   const frozen = items.length === 0 ? EMPTY : Object.freeze(items.map(sanitizeCompareItem));
   snapshots.set(market, frozen);
-  if (typeof window !== "undefined") {
+  if (hasWin()) {
     try {
+      const ls = window.localStorage;
       const key = compareStorageKey(market);
-      if (frozen.length === 0) window.localStorage.removeItem(key);
-      else window.localStorage.setItem(key, JSON.stringify(frozen));
+      if (frozen.length === 0) ls.removeItem(key);
+      else ls.setItem(key, JSON.stringify(frozen));
     } catch {
       // Blocked or full storage: keep the in-memory snapshot for this tab.
     }
@@ -110,19 +92,14 @@ function emit(): void {
 }
 
 function onStorage(event: StorageEvent): void {
-  if (event.key === null) {
-    snapshots.clear();
-    emit();
-    return;
-  }
-  if (!event.key.startsWith(KEY_PREFIX)) return;
-  const market = event.key.slice(KEY_PREFIX.length);
-  snapshots.delete(market);
+  if (event.key === null) snapshots.clear();
+  else if (!event.key.startsWith(KEY_PREFIX)) return;
+  else snapshots.delete(event.key.slice(KEY_PREFIX.length));
   emit();
 }
 
 export function getCompareItems(market: string): readonly CompareItem[] {
-  if (typeof window === "undefined") return EMPTY;
+  if (!hasWin()) return EMPTY;
   const cached = snapshots.get(market);
   if (cached !== undefined) return cached;
   const loaded = readFromStorage(market);
@@ -135,15 +112,11 @@ export function getCompareServerSnapshot(): readonly CompareItem[] {
 }
 
 export function subscribeCompare(listener: () => void): () => void {
-  if (listeners.size === 0 && typeof window !== "undefined") {
-    window.addEventListener("storage", onStorage);
-  }
+  if (listeners.size === 0 && hasWin()) window.addEventListener("storage", onStorage);
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0 && typeof window !== "undefined") {
-      window.removeEventListener("storage", onStorage);
-    }
+    if (listeners.size === 0 && hasWin()) window.removeEventListener("storage", onStorage);
   };
 }
 
@@ -160,36 +133,29 @@ export type ToggleCompareResult =
   | { ok: false; reason: "full"; count: number };
 
 export function toggleCompareItem(market: string, item: CompareItem): ToggleCompareResult {
-  if (!isStoredCompareItem(item)) {
-    return { ok: false, reason: "full", count: getCompareItems(market).length };
-  }
   const current = getCompareItems(market);
-  if (current.some((existing) => existing.id === item.id)) {
-    const next = writeToStorage(
-      market,
-      current.filter((existing) => existing.id !== item.id),
-    );
-    return { ok: true, action: "removed", count: next.length };
+  if (isStoredCompareItem(item)) {
+    const next = current.filter((x) => x.id !== item.id);
+    const removed = next.length !== current.length;
+    if (removed || current.length < MAX_COMPARE) {
+      return {
+        ok: true,
+        action: removed ? "removed" : "added",
+        count: writeToStorage(market, removed ? next : [...current, item]).length,
+      };
+    }
   }
-  if (current.length >= MAX_COMPARE) {
-    return { ok: false, reason: "full", count: current.length };
-  }
-  const next = writeToStorage(market, [...current, item]);
-  return { ok: true, action: "added", count: next.length };
+  return { ok: false, reason: "full", count: current.length };
 }
 
 export function removeCompareItem(market: string, id: string): void {
   const current = getCompareItems(market);
-  if (!current.some((item) => item.id === id)) return;
-  writeToStorage(
-    market,
-    current.filter((item) => item.id !== id),
-  );
+  const next = current.filter((x) => x.id !== id);
+  if (next.length !== current.length) writeToStorage(market, next);
 }
 
 export function clearCompareItems(market: string): void {
-  if (getCompareItems(market).length === 0) return;
-  writeToStorage(market, EMPTY);
+  if (getCompareItems(market).length > 0) writeToStorage(market, EMPTY);
 }
 
 export function resetCompareStore(): void {

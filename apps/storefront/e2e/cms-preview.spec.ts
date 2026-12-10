@@ -147,7 +147,7 @@ test("/next/preview refuses a missing session, wrong token, and raw ?secret= wit
   expect(noSession.headers.getSetCookie().join(";")).not.toContain("__prerender_bypass");
   const wrongToken = await get(`/next/preview?token=nope&path=${path}`, session());
   expect(wrongToken.status).toBe(401);
-  // Raw ?secret= is no longer accepted after M9 T133 (SEC-19).
+  // Raw ?secret= is no longer accepted after M9 T133 (SEC-18).
   const rawSecret = await get(
     `/next/preview?secret=${encodeURIComponent(secret)}&path=${path}`,
     session(),
@@ -159,10 +159,15 @@ test("/next/preview refuses a missing session, wrong token, and raw ?secret= wit
     headers: { cookie: session(), "sec-fetch-site": "cross-site" },
   });
   expect(crossSite.status).toBe(401);
-  const offSite = await get(
+  // A token bound to pagePath cannot be replayed against a different ?path=.
+  const pathMismatch = await get(
     `/next/preview?token=${signed}&path=${encodeURIComponent("//evil.example")}`,
     session(),
   );
+  expect(pathMismatch.status).toBe(401);
+  // Even a validly signed token for an off-site path is refused with 400 by safeRedirect.
+  const offSiteSigned = encodeURIComponent(signPreviewToken("//evil.example", secret));
+  const offSite = await get(`/next/preview?token=${offSiteSigned}`, session());
   expect(offSite.status).toBe(400);
 });
 

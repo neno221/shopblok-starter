@@ -97,7 +97,7 @@ function buildConfig(phase: string): NextConfig {
           condition: {
             all: [
               "foreign",
-              { path: /@payloadcms\/ui\/dist\/exports\/client\/.*\.js$/ },
+              { path: /@payloadcms[\\/]ui[\\/]dist[\\/]exports[\\/]client[\\/].*\.js$/ },
               { content: /cdn\.jsdelivr\.net\/npm\/monaco-editor@/ },
             ],
           },

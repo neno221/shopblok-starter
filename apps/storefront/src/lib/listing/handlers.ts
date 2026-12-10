@@ -6,6 +6,8 @@ import { features } from "../cms/features";
 import { cmsOrNull } from "../cms/read";
 import { readTemplates, templatesFrom } from "../cms/templates";
 import { getMarketContext } from "../market-context";
+import { getRenderMarketMap } from "../markets/cached-market-map";
+import { findMarket } from "../markets/market";
 import { categoryPaths, listCategories } from "../medusa/categories";
 import { listOptionValueLabels, listProductsByIds } from "../medusa/products";
 import { getProductRatings } from "../medusa/reviews";
@@ -162,8 +164,13 @@ export async function searchResponse(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const query = normalizeSearchQuery(params.get("q") ?? "");
   if (query === "") return nothing(400);
+  const rawMarket = params.get("market") ?? "";
   try {
-    const result = await cachedOverlayResult(params.get("market") ?? "", query.toLowerCase());
+    // Reject unknown markets before entering `"use cache"` so bogus `?market=...` values cannot
+    // populate cache entries (M9 T133 SEC-06).
+    const market = findMarket(await getRenderMarketMap(), rawMarket);
+    if (market === undefined) return nothing(404);
+    const result = await cachedOverlayResult(market.key, query.toLowerCase());
     return result === null
       ? nothing(404)
       : Response.json({ ...result, query }, { headers: CATALOG_HEADERS });

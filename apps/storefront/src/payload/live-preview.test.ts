@@ -63,9 +63,15 @@ describe("previewUrl", () => {
     expect(signedPath(previewUrl({ ...base, map: seeded, language: "el" }))).toBe("/about");
   });
 
-  it("is off without a secret or without a market for the language", () => {
+  it("is off without a secret, with a blank secret, or without a market for the language", () => {
     expect(previewUrl({ ...base, secret: undefined, map: seeded, language: "en" })).toBeNull();
+    expect(previewUrl({ ...base, secret: "   \n", map: seeded, language: "en" })).toBeNull();
     expect(previewUrl({ ...base, map: greeceOnly, language: "de" })).toBeNull();
+  });
+
+  it("trims a whitespace-padded secret before signing (MF-2)", () => {
+    const raw = previewUrl({ ...base, secret: `  ${base.secret}\t`, map: seeded, language: "en" });
+    expect(signedPath(raw)).toBe("/us/about");
   });
 
   it("previews a country on its own domain on the site's origin, at its key (M7 D148, 3)", () => {

@@ -46,18 +46,41 @@ describe("recently viewed (D61)", () => {
     expect(isStoredCard(card)).toBe(true);
     expect(isStoredCard({ ...card, href: "javascript:alert(1)" })).toBe(false);
     expect(isStoredCard({ ...card, href: "//evil.example/x" })).toBe(false);
+    for (const badHref of [
+      "/\\evil.example",
+      "/%2f/evil",
+      "/%5cevil",
+      "/us/products/x\n",
+      "/us/products/x y",
+      "/us/products/x\u0000",
+    ]) {
+      expect(isStoredCard({ ...card, href: badHref }), badHref).toBe(false);
+    }
+    for (const badSrc of [
+      "javascript:x",
+      "data:image/svg+xml,<svg onload=alert(1)/>",
+      "/\\evil.example/a.png",
+      "/%2f/evil.png",
+      "http://evil.example/a.png",
+      "https://evil.example/a.png bad",
+      "https://evil.example/a.png\r\n",
+      "data:image/png;base64,bad!@#",
+      "https://",
+    ]) {
+      expect(
+        isStoredCard({
+          ...card,
+          images: [{ ...card.images[0]!, src: badSrc }],
+        }),
+        badSrc,
+      ).toBe(false);
+    }
     expect(
       isStoredCard({
         ...card,
-        images: [{ ...card.images[0]!, src: "javascript:x" }],
+        images: [{ ...card.images[0]!, src: "https://cdn.example.com/media/p.jpg" }],
       }),
-    ).toBe(false);
-    expect(
-      isStoredCard({
-        ...card,
-        images: [{ ...card.images[0]!, src: "data:image/svg+xml,<svg onload=alert(1)/>" }],
-      }),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       isStoredCard({
         ...card,

@@ -74,6 +74,42 @@ export function e2eClientIpAllowed(source: RawEnv = env): boolean {
 type HeaderReader = { get(name: string): string | null };
 
 const VALID_HEADER_NAME = /^[a-z0-9-]+$/i;
+const BRACKETED_IPV6 = /^\[([^\]]+)\](?::(\d{1,5}))?$/;
+const IPV4_PORT = /^(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})$/;
+
+function validPort(raw: string | undefined): boolean {
+  if (raw === undefined) return true;
+  if (raw.length > 1 && raw.startsWith("0")) return false;
+  const port = Number(raw);
+  return Number.isSafeInteger(port) && port >= 1 && port <= 65535;
+}
+
+/**
+ * Validates and normalizes an IP address from proxy headers: accepts bare IPv4/IPv6,
+ * bracketed IPv6 with optional valid port (`[2001:db8::1]`, `[2001:db8::1]:443`), and
+ * IPv4 with valid port (`203.0.113.7:12345`). Returns `undefined` for anything else.
+ */
+export function normalizeIp(value: string | null | undefined): string | undefined {
+  const trimmed = (value ?? "").trim();
+  if (trimmed === "") return undefined;
+  if (isIP(trimmed) !== 0) return trimmed;
+
+  const v6 = BRACKETED_IPV6.exec(trimmed);
+  if (v6 !== null) {
+    const [, host, port] = v6;
+    if (host !== undefined && validPort(port) && isIP(host) === 6) return host;
+    return undefined;
+  }
+
+  const v4 = IPV4_PORT.exec(trimmed);
+  if (v4 !== null) {
+    const [, host, port] = v4;
+    if (host !== undefined && validPort(port) && isIP(host) === 4) return host;
+    return undefined;
+  }
+
+  return undefined;
+}
 
 function parseProxyHops(raw: string | undefined): number | undefined {
   const trimmed = (raw ?? "").trim();
@@ -95,21 +131,17 @@ function parseProxyHops(raw: string | undefined): number | undefined {
  *   4. `"127.0.0.1"` only when none of the proxy settings above is configured (local dev/CI).
  */
 export function visitorAddress(headers: HeaderReader, source: RawEnv = env): string | undefined {
-  const valid = (value: string | null | undefined) => {
-    const trimmed = (value ?? "").trim();
-    return isIP(trimmed) === 0 ? undefined : trimmed;
-  };
   if ((source.VERCEL_ENV ?? "").trim() !== "") {
-    return valid(ipAddress(headers as Headers));
+    return normalizeIp(ipAddress(headers as Headers));
   }
   if (e2eClientIpAllowed(source)) {
-    const named = valid(headers.get(E2E_CLIENT_IP_HEADER));
+    const named = normalizeIp(headers.get(E2E_CLIENT_IP_HEADER));
     if (named !== undefined) return named;
   }
   const trustedHeader = (source.TRUSTED_PROXY_HEADER ?? "").trim();
   if (trustedHeader !== "") {
     if (!VALID_HEADER_NAME.test(trustedHeader)) return undefined;
-    return valid(headers.get(trustedHeader));
+    return normalizeIp(headers.get(trustedHeader));
   }
   const rawHops = (source.TRUSTED_PROXY_HOPS ?? "").trim();
   if (rawHops !== "") {
@@ -119,7 +151,7 @@ export function visitorAddress(headers: HeaderReader, source: RawEnv = env): str
     if (!xff) return undefined;
     const parts = xff.split(",").map((entry) => entry.trim());
     const index = parts.length - hops;
-    return index < 0 ? undefined : valid(parts[index]);
+    return index < 0 ? undefined : normalizeIp(parts[index]);
   }
   return "127.0.0.1";
 }

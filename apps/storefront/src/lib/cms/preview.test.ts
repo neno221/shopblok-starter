@@ -132,6 +132,17 @@ describe("GET /next/preview", () => {
   it("is not cached anywhere", async () => {
     expect((await previewSigned("/")).headers.get("cache-control")).toBe("no-store");
   });
+
+  it("trims whitespace around PREVIEW_SECRET consistently across sign and verify, and rejects blank secrets (MF-2)", async () => {
+    const paddedToken = signPreviewToken("/us/about", `  ${SECRET}\n`, NOW);
+    const response = await preview(`token=${encodeURIComponent(paddedToken)}`, {
+      ...deps,
+      secret: `\t${SECRET}  `,
+    });
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("/us/about");
+    expect(() => signPreviewToken("/us/about", "   ", NOW)).toThrow(/blank/i);
+  });
 });
 
 describe("POST /next/exit-preview", () => {

@@ -40,12 +40,21 @@ describe("safeRedirect", () => {
     for (const target of [
       "/admin",
       "/admin/collections/pages",
+      "/admin-vendor/monaco/vs/loader.js",
       "/api/pages",
+      "/ingest/e/",
+      "/monitoring",
       "/next/exit-preview",
       "/design-system",
       "/_next/static/x.js",
       "/el-cy/about",
     ]) {
+      expect(check(target), target).toBeNull();
+    }
+  });
+
+  it("refuses Next.js .rsc and .segments payload suffixes (Opt-4)", () => {
+    for (const target of ["/about.rsc", "/us/about.RSC", "/us/about.segments/page"]) {
       expect(check(target), target).toBeNull();
     }
   });

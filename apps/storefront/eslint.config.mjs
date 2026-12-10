@@ -29,9 +29,53 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ["**/proxy-env", "./proxy-env", "../proxy-env"],
+              group: [
+                "**/proxy-env",
+                "**/proxy-env.*",
+                "./proxy-env",
+                "./proxy-env.*",
+                "../proxy-env",
+                "../proxy-env.*",
+              ],
               message:
                 "proxy-env.ts is restricted to proxy.ts and its helpers. Import server-env.ts (server code) or env-shared.ts (build/CLI).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/components/**/*.{ts,tsx,js,mjs,cjs}", "src/app/**/*.{ts,tsx,js,mjs,cjs}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "**/proxy-env",
+                "**/proxy-env.*",
+                "./proxy-env",
+                "./proxy-env.*",
+                "../proxy-env",
+                "../proxy-env.*",
+              ],
+              message:
+                "proxy-env.ts is restricted to proxy.ts and its helpers. Import server-env.ts (server code) or env-shared.ts (build/CLI).",
+            },
+            {
+              group: [
+                "**/env-shared",
+                "**/env-shared.*",
+                "./env-shared",
+                "./env-shared.*",
+                "../env-shared",
+                "../env-shared.*",
+              ],
+              message:
+                "env-shared.ts lacks `server-only` and is restricted to build/CLI modules. Import server-env.ts (or env.ts) inside src/components and src/app.",
             },
           ],
         },

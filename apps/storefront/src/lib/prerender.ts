@@ -1,4 +1,4 @@
-import { env, type RawEnv } from "./env";
+import { rawEnv as env, type RawEnv } from "./env-shared";
 
 // Which product pages `next build` renders (D58). With `MEDUSA_BACKEND_URL` set, the build asks
 // Medusa for the first `STOREFRONT_PRERENDER_PRODUCTS` handles in handle order (500 by default), so

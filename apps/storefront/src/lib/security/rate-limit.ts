@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { medusaEnv } from "../env";
+import { env, medusaEnv } from "../env";
 import { addressKey } from "./address-key";
 import {
   CLIENT_HEADER,
@@ -105,15 +105,18 @@ function consumeFallback(
   at: number = Date.now(),
 ): LimitAnswer {
   const addr = headers === undefined ? undefined : addressKey(visitorAddress(headers));
+  const nonEmptyKey = key !== undefined && key !== "" ? key : undefined;
   let retryAfter = 0;
   for (const counter of FALLBACK_RULES[rule]) {
     let bucket: string | undefined;
     if (counter.scope === "address") {
       if (addr !== undefined) bucket = `${counter.id}:${addr}`;
     } else if (counter.scope === "address-key") {
-      if (addr !== undefined && key !== undefined) bucket = `${counter.id}:${addr}:${key}`;
-    } else if (key !== undefined) {
-      bucket = `${counter.id}:${key}`;
+      if (addr !== undefined && nonEmptyKey !== undefined) {
+        bucket = `${counter.id}:${addr}:${nonEmptyKey}`;
+      }
+    } else if (nonEmptyKey !== undefined) {
+      bucket = `${counter.id}:${nonEmptyKey}`;
     }
     if (bucket === undefined) continue;
     const wait = hitFallbackKey(bucket, counter.limit, counter.windowMs, at);
@@ -174,7 +177,11 @@ export async function consumeLimit(
   }
   const signature = signedClientHeader({ method: "POST", path: url.pathname }, headers);
   if (signature === undefined) {
-    logOnce("STOREFRONT_SIGNING_SECRET is not set, so Medusa cannot take the call");
+    if ((env.STOREFRONT_SIGNING_SECRET ?? "").trim() === "") {
+      logOnce("STOREFRONT_SIGNING_SECRET is not set, so Medusa cannot take the call");
+    } else {
+      logOnce(`visitor address is unavailable for "${rule}"`);
+    }
     return consumeFallback(rule, key, headers);
   }
   try {
@@ -191,8 +198,13 @@ export async function consumeLimit(
       return consumeFallback(rule, key, headers);
     }
     const answer = (await response.json()) as { allowed?: unknown; retryAfter?: unknown };
-    if (answer.allowed === false && typeof answer.retryAfter === "number")
+    if (
+      answer.allowed === false &&
+      typeof answer.retryAfter === "number" &&
+      Number.isFinite(answer.retryAfter)
+    ) {
       return { allowed: false, retryAfter: Math.max(1, Math.ceil(answer.retryAfter)) };
+    }
     if (answer.allowed === true) return { allowed: true };
     logOnce(`Medusa answered an invalid decision for "${rule}"`);
     return consumeFallback(rule, key, headers);

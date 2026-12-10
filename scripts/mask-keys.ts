@@ -1,23 +1,29 @@
 // Masks the keys in log files before CI uploads them (M6 D114, T93; expanded M9 T133, SEC-20):
 // GitHub masks a secret in a step's output but not in the files a job uploads. Run with plain
-// `node scripts/mask-keys.ts [--env-file <path>]... <file or folder>...`; each text file is
+// `node scripts/mask-keys.ts [--secrets-file <path>]... <file or folder>...`; each text file is
 // rewritten in place with every key-shaped string (`lib/no-keys.ts`), the value of every variable
-// named in `MASK_KEYS_FROM`, and secret-named values from any `--env-file` replaced by `***`. A
-// folder is read with everything below it. Prints how many it masked, never what.
+// named in `MASK_KEYS_FROM`, and secret-named values from any `--secrets-file` (or `-- --env-file`)
+// replaced by `***`. A folder is read with everything below it. Prints how many it masked, never what.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { parseEnv } from "node:util";
 import { isBinary, maskKeys } from "./lib/no-keys.ts";
 
 const ENV_SECRET_NAME =
-  /(?:SECRET|PASSWORD|TOKEN|API_KEY|DATABASE_URL|DATABASE_URI|REDIS_URL|ACCESS_KEY|PRIVATE_KEY|MASTER_KEY)/i;
+  /(?:SECRET|PASSWORD|TOKEN|API_KEY|DATABASE_URL|DATABASE_URI|REDIS_URL|ACCESS_KEY|PRIVATE_KEY|MASTER_KEY|DSN)/i;
 
 const envFiles: string[] = [];
 const targets: string[] = [];
 const args = process.argv.slice(2);
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index]!;
-  if (arg === "--env-file" && args[index + 1] !== undefined) {
-    envFiles.push(args[index + 1]!);
+  if (arg === "--secrets-file" || arg === "--env-file") {
+    const next = args[index + 1];
+    if (next === undefined || next === "" || next.startsWith("--")) {
+      console.error(`mask-keys: ${arg} requires a file path argument.`);
+      process.exit(1);
+    }
+    envFiles.push(next);
     index += 1;
   } else {
     targets.push(arg);
@@ -37,16 +43,13 @@ const valueSet = new Set<string>(
 
 for (const envFile of envFiles) {
   if (!existsSync(envFile)) continue;
-  for (const line of readFileSync(envFile, "utf8").split(/\r?\n/)) {
-    const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
-    if (!match) continue;
-    const key = match[1]!;
-    if (key.startsWith("NEXT_PUBLIC_") || !ENV_SECRET_NAME.test(key)) continue;
-    let raw = match[2]!.trim();
-    if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
-      raw = raw.slice(1, -1);
+  const parsed = parseEnv(readFileSync(envFile, "utf8"));
+  for (const [key, raw] of Object.entries(parsed)) {
+    if (raw === undefined || key.startsWith("NEXT_PUBLIC_") || !ENV_SECRET_NAME.test(key)) {
+      continue;
     }
-    if (raw.length >= 8) valueSet.add(raw);
+    const trimmed = raw.trim();
+    if (trimmed.length >= 8) valueSet.add(trimmed);
   }
 }
 

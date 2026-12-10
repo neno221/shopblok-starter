@@ -96,23 +96,45 @@ describe("visitor compare store (T123)", () => {
     expect(isStoredCompareItem(item(1))).toBe(true);
     expect(isStoredCompareItem({ ...item(1), href: "javascript:alert(1)" })).toBe(false);
     expect(isStoredCompareItem({ ...item(1), href: "//evil.example/x" })).toBe(false);
-    expect(
-      isStoredCompareItem({
-        ...item(1),
-        image: { src: "javascript:x", alt: "bad", width: 600, height: 800 },
-      }),
-    ).toBe(false);
+    for (const badHref of [
+      "/\\evil.example",
+      "/%2f/evil",
+      "/%5cevil",
+      "/us/products/x\n",
+      "/us/products/x y",
+      "/us/products/x\u0000",
+    ]) {
+      expect(isStoredCompareItem({ ...item(1), href: badHref }), badHref).toBe(false);
+    }
+    for (const badSrc of [
+      "javascript:x",
+      "data:image/svg+xml,<svg onload=alert(1)/>",
+      "/\\evil.example/a.png",
+      "/%2f/evil.png",
+      "https://evil.example/a.png bad",
+      "https://evil.example/a.png\n",
+      "data:image/png;base64,not valid!@#",
+      "https://",
+    ]) {
+      expect(
+        isStoredCompareItem({
+          ...item(1),
+          image: { src: badSrc, alt: "bad", width: 600, height: 800 },
+        }),
+        badSrc,
+      ).toBe(false);
+    }
     expect(
       isStoredCompareItem({
         ...item(1),
         image: {
-          src: "data:image/svg+xml,<svg onload=alert(1)/>",
-          alt: "bad",
+          src: "https://cdn.example.com/media/p-1.jpg",
+          alt: "remote",
           width: 600,
           height: 800,
         },
       }),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       isStoredCompareItem({
         ...item(1),
