@@ -4,7 +4,7 @@
 - **Active Goal**: **Ready to execute M9 Audit Remediation (`T129`–`T142`)** per `docs/plans/M9.md` (all 5 decisions `D172`–`D176` locked). Start Wave 1 (**`T129` + `T130` in parallel**) in a fresh session under the standing **Zero-Work Main Orchestrator** rule.
 
 ## Completed
-- **M8 (`T119`–`T128`) fully built and merged on `main` (PRs `#167`–`#177`, final T128 merge `92f8e3b`)**:
+- **M8 (`T119`–`T128`) fully built and merged on `main` (PRs `#168`–`#177`, final T128 merge `92f8e3b`; preceded by PR `#167` `chore/zero-rot-cloud-fixes`)**:
   - `T119` (`#168`, `e5c7401`): Next `16.5.0` unpatched (ADR 0004 expiry hang closed), Medusa `2.23.2`, `@stripe/stripe-js@10.5.0`, `site-settings.features` + `reviewsPolicy`, `COOKIE.expressCartId`.
   - `T120` (`#169`, `a9c9d5a`): `modules/reviews` + Medusa Admin Reviews page & product widget + demo reviews.
   - `T121` (`#170`, `f0fc02d`): Express Checkout on cart & PDP (`_shopblok_express_cart`).
