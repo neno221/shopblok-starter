@@ -7,6 +7,35 @@ import { IntlMessageFormat } from "intl-messageformat";
 // A client component imports them from `@shopblok/i18n/format` (T35): the package's index also
 // carries the four catalogs, which the browser has no use for.
 
+const MAX_INTL_CACHE = 256;
+
+function cachedIntl<T>(
+  cache: Map<string, T>,
+  key: string,
+  locale: string,
+  make: (tag: string) => T,
+): T {
+  const existing = cache.get(key);
+  if (existing !== undefined) {
+    cache.delete(key);
+    cache.set(key, existing);
+    return existing;
+  }
+  let created: T;
+  try {
+    created = make(locale);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    created = make("en");
+  }
+  if (cache.size >= MAX_INTL_CACHE) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, created);
+  return created;
+}
+
 const currencyFormats = new Map<string, Intl.NumberFormat>();
 
 /**
@@ -15,13 +44,18 @@ const currencyFormats = new Map<string, Intl.NumberFormat>();
  * lowercase).
  */
 export function formatMoney(amount: number, currency: string, locale: string): string {
-  const key = `${locale}|${currency.toUpperCase()}`;
-  let format = currencyFormats.get(key);
-  if (format === undefined) {
-    format = new Intl.NumberFormat(locale, { style: "currency", currency });
-    currencyFormats.set(key, format);
+  const code = currency.toUpperCase();
+  try {
+    return cachedIntl(
+      currencyFormats,
+      `${locale}|${code}`,
+      locale,
+      (tag) => new Intl.NumberFormat(tag, { style: "currency", currency }),
+    ).format(amount);
+  } catch (error) {
+    if (error instanceof RangeError) return `${code} ${formatNumber(amount, locale)}`;
+    throw error;
   }
-  return format.format(amount);
 }
 
 export function formatDate(
@@ -29,7 +63,13 @@ export function formatDate(
   locale: string,
   options: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
 ): string {
-  return new Intl.DateTimeFormat(locale, options).format(new Date(date));
+  const value = new Date(date);
+  try {
+    return new Intl.DateTimeFormat(locale, options).format(value);
+  } catch (error) {
+    if (error instanceof RangeError) return new Intl.DateTimeFormat("en", options).format(value);
+    throw error;
+  }
 }
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
@@ -40,13 +80,12 @@ export function formatNumber(
   locale: string,
   options: Intl.NumberFormatOptions = {},
 ): string {
-  const key = `${locale}|${JSON.stringify(options)}`;
-  let format = numberFormats.get(key);
-  if (format === undefined) {
-    format = new Intl.NumberFormat(locale, options);
-    numberFormats.set(key, format);
-  }
-  return format.format(value);
+  return cachedIntl(
+    numberFormats,
+    `${locale}|${JSON.stringify(options)}`,
+    locale,
+    (tag) => new Intl.NumberFormat(tag, options),
+  ).format(value);
 }
 
 /**
@@ -60,13 +99,12 @@ export function formatNumberRange(
   locale: string,
   options: Intl.NumberFormatOptions = {},
 ): string {
-  const key = `${locale}|${JSON.stringify(options)}`;
-  let format = numberFormats.get(key);
-  if (format === undefined) {
-    format = new Intl.NumberFormat(locale, options);
-    numberFormats.set(key, format);
-  }
-  return format.formatRange(from, to);
+  return cachedIntl(
+    numberFormats,
+    `${locale}|${JSON.stringify(options)}`,
+    locale,
+    (tag) => new Intl.NumberFormat(tag, options),
+  ).formatRange(from, to);
 }
 
 const listFormats = new Map<string, Intl.ListFormat>();
@@ -81,26 +119,36 @@ export function formatList(
   locale: string,
   type: "conjunction" | "disjunction" | "unit" = "conjunction",
 ): string {
-  const key = `${locale}|${type}`;
-  let format = listFormats.get(key);
-  if (format === undefined) {
-    format = new Intl.ListFormat(locale, { style: "long", type });
-    listFormats.set(key, format);
-  }
-  return format.format(items);
+  return cachedIntl(
+    listFormats,
+    `${locale}|${type}`,
+    locale,
+    (tag) => new Intl.ListFormat(tag, { style: "long", type }),
+  ).format(items);
 }
 
 const regionNames = new Map<string, Intl.DisplayNames>();
 
+function displayName(names: Intl.DisplayNames, code: string): string {
+  try {
+    return names.of(code) ?? code;
+  } catch (error) {
+    if (error instanceof RangeError) return code;
+    throw error;
+  }
+}
+
 /** A country's name in the locale (`Κύπρος` for `cy` in Greek), from `Intl`, never a literal. */
 export function countryName(code: string, locale: string): string {
-  let names = regionNames.get(locale);
-  if (names === undefined) {
-    names = new Intl.DisplayNames(locale, { type: "region" });
-    regionNames.set(locale, names);
-  }
-  const upper = code.toUpperCase();
-  return names.of(upper) ?? upper;
+  return displayName(
+    cachedIntl(
+      regionNames,
+      locale,
+      locale,
+      (tag) => new Intl.DisplayNames(tag, { type: "region" }),
+    ),
+    code.toUpperCase(),
+  );
 }
 
 const languageNames = new Map<string, Intl.DisplayNames>();
@@ -113,19 +161,21 @@ const languageNames = new Map<string, Intl.DisplayNames>();
  * know comes back as it was given.
  */
 export function languageName(language: string, inLocale: string): string {
-  let names = languageNames.get(inLocale);
-  if (names === undefined) {
-    names = new Intl.DisplayNames(inLocale, { type: "language" });
-    languageNames.set(inLocale, names);
-  }
-  return names.of(language) ?? language;
+  return displayName(
+    cachedIntl(
+      languageNames,
+      inLocale,
+      inLocale,
+      (tag) => new Intl.DisplayNames(tag, { type: "language" }),
+    ),
+    language,
+  );
 }
 
 /** What a message's placeholders take. */
 export type MessageValues = Record<string, string | number | Date>;
 
-// One per locale and message. The messages are the catalogs' strings, a fixed set, so the map
-// stays as small as the catalogs; a shop's own strings (`ui-strings`, T62) are a fixed set too.
+// Bounded LRU cache (256 entries) keyed by locale and message.
 const messageFormats = new Map<string, IntlMessageFormat>();
 
 /**
@@ -135,12 +185,13 @@ const messageFormats = new Map<string, IntlMessageFormat>();
  * the first test that renders it rather than shown to a shopper as `{count}`.
  */
 export function formatMessage(message: string, values: MessageValues, locale: string): string {
-  const key = `${locale}\u0000${message}`;
-  let format = messageFormats.get(key);
-  if (format === undefined) {
-    format = new IntlMessageFormat(message, locale);
-    messageFormats.set(key, format);
-  }
   // Only plain values go in, so the result is a string (rich elements would give an array).
-  return String(format.format(values));
+  return String(
+    cachedIntl(
+      messageFormats,
+      `${locale}\u0000${message}`,
+      locale,
+      (tag) => new IntlMessageFormat(message, tag),
+    ).format(values),
+  );
 }

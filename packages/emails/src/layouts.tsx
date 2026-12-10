@@ -37,14 +37,32 @@ export type PreparedLayoutProps = { email: PreparedEmail; input: EmailInput };
 /** `{{*}}` and `{{*:table}}`: form-builder's "every answer", which the layout draws as its list. */
 const ALL_ANSWERS = /\{\{\s*\*(?::table)?\s*\}\}/g;
 
+// eslint-disable-next-line no-control-regex
+const HEADER_CONTROL_CHARS = /[\u0000-\u001f\u007f]+/g;
+
+function stripHeaderControls(value: string): string {
+  return value.replace(HEADER_CONTROL_CHARS, "");
+}
+
+const isLexicalNode = (value: unknown): value is RichTextDocument["root"] =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 function stripAllAnswers(document: RichTextDocument): RichTextDocument {
+  if (
+    typeof document !== "object" ||
+    document === null ||
+    Array.isArray(document) ||
+    !isLexicalNode(document.root)
+  ) {
+    return { root: { type: "root", children: [] } };
+  }
   const strip = (node: RichTextDocument["root"]): RichTextDocument["root"] => ({
     ...node,
     ...(node.type === "text" && typeof node.text === "string"
       ? { text: node.text.replace(ALL_ANSWERS, "") }
       : {}),
     ...(Array.isArray(node.children)
-      ? { children: (node.children as RichTextDocument["root"][]).map(strip) }
+      ? { children: (node.children as unknown[]).filter(isLexicalNode).map(strip) }
       : {}),
   });
   return { root: strip(document.root) };
@@ -64,7 +82,10 @@ function prepareForm(input: EmailInput, allowed: readonly string[]) {
     ...Object.fromEntries(form.answers.map((answer) => [answer.name, answer.value])),
     ...input.variables,
   };
-  const subject = form.subject?.trim() ? fillVariables(form.subject, names, values) : undefined;
+  const rawSubject = form.subject?.trim()
+    ? stripHeaderControls(fillVariables(form.subject, names, values))
+    : undefined;
+  const subject = rawSubject?.trim() ? rawSubject : undefined;
   const message =
     form.message !== undefined && richTextHasText(stripAllAnswers(form.message))
       ? fillRichText(stripAllAnswers(form.message), names, values)
@@ -84,8 +105,8 @@ export function prepareEmail(type: EmailType, input: EmailInput): PreparedEmail 
   const labels = labelsFor(input.language);
   const body = fillRichText(input.copy.body, allowed, input.variables);
   const base = {
-    subject: fill(input.copy.subject),
-    preheader: fill(input.copy.preheader),
+    subject: stripHeaderControls(fill(input.copy.subject)),
+    preheader: stripHeaderControls(fill(input.copy.preheader)),
     heading: fill(input.copy.heading),
     body,
     cta: fill(input.copy.cta),

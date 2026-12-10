@@ -12,7 +12,7 @@ export function fillVariables(
   values: Readonly<Record<string, string | undefined>>,
 ): string {
   return text.replace(VARIABLE, (match, name: string) => {
-    const value = allowed.includes(name) ? values[name] : undefined;
+    const value = allowed.includes(name) && Object.hasOwn(values, name) ? values[name] : undefined;
     return value ?? match;
   });
 }

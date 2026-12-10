@@ -4,6 +4,7 @@ import {
   describeMissing,
   getIntegrationStatus,
   INTEGRATION_KEYS,
+  isSet,
   type AppEnvs,
   type IntegrationId,
   type IntegrationStatus,
@@ -74,13 +75,14 @@ describe("getIntegrationStatus", () => {
   // M6's done-when (SPEC §17.1, T103): every integration's code is built, so each one turns on purely
   // through its keys. A `wired: false` (or an `arrives`) here would keep an integration on its
   // fallback with every key set, and `integrations-live`'s done-when spec fails on it too.
-  it.each(
-    getIntegrationStatus(none).map((status) => [status.id, status] as const),
-  )("%s is wired, and says no milestone it arrives in (M6's done-when)", (_id, status) => {
-    expect(status.wired).toBe(true);
-    expect(status.arrives).toBeUndefined();
-    expect("arrives" in status).toBe(false);
-  });
+  it.each(getIntegrationStatus(none).map((status) => [status.id, status] as const))(
+    "%s is wired, and says no milestone it arrives in (M6's done-when)",
+    (_id, status) => {
+      expect(status.wired).toBe(true);
+      expect(status.arrives).toBeUndefined();
+      expect("arrives" in status).toBe(false);
+    },
+  );
 
   it("puts every integration on its fallback when nothing is set, and names the fallback", () => {
     const list = getIntegrationStatus(none);
@@ -388,5 +390,16 @@ describe("describeMissing", () => {
     expect(describeMissing(meilisearch)).toBe(
       "MEILISEARCH_HOST, MEILISEARCH_API_KEY (apps/backend)",
     );
+  });
+});
+
+describe("isSet", () => {
+  it("ignores inherited Object.prototype properties and non-string values", () => {
+    const env = { REAL_KEY: "value", BLANK: "   " };
+    expect(isSet(env, "REAL_KEY")).toBe(true);
+    expect(isSet(env, "BLANK")).toBe(false);
+    expect(isSet(env, "toString")).toBe(false);
+    expect(isSet(env, "constructor")).toBe(false);
+    expect(isSet(env, "__proto__")).toBe(false);
   });
 });

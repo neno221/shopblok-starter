@@ -227,13 +227,16 @@ function FormBlockStandard({
             if (field.kind === "message")
               return (
                 <Prose key={field.id} data-slot="form-block-message" className="@md:col-span-2">
-                  {messages[field.id]}
+                  {Object.hasOwn(messages, field.id) ? messages[field.id] : null}
                 </Prose>
               );
             const controlId = `${id}-${index}`;
             const errorId = `${controlId}-error`;
-            const error = errors[field.name];
-            const typed = values?.[field.name];
+            const error = Object.hasOwn(errors, field.name) ? errors[field.name] : undefined;
+            const typed =
+              values !== undefined && Object.hasOwn(values, field.name)
+                ? values[field.name]
+                : undefined;
             const span = field.width === "half" ? "" : "@md:col-span-2";
             const message =
               error === undefined ? null : (

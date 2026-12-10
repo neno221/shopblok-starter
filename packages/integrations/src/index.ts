@@ -269,7 +269,11 @@ export type IntegrationStatus = {
 };
 
 /** Whether `key` is set to something other than blank: the rule `has()` in the backend's `modules.ts` uses. */
-export const isSet = (env: EnvLike, key: string): boolean => (env[key] ?? "").trim() !== "";
+export const isSet = (env: EnvLike, key: string): boolean => {
+  if (!Object.hasOwn(env, key)) return false;
+  const value = env[key];
+  return typeof value === "string" && value.trim() !== "";
+};
 
 function statusOf(spec: Spec, envs: AppEnvs, app?: AppName): IntegrationStatus {
   const parts = spec.parts

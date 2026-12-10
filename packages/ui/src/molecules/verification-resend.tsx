@@ -23,6 +23,7 @@
 import { Button } from "@shopblok/ui/atoms/button";
 import { Spinner } from "@shopblok/ui/atoms/spinner";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
+import { cachedIntl } from "@shopblok/ui/lib/intl-cache";
 import { cn } from "@shopblok/ui/lib/utils";
 import { createClock } from "@shopblok/ui/molecules/countdown-clock";
 import { CheckIcon, CircleAlertIcon } from "lucide-react";
@@ -57,16 +58,22 @@ function createCooldown(seconds: number): Cooldown {
 const formats = new Map<string, Intl.NumberFormat>();
 
 function secondsOf(locale: string): Intl.NumberFormat {
-  let format = formats.get(locale);
-  if (format === undefined) {
-    format = new Intl.NumberFormat(locale, {
-      style: "unit",
-      unit: "second",
-      unitDisplay: "short",
-    });
-    formats.set(locale, format);
-  }
-  return format;
+  return cachedIntl(
+    formats,
+    locale,
+    () =>
+      new Intl.NumberFormat(locale, {
+        style: "unit",
+        unit: "second",
+        unitDisplay: "short",
+      }),
+    () =>
+      new Intl.NumberFormat("en", {
+        style: "unit",
+        unit: "second",
+        unitDisplay: "short",
+      }),
+  );
 }
 
 type VerificationResendProps = Omit<React.ComponentProps<"div">, "children"> & {

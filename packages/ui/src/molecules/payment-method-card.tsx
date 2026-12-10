@@ -16,6 +16,7 @@ import { formatMessage, type Messages } from "@shopblok/i18n";
 import type { PaymentMethod } from "@shopblok/registry/contracts";
 import { PaymentIcon } from "@shopblok/ui/atoms/payment-icon";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
+import { cachedIntl } from "@shopblok/ui/lib/intl-cache";
 import { RadioCard, type RadioCardProps } from "@shopblok/ui/molecules/radio-card";
 import { useId } from "react";
 
@@ -40,12 +41,12 @@ const lists = new Map<string, Intl.ListFormat>();
 
 /** "Visa, Mastercard and American Express", in the market's language. */
 function joinNames(names: string[], locale: string): string {
-  let format = lists.get(locale);
-  if (format === undefined) {
-    format = new Intl.ListFormat(locale, { style: "long", type: "conjunction" });
-    lists.set(locale, format);
-  }
-  return format.format(names);
+  return cachedIntl(
+    lists,
+    locale,
+    () => new Intl.ListFormat(locale, { style: "long", type: "conjunction" }),
+    () => new Intl.ListFormat("en", { style: "long", type: "conjunction" }),
+  ).format(names);
 }
 
 function PaymentMethodCard({ method, copy, locale, ...props }: PaymentMethodCardProps) {
@@ -53,10 +54,20 @@ function PaymentMethodCard({ method, copy, locale, ...props }: PaymentMethodCard
   const nameId = `${id}-name`;
   const acceptsId = `${id}-accepts`;
   const redirectId = `${id}-redirect`;
-  const names = method.brands.map((brand) => copy.brands[brand]);
+  const names = method.brands.map((brand) =>
+    Object.hasOwn(copy.brands, brand) ? copy.brands[brand] : brand,
+  );
+  const lower = (value: string) => {
+    try {
+      return value.toLocaleLowerCase(locale);
+    } catch (error) {
+      if (error instanceof RangeError) return value.toLowerCase();
+      throw error;
+    }
+  };
   // The name says the brand when every brand's name is in it ("Apple Pay", "Revolut Pay").
-  const lowerName = method.name.toLocaleLowerCase(locale);
-  const nameSaysBrands = names.every((name) => lowerName.includes(name.toLocaleLowerCase(locale)));
+  const lowerName = lower(method.name);
+  const nameSaysBrands = names.every((name) => lowerName.includes(lower(name)));
   const accepts = names.length > 0 && !nameSaysBrands;
   const redirects = method.kind === "redirect";
   const described = [accepts ? acceptsId : undefined, redirects ? redirectId : undefined]
@@ -80,11 +91,11 @@ function PaymentMethodCard({ method, copy, locale, ...props }: PaymentMethodCard
         </span>
         {method.brands.length === 0 ? null : (
           <span aria-hidden="true" className="flex shrink-0 flex-wrap items-center gap-2">
-            {method.brands.map((brand) => (
+            {method.brands.map((brand, index) => (
               <PaymentIcon
                 key={brand}
                 brand={brand}
-                label={copy.brands[brand]}
+                label={names[index]!}
                 size="md"
                 aria-hidden="true"
               />

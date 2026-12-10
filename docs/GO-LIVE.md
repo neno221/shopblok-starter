@@ -121,7 +121,7 @@ In step 9, once Medusa answers: its start runs `sync-stripe-regions`, which puts
 
 1. **Two buckets:** the public one (for example `shopblok-production`) and a private one (`shopblok-production-private`, no public access).
 2. **One Object Read & Write token** limited to the two, into both apps as the `S3_*` keys (`DEPLOY.md`, "Every variable").
-3. **A custom domain** for the public bucket on Cloudflare DNS (for example `media.` your domain), as `S3_PUBLIC_URL`. Staging's `r2.dev` address is rate-limited and not for a shop.
+3. **A custom domain** for the public bucket on Cloudflare DNS (for example `media.` your domain), as `S3_PUBLIC_URL`. Staging's `r2.dev` address is rate-limited and not for a shop. Add a Cloudflare Response Header Transform Rule on that custom domain setting `X-Content-Type-Options: nosniff` (public R2 URLs bypass Payload's `/api/media/file/*` `nosniff` header).
 4. **CORS:** `pnpm r2:cors` with an **Admin** token in your shell for that one command (`R2_ADMIN_ACCESS_KEY_ID`, `R2_ADMIN_SECRET_ACCESS_KEY`; never a file), for production's two admin origins: the storefront's (Payload's uploads) and Medusa's (product imports).
 5. **The shop's media:** copy what the shop needs into the public bucket under `media/`.
 

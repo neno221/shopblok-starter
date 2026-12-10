@@ -20,6 +20,7 @@ import {
   ShippingOption,
   VariantChoice,
 } from "./index";
+import { FORM_FIELD_NAME, FormField } from "./sections";
 
 // The contracts' own rules (D41). The fixtures' test (`@shopblok/fixtures`) parses real data with
 // them; here each rule a schema adds beyond its fields is shown to reject what it is there for.
@@ -404,5 +405,22 @@ describe("the contracts (D41)", () => {
     expect(issues(Countdown, { endsAt: "2026-09-30T21:00:00.000Z", now })).toEqual([
       "the countdown has already ended",
     ]);
+  });
+
+  it("refuses prototype property names in FORM_FIELD_NAME and FormField (SEC-19)", () => {
+    for (const bad of ["__proto__", "constructor", "prototype", "toString", "hasOwnProperty"]) {
+      expect(FORM_FIELD_NAME.test(bad), bad).toBe(false);
+      expect(
+        FormField.safeParse({
+          kind: "text",
+          name: bad,
+          label: "Bad",
+          required: false,
+          width: "full",
+        }).success,
+        bad,
+      ).toBe(false);
+    }
+    expect(FORM_FIELD_NAME.test("company_name-1")).toBe(true);
   });
 });

@@ -72,6 +72,23 @@ export function toQuery(value: Record<string, unknown>, prefix = ""): string[] {
 
 export type PayloadClient = ReturnType<typeof createPayloadClient>;
 
+const SEGMENT_CONTROL = /[\u0000-\u001f\u007f]/;
+
+function encodePathSegment(value: string | number, label: string): string {
+  const raw = String(value);
+  if (
+    raw === "" ||
+    raw === "." ||
+    raw === ".." ||
+    raw.includes("/") ||
+    raw.includes("\\") ||
+    SEGMENT_CONTROL.test(raw)
+  ) {
+    throw new PayloadRequestError(`Invalid Payload ${label}: "${raw}"`, undefined);
+  }
+  return encodeURIComponent(raw);
+}
+
 export function createPayloadClient(options: PayloadClientOptions) {
   const {
     serverUrl,
@@ -80,6 +97,24 @@ export function createPayloadClient(options: PayloadClientOptions) {
     fetch: send = fetch,
     timeoutMs = 10_000,
   } = options;
+  let origin: URL;
+  try {
+    origin = new URL(serverUrl);
+  } catch {
+    throw new PayloadRequestError("Payload serverUrl must be an http(s) URL", undefined);
+  }
+  if (
+    (origin.protocol !== "http:" && origin.protocol !== "https:") ||
+    origin.username !== "" ||
+    origin.password !== "" ||
+    origin.search !== "" ||
+    origin.hash !== ""
+  ) {
+    throw new PayloadRequestError(
+      "Payload serverUrl must be an http(s) URL without credentials, query, or fragment",
+      undefined,
+    );
+  }
   const base = `${serverUrl.replace(/\/+$/, "")}/api`;
 
   async function request<T>(
@@ -101,6 +136,7 @@ export function createPayloadClient(options: PayloadClientOptions) {
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
+        redirect: "manual",
         signal: AbortSignal.timeout(waitMs),
       });
     } catch (error) {
@@ -108,6 +144,13 @@ export function createPayloadClient(options: PayloadClientOptions) {
       throw new PayloadRequestError(
         `${method} ${path}: Payload did not answer (${cause})`,
         undefined,
+      );
+    }
+    if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+      await response.body?.cancel();
+      throw new PayloadRequestError(
+        `${method} ${path}: Payload refused redirect (${response.status || "opaque"})`,
+        response.status || undefined,
       );
     }
     const text = await response.text();
@@ -138,7 +181,7 @@ export function createPayloadClient(options: PayloadClientOptions) {
   }
 
   return {
-    find: (
+    find: async (
       collection: string,
       {
         where,
@@ -154,16 +197,38 @@ export function createPayloadClient(options: PayloadClientOptions) {
       request(
         findResult,
         "GET",
-        `/${collection}`,
+        `/${encodePathSegment(collection, "collection")}`,
         { where, limit, page, select, sort, locale, "fallback-locale": fallbackLocale },
         undefined,
         waitMs,
       ),
     create: async (collection: string, data: Record<string, unknown>) =>
-      (await request(docResult, "POST", `/${collection}`, {}, data)).doc,
+      (
+        await request(
+          docResult,
+          "POST",
+          `/${encodePathSegment(collection, "collection")}`,
+          {},
+          data,
+        )
+      ).doc,
     update: async (collection: string, id: number | string, data: Record<string, unknown>) =>
-      (await request(docResult, "PATCH", `/${collection}/${id}`, {}, data)).doc,
+      (
+        await request(
+          docResult,
+          "PATCH",
+          `/${encodePathSegment(collection, "collection")}/${encodePathSegment(id, "id")}`,
+          {},
+          data,
+        )
+      ).doc,
     delete: async (collection: string, id: number | string) =>
-      (await request(docResult, "DELETE", `/${collection}/${id}`)).doc,
+      (
+        await request(
+          docResult,
+          "DELETE",
+          `/${encodePathSegment(collection, "collection")}/${encodePathSegment(id, "id")}`,
+        )
+      ).doc,
   };
 }

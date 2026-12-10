@@ -31,6 +31,21 @@ export function tickSettings(env: Env): TickSettings | undefined {
   const server = (env.PAYLOAD_SERVER_URL ?? "").trim().replace(/\/+$/, "");
   const secret = (env.CRON_SECRET ?? "").trim();
   if (server === "" || secret === "") return undefined;
+  let origin: URL;
+  try {
+    origin = new URL(server);
+  } catch {
+    return undefined;
+  }
+  if (
+    (origin.protocol !== "http:" && origin.protocol !== "https:") ||
+    origin.username !== "" ||
+    origin.password !== "" ||
+    origin.search !== "" ||
+    origin.hash !== ""
+  ) {
+    return undefined;
+  }
   return { url: `${server}${PAYLOAD_JOBS_PATH}`, secret };
 }
 
@@ -74,15 +89,19 @@ export function createPayloadJobsTick(deps: TickDeps = {}) {
       const response = await fetchFn(settings.url, {
         method: "GET",
         headers: { authorization: `Bearer ${settings.secret}` },
+        redirect: "manual",
         signal: AbortSignal.timeout(timeoutMs),
       });
       // The body is Payload's short JSON summary; read it so the connection is released.
       await response.text().catch(() => "");
-      if (!response.ok)
+      if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+        problem = `HTTP ${response.status || "redirect"} (redirect refused)`;
+      } else if (!response.ok) {
         problem =
           response.status === 401
             ? "HTTP 401: Payload refused CRON_SECRET (it must be the storefront's)"
             : `HTTP ${response.status}`;
+      }
     } catch (error) {
       problem = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     }

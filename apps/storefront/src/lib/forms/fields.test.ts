@@ -198,4 +198,11 @@ describe("submissionData and newsletterField (T67)", () => {
     expect(newsletterField(formFields(contact))).toBeUndefined();
     expect(newsletterField(formFields([{ blockType: "text", name: "email" }]))).toBeUndefined();
   });
+
+  it("refuses prototype property names via checkFields and formFields (SEC-19)", () => {
+    for (const bad of ["constructor", "prototype", "__proto__", "toString"]) {
+      expect(checkFields([{ blockType: "text", name: bad }])).toMatch(/cannot be/);
+      expect(formFields([{ blockType: "text", name: bad, label: "Bad" }])).toEqual([]);
+    }
+  });
 });

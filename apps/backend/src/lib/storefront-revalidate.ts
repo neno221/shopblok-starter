@@ -339,7 +339,12 @@ export async function postBatch(batch: Batch, options: PostOptions): Promise<boo
   } catch {
     url = undefined;
   }
-  if (url === undefined || (url.protocol !== "http:" && url.protocol !== "https:")) {
+  if (
+    url === undefined ||
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    url.username !== "" ||
+    url.password !== ""
+  ) {
     logger.error(
       "storefront-revalidate: STOREFRONT_URL is not an http(s) URL, so the storefront was not told.",
     );
@@ -353,8 +358,16 @@ export async function postBatch(batch: Batch, options: PostOptions): Promise<boo
         authorization: `Bearer ${secret.trim()}`,
       },
       body: JSON.stringify(batch),
+      redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
     });
+    if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+      await response.body?.cancel();
+      logger.warn(
+        `storefront-revalidate: ${url} redirect refused (${response.status || response.type}) for ${batch.tags.join(", ")}`,
+      );
+      return false;
+    }
     if (!response.ok) {
       await response.body?.cancel();
       logger.warn(
