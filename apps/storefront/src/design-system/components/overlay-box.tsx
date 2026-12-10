@@ -1,8 +1,13 @@
 "use client";
 
 import { catalogs, formatMessage } from "@shopblok/i18n";
+import { MarketSwitcherPopup } from "@shopblok/ui/molecules/market-switcher-overlay";
+import { registerMarketSwitcherPopup } from "@shopblok/ui/molecules/market-switcher-overlay-loader";
 import { PortalContainerProvider } from "@shopblok/ui/primitives/portal-container";
 import { useState, type ReactNode } from "react";
+
+// DS-only (never imported by storefront routes): keep open-state MarketSwitcher stories synchronous.
+registerMarketSwitcherPopup(MarketSwitcherPopup);
 
 const copy = catalogs.en.designSystem;
 

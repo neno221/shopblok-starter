@@ -90,10 +90,39 @@ describe("PromoCodeField", () => {
       // The cart answered: the code is applied, the field is empty again, there is no error.
       rerender(<PromoCodeField entry={promo("en").applied} copy={copy} locale="en-US" />);
       expect(details().open).toBe(true);
-      // The field is the browser's until a form action ends (React 19 then resets it to the new
-      // default), so what the server's answer sets is `defaultValue`.
       expect(field().defaultValue).toBe("");
+      expect(field().value).toBe("");
       expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    });
+
+    it("syncs the input when entry.code changes while keeping typing and focus on equal rerenders (LOG-19)", async () => {
+      const user = userEvent.setup();
+      const copy = catalogs.en.molecules.promoCodeField;
+      const { rerender } = setup("en", promo("en").typed);
+      const input = field();
+      input.focus();
+      await user.clear(input);
+      await user.type(input, "FALL15");
+      expect(input.value).toBe("FALL15");
+
+      // Re-rendering with the same entry.code preserves in-progress typing and focus.
+      rerender(
+        <PromoCodeField
+          entry={{ ...promo("en").typed }}
+          copy={copy}
+          locale="en-US"
+          pending="apply"
+        />,
+      );
+      expect(field()).toBe(input);
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe("FALL15");
+
+      // Server response clearing entry.code syncs the input DOM value too.
+      rerender(<PromoCodeField entry={promo("en").applied} copy={copy} locale="en-US" />);
+      expect(field()).toBe(input);
+      expect(input.value).toBe("");
+      expect(input.defaultValue).toBe("");
     });
 
     it("opens when an error arrives", () => {

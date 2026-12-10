@@ -20,7 +20,8 @@
 // drawer and in a page's column. A long title is clamped to two lines (`data-truncate`; its link's
 // name is the whole title); options wrap, none is cut. A server component with the one small
 // client part.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { CartLine } from "@shopblok/registry/contracts";
 import { cachedIntl } from "@shopblok/ui/lib/intl-cache";
 import { IconButton } from "@shopblok/ui/atoms/icon-button";

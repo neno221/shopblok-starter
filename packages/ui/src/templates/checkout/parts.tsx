@@ -14,7 +14,8 @@
 // An action's failure comes back as `errors` (a field's kind, T34's, or the form's), drawn by the
 // step's molecules beside their fields and, for the form, in an alert at the top of the step. Server
 // components.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { CheckoutPage } from "@shopblok/registry/contracts";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { Input } from "@shopblok/ui/atoms/input";

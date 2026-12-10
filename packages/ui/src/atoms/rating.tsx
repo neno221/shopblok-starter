@@ -85,10 +85,16 @@ function Rating({ value, max = 5, label, valueText, size, className, ...props }:
                 data-slot="rating-star-empty"
                 className={cn(starVariants({ size }), "text-muted-foreground")}
               />
-              <div className="absolute inset-0 overflow-hidden" style={{ width: `${fill}%` }}>
+              <div
+                className="absolute inset-y-0 start-0 overflow-hidden"
+                style={{ width: `${fill}%` }}
+              >
                 <StarIcon
                   data-slot="rating-star-filled"
-                  className={cn(starVariants({ size }), "fill-rating text-rating")}
+                  className={cn(
+                    starVariants({ size }),
+                    "absolute inset-y-0 start-0 fill-rating text-rating",
+                  )}
                 />
               </div>
             </div>

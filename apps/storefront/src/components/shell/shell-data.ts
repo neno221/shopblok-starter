@@ -32,6 +32,7 @@ import { shareImageFor } from "../../lib/seo/og-image";
 import type { ShopFeatures } from "../../lib/site";
 import { toMarketChoice } from "../../lib/shell/market-choice";
 import { toCategories } from "../../lib/view-models/category";
+import { cacheLife } from "next/cache";
 import { cache } from "react";
 
 // What the header and the footer read, once per render (React's `cache`): the market, the map, the
@@ -107,14 +108,23 @@ const orNothing = async <T>(read: Promise<T>, nothing: T): Promise<T> => {
 /** What a failed shell read logs: the shell then draws `site.ts`'s defaults. */
 const SHELL_DEFAULTS = "shell: the header and footer use their defaults";
 
-/** The year the copyright line names: the build's, as a prerendered page keeps it. */
-const YEAR = new Date().getUTCFullYear();
+/**
+ * The year the copyright line names: read dynamically in `use cache` so a long-lived server
+ * process rolls over across New Year without rebuilding, while keeping the shell statically
+ * prerenderable under Cache Components (`stale >= 300`, `expire >= 3600`).
+ */
+async function currentYear(): Promise<number> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86_400 });
+  return new Date().getUTCFullYear();
+}
 
 export const getShellData = cache(async (): Promise<ShellData> => {
-  const [market, map, { isEnabled: draft }] = await Promise.all([
+  const [market, map, { isEnabled: draft }, year] = await Promise.all([
     getCurrentMarket(),
     getRenderMarketMap(),
     draftMode(),
+    currentYear(),
   ]);
   const url = (path: string) => buildPublicUrl(market, path, map);
   const reader = { market, draft };
@@ -153,7 +163,7 @@ export const getShellData = cache(async (): Promise<ShellData> => {
     draft,
     settings,
     header: headerFrom(header, context, settings),
-    footer: footerFrom(footer, context, settings, YEAR),
+    footer: footerFrom(footer, context, settings, year),
     templates: templatesFrom(templates),
     features: featuresFrom(siteSettings),
     ...(reviewsPolicy === undefined ? {} : { reviewsPolicy }),

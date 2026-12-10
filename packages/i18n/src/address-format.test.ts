@@ -470,6 +470,64 @@ describe("addressLines", () => {
     expect(problems).toEqual([]);
   });
 
+  it("drops separators cleanly when two or more adjacent fields on a line are empty (LOG-19)", () => {
+    // Turkey (`%Z %C/%S`): missing postalCode and city must not leave a leading `/`.
+    expect(
+      texts(
+        addressLines({
+          ...person,
+          address1: "Istiklal 1",
+          province: "Istanbul",
+          countryCode: "tr",
+        }),
+      ),
+    ).toEqual(["Jordan Ellis", "Istiklal 1", "Istanbul"]);
+    // Colombia (`%C, %S, %Z`): missing city and province must not leave a leading `, `.
+    expect(
+      texts(
+        addressLines({ ...person, address1: "Calle 1", postalCode: "110111", countryCode: "co" }),
+      ),
+    ).toEqual(["Jordan Ellis", "Calle 1", "110111"]);
+    // Mexico (`%Z %C, %S`) and Venezuela (`%C %Z, %S`).
+    expect(
+      texts(
+        addressLines({ ...person, address1: "Reforma 1", province: "CDMX", countryCode: "mx" }),
+      ),
+    ).toEqual(["Jordan Ellis", "Reforma 1", "CDMX"]);
+    expect(
+      texts(addressLines({ ...person, address1: "Av. 1", province: "Miranda", countryCode: "ve" })),
+    ).toEqual(["Jordan Ellis", "Av. 1", "Miranda"]);
+    // Lithuania (`LT-%Z %C %S`): missing prefix-bearing postalCode and city leaves only province.
+    expect(
+      texts(
+        addressLines({ ...person, address1: "Gedimino 1", province: "Vilnius", countryCode: "lt" }),
+      ),
+    ).toEqual(["Jordan Ellis", "Gedimino 1", "Vilnius"]);
+    // Exhaustive locality combinations across every country in Google's dataset.
+    const problems: string[] = [];
+    const combos = [
+      { city: "Townsville" },
+      { province: "Northshire" },
+      { postalCode: "12345" },
+      { city: "Townsville", postalCode: "12345" },
+      { province: "Northshire", postalCode: "12345" },
+      { city: "Townsville", province: "Northshire" },
+    ];
+    for (const country of google) {
+      for (const combo of combos) {
+        const lines = addressLines(
+          { address1: "1 Main St", countryCode: country.key, ...combo },
+          "en",
+        );
+        for (const { text } of lines) {
+          if (/^[\s,\-–·/]|[\s,\-–·/]$/.test(text))
+            problems.push(`${country.key} ${JSON.stringify(combo)}: "${text}"`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
   it("leaves addressFormat's answers as they were (the format string is chosen in one place)", () => {
     expect(addressFormat("JP", "en").rows[0]).toEqual(["firstName", "lastName"]);
     expect(addressFormat("JP", "ja").rows[0]).toEqual(["postalCode"]);

@@ -12,7 +12,8 @@
 // themselves (Stripe's fields, M6) come after the choice and are not this component's. A server
 // component: it holds no state, and the chosen method is the browser's (`defaultChecked`) or the
 // caller's (`checked` with `onChange`).
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { PaymentMethod } from "@shopblok/registry/contracts";
 import { PaymentIcon } from "@shopblok/ui/atoms/payment-icon";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";

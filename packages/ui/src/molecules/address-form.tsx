@@ -19,13 +19,9 @@
 // twice: the button is `aria-disabled` and `type="button"`, a hidden disabled submit button stands
 // first, and the fields are read-only (T33's NewsletterForm). A server component: it only
 // formats; the sending state and the errors are the caller's (`useActionState` in M3's wrapper).
-import {
-  addressFormat,
-  countryName,
-  formatMessage,
-  type AddressFieldName,
-  type Messages,
-} from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { addressFormat, type AddressFieldName } from "@shopblok/i18n/address";
+import { countryName, formatMessage } from "@shopblok/i18n/format";
 import type { AddressFormState } from "@shopblok/registry/contracts";
 import { Button } from "@shopblok/ui/atoms/button";
 import { Spinner } from "@shopblok/ui/atoms/spinner";

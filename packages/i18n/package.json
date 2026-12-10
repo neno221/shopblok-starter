@@ -4,8 +4,10 @@
   "private": true,
   "description": "Locales, the Intl formatters (money, dates, numbers, country names, ICU messages) and the message catalogs, a module per locale (D43). Exports TypeScript source: no build step (D3).",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./address": "./src/address-format.ts",
     "./format": "./src/format.ts",
     "./icu": "./src/icu.ts",
     "./languages": "./src/languages.ts",

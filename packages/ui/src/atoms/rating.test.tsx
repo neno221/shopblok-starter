@@ -92,4 +92,16 @@ describe("Rating", () => {
     render(<Rating value={4.5} label={strings.helpText} />);
     expect(screen.getByRole("img", { name: strings.helpText })).toBeTruthy();
   });
+
+  it("anchors the half-star clip and filled icon to inline-start for RTL mirroring (LOG-21)", () => {
+    const { container } = render(<Rating value={3.5} label="3.5 out of 5" />);
+    for (const filled of container.querySelectorAll("[data-slot=rating-star-filled]")) {
+      const clip = filled.parentElement;
+      expect(clip?.className).toContain("inset-y-0");
+      expect(clip?.className).toContain("start-0");
+      expect(clip?.className).not.toContain("inset-0");
+      expect(filled.getAttribute("class")).toContain("inset-y-0");
+      expect(filled.getAttribute("class")).toContain("start-0");
+    }
+  });
 });

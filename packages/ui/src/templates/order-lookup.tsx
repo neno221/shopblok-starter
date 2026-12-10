@@ -8,7 +8,8 @@
 //   reads which was pressed), so it posts without scripts and nothing changes on a mere visit.
 // - **Done:** what became of it, and the way back to the shop.
 // An action's failure comes back as `errors`. A server component.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { OrderLookupPage } from "@shopblok/registry/contracts";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { cn } from "@shopblok/ui/lib/utils";

@@ -102,6 +102,23 @@ describe("every component file in src/{atoms,primitives,molecules,organisms}/", 
     const source = readFileSync(path.join(srcDir, name), "utf8");
     expect(source.split("\n")[0]).toMatch(/^\/\/ (Vendored from|Ours|From)/);
   });
+
+  it("never value-imports the root @shopblok/i18n barrel in production source (ARCH-01)", () => {
+    const prodFiles = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        if (entry.name === "test-support") return [];
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) return prodFiles(full);
+        return /\.(?:ts|tsx)$/.test(entry.name) && !/\.(?:test|spec)\.(?:ts|tsx)$/.test(entry.name)
+          ? [full]
+          : [];
+      });
+    const valueImport = /^import\s+(?!type\b)[^;]*?\bfrom\s+["']@shopblok\/i18n["']/m;
+    const offenders = prodFiles(srcDir)
+      .filter((file) => valueImport.test(readFileSync(file, "utf8")))
+      .map((file) => path.relative(srcDir, file).split(path.sep).join("/"));
+    expect(offenders).toEqual([]);
+  });
 });
 
 // The plan's mutations (T21 Verify): each rule must catch what it is there for.

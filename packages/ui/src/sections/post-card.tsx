@@ -4,7 +4,7 @@
 // zone with the author, and the editor's summary. The picture is decoration: the title beside it
 // names the post. The title is an `<h2>` on the journal (its `<h1>` is the journal's name) and an
 // `<h3>` under a section's heading. Not an entry of its own. A server component.
-import { formatDate, formatMessage } from "@shopblok/i18n";
+import { formatDate, formatMessage } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type { PostCard as PostCardData } from "@shopblok/registry/contracts";
 import { Image } from "@shopblok/ui/atoms/image";

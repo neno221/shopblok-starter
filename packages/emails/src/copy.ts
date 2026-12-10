@@ -30,10 +30,30 @@ export type CopyFromTemplate = {
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() !== "" ? value : undefined;
 
+const baseLanguage = (language: string): string => language.toLowerCase().split(/[-_]/)[0] ?? "";
+
+const builtIn = (english: EnglishCopy): CopyFromTemplate => ({
+  copy: {
+    subject: english.subject,
+    preheader: english.preheader,
+    heading: english.heading,
+    body: paragraphs(english.body),
+    cta: english.cta,
+  },
+  language: "en",
+  source: "built-in",
+});
+
 /**
- * `stored` (a type's template in `language`, or nothing) with each empty field the seed's English;
- * the body only when its rich text has text. The copy counts as Payload's, in `language`, when
- * Payload has its subject.
+ * `stored` (a type's template in `language`, or nothing) with a consistent language across every
+ * field so `<html lang>` and `dir` always match the text (LOG-19).
+ *
+ * - For non-English locales, all four required fields (`subject`, `heading`, `body`, `cta`) must
+ *   be populated in `stored`; an optional blank `preheader` stays empty rather than mixing in
+ *   English. If any required field is missing, the entire e-mail falls back to `english` with
+ *   `language: "en"` and `source: "built-in"`.
+ * - For English (`en`, `en-*`), a stored template with a `subject` fills any empty fields from
+ *   `english` (same language) while a template without a `subject` falls back wholly to `english`.
  */
 export function copyFromTemplate(
   stored: StoredCopy | null | undefined,
@@ -41,17 +61,36 @@ export function copyFromTemplate(
   language: string,
 ): CopyFromTemplate {
   const subject = text(stored?.subject);
-  const body = stored?.body;
-  const fromPayload = subject !== undefined;
+  if (subject === undefined) return builtIn(english);
+  const preheader = text(stored?.preheader);
+  const heading = text(stored?.heading);
+  const body = richTextHasText(stored?.body) ? stored.body : undefined;
+  const cta = text(stored?.cta);
+  if (baseLanguage(language) === "en") {
+    return {
+      copy: {
+        subject,
+        preheader: preheader ?? english.preheader,
+        heading: heading ?? english.heading,
+        body: body ?? paragraphs(english.body),
+        cta: cta ?? english.cta,
+      },
+      language,
+      source: "payload",
+    };
+  }
+  if (heading === undefined || body === undefined || cta === undefined) {
+    return builtIn(english);
+  }
   return {
     copy: {
-      subject: subject ?? english.subject,
-      preheader: text(stored?.preheader) ?? english.preheader,
-      heading: text(stored?.heading) ?? english.heading,
-      body: richTextHasText(body) ? body : paragraphs(english.body),
-      cta: text(stored?.cta) ?? english.cta,
+      subject,
+      preheader: preheader ?? "",
+      heading,
+      body,
+      cta,
     },
-    language: fromPayload ? language : "en",
-    source: fromPayload ? "payload" : "built-in",
+    language,
+    source: "payload",
   };
 }

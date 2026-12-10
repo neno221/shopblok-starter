@@ -2,7 +2,8 @@
 // JavaScript (PRG 303 + flash). Includes `RatingInput`, optional title (<= 120), body
 // (20..4000 with upfront limits), D160 Omnibus policy notice, optional Turnstile challenge slot,
 // and double-submit guard while pending. Server component.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { ReviewForm as ReviewFormContent } from "@shopblok/registry/contracts";
 import { Button } from "@shopblok/ui/atoms/button";
 import { Link } from "@shopblok/ui/atoms/link";

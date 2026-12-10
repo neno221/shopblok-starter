@@ -18,7 +18,7 @@
 "use client";
 
 import type { Messages } from "@shopblok/i18n";
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { ListingResults as ListingResultsContent } from "@shopblok/registry/contracts";
 import { Button } from "@shopblok/ui/atoms/button";
 import { EmptyState } from "@shopblok/ui/molecules/empty-state";

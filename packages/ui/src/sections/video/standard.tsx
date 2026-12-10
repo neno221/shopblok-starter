@@ -5,7 +5,7 @@
 // and a play button, and the provider's player only after a click. Neither plays by itself. The
 // player is named by the video's title; the editor's caption is under it. A server component; the
 // embed is its client island.
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { VideoSection as VideoSectionData } from "@shopblok/registry/contracts";
 import type { SectionsCopy } from "@shopblok/ui/sections/section-copy";
 import { SectionFrame, SectionHeading } from "@shopblok/ui/sections/section-frame";

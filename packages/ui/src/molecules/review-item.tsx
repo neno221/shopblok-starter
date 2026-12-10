@@ -7,7 +7,7 @@
 // dated the same wherever it renders, and the review's own time, never the clock (D50). A body of
 // several paragraphs (blank lines) is split into <p>s, and long words wrap. A server component: it
 // holds no state and handles no events.
-import { formatDate, formatMessage, formatNumber, languageName } from "@shopblok/i18n";
+import { formatDate, formatMessage, formatNumber, languageName } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type { Review } from "@shopblok/registry/contracts";
 import { Icon } from "@shopblok/ui/atoms/icon";

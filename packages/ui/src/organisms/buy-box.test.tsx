@@ -578,18 +578,35 @@ describe("BuyBox: the quantity", () => {
     expect(quantityInput().getAttribute("aria-label")).toBe("Quantity");
   });
 
-  it("holds a number to the new maximum when the variant has fewer left", () => {
-    const { rerender } = render(element("en", "ready", { quantity: 8, maxQuantity: 10 }));
+  it("holds a number to the new maximum when the variant has fewer left, notifies onQuantityChange, and does not jump back when max rises (LOG-19)", () => {
+    const onQuantityChange = vi.fn();
+    const { rerender } = render(
+      element("en", "ready", { quantity: 8, maxQuantity: 10, onQuantityChange }),
+    );
     expect(quantityInput().value).toBe("8");
-    rerender(element("en", "ready", { quantity: 8, maxQuantity: 3 }));
+    expect(onQuantityChange).not.toHaveBeenCalled();
+
+    rerender(element("en", "ready", { quantity: 8, maxQuantity: 3, onQuantityChange }));
     expect(quantityInput().value).toBe("3");
     expect(sent(new FormData(form())).quantity).toBe("3");
+    expect(onQuantityChange).toHaveBeenCalledTimes(1);
+    expect(onQuantityChange).toHaveBeenLastCalledWith(3);
+
+    // Switching back to a variant with higher stock stays at the clamped quantity.
+    rerender(element("en", "ready", { quantity: 8, maxQuantity: 10, onQuantityChange }));
+    expect(quantityInput().value).toBe("3");
+    expect(onQuantityChange).toHaveBeenCalledTimes(1);
   });
 
-  it("puts the starting number back when the field is left empty", async () => {
-    render(element("en", "ready", { quantity: 2 }));
+  it("puts the starting number back when the field is left empty, and blocks Enter submit while empty (LOG-19)", async () => {
+    const action = vi.fn();
+    render(element("en", "ready", { quantity: 2, action }));
     const user = userEvent.setup();
     await user.clear(quantityInput());
+    expect(quantityInput().value).toBe("");
+    await user.keyboard("{Enter}");
+    expect(action).not.toHaveBeenCalled();
+    expect(focused()).toBe(quantityInput());
     await user.tab();
     expect(quantityInput().value).toBe("2");
   });
@@ -627,13 +644,16 @@ describe("BuyBox: the status region", () => {
     expect(screen.getByRole("status").textContent).toBe(copy.error);
   });
 
-  it("drops the answer once the shopper changes the choice it answered (PR 60 review)", async () => {
+  it("drops the answer once the shopper changes the choice it answered, and does not resurrect it on switch-back (LOG-19)", async () => {
     const { rerender } = render(element("en", "ready", { status: "added" }));
     const region = screen.getByRole("status");
     expect(region.textContent).toBe("Added to cart");
     const user = userEvent.setup();
     await user.click(screen.getByRole("radio", { name: "L" }));
     expect(screen.getByRole("status")).toBe(region);
+    expect(region.textContent).toBe("");
+    // Switching back to the original variant does not resurrect the stale status banner.
+    await user.click(screen.getByRole("radio", { name: "M" }));
     expect(region.textContent).toBe("");
     // A new answer for the new choice is said.
     rerender(element("en", "ready", { status: "adding" }));

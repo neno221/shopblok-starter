@@ -19,7 +19,7 @@ import type {
   FormBlockSection as FormBlockSectionData,
   FormField,
 } from "@shopblok/registry/contracts";
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import { FORM_LIMITS } from "@shopblok/registry/form-limits";
 import { Button } from "@shopblok/ui/atoms/button";
 import { Input } from "@shopblok/ui/atoms/input";

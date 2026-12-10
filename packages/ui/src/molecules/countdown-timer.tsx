@@ -12,7 +12,8 @@
 // numbers are the time left to a real deadline (that is the information, and a paused one would be
 // wrong), and the end time stands above them as static text, so nothing depends on watching them.
 // The timer is not announced every second (`aria-live="off"`), and its end is, once (WCAG 4.1.3).
-import { formatDate, formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatDate, formatMessage } from "@shopblok/i18n/format";
 import type { Countdown } from "@shopblok/registry/contracts";
 import { CountdownClock } from "@shopblok/ui/molecules/countdown-clock-island";
 import type * as React from "react";
@@ -41,21 +42,23 @@ function CountdownTimer({
 }: CountdownTimerProps) {
   const { endsAt, now } = countdown;
   // The month in full, as the promo banner's other designs write the end (W7 review item 14).
-  const date = formatDate(endsAt, locale, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-    timeZone,
-  });
+  const date = Number.isFinite(Date.parse(endsAt))
+    ? formatDate(endsAt, locale, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short",
+        timeZone,
+      })
+    : "";
   return (
     <CountdownClock
       endsAt={endsAt}
       now={now}
       locale={locale}
-      label={formatMessage(copy.label, { date }, locale)}
+      label={date ? formatMessage(copy.label, { date }, locale) : ""}
       endedText={copy.ended}
       {...props}
     />

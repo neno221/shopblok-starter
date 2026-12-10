@@ -15,6 +15,10 @@ const reads = vi.hoisted(() => ({
   templates: vi.fn(),
 }));
 vi.mock("next/root-params", () => ({ market: async () => "en-us" }));
+vi.mock("next/cache", () => ({
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+}));
 // A Greek browser on `/us`: what the request asks for is never the language a global is read in.
 vi.mock("next/headers", () => ({
   draftMode: async () => ({ isEnabled: reads.draft }),
@@ -169,5 +173,20 @@ describe("getShellData (D66)", () => {
     const saved = await getShellData();
     expect(saved.features).toEqual({ reviews: true, wishlist: false, compare: true });
     expect(saved.reviewsPolicy).toEqual({ href: "/us/reviews-policy" });
+  });
+
+  it("computes the copyright year dynamically across UTC New Year rollover (LOG-21)", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-31T23:59:59Z"));
+      const before = await getShellData();
+      expect(before.footer.copyright).toBe("© 2026 Shopblok");
+
+      vi.setSystemTime(new Date("2027-01-01T00:00:00Z"));
+      const after = await getShellData();
+      expect(after.footer.copyright).toBe("© 2027 Shopblok");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

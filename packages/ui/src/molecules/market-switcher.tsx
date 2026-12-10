@@ -10,7 +10,7 @@
 // group would not say to a reader who tabs from link to link. The current language is marked by a
 // check and inverted colours as well as `aria-current`. A popover from `md` up, a bottom sheet below
 // it (SPEC §9.4); `form` draws one of them alone, for the design system's open states.
-import { countryName, formatMessage, languageName } from "@shopblok/i18n";
+import { countryName, formatMessage, languageName } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type { MarketChoice } from "@shopblok/registry/contracts";
 import { Flag } from "@shopblok/ui/atoms/flag";

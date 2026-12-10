@@ -12,7 +12,8 @@
 // attention, or that the request could not be sent. A sending form never submits twice: the button is
 // `aria-disabled` and `type="button"`, and a hidden disabled submit stands first (AddressForm's
 // way). A server component: the errors and the sending state are the caller's (`useActionState`).
-import { formatList, formatMessage, formatNumber, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatList, formatMessage, formatNumber } from "@shopblok/i18n/format";
 import type { ReturnItem, ReturnRequest } from "@shopblok/registry/contracts";
 import { Button } from "@shopblok/ui/atoms/button";
 import { Image } from "@shopblok/ui/atoms/image";

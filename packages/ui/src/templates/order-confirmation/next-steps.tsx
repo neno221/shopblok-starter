@@ -4,7 +4,7 @@
 // account for its owner, `followUp`), then where it goes, how, how it is paid and its history beside
 // the summary, and the way back to the shop. On the account's order screen the cards are part of the
 // thanks and are left out with it. A server component.
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
 import { cn } from "@shopblok/ui/lib/utils";
 import { OrderSummary } from "@shopblok/ui/organisms/order-summary";

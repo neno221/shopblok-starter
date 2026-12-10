@@ -23,15 +23,16 @@
 // is not marked; with Turnstile on, the shop's widget sits under the consent sentence (`challenge`). A
 // server component: it only formats, and the sending state is the caller's (`useActionState` in M3's
 // wrapper).
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { NewsletterSignup } from "@shopblok/registry/contracts";
 import { Button } from "@shopblok/ui/atoms/button";
-import { Input } from "@shopblok/ui/atoms/input";
 import { Link } from "@shopblok/ui/atoms/link";
 import { Spinner } from "@shopblok/ui/atoms/spinner";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
 import { minutesToWait, type FormRefusal } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
+import { SyncedInput } from "@shopblok/ui/molecules/synced-input";
 import { Field, FieldDescription, FieldLabel } from "@shopblok/ui/primitives/field";
 import { CheckIcon, CircleAlertIcon } from "lucide-react";
 import { useId } from "react";
@@ -142,7 +143,7 @@ function NewsletterForm({
       <Field>
         <FieldLabel htmlFor={emailId}>{copy.emailLabel}</FieldLabel>
         <div className="flex flex-col gap-2 @md:flex-row @md:items-start">
-          <Input
+          <SyncedInput
             id={emailId}
             name={fieldName}
             type="email"

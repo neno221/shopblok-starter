@@ -84,6 +84,44 @@ describe("NewsletterForm", () => {
       expect(screen.getAllByRole("textbox")[1]).toHaveProperty("value", "alex.morgan@example.com");
     });
 
+    it("syncs the input value when newsletter.email changes, without disturbing typing or focus on unchanged props (LOG-19)", async () => {
+      const user = userEvent.setup();
+      const { rerender } = setup("en", {
+        newsletter: commerceFixtures.en.marketing.newsletter.typed,
+      });
+      const input = field();
+      input.focus();
+      await user.clear(input);
+      await user.type(input, "draft@example.com");
+      expect(input.value).toBe("draft@example.com");
+
+      // Re-rendering with the same prop preserves in-progress typing and focus.
+      rerender(
+        <NewsletterForm
+          newsletter={{ ...commerceFixtures.en.marketing.newsletter.typed }}
+          copy={catalogs.en.molecules.newsletterForm}
+          locale="en-US"
+          status="sending"
+        />,
+      );
+      expect(field()).toBe(input);
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe("draft@example.com");
+
+      // Updating newsletter.email (e.g. clearing after success) syncs both value and defaultValue.
+      rerender(
+        <NewsletterForm
+          newsletter={commerceFixtures.en.marketing.newsletter.empty}
+          copy={catalogs.en.molecules.newsletterForm}
+          locale="en-US"
+          status="done"
+        />,
+      );
+      expect(field()).toBe(input);
+      expect(input.value).toBe("");
+      expect(input.defaultValue).toBe("");
+    });
+
     it("is a plain form: a URL action posts, a function leaves the method to React", () => {
       const { container, rerender } = setup("en", { action: "/api/newsletter" });
       const form = container.querySelector("form");

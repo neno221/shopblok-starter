@@ -12,7 +12,7 @@
 // instead of seven (`1 … 10 … 20`), so Previous, Next and the numbers fit 343 px with 44 px targets:
 // both windows are in the markup and CSS shows one, so the links stay in the page for a crawler at
 // every width.
-import { formatMessage, formatNumber } from "@shopblok/i18n";
+import { formatMessage, formatNumber } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type { PageState } from "@shopblok/registry/contracts";
 import { cn } from "@shopblok/ui/lib/utils";

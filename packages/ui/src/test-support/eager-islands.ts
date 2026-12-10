@@ -29,3 +29,12 @@ vi.mock(
   "@shopblok/ui/sections/testimonials/carousel-island",
   () => import("@shopblok/ui/sections/testimonials/carousel"),
 );
+vi.mock("@shopblok/ui/molecules/market-switcher-overlay-loader", async () => {
+  const { MarketSwitcherPopup } = await import("@shopblok/ui/molecules/market-switcher-overlay");
+  return {
+    getLoadedMarketSwitcherPopup: () => MarketSwitcherPopup,
+    registerMarketSwitcherPopup: () => undefined,
+    loadMarketSwitcherPopup: () => Promise.resolve(MarketSwitcherPopup),
+    resetMarketSwitcherPopupForTest: () => undefined,
+  };
+});

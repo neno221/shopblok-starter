@@ -12,7 +12,8 @@
 // option is chosen) is "Calculated at the next step". The total is emphasised by size, weight and a
 // rule above it, never by colour alone. Amounts are major units through `formatMoney` (the Price
 // atom for all but the discount, whose minus it cannot draw). A server component: it only formats.
-import { formatMessage, formatMoney, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage, formatMoney } from "@shopblok/i18n/format";
 import type { Money, SummaryLine } from "@shopblok/registry/contracts";
 import { Price } from "@shopblok/ui/atoms/price";
 import { cn } from "@shopblok/ui/lib/utils";

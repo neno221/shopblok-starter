@@ -26,11 +26,12 @@ function PopoverContent({
   className,
   align = "center",
   alignOffset = 0,
+  anchor,
   side = "bottom",
   sideOffset = 4,
   ...props
 }: PopoverPrimitive.Popup.Props &
-  Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "sideOffset"> & {
+  Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "anchor" | "sideOffset"> & {
     side?: LogicalSide;
   }) {
   const container = usePortalContainer();
@@ -39,6 +40,7 @@ function PopoverContent({
       <PopoverPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}
+        anchor={anchor}
         side={side}
         sideOffset={sideOffset}
         className="isolate z-(--z-popover)"

@@ -2,7 +2,7 @@
 // members share, moved out of `standard.tsx` (T63) with the same classes, so the first member's
 // pixels are unchanged: the props, the stars' name and the quote's card (the stars, the words and
 // who said them, with a small picture of them if there is one, decoration). Server components.
-import { formatMessage, formatNumber } from "@shopblok/i18n";
+import { formatMessage, formatNumber } from "@shopblok/i18n/format";
 import type {
   Testimonial,
   TestimonialsSection as TestimonialsSectionData,

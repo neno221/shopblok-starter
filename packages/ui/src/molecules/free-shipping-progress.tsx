@@ -9,7 +9,8 @@
 // there is no division by it. An icon (a truck, or a check) goes with the sentence and is not the
 // only sign: colour never is (WCAG 1.4.1). A server component: it only formats; the atom it draws
 // is the client one.
-import { formatMessage, formatMoney, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage, formatMoney } from "@shopblok/i18n/format";
 import type { FreeShipping } from "@shopblok/registry/contracts";
 import { Progress } from "@shopblok/ui/atoms/progress";
 import { cn } from "@shopblok/ui/lib/utils";

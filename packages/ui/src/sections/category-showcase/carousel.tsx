@@ -8,7 +8,7 @@
 // region named by the heading, or "Shop by category" without one; each tile is a slide named
 // "2 of 8". The buttons are 44 x 44 and stay focusable at the ends (`aria-disabled`). A server
 // component; the carousel primitive is its island.
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import { Image } from "@shopblok/ui/atoms/image";
 import {
   Carousel,

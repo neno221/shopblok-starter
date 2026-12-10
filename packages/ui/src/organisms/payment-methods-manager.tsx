@@ -9,7 +9,8 @@
 // `status`), the default button is `aria-disabled` and says "Saving…" in a polite region that is
 // always there. With no card it is EmptyState, with the add link when there is one. A server
 // component but for the card's confirmation, which is the molecule's client part.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { PaymentMethodsManager as PaymentMethodsManagerContent } from "@shopblok/registry/contracts";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { Icon } from "@shopblok/ui/atoms/icon";

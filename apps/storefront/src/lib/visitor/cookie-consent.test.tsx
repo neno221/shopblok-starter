@@ -9,8 +9,13 @@ import { catalogs } from "@shopblok/i18n";
 import { act } from "react";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VisitorCookieConsent, type VisitorCookieConsentProps } from "./cookie-consent";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  loadCookieConsent,
+  resetCookieConsentForTest,
+  VisitorCookieConsent,
+  type VisitorCookieConsentProps,
+} from "./cookie-consent";
 import { consentRecordFromCookieHeader, readConsentCookie } from "./consent-cookie";
 import { getSnapshot, resetVisitor, setVisitor } from "./store";
 
@@ -106,6 +111,10 @@ const toggle = (category: "analytics" | "marketing") =>
   switchOf(category)?.closest<HTMLElement>("label") ?? null;
 
 describe("VisitorCookieConsent", () => {
+  beforeAll(async () => {
+    await loadCookieConsent();
+  });
+
   describe("before the browser knows the visitor", () => {
     it("draws nothing on the server, even when the store holds a visitor who has not chosen", () => {
       setVisitor({ cartCount: 0, consent: null });
@@ -300,6 +309,9 @@ describe("VisitorCookieConsent", () => {
 });
 
 describe("Cookie settings and the kept choice (M6 D123, T97)", () => {
+  beforeAll(async () => {
+    await loadCookieConsent();
+  });
   const chosen = { analytics: true, marketing: false };
   afterEach(() => {
     document.cookie = "_shopblok_consent=; Path=/; Max-Age=0";
@@ -404,6 +416,99 @@ describe("Cookie settings and the kept choice (M6 D123, T97)", () => {
     expect(readConsentCookie()).toEqual({ analytics: false, marketing: false });
     expect(getSnapshot()).toMatchObject({ consent: { analytics: false, marketing: false } });
     expect(syncCartConsent).toHaveBeenCalled();
+  });
+});
+
+describe("lazy loading (M9 T136)", () => {
+  afterEach(() => {
+    resetCookieConsentForTest();
+    document.cookie = "_shopblok_consent=; Path=/; Max-Age=0";
+  });
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (reason?: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  it("does not load CookieConsent for returning visitors who already consented, and opens #cookie-settings when clicked before resolve", async () => {
+    const { CookieConsent } = await import("@shopblok/ui/organisms/cookie-consent");
+    const gate = deferred<typeof CookieConsent>();
+    const loader = vi.fn(() => gate.promise);
+    resetCookieConsentForTest(loader);
+
+    await mount();
+    await act(async () =>
+      setVisitor({ cartCount: 0, consent: { analytics: true, marketing: false } }),
+    );
+    expect(loader).not.toHaveBeenCalled();
+    expect(banner()).toBeNull();
+
+    const link = document.createElement("a");
+    link.href = `${window.location.origin}/us/privacy#cookie-settings`;
+    link.textContent = "Cookie settings";
+    document.body.append(link);
+    link.focus();
+
+    await act(async () => {
+      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    });
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(slot("cookie-consent-dialog")).toBeNull();
+
+    await act(async () => {
+      gate.resolve(CookieConsent);
+      await gate.promise;
+    });
+    await settle(() => slot("cookie-consent-dialog") !== null);
+
+    // Toggling marketing and saving still persists via onOpenChangeComplete and returns focus.
+    await click(toggle("marketing"));
+    await click(slot("cookie-consent-dialog-save"));
+    await settle(() => slot("cookie-consent-dialog") === null);
+    expect(readConsentCookie()).toEqual({ analytics: true, marketing: true });
+    expect(document.activeElement).toBe(link);
+  });
+
+  it("loads CookieConsent on demand for first-time visitors and retries after a fetch error", async () => {
+    const { CookieConsent } = await import("@shopblok/ui/organisms/cookie-consent");
+    const first = deferred<typeof CookieConsent>();
+    const second = deferred<typeof CookieConsent>();
+    const loader = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    resetCookieConsentForTest(loader);
+
+    const link = document.createElement("a");
+    link.href = `${window.location.origin}/us/privacy#cookie-settings`;
+    link.textContent = "Cookie settings";
+    document.body.append(link);
+
+    await mount();
+    await act(async () =>
+      setVisitor({ cartCount: 0, consent: { analytics: false, marketing: false } }),
+    );
+    await act(async () => {
+      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    });
+    expect(loader).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      first.reject(new Error("chunk failed"));
+      await first.promise.catch(() => undefined);
+    });
+    expect(slot("cookie-consent-dialog")).toBeNull();
+
+    // First-time visitor state triggers a clean retry and renders the banner on resolve.
+    await act(async () => setVisitor({ cartCount: 0, consent: null }));
+    expect(loader).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      second.resolve(CookieConsent);
+      await second.promise;
+    });
+    expect(banner()).not.toBeNull();
   });
 });
 

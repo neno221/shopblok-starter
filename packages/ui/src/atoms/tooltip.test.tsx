@@ -50,4 +50,18 @@ describe("Tooltip", () => {
     expect(content.className).toContain("max-w-xs");
     expect(content.className).not.toContain("whitespace-nowrap");
   });
+
+  it("layers its positioner, popup, and arrow on the --z-popover token above modals (LOG-21)", async () => {
+    const user = userEvent.setup();
+    render(<Hint text="Save for later" />);
+    await user.tab();
+    const popup = await screen.findByText("Save for later");
+    expect(popup.className).toContain("z-(--z-popover)");
+    expect(popup.className).not.toMatch(/\bz-50\b/);
+    expect(popup.parentElement?.className).toContain("z-(--z-popover)");
+    expect(popup.parentElement?.className).not.toMatch(/\bz-50\b/);
+    const arrow = popup.querySelector<HTMLElement>("div");
+    expect(arrow?.className).toContain("z-(--z-popover)");
+    expect(arrow?.className).not.toMatch(/\bz-50\b/);
+  });
 });

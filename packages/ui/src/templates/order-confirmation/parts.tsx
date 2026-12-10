@@ -8,7 +8,8 @@
 // own ways on (the return, back to the orders), and the layout draws those in their place, in a
 // `div` inside the account's column. Each layout's columns follow its container's width (`@container`),
 // so they fit the page and the narrower column beside AccountNav. Server components.
-import { formatDate, formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatDate, formatMessage } from "@shopblok/i18n/format";
 import type { OrderConfirmationPage } from "@shopblok/registry/contracts";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
 import { cn } from "@shopblok/ui/lib/utils";

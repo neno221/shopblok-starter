@@ -11,6 +11,8 @@ import { describe, expect, it, vi } from "vitest";
 import { PortalContainerProvider } from "../primitives/portal-container";
 import { CLIPPING_CLASSES, longLabels } from "../test-support/long-labels";
 import {
+  isExpired,
+  savedMethodName,
   SavedPaymentMethodCard,
   type SavedPaymentMethodCardProps,
 } from "./saved-payment-method-card";
@@ -248,6 +250,34 @@ describe("SavedPaymentMethodCard", () => {
         expect(container.textContent).toContain("Expires 08/2028");
       } finally {
         vi.useRealTimers();
+      }
+    });
+
+    it("returns false cleanly when `now` or expiry fields are non-finite/NaN (LOG-21)", () => {
+      expect(isExpired(cardOf({ expiryMonth: 1, expiryYear: 2020 }), "not-a-date")).toBe(false);
+      expect(isExpired(cardOf({ expiryMonth: 1, expiryYear: 2020 }), "")).toBe(false);
+      expect(isExpired(cardOf({ expiryMonth: Number.NaN, expiryYear: 2020 }), fixtureNow)).toBe(
+        false,
+      );
+      expect(isExpired(cardOf({ expiryMonth: 1, expiryYear: Number.NaN }), fixtureNow)).toBe(false);
+      expect(expired(cardOf({ expiryMonth: 1, expiryYear: 2020 }), "not-a-date").result).toBe(
+        false,
+      );
+    });
+
+    it("falls back to generic card copy for unknown or prototype-key brand values", () => {
+      for (const badBrand of ["toString", "constructor", "unknown_network"]) {
+        const result = savedMethodName(
+          cardOf({ brand: badBrand as SavedCard["brand"], last4: "9999" }),
+          {
+            card: catalogs.en.molecules.savedPaymentMethodCard.card,
+            brands: catalogs.en.atoms.payment,
+          },
+          "en-US",
+        );
+        expect(result.brand).toBe("card");
+        expect(result.brandName).toBe(catalogs.en.atoms.payment.card);
+        expect(result.name).toBe("Card ending in 9999");
       }
     });
   });

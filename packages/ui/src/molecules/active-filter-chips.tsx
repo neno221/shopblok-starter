@@ -12,7 +12,7 @@
 // 2.5.3). No filters, nothing drawn. A server component: no state, no handlers. The long case wraps
 // inside the chip and the chips wrap in rows (a row's gap is as tall as the remove links' reach, so
 // the 44 px targets of two rows do not overlap).
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type { ActiveFilters } from "@shopblok/registry/contracts";
 import { Chip } from "@shopblok/ui/atoms/chip";

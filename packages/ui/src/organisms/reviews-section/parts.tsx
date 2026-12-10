@@ -1,7 +1,7 @@
 // Ours (T38, M8 T122; SETUP.md "Product-page organisms (T38)", D160, D162). Shared parts of the
 // `reviews-section` family: props, page range helper, empty state, write link, D160 policy notice,
 // showing count, and pagination wrapper.
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type {
   ReviewsPolicy,

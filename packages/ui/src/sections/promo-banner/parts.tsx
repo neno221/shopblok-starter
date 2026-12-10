@@ -2,7 +2,7 @@
 // members share, moved out of `standard.tsx` (T64) with the same classes, so the first member's
 // pixels are unchanged: the props, the end as a sentence in the market's time zone, and the offer's
 // parts (the words, the code to copy, the end, the link and the small print). Server components.
-import { formatDate, formatMessage } from "@shopblok/i18n";
+import { formatDate, formatMessage } from "@shopblok/i18n/format";
 import type { PromoBannerSection as PromoBannerSectionData } from "@shopblok/registry/contracts";
 import { cn } from "@shopblok/ui/lib/utils";
 import { CopyCodeChip } from "@shopblok/ui/molecules/copy-code-chip";

@@ -27,8 +27,8 @@
 //   opening is a new `settingsKey`, so the dialog starts from the switches as chosen now.
 "use client";
 
-import { CookieConsent, type CookieConsentProps } from "@shopblok/ui/organisms/cookie-consent";
-import { useEffect, useState } from "react";
+import type { CookieConsentProps } from "@shopblok/ui/organisms/cookie-consent";
+import { useEffect, useState, type ComponentType } from "react";
 import { syncCartConsent } from "../actions/consent";
 import { POSTHOG_EU } from "../site";
 import {
@@ -39,6 +39,38 @@ import {
 } from "./consent";
 import { readConsentCookie, writeConsentCookie } from "./consent-cookie";
 import { useVisitor } from "./use-visitor";
+
+type CookieConsentComponent = ComponentType<CookieConsentProps>;
+type CookieConsentLoader = () => Promise<CookieConsentComponent>;
+
+const defaultConsentLoader: CookieConsentLoader = () =>
+  import("@shopblok/ui/organisms/cookie-consent").then((mod) => mod.CookieConsent);
+
+let consentLoader: CookieConsentLoader = defaultConsentLoader;
+let loadedConsent: CookieConsentComponent | undefined;
+let consentOnItsWay: Promise<CookieConsentComponent> | undefined;
+
+/** Loads the consent banner and dialog module once; failed fetches clear so a later try works. */
+export function loadCookieConsent(): Promise<CookieConsentComponent> {
+  if (loadedConsent !== undefined) return Promise.resolve(loadedConsent);
+  consentOnItsWay ??= consentLoader().then(
+    (Component) => (loadedConsent = Component),
+    (error: unknown) => {
+      consentOnItsWay = undefined;
+      throw error;
+    },
+  );
+  return consentOnItsWay;
+}
+
+/** Test hook to reset cached module state or inject a custom deferred loader. */
+export function resetCookieConsentForTest(
+  loader: CookieConsentLoader = defaultConsentLoader,
+): void {
+  consentLoader = loader;
+  loadedConsent = undefined;
+  consentOnItsWay = undefined;
+}
 
 export type VisitorCookieConsentProps = Omit<
   CookieConsentProps,
@@ -76,6 +108,7 @@ export function VisitorCookieConsent({
 }: VisitorCookieConsentProps) {
   const visitor = useVisitor();
   const [settings, setSettings] = useState<Settings>({ open: false, opener: null, key: 0 });
+  const [Consent, setConsent] = useState<CookieConsentComponent | undefined>(() => loadedConsent);
 
   // "Cookie settings": a click on any link to `#cookie-settings` opens the dialog. In the capture
   // phase, before next/link's own handler, which leaves an event it finds prevented alone.
@@ -149,8 +182,29 @@ export function VisitorCookieConsent({
   }, [market, analyticsLocale]);
 
   const known = visitor === "unknown" ? undefined : visitor.consent;
+  const needed = known === null || settings.open;
+
+  // M9 T136: load CookieConsent (and its Dialog + Switch) only once the browser knows a visitor
+  // has not chosen yet or clicked "Cookie settings", keeping it out of every route's first load.
+  useEffect(() => {
+    if (!needed || Consent !== undefined) return;
+    let cancelled = false;
+    loadCookieConsent().then(
+      (Component) => {
+        if (!cancelled) setConsent(() => Component);
+      },
+      () => {
+        if (!cancelled) setSettings((now) => (now.open ? { ...now, open: false } : now));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [needed, Consent]);
+
+  if (Consent === undefined) return null;
   return (
-    <CookieConsent
+    <Consent
       {...props}
       choice={known}
       onChoose={chooseConsent}

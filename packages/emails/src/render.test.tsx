@@ -173,6 +173,33 @@ describe("the order e-mails (T99, D122)", () => {
     expect(email.text).toContain("Lieferadresse:\nAna Pérez\n1 Main St");
   });
 
+  it("reads Arabic and Persian labels and emits dir-aware physical CSS for Outlook (LOG-19)", async () => {
+    const ar = await render("order-placed", input({ order, language: "ar-SA" }));
+    expect(ar.html).toContain('<html lang="ar-SA" dir="rtl">');
+    expect(ar.html).toContain("المجموع الفرعي");
+    expect(ar.html).toContain("الإجمالي");
+    expect(ar.text).toContain("الطلب 1042");
+    expect(ar.text).toContain("الشحن إلى:\nAna Pérez");
+    expect(ar.html).toContain("text-align:left");
+    expect(ar.html).toContain("padding:4px 16px 4px 0");
+    expect(ar.html).toContain("padding:8px 16px 8px 0");
+    expect(ar.html).not.toMatch(/padding-inline-start|border-inline-start|text-align:end/i);
+
+    const fa = await render("order-placed", input({ order, language: "fa" }));
+    expect(fa.html).toContain('<html lang="fa" dir="rtl">');
+    expect(fa.html).toContain("جمع جزء");
+    expect(fa.html).toContain("مجموع");
+    expect(fa.text).toContain("سفارش 1042");
+    expect(fa.text).toContain("ارسال به:\nAna Pérez");
+    expect(fa.html).not.toMatch(/padding-inline-start|border-inline-start|text-align:end/i);
+
+    const en = await render("order-placed", input({ order, language: "en" }));
+    expect(en.html).toContain("text-align:right");
+    expect(en.html).toContain("padding:4px 0 4px 16px");
+    expect(en.html).toContain("padding:8px 0 8px 16px");
+    expect(en.html).not.toMatch(/padding-inline-start|border-inline-start|text-align:end/i);
+  });
+
   it("reads English labels for a language the layout has none for", async () => {
     const email = await render("order-placed", input({ order, language: "mn" }));
     expect(email.text).toContain("Subtotal: €102.00");

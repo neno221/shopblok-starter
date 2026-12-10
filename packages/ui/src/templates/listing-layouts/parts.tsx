@@ -14,7 +14,8 @@
 //   positioning, and in the middle of the window where it has not, as a dialog would.
 // - Server components; `useId` names each popover, so the server's results and the island's, both
 //   in the page, never share an id.
-import { formatMessage, formatNumber, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage, formatNumber } from "@shopblok/i18n/format";
 import type { FilterPanel } from "@shopblok/registry/contracts";
 import { Badge } from "@shopblok/ui/atoms/badge";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";

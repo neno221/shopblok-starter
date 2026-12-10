@@ -13,7 +13,8 @@
 // saved Revolut Pay account is drawn by its name and Revolut's mark, with no expiry and no holder. A
 // card of a brand with no mark (Discover, JCB…: brand `card`, PR 142 review item 1) is drawn with a
 // plain card (lucide's CreditCard) and named "Card ending in 1117" (`atoms.payment.card`).
-import { formatMessage, formatNumber, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage, formatNumber } from "@shopblok/i18n/format";
 import type { SavedCardBrand, SavedPaymentMethod } from "@shopblok/registry/contracts";
 import { Badge } from "@shopblok/ui/atoms/badge";
 import { PaymentIcon } from "@shopblok/ui/atoms/payment-icon";
@@ -64,10 +65,11 @@ function savedMethodName(
 ): { name: string; brand: SavedCardBrand; brandName: string } {
   if (card.kind === "revolut_pay")
     return { name: REVOLUT_PAY, brand: "revolut", brandName: REVOLUT_PAY };
-  const brandName = copy.brands[card.brand];
+  const brand: SavedCardBrand = Object.hasOwn(copy.brands, card.brand) ? card.brand : "card";
+  const brandName = copy.brands[brand];
   return {
     name: formatMessage(copy.card, { brand: brandName, last4: card.last4 }, locale),
-    brand: card.brand,
+    brand,
     brandName,
   };
 }
@@ -115,7 +117,15 @@ function expiryText(card: SavedPaymentMethod, locale: string): string {
 /** True from the month after the expiry month (the card works through its last day). */
 function isExpired(card: SavedPaymentMethod, now: string): boolean {
   if (card.kind === "revolut_pay") return false;
-  const at = new Date(now);
+  const timestamp = Date.parse(now);
+  if (
+    !Number.isFinite(timestamp) ||
+    !Number.isFinite(card.expiryYear) ||
+    !Number.isFinite(card.expiryMonth)
+  ) {
+    return false;
+  }
+  const at = new Date(timestamp);
   const year = at.getUTCFullYear();
   const month = at.getUTCMonth() + 1;
   return card.expiryYear < year || (card.expiryYear === year && card.expiryMonth < month);
