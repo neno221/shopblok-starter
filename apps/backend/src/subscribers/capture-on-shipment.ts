@@ -65,7 +65,7 @@ const TRANSIENT_CODES = new Set<string>([
 ]);
 
 const PERMANENT_MESSAGE_PATTERN =
-  /already\s+(?:been\s+)?captured|has\s+expired|authorization\s+expired|expired\s+for\s+capture|status\s+of\s+(?:canceled|requires_payment_method|succeeded)|no\s+such\s+(?:payment_intent|charge)|invalid\s+api\s+key|expired\s+api\s+key|cannot\s+capture\s+more\s+than|payment_intent_unexpected_state|charge_already_captured|charge_expired_for_capture|resource_missing|amount_too_large/i;
+  /already\s+(?:been\s+)?captured|has\s+expired|authorization\s+expired|expired\s+for\s+capture|status\s+of\s+(?:canceled|requires_payment_method|requires_action|requires_confirmation|succeeded)|no\s+such\s+(?:payment_intent|charge)|invalid\s+api\s+key|expired\s+api\s+key|did\s+not\s+provide\s+an\s+api\s+key|does\s+not\s+have\s+the\s+required\s+permissions|card\s+was\s+declined|cannot\s+capture\s+more\s+than|payment_intent_unexpected_state|charge_already_captured|charge_expired_for_capture|resource_missing|amount_too_large/i;
 
 /**
  * Whether a capture failure is transient and should be re-thrown so Medusa's Redis event bus can

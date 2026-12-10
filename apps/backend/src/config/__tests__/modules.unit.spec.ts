@@ -92,7 +92,13 @@ describe("buildModules", () => {
     it("passes the URL to every Redis module in the shape its module expects", () => {
       const env = { REDIS_URL, MEDUSA_FF_CACHING: "true" };
 
-      expect(entry(env, EVENT_BUS).options).toEqual({ redisUrl: REDIS_URL });
+      expect(entry(env, EVENT_BUS).options).toEqual({
+        redisUrl: REDIS_URL,
+        jobOptions: {
+          attempts: 5,
+          backoff: { type: "exponential", delay: 30_000 },
+        },
+      });
       expect(entry(env, WORKFLOW_ENGINE).options).toEqual({ redis: { redisUrl: REDIS_URL } });
       expect(entry(env, LOCKING).options.providers).toEqual([
         {
@@ -115,6 +121,10 @@ describe("buildModules", () => {
     it("trims the URL", () => {
       expect(entry({ REDIS_URL: `  ${REDIS_URL}\n` }, EVENT_BUS).options).toEqual({
         redisUrl: REDIS_URL,
+        jobOptions: {
+          attempts: 5,
+          backoff: { type: "exponential", delay: 30_000 },
+        },
       });
     });
   });

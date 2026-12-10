@@ -405,6 +405,41 @@ describe("expressConfirmAction (the wallet's payment)", () => {
     expect(setEmail).not.toHaveBeenCalled();
   });
 
+  it("rolls back visitor cart when setShippingMethod or keepPaymentToken rejects mid-sequence (M9 LOG-11)", async () => {
+    setShippingMethod.mockRejectedValueOnce(new Error("shipping failed"));
+    await expect(expressConfirmAction(payment)).rejects.toThrow("shipping failed");
+    expect(restoreExpressBefore).toHaveBeenCalledTimes(1);
+    expect(restoreExpressBefore).toHaveBeenCalledWith(expect.any(Function), "en-US");
+    expect(updateTag).toHaveBeenCalledWith("cart");
+    expect(setEmail).not.toHaveBeenCalled();
+
+    restoreExpressBefore.mockClear();
+    updateTag.mockClear();
+    keepPaymentToken.mockRejectedValueOnce(new Error("token failed"));
+    await expect(expressConfirmAction(payment)).rejects.toThrow("token failed");
+    expect(setEmail).toHaveBeenCalledWith("probe@example.com", "en-US", "visitor");
+    expect(restoreExpressBefore).toHaveBeenCalledTimes(1);
+    expect(restoreExpressBefore).toHaveBeenCalledWith(expect.any(Function), "en-US");
+    expect(updateTag).toHaveBeenCalledWith("cart");
+  });
+
+  it("does not roll back visitor cart when setShippingMethod or keepPaymentToken rejects on express source (M9 LOG-11)", async () => {
+    setShippingMethod.mockRejectedValueOnce(new Error("shipping failed"));
+    await expect(expressConfirmAction({ ...payment, source: "express" })).rejects.toThrow(
+      "shipping failed",
+    );
+    expect(keepExpressBefore).not.toHaveBeenCalled();
+    expect(restoreExpressBefore).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
+
+    keepPaymentToken.mockRejectedValueOnce(new Error("token failed"));
+    await expect(expressConfirmAction({ ...payment, source: "express" })).rejects.toThrow(
+      "token failed",
+    );
+    expect(restoreExpressBefore).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
   it("refuses when the region does not offer Stripe, and writes nothing", async () => {
     listPaymentProviders.mockResolvedValue(["pp_system_default"]);
     expect(await expressConfirmAction(payment)).toMatchObject({ ok: false, form: "incomplete" });

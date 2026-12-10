@@ -476,6 +476,32 @@ describe("placeOrderAction (step 3)", () => {
     }
   });
 
+  it("invalidates cart cache when <= 0 auto-initiates pp_system_default and completeCart refuses (M9 LOG-04)", async () => {
+    const cart = {
+      ...deliveryDone,
+      total: money,
+      paymentProviderId: null,
+      paymentToken: "ctoken_1",
+    };
+    getCart.mockResolvedValue(cart);
+    moveCart.mockResolvedValue(cart);
+    listPaymentProviders.mockResolvedValue(["pp_stripe_stripe", "pp_system_default"]);
+    completeCart.mockResolvedValue({
+      kind: "cart",
+      error: "out of stock",
+      cart,
+    } satisfies CompletedCart);
+    expect(await placeOrderAction({ market: "en-de" })).toEqual({
+      ok: false,
+      errors: {},
+      form: "rejected",
+    });
+    expect(forgetKeptPayment).toHaveBeenCalledWith("en-US");
+    expect(initiatePayment).toHaveBeenCalledWith("pp_system_default", "en-US");
+    expect(updateTag).toHaveBeenCalledWith("cart");
+    expect(setReceipt).not.toHaveBeenCalled();
+  });
+
   it("is incomplete on <= 0 total without a system session if the region does not offer pp_system_default (M9 LOG-04)", async () => {
     moveCart.mockResolvedValue({ ...deliveryDone, total: money, paymentProviderId: null });
     listPaymentProviders.mockResolvedValue(["pp_stripe_stripe"]);

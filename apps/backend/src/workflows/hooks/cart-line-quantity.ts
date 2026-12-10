@@ -14,13 +14,22 @@ export type QuantityItem = {
   quantity?: unknown;
 };
 
-/** Converts a Medusa number or BigNumber-like `{ numeric }` to a number. */
+/** Converts a Medusa number, numeric string, or BigNumber-like `{ numeric }` to a number. */
 export function quantityOf(value: unknown): number {
   if (typeof value === "number") return value;
-  if (typeof value === "object" && value !== null && "numeric" in value) {
-    return Number((value as { numeric: unknown }).numeric);
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed === "" ? Number.NaN : Number(trimmed);
   }
-  return Number(value);
+  if (typeof value === "object" && value !== null && !Array.isArray(value) && "numeric" in value) {
+    const inner = (value as { numeric: unknown }).numeric;
+    if (typeof inner === "number") return inner;
+    if (typeof inner === "string") {
+      const trimmed = inner.trim();
+      return trimmed === "" ? Number.NaN : Number(trimmed);
+    }
+  }
+  return Number.NaN;
 }
 
 /**

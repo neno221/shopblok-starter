@@ -41,6 +41,9 @@ describe("capture on shipment (M6 D118, M9 D173)", () => {
         "An error occurred in capturePayment: An error occurred with our connection to Stripe.",
       ),
       new Error("An error occurred in capturePayment: Request aborted due to timeout."),
+      new Error(
+        "An error occurred in capturePayment: This PaymentIntent could not be captured because it has a status of processing.",
+      ),
     ]) {
       expect(isTransientCaptureError(transient)).toBe(true);
     }
@@ -61,11 +64,22 @@ describe("capture on shipment (M6 D118, M9 D173)", () => {
         "An error occurred in capturePayment: This PaymentIntent could not be captured because it has a status of canceled.",
       ),
       new Error(
+        "An error occurred in capturePayment: This PaymentIntent could not be captured because it has a status of requires_action.",
+      ),
+      new Error(
+        "An error occurred in capturePayment: This PaymentIntent could not be captured because it has a status of requires_confirmation.",
+      ),
+      new Error(
         "An error occurred in capturePayment: This PaymentIntent's authorization has expired.",
       ),
       new Error("An error occurred in capturePayment: Charge ch_1 has already been captured."),
       new Error("An error occurred in capturePayment: No such payment_intent: 'pi_missing'."),
       new Error("An error occurred in capturePayment: Invalid API Key provided."),
+      new Error("An error occurred in capturePayment: You did not provide an API key."),
+      new Error(
+        "An error occurred in capturePayment: The provided key does not have the required permissions for this endpoint.",
+      ),
+      new Error("An error occurred in capturePayment: Your card was declined."),
     ]) {
       expect(isTransientCaptureError(permanent)).toBe(false);
     }

@@ -270,48 +270,51 @@ export const expressConfirmAction = action(
       }, locale);
       updateTag("cart");
     };
-    await setAddresses(
-      toAddressInput({
-        ...kept,
-        firstName: kept.firstName ?? "",
-        lastName: kept.lastName ?? "",
-        address1: kept.address1 ?? "",
-      }),
-      undefined,
-      locale,
-      source,
-    );
-    const options = await listShippingOptions(cart.id, cart.currencyCode, locale);
-    if (!options.some((option) => option.id === shippingOption && deliverable(option))) {
-      await rollbackVisitor();
-      throw new FieldsError({ shippingOption: "invalid" });
+    let session: Awaited<ReturnType<typeof ensurePaymentSession>>;
+    try {
+      await setAddresses(
+        toAddressInput({
+          ...kept,
+          firstName: kept.firstName ?? "",
+          lastName: kept.lastName ?? "",
+          address1: kept.address1 ?? "",
+        }),
+        undefined,
+        locale,
+        source,
+      );
+      const options = await listShippingOptions(cart.id, cart.currencyCode, locale);
+      if (!options.some((option) => option.id === shippingOption && deliverable(option))) {
+        throw new FieldsError({ shippingOption: "invalid" });
+      }
+      const shipped = await setShippingMethod(shippingOption, locale, source);
+      if (shipped.total.amount <= 0) {
+        throw new ActionError("incomplete", "the cart has no total for Stripe to take");
+      }
+      if (smallestUnit(shipped.total.amount, shipped.currencyCode) !== amount) {
+        throw new ActionError("rejected", "the wallet showed another total", "changed");
+      }
+      // Persist the wallet email only once the recalculated total matches what the shopper approved.
+      await setEmail(email, locale, source);
+      await keepPaymentToken(confirmationToken, locale, source);
+      // Stripe's webhook may place the order before the shopper is back: the order's e-mails and the
+      // consent are on the cart first, as the review's "Place order" writes them (D117, T99, D124).
+      await prepareCompletion(
+        locale,
+        {
+          ...mailTarget(context.market, context.map),
+          key: context.market.key,
+        },
+        source,
+      );
+      // No session data (M6 D119; PR 142 review, item 7): a wallet's card is never saved, and the
+      // token route cleared any saved method or saving the delivery step kept, so the session asks for
+      // neither, and one that holds a saved method is not reused (`sessionMatches`).
+      session = await ensurePaymentSession(STRIPE_PAYMENT_PROVIDER, locale, {}, source);
+    } catch (error) {
+      await rollbackVisitor().catch(() => undefined);
+      throw error;
     }
-    const shipped = await setShippingMethod(shippingOption, locale, source);
-    if (shipped.total.amount <= 0) {
-      await rollbackVisitor();
-      throw new ActionError("incomplete", "the cart has no total for Stripe to take");
-    }
-    if (smallestUnit(shipped.total.amount, shipped.currencyCode) !== amount) {
-      await rollbackVisitor();
-      throw new ActionError("rejected", "the wallet showed another total", "changed");
-    }
-    // Persist the wallet email only once the recalculated total matches what the shopper approved.
-    await setEmail(email, locale, source);
-    await keepPaymentToken(confirmationToken, locale, source);
-    // Stripe's webhook may place the order before the shopper is back: the order's e-mails and the
-    // consent are on the cart first, as the review's "Place order" writes them (D117, T99, D124).
-    await prepareCompletion(
-      locale,
-      {
-        ...mailTarget(context.market, context.map),
-        key: context.market.key,
-      },
-      source,
-    );
-    // No session data (M6 D119; PR 142 review, item 7): a wallet's card is never saved, and the
-    // token route cleared any saved method or saving the delivery step kept, so the session asks for
-    // neither, and one that holds a saved method is not reused (`sessionMatches`).
-    const session = await ensurePaymentSession(STRIPE_PAYMENT_PROVIDER, locale, {}, source);
     if (source === "visitor") updateTag("cart");
     return { clientSecret: session.clientSecret, intentId: session.intentId };
   },

@@ -10,9 +10,36 @@ import {
   assertAddQuantitiesWithinCap,
   assertUpdateQuantityWithinCap,
   MAX_LINE_QUANTITY,
+  quantityOf,
 } from "../cart-line-quantity";
 
 describe("cart line quantity cap validation (M9 LOG-16)", () => {
+  it("parses numbers, trimmed numeric strings, and BigNumber-like { numeric } while rejecting non-numeric coercions", () => {
+    expect(quantityOf(0)).toBe(0);
+    expect(quantityOf(42)).toBe(42);
+    expect(quantityOf(" 15 ")).toBe(15);
+    expect(quantityOf({ numeric: 50 })).toBe(50);
+    expect(quantityOf({ numeric: " 12 " })).toBe(12);
+
+    for (const invalid of [
+      null,
+      undefined,
+      true,
+      false,
+      "",
+      "   ",
+      [],
+      [5],
+      {},
+      { numeric: null },
+      { numeric: true },
+      { numeric: "" },
+      { numeric: "   " },
+    ]) {
+      expect(quantityOf(invalid)).toBeNaN();
+    }
+  });
+
   it("allows valid adds up to MAX_LINE_QUANTITY and rejects anything past 99", () => {
     expect(() =>
       assertAddQuantitiesWithinCap(
@@ -52,7 +79,18 @@ describe("cart line quantity cap validation (M9 LOG-16)", () => {
   });
 
   it("rejects non-integer, zero, negative, or out-of-range add quantities", () => {
-    for (const quantity of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 100]) {
+    for (const quantity of [
+      0,
+      -1,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      100,
+      true,
+      "",
+      [1],
+      {},
+    ]) {
       expect(() => assertAddQuantitiesWithinCap([], [{ variant_id: "var_1", quantity }])).toThrow(
         MedusaError,
       );
@@ -70,6 +108,9 @@ describe("cart line quantity cap validation (M9 LOG-16)", () => {
     expect(() => assertUpdateQuantityWithinCap(existing, "li_1", 100)).toThrow(MedusaError);
     expect(() => assertUpdateQuantityWithinCap(existing, "li_1", -1)).toThrow(MedusaError);
     expect(() => assertUpdateQuantityWithinCap(existing, "li_1", 2.5)).toThrow(MedusaError);
+    for (const invalid of [null, true, false, "", [], {}]) {
+      expect(() => assertUpdateQuantityWithinCap(existing, "li_1", invalid)).toThrow(MedusaError);
+    }
 
     // Multiple lines of the same variant stay capped collectively at 99.
     const split = [

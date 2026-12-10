@@ -293,23 +293,30 @@ export const placeOrderAction = action(placeOrderSchema, async ({ market }) => {
   if (cart.email === null || cart.shippingAddress === null || cart.shippingMethod === null)
     throw new ActionError("incomplete", "a step before the review is not done");
   const locale = context.market.medusaLocale;
+  let mutated = false;
   if (cart.total.amount <= 0) {
     if (
       cart.paymentToken !== null ||
       cart.savedMethod !== null ||
       cart.paymentSave ||
       cart.paymentPreview !== null
-    )
+    ) {
       await forgetKeptPayment(locale);
+      mutated = true;
+    }
     if (cart.paymentProviderId !== SYSTEM_PAYMENT_PROVIDER) {
       const providers = await listPaymentProviders(context.region.id);
-      if (!providers.includes(SYSTEM_PAYMENT_PROVIDER))
+      if (!providers.includes(SYSTEM_PAYMENT_PROVIDER)) {
+        if (mutated) updateTag("cart");
         throw new ActionError("incomplete", "a step before the review is not done");
+      }
       await initiatePayment(SYSTEM_PAYMENT_PROVIDER, locale);
+      mutated = true;
     }
   } else if (cart.paymentProviderId === null) {
     throw new ActionError("incomplete", "a step before the review is not done");
   }
+  if (mutated) updateTag("cart");
   // The order's e-mails link to this market, in its language (T99, D122); the market's key goes
   // with it, for the order's analytics events (D124).
   const answer = await completeCart(locale, {
