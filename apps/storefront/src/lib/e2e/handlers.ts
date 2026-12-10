@@ -21,7 +21,7 @@ export async function respondWithRead(
   request: Request,
   read: (locale: string) => Promise<PagesRead>,
 ): Promise<Response> {
-  const blocked = await e2eGate();
+  const blocked = await e2eGate(request);
   if (blocked) return blocked;
   const locale = new URL(request.url).searchParams.get("locale") ?? "en";
   if (!LOCALE.test(locale)) return Response.json({ error: "bad locale" }, { status: 400 });
@@ -29,15 +29,15 @@ export async function respondWithRead(
 }
 
 /** `GET`: how often each loader really ran. */
-export async function respondWithRuns(): Promise<Response> {
-  const blocked = await e2eGate();
+export async function respondWithRuns(request: Request): Promise<Response> {
+  const blocked = await e2eGate(request);
   if (blocked) return blocked;
   return Response.json(runs);
 }
 
 /** `GET ?on=1|0`: Draft Mode on or off, as a preview route would after checking its secret. */
 export async function respondWithDraftMode(request: Request): Promise<Response> {
-  const blocked = await e2eGate();
+  const blocked = await e2eGate(request);
   if (blocked) return blocked;
   const on = new URL(request.url).searchParams.get("on") !== "0";
   const draft = await draftMode();
@@ -48,7 +48,7 @@ export async function respondWithDraftMode(request: Request): Promise<Response> 
 
 /** `POST ?tag=…&profile=max|expire0`: `revalidateTag` from a route handler (SPEC §8.3). */
 export async function respondWithRevalidation(request: Request): Promise<Response> {
-  const blocked = await e2eGate();
+  const blocked = await e2eGate(request);
   if (blocked) return blocked;
   const params = new URL(request.url).searchParams;
   const tag = params.get("tag") ?? "";

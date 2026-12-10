@@ -1016,7 +1016,7 @@ jobs:
         env:
           NEXT_PUBLIC_STRIPE_KEY: ${{ secrets.NEXT_PUBLIC_STRIPE_KEY }}
           NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY || env.POSTHOG_SINK_KEY }}
-          # `/ingest`'s rewrites are written at build time (next.config.ts), so the host is here too.
+          # `/ingest`'s proxy reads `NEXT_PUBLIC_POSTHOG_HOST` (inlined at build time too), so keep it here.
           NEXT_PUBLIC_POSTHOG_HOST: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY != '' && vars.NEXT_PUBLIC_POSTHOG_HOST || secrets.NEXT_PUBLIC_POSTHOG_KEY == '' && env.POSTHOG_SINK_HOST || '' }}
           NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN || env.SENTRY_SINK_DSN }}
           S3_PUBLIC_URL: ${{ vars.S3_PUBLIC_URL }}

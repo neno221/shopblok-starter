@@ -20,8 +20,8 @@ type Drizzle = {
 const drizzleOf = (payload: Awaited<ReturnType<typeof getPayloadClient>>) =>
   (payload.db as unknown as { drizzle: Drizzle }).drizzle;
 
-export async function consentRecordColumns(): Promise<Response> {
-  const blocked = await e2eGate();
+export async function consentRecordColumns(request: Request): Promise<Response> {
+  const blocked = await e2eGate(request);
   if (blocked) return blocked;
   const payload = await getPayloadClient();
   const { rows } = await drizzleOf(payload).execute(
@@ -31,7 +31,7 @@ export async function consentRecordColumns(): Promise<Response> {
 }
 
 export async function consentRecordsTask(request: Request): Promise<Response> {
-  const blocked = await e2eGate();
+  const blocked = await e2eGate(request);
   if (blocked) return blocked;
   const params = new URL(request.url).searchParams;
   const payload = await getPayloadClient();

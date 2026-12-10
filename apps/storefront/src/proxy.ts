@@ -218,8 +218,7 @@ function decodes(path: string): boolean {
 
 export const config = {
   // Not for Payload (`/admin`, `/api`), the
-  // draft-mode routes and the map route (`/next`), Sentry's tunnel (`/monitoring`, T96), PostHog's (`/ingest`, rewritten by
-  // `next.config.ts` before any page, T97), Next's and Vercel's paths, `/.well-known/`, or a
+  // draft-mode routes and the map route (`/next`), Sentry's tunnel (`/monitoring`, T96), PostHog's (`/ingest`, App Router route handler, M9 T130), Next's and Vercel's paths, `/.well-known/`, or a
   // file: a last segment ending in `.` and a letter (`logo.png`). A dot before a digit is a slug (`size-8.5`) and stays a storefront path, and
   // `/administrator` is not `/admin`. A skipped path also skips server function calls: Payload's
   // routes use none. The value has to be a literal.

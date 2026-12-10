@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { e2eRoutesHeaders } from "../support/remote";
 import { addToSegment, removeContact } from "../../src/lib/newsletter/resend-contacts";
 import { signToken, tokenKey } from "../../src/lib/newsletter/token";
 import { appEnv } from "../support/app-env";
@@ -90,7 +91,9 @@ test("Payload sends an e-mail through its Resend adapter and gets Resend's id", 
   request,
 }) => {
   const to = testAddress("payload");
-  const response = await request.post(`/next/e2e/email?to=${encodeURIComponent(to)}`);
+  const response = await request.post(`/next/e2e/email?to=${encodeURIComponent(to)}`, {
+    headers: e2eRoutesHeaders(),
+  });
   expect(response.status(), await response.text()).toBe(200);
   const { adapter, id } = (await response.json()) as { adapter: string; id: string | null };
   expect(adapter, "Payload's e-mail adapter").toBe("resend-rest");

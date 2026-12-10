@@ -12763,6 +12763,30 @@ Before M8: `main` at `750bf05c` (T119 baseline, run [47413065926](https://github
 - Prettier checked and clean on all touched `.ts`/`.tsx` files and Prettier-managed docs (`README.md`, `docs/DEPLOY.md`, `docs/GO-LIVE.md`, `docs/plans/M8.md`); `docs/SETUP.md`, `docs/SPEC.md`, and `docs/NEXT-SESSION.md` left untouched by Prettier per project convention.
 - Workspace verification (`pnpm check:workspace`, `pnpm check:keys`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`) passed on `m8/t128-docs-spec-v015`; CI + `windows-smoke` dispatched on PR branch.
 
+## PostHog proxy, E2E route auth, and `deployEnv()` prod guards (M9 T130)
+
+**Result: Replaced Next's cookie-forwarding `/ingest` rewrite with a cookie-stripping App Router proxy (`SEC-01`), enforced timing-safe `E2E_ROUTES_SECRET` authentication plus `marker` sanitization across all storefront and backend E2E routes (`SEC-07`), and moved backend and Payload production environment guards from `NODE_ENV` to `deployEnv()` (`SEC-15`) with 0 KB first-load JS delta and 931 UI strings unchanged.** AUDIT-2026-12-04.md (`SEC-01`, `SEC-07`, `SEC-15`), `docs/plans/M9.md` (`T130`).
+
+### Implementation summary
+
+- **PostHog cookie-stripping proxy (`SEC-01` — `apps/storefront/next.config.ts`, `src/lib/analytics/ingest-proxy.ts`, `src/app/ingest/[...path]/route.ts`):**
+  - Removed `posthogRewrites()` (`beforeFiles: []` in `next.config.ts`) and replaced it with `src/app/ingest/[...path]/route.ts`.
+  - Calls `await connection()`, returns `404` when `NEXT_PUBLIC_POSTHOG_KEY` is unset, allowlists `/e/`, `/batch/`, `/decide/`, `/flags/`, `/s/`, and `/static/*`, validates `NEXT_PUBLIC_POSTHOG_HOST`, strips `Cookie`, `Authorization`, `x-forwarded-*`, and `x-vercel-*` upstream request headers and `Set-Cookie` upstream response headers, caps POST bodies (`512 KiB` with read timeout), enforces `AbortSignal.timeout(5_000)` and `redirect: "manual"` (allowing `304` and returning `502` on 3xx redirects), and applies per-IP `memoryLimit(120, 60_000)`.
+  - Added route unit tests (`src/app/ingest/[...path]/route.test.ts`), updated `src/next-config.test.ts`, and updated `e2e/support/posthog-sink.ts` + `e2e/integrations/posthog.spec.ts` to assert zero forwarded `cookie`/`authorization` headers while `_medusa_jwt` and `_shopblok_express_cart` cookies are present.
+- **E2E route authentication & marker sanitization (`SEC-07` — `apps/storefront/src/lib/e2e/auth.ts`, `gate.ts`, `src/app/next/e2e/*/route.ts`, `apps/backend/src/api/e2e/throw/{auth,route}.ts`):**
+  - Added `E2E_ROUTES_SECRET` (`x-e2e-routes-secret` header) timing-safe verification (`e2eSecretRequired`, `isE2eRequestAuthorized`) across `lib/e2e/gate.ts`, `payload/e2e-throw.ts`, `[market]/e2e-taint/page.tsx`, `[market]/e2e-cms/[slug]/page.tsx`, all 11 `/next/e2e/*/route.ts` handlers, and backend `GET /e2e/throw` whenever `VERCEL_ENV` or `DEPLOY_ENV` is set (failing closed if `E2E_ROUTES_SECRET` is unset).
+  - Hard-forbade `E2E_TEST_ROUTES=true` in `production` inside backend `buildConfig` (`MedusaError.Types.INVALID_DATA`) and storefront `e2eRoutesEnabled` (also rejecting unknown `VERCEL_ENV` or mistyped `DEPLOY_ENV` on preview), and sanitized `marker` to `/^[A-Za-z0-9._-]{1,64}$/` (falling back to `"none"`).
+  - Updated Playwright helpers (`e2e/support/remote.ts`, `csp.ts`, `e2e/shell.spec.ts`, `e2e/integrations/resend.spec.ts`) to forward `x-e2e-routes-secret` only to target/Medusa E2E route paths, and updated/added `gate.test.ts`, `handlers.test.ts`, `env.test.ts`, `e2e-throw.test.ts`, `throw/route.test.ts`, `remote.test.ts`, and backend `route.unit.spec.ts`.
+- **`deployEnv()` production guards (`SEC-15` — `apps/backend/src/config/config.ts`, `apps/storefront/src/payload/{db-env.ts,payload.config.ts}`):**
+  - Gated backend `getSecret()` fallback, required `REDIS_URL`, and the `E2E_TEST_ROUTES` production check on `deployEnv(env)` instead of `NODE_ENV`.
+  - Gated storefront `PAYLOAD_DB_PUSH` refusal (`EnvError`) and `disableCreateDatabase` on `deployEnv()` via `src/payload/db-env.ts`, with unit coverage in `src/config/__tests__/config.unit.spec.ts` and `src/payload/db-env.test.ts`.
+
+### Verification
+
+- Unit tests: `@shopblok/storefront` **269/269** files (**5,263/5,263** tests), `@shopblok/backend` `test:unit` **42/42** suites (**433/433** tests), and `@shopblok/scripts` **33/33** files (**708/708** tests).
+- Review fixes: explicit `NEXT_PUBLIC_POSTHOG_HOST` literal fallback in `ingest/[...path]/route.ts`, `408` stalled-stream unit test in `route.test.ts`, two-segment market & `.rsc` matching in `remote.ts`, `new URL(req.url ?? "/", "http://x/")` in `payload/e2e-throw.ts`, whitespace-trimming in backend `getSecret()`, and updated `/ingest` comments (`proxy.ts`, `posthog-sink.ts`, `ci.yml`).
+- Workspace, typecheck, lint, build, first-load JS (`0.0 KB` unkeyed / `<= 0 KB` keyed delta), and UI strings (`931`) verified clean; `docs/SETUP.md` kept unformatted by Prettier per repo convention.
+
 ## M9 T129: Predeploy Order, Storefront Doctor, Pagination, Schema Gate & Local Infra
 
 - **Predeploy ordering (`LOG-01`)**: `apps/backend/docker/shopblok.sh` runs `predeploy` in order `medusa db:migrate` -> optional `SEED_ON_DEPLOY=medusa` seed -> `doctor --app=backend --strict --online` -> `schema-gate mark`, while keeping `shopblok migrate` untouched for `boot-test.sh`.

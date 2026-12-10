@@ -13,7 +13,7 @@ const MARKET = /^[a-z]{2,3}-[a-z]{2}$/;
 
 /** `POST ?market=en-us&quantity=2`: the visitor's cart with that many of one variant. */
 export async function respondWithCart(request: Request): Promise<Response> {
-  const blocked = await e2eGate();
+  const blocked = await e2eGate(request);
   if (blocked) return blocked;
   const params = new URL(request.url).searchParams;
   const market = params.get("market") ?? "";
