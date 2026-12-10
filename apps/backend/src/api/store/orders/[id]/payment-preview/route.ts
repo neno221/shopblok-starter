@@ -28,6 +28,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     }[];
   };
   const order = data[0];
+  // Defense-in-depth alongside `guardOrderRead` in `middlewares.ts` so standalone route calls stay guarded.
   if (order === undefined || !canReadOrder({ owner: ownerOfRow(order) }, req))
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,

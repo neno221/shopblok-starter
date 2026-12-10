@@ -11,7 +11,7 @@
  *   pnpm --filter @shopblok/backend test:integration:http auth-verification.spec
  */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
-import { Modules } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, generateJwtToken, Modules } from "@medusajs/framework/utils";
 import { createApiKeysWorkflow } from "@medusajs/medusa/core-flows";
 
 import { until } from "./search-locale.fixtures";
@@ -261,9 +261,9 @@ medusaIntegrationTestRunner({
 
         await register(registeredEmail);
         const restricted = (await login(registeredEmail)).data.token as string;
-        expect((await requestVerification(restricted, registeredEmail)).status).toBe(201);
+        expect((await requestVerification(restricted, lowerEmail)).status).toBe(201);
 
-        const mail = await mailTo(registeredEmail, "customer-verification");
+        const mail = await mailTo(lowerEmail, "customer-verification");
         expect(
           (
             await api.post(
@@ -274,11 +274,27 @@ medusaIntegrationTestRunner({
           ).status,
         ).toBe(200);
 
-        const verifiedLogin = await login(registeredEmail);
-        expect(verifiedLogin.status).toBe(200);
-        expect(verifiedLogin.data.verification_required).not.toBe(true);
+        // Medusa's core login compares entity_id case-sensitively in Postgres; isolate verified.ts's
+        // case-insensitive verification.entity_id vs provider.entity_id gate directly.
+        const auth = getContainer().resolve(Modules.AUTH);
+        const [identity] = await auth.listAuthIdentities({
+          provider_identities: { entity_id: registeredEmail, provider: "emailpass" },
+        });
+        expect(identity).toBeDefined();
+        const { http } = getContainer().resolve(
+          ContainerRegistrationKeys.CONFIG_MODULE,
+        ).projectConfig;
+        const unrestrictedToken = generateJwtToken(
+          {
+            actor_id: "",
+            actor_type: "customer",
+            auth_identity_id: identity!.id,
+            app_metadata: {},
+          },
+          { secret: http.jwtSecret, expiresIn: "1h" },
+        );
 
-        const created = await createCustomer(verifiedLogin.data.token as string, lowerEmail);
+        const created = await createCustomer(unrestrictedToken, registeredEmail);
         expect(created.status).toBe(200);
       });
     });

@@ -8,7 +8,7 @@ describe("order-email currency rounding (LOG-21)", () => {
   it("resolves ISO 4217 fraction digits with safe 2-digit fallback", () => {
     expect(currencyFractionDigits("usd")).toBe(2);
     expect(currencyFractionDigits("eur")).toBe(2);
-    expect(currencyFractionDigits("jpy")).toBe(0);
+    expect(currencyFractionDigits(" jpy ")).toBe(0);
     expect(currencyFractionDigits("kwd")).toBe(3);
     expect(currencyFractionDigits("NOT-A-CURRENCY")).toBe(2);
   });
@@ -17,6 +17,8 @@ describe("order-email currency rounding (LOG-21)", () => {
     expect(roundCurrency(1.005, 2)).toBe(1.01);
     expect(roundCurrency(1.2345, 3)).toBe(1.235);
     expect(roundCurrency(1234.5, 0)).toBe(1235);
+    expect(roundCurrency(1.234, Number.NaN)).toBe(1.23);
+    expect(roundCurrency(1.236, Number.POSITIVE_INFINITY)).toBe(1.24);
     expect(Object.is(roundCurrency(-0.001, 2), 0)).toBe(true);
     expect(roundCurrency(Number.NaN, 2)).toBe(0);
     expect(roundCurrency(Number.POSITIVE_INFINITY, 2)).toBe(0);

@@ -119,6 +119,11 @@ export default defineMiddlewares({
     },
     {
       method: ["POST"],
+      matcher: "/auth/mfa/recovery-codes",
+      middlewares: [rateLimit("mfa-factor", mfaSubject)],
+    },
+    {
+      method: ["POST"],
       matcher: "/auth/mfa/challenges/:id/verify",
       middlewares: [rateLimit("admin-code-check", mfaSubject)],
     },
@@ -337,9 +342,12 @@ function mfaSubject(req: MedusaRequest): string | undefined {
   const identity = (req as AuthenticatedMedusaRequest).auth_context?.auth_identity_id;
   if (typeof identity === "string" && identity !== "") return identity;
   const authorization = req.headers.authorization;
-  return typeof authorization === "string"
-    ? createHash("sha256").update(authorization).digest("hex")
-    : undefined;
+  if (typeof authorization !== "string") return undefined;
+  const trimmed = authorization.trim();
+  if (trimmed === "") return undefined;
+  const match = /(\S+)\s+(\S+)/.exec(authorization);
+  const subject = match !== null && match[1]!.toLowerCase() === "bearer" ? match[2]! : trimmed;
+  return createHash("sha256").update(subject).digest("hex");
 }
 
 function customerSubject(req: MedusaRequest): string | undefined {

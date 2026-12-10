@@ -129,11 +129,12 @@ function intlLocale(order: Pick<OrderRow, "locale">, language: string): string {
 
 /** ISO 4217 decimal places for `currency` (`0` for JPY, `3` for KWD/BHD, `2` by default). */
 export function currencyFractionDigits(currency: string): number {
+  const code = currency.trim().toUpperCase();
   try {
     return (
       new Intl.NumberFormat("en", {
         style: "currency",
-        currency: currency.toUpperCase(),
+        currency: code,
       }).resolvedOptions().maximumFractionDigits ?? 2
     );
   } catch {
@@ -144,7 +145,7 @@ export function currencyFractionDigits(currency: string): number {
 /** Rounds `amount` to `digits` decimal places, avoiding floating-point half-cent drift and `-0`. */
 export function roundCurrency(amount: number, digits: number): number {
   if (!Number.isFinite(amount)) return 0;
-  const safeDigits = Math.max(0, Math.min(6, Math.trunc(digits)));
+  const safeDigits = Number.isFinite(digits) ? Math.max(0, Math.min(6, Math.trunc(digits))) : 2;
   const scale = 10 ** safeDigits;
   const rounded = Math.round(amount * (1 + Number.EPSILON) * scale) / scale;
   return Object.is(rounded, -0) ? 0 : rounded;
@@ -152,15 +153,16 @@ export function roundCurrency(amount: number, digits: number): number {
 
 /** `amount` in the order's currency, written in `locale`. */
 export function formatAmount(amount: number, currency: string, locale: string): string {
-  const digits = currencyFractionDigits(currency);
+  const code = currency.trim().toUpperCase();
+  const digits = currencyFractionDigits(code);
   const rounded = roundCurrency(amount, digits);
   try {
     return new Intl.NumberFormat(locale, {
       style: "currency",
-      currency: currency.toUpperCase(),
+      currency: code,
     }).format(rounded);
   } catch {
-    return `${rounded.toFixed(digits)} ${currency.toUpperCase()}`;
+    return `${rounded.toFixed(digits)} ${code}`;
   }
 }
 

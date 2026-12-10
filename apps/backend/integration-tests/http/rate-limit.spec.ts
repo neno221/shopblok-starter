@@ -14,7 +14,11 @@ import { createHash } from "node:crypto";
 
 import { ContainerRegistrationKeys, generateJwtToken } from "@medusajs/framework/utils";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
-import { createApiKeysWorkflow } from "@medusajs/medusa/core-flows";
+import {
+  createApiKeysWorkflow,
+  createSalesChannelsWorkflow,
+  linkSalesChannelsToApiKeyWorkflow,
+} from "@medusajs/medusa/core-flows";
 
 import { Limiter, setProcessLimiter } from "../../src/lib/rate-limit/limiter";
 import { clientHeader } from "../../src/lib/rate-limit/signature";
@@ -60,8 +64,15 @@ medusaIntegrationTestRunner({
       beforeEach(async () => {
         // A fresh in-memory limiter per test, so one test's counters never decide another's.
         setProcessLimiter(new Limiter(new MemoryStore()));
-        const { result } = await createApiKeysWorkflow(getContainer()).run({
+        const container = getContainer();
+        const { result } = await createApiKeysWorkflow(container).run({
           input: { api_keys: [{ title: "Storefront", type: "publishable", created_by: "" }] },
+        });
+        const { result: channels } = await createSalesChannelsWorkflow(container).run({
+          input: { salesChannelsData: [{ name: `Rate Limit Channel ${serial}` }] },
+        });
+        await linkSalesChannelsToApiKeyWorkflow(container).run({
+          input: { id: result[0]!.id, add: [channels[0]!.id] },
         });
         storeHeaders = { "x-publishable-api-key": result[0]!.token };
       });
@@ -267,12 +278,18 @@ medusaIntegrationTestRunner({
       it("limits password updates per identity and per address ahead of token consumption (SEC-13)", async () => {
         const PATH = "/auth/customer/emailpass/update";
         const ENCODED = "/auth/customer/%65mailpass/update";
-        const sharedToken = "Bearer shared-reset-token-1";
-        for (let n = 0; n < 5; n += 1) {
+        const headers = [
+          "Bearer shared-reset-token-1",
+          "bearer shared-reset-token-1",
+          "Bearer  shared-reset-token-1",
+          "bearer   shared-reset-token-1",
+          "Bearer shared-reset-token-1",
+        ];
+        for (const authorization of headers) {
           const res = await post(
             PATH,
             { password: "new-password-1" },
-            { authorization: sharedToken, ...signed(visitor().address, "POST", PATH) },
+            { authorization, ...signed(visitor().address, "POST", PATH) },
           );
           expect(res.status).not.toBe(429);
         }
@@ -281,10 +298,25 @@ medusaIntegrationTestRunner({
             await post(
               ENCODED,
               { password: "new-password-1" },
-              { authorization: sharedToken, ...signed(visitor().address, "POST", ENCODED) },
+              {
+                authorization: "bearer   shared-reset-token-1",
+                ...signed(visitor().address, "POST", ENCODED),
+              },
             )
           ).status,
         ).toBe(429);
+
+        // Blank Authorization headers skip the identity key instead of collapsing into sha256("").
+        for (const blank of ["", "   "]) {
+          for (let n = 0; n < 4; n += 1) {
+            const res = await post(
+              PATH,
+              { password: "new-password-1" },
+              { authorization: blank, ...signed(visitor().address, "POST", PATH) },
+            );
+            expect(res.status).not.toBe(429);
+          }
+        }
 
         const sharedAddress = visitor().address;
         for (let n = 0; n < 10; n += 1) {
@@ -306,19 +338,21 @@ medusaIntegrationTestRunner({
         ).toBe(429);
       });
 
-      it("limits MFA factor/challenge creation, review deletion, and wishlist merge IP caps (SEC-06, SEC-13)", async () => {
+      it("limits MFA factor/challenge/recovery-codes creation, review deletion, and wishlist merge IP caps (SEC-06, SEC-13)", async () => {
         const { http } = getContainer().resolve(
           ContainerRegistrationKeys.CONFIG_MODULE,
         ).projectConfig;
-        const adminJwt = generateJwtToken(
-          {
-            actor_id: "usr_rate_mfa",
-            actor_type: "user",
-            auth_identity_id: "auth_rate_mfa",
-            app_metadata: { user_id: "usr_rate_mfa" },
-          },
-          { secret: http.jwtSecret, expiresIn: "1h" },
-        );
+        const makeAdminJwt = (id: string) =>
+          generateJwtToken(
+            {
+              actor_id: id,
+              actor_type: "user",
+              auth_identity_id: `auth_${id}`,
+              app_metadata: { user_id: id },
+            },
+            { secret: http.jwtSecret, expiresIn: "1h" },
+          );
+        const adminJwt = makeAdminJwt("usr_rate_mfa");
 
         const factorStatuses = await statuses(10, () =>
           post(
@@ -339,6 +373,31 @@ medusaIntegrationTestRunner({
               {
                 authorization: `Bearer ${adminJwt}`,
                 ...signed(visitor().address, "POST", "/auth/mfa/factors"),
+              },
+            )
+          ).status,
+        ).toBe(429);
+
+        const recoveryJwt = makeAdminJwt("usr_rate_recovery");
+        const recoveryStatuses = await statuses(10, () =>
+          post(
+            "/auth/mfa/recovery-codes",
+            {},
+            {
+              authorization: `Bearer ${recoveryJwt}`,
+              ...signed(visitor().address, "POST", "/auth/mfa/recovery-codes"),
+            },
+          ),
+        );
+        expect(recoveryStatuses).not.toContain(429);
+        expect(
+          (
+            await post(
+              "/auth/mfa/recovery-codes",
+              {},
+              {
+                authorization: `Bearer ${recoveryJwt}`,
+                ...signed(visitor().address, "POST", "/auth/mfa/recovery-codes"),
               },
             )
           ).status,
@@ -415,21 +474,21 @@ medusaIntegrationTestRunner({
           for (let n = 0; n < 10; n += 1) {
             const res = await post(
               mergePath,
-              { product_ids: [] },
+              { items: [] },
               {
                 ...storeHeaders,
                 authorization: `Bearer ${tok}`,
                 ...signed(mergeIp, "POST", mergePath),
               },
             );
-            expect(res.status).not.toBe(429);
+            expect(res.status).toBe(200);
           }
         }
         expect(
           (
             await post(
               mergePath,
-              { product_ids: [] },
+              { items: [] },
               {
                 ...storeHeaders,
                 authorization: `Bearer ${customerJwt("cus_merge_3")}`,
