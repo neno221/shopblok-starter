@@ -171,12 +171,22 @@ describe("Payload's database over TLS (D136, D172)", () => {
       mode: "verify-full, ssl=false",
     });
     expect(postgresTls(`${base}?sslmode=prefer`)).toEqual({ tls: false, mode: "prefer" });
+    expect(postgresTls("postgresql:///neondb?sslmode=verify-full")).toBe("invalid");
+    expect(postgresTls(`${base}?host=localhost&sslmode=verify-full`)).toBe("invalid");
+    expect(postgresTls(`${base}?HOST=ep-other.aws.neon.tech&sslmode=verify-full`)).toBe("invalid");
+    expect(postgresTls(`${base}?sslmode=verify-full&sslmode=disable`)).toEqual({
+      tls: false,
+      mode: "duplicate sslmode (verify-full, disable)",
+    });
     expect(postgresTls("not a url")).toBe("invalid");
   });
 
-  it("on a deployment, errors on missing/plaintext/weaker TLS modes, uselibpqcompat, sslrootcert, or ssl=false/0", () => {
+  it("on a deployment, errors on missing/plaintext/weaker TLS modes, duplicates, case variants, host overrides, uselibpqcompat, sslrootcert, or ssl=false/0", () => {
     for (const url of [
       base,
+      "postgresql:///neondb?sslmode=verify-full",
+      `${base}?host=localhost&sslmode=verify-full`,
+      `${base}?HOST=127.0.0.1&sslmode=verify-full`,
       `${base}?sslmode=disable`,
       `${base}?sslmode=allow`,
       `${base}?sslmode=prefer`,
@@ -187,8 +197,15 @@ describe("Payload's database over TLS (D136, D172)", () => {
       `${base}?ssl=true`,
       `${base}?ssl=false`,
       `${base}?sslmode=verify-full&ssl=0`,
+      `${base}?sslmode=verify-full&SSL=false`,
+      `${base}?sslmode=verify-full&ssl=true&ssl=0`,
+      `${base}?sslmode=verify-full&sslmode=disable`,
+      `${base}?sslmode=disable&sslmode=verify-full`,
+      `${base}?sslmode=verify-full&SSLMODE=verify-full`,
       `${base}?sslmode=verify-full&uselibpqcompat=true`,
+      `${base}?sslmode=verify-full&USELIBPQCOMPAT=true`,
       `${base}?sslmode=verify-full&sslrootcert=/tmp/ca.crt`,
+      `${base}?sslmode=verify-full&SSLROOTCERT=/tmp/ca.crt`,
     ]) {
       const check = payloadDatabaseTlsCheck({ PAYLOAD_DATABASE_URL: url }, true);
       expect(check?.level, url).toBe("error");

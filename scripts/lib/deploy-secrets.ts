@@ -262,22 +262,44 @@ export function postgresTls(
     return "invalid";
   }
   if (!/^postgres(?:ql)?:$/.test(parsed.protocol)) return "invalid";
-  const mode = parsed.searchParams.get("sslmode") ?? undefined;
-  const ssl = parsed.searchParams.get("ssl")?.toLowerCase();
-  const rootCert = parsed.searchParams.has("sslrootcert");
-  if (ssl === "false" || ssl === "0") {
-    return { tls: false, mode: mode !== undefined ? `${mode}, ssl=${ssl}` : `ssl=${ssl}` };
+  if (parsed.hostname === "") return "invalid";
+
+  const modes: string[] = [];
+  const sslFlags: string[] = [];
+  let libpq = false;
+  let rootCert = false;
+
+  for (const [rawKey, rawVal] of parsed.searchParams.entries()) {
+    const key = rawKey.toLowerCase();
+    const val = rawVal.trim().toLowerCase();
+    if (key === "host") return "invalid";
+    if (key === "sslrootcert") rootCert = true;
+    else if (key === "uselibpqcompat") {
+      if (val !== "false" && val !== "0") libpq = true;
+    } else if (key === "sslmode") {
+      modes.push(val);
+    } else if (key === "ssl") {
+      sslFlags.push(val);
+    }
   }
-  if (mode !== undefined && TLS_MODES.includes(mode))
+
+  const badSsl = sslFlags.find((v) => v !== "true" && v !== "1");
+  if (badSsl !== undefined) {
     return {
-      tls: true,
-      mode,
-      libpq: parsed.searchParams.get("uselibpqcompat") === "true",
-      rootCert,
+      tls: false,
+      mode: modes.length > 0 ? `${modes.join(", ")}, ssl=${badSsl}` : `ssl=${badSsl}`,
     };
-  if (mode === undefined && (ssl === "true" || ssl === "1"))
-    return { tls: true, mode: "ssl=true", libpq: false, rootCert };
-  return { tls: false, mode };
+  }
+  if (modes.length > 1) {
+    return { tls: false, mode: `duplicate sslmode (${modes.join(", ")})` };
+  }
+  if (modes.length === 1) {
+    const mode = modes[0]!;
+    if (TLS_MODES.includes(mode)) return { tls: true, mode, libpq, rootCert };
+    return { tls: false, mode };
+  }
+  if (sslFlags.length > 0) return { tls: true, mode: "ssl=true", libpq, rootCert };
+  return { tls: false, mode: undefined };
 }
 
 const PAYLOAD_TLS = { id: "payload-database-tls", title: "Payload's database over TLS" } as const;

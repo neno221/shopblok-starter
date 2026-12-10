@@ -70,6 +70,11 @@ describe("deployVariables", () => {
     );
     expect(backendIntegrations).not.toContain("SENTRY_ENVIRONMENT");
     expect(storefrontIntegrations).not.toContain("SENTRY_ENVIRONMENT");
+    const all = deployVariables();
+    expect(all.find((each) => each.name === "POSTHOG_HOST")?.optional).toBe(true);
+    expect(all.find((each) => each.name === "S3_REGION")?.optional).toBe(true);
+    expect(all.find((each) => each.name === "STRIPE_API_KEY")?.optional).toBeUndefined();
+    expect(all.find((each) => each.name === "PAYLOAD_DATABASE_URL")?.optional).toBeUndefined();
   });
 
   it("lists every generated secret of each app, and the fingerprints", () => {

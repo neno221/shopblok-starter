@@ -201,7 +201,6 @@ By name only, never a value. "generated" and "copied" are `pnpm staging:secrets`
 | `STOREFRONT_SIGNING_SECRET`          | generated        | generated and fingerprinted (`pnpm staging:secrets`)                                                                                    |
 | `PREVIEW_SECRET`                     | generated        | generated and fingerprinted (`pnpm staging:secrets`)                                                                                    |
 | `CRON_SECRET`                        | generated        | generated and fingerprinted (`pnpm staging:secrets`)                                                                                    |
-| `AUTH_MFA_ENCRYPTION_KEY`            | generated        | generated and fingerprinted (`pnpm staging:secrets`)                                                                                    |
 | `SHOPBLOK_SECRET_FINGERPRINTS`       | generated        | the secrets' fingerprints, which doctor compares (D134)                                                                                 |
 | `PAYLOAD_DATABASE_URL`               | copied           | Neon Payload Postgres (`aws-eu-central-1`, pooled, `sslmode=verify-full`), from `STAGING_PAYLOAD_DATABASE_URL` (`pnpm staging:secrets`) |
 | `NEXT_PUBLIC_STRIPE_KEY`             | copied           | the integration's key or optional setting, from the session                                                                             |

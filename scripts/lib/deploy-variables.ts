@@ -27,31 +27,41 @@ export type DeployVariable = {
   source: VariableSource;
   /** One line on what it holds or who sets it. */
   note: string;
+  /** True for optional integration settings (`part.optionalMissing`). */
+  optional?: true;
 };
 
 const SECRET_NOTE = "generated and fingerprinted (`pnpm staging:secrets`)";
 
 /** The integrations' keys, as `pnpm staging:secrets` copies them, per app (required + optional). */
-function integrationKeys(app: AppName, owned: ReadonlySet<string>): string[] {
+function integrationEntries(
+  app: AppName,
+  owned: ReadonlySet<string>,
+): { name: string; optional: boolean }[] {
   const statuses = getIntegrationStatus({ backend: {}, storefront: {} }, { app });
-  return [
-    ...new Set(
-      statuses
-        .filter((status) => status.kind === "third-party")
-        .flatMap((status) =>
-          status.parts.flatMap((part) => [...part.missing, ...part.optionalMissing]),
-        )
-        .filter((name) => !owned.has(name)),
-    ),
-  ];
+  const required = new Set<string>();
+  const optional = new Set<string>();
+  for (const status of statuses) {
+    if (status.kind !== "third-party") continue;
+    for (const part of status.parts) {
+      for (const name of part.missing) if (!owned.has(name)) required.add(name);
+      for (const name of part.optionalMissing) if (!owned.has(name)) optional.add(name);
+    }
+  }
+  return [...new Set([...required, ...optional])].map((name) => ({
+    name,
+    optional: !required.has(name),
+  }));
 }
 
-const integrationNote = (name: string): string =>
+const integrationNote = (name: string, optional: boolean): string =>
   name === "STRIPE_WEBHOOK_SECRET"
     ? "the webhook's signing secret, from Stripe (`pnpm staging:secrets` finds the webhook by URL)"
     : name.startsWith("S3_")
       ? "staging's R2 buckets and region, from the session's `STAGING_S3_*`"
-      : "the integration's key or optional setting, from the session";
+      : optional
+        ? "optional integration setting, from the session"
+        : "the integration's test key, from the session";
 
 const rows = (
   app: AppName,
@@ -146,20 +156,27 @@ export function deployVariables(): DeployVariable[] {
     ...secretsOf(app).map(({ variable }) => [variable, SECRET_NOTE] as const),
     [FINGERPRINTS_VARIABLE, "the secrets' fingerprints, which doctor compares (D134)"] as const,
   ];
-  const integrations = (app: AppName) =>
-    integrationKeys(app, app === "backend" ? backendOwned : storefrontOwned).map(
-      (name) => [name, integrationNote(name)] as const,
+  const integrations = (app: AppName): DeployVariable[] =>
+    integrationEntries(app, app === "backend" ? backendOwned : storefrontOwned).map(
+      ({ name, optional }) => ({
+        name,
+        app,
+        source: "integration",
+        note: integrationNote(name, optional),
+        ...(optional ? { optional: true } : {}),
+      }),
     );
   return [
     ...rows("backend", "config", BACKEND_CONFIG),
     ...rows("backend", "by-hand", BACKEND_BY_HAND),
     ...rows("backend", "secret", secrets("backend")),
-    ...rows("backend", "integration", integrations("backend")),
+    ...integrations("backend"),
     ...rows("backend", "seed", BACKEND_SEED),
     ...rows("storefront", "config", STOREFRONT_CONFIG),
     ...rows("storefront", "by-hand", STOREFRONT_BY_HAND),
     ...rows("storefront", "secret", secrets("storefront")),
-    ...rows("storefront", "integration", [...STOREFRONT_COPIED, ...integrations("storefront")]),
+    ...rows("storefront", "integration", STOREFRONT_COPIED),
+    ...integrations("storefront"),
     ...rows("storefront", "seed", STOREFRONT_SEED),
   ];
 }

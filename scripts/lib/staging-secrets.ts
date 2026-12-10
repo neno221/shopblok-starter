@@ -187,27 +187,40 @@ export function secretWrites(
  * lacks is `missing` (that integration stays on its fallback). Stripe's webhook secret and
  * Payload's database address have their own steps.
  */
-export function integrationWrites(env: Env): { writes: Write[]; missing: string[] } {
+export function integrationWrites(env: Env): {
+  writes: Write[];
+  missing: string[];
+  optionalMissing: string[];
+} {
   const rows = deployVariables().filter(
     (each) =>
       each.source === "integration" &&
       each.name !== WEBHOOK_RECORD &&
       each.name !== "PAYLOAD_DATABASE_URL",
   );
-  const byName = new Map<string, Target[]>();
+  const byName = new Map<string, { targets: Target[]; optional: boolean }>();
   for (const row of rows) {
     const targets = row.app === "backend" ? railway(RAILWAY_SERVICES.backend) : vercel();
-    byName.set(row.name, [...(byName.get(row.name) ?? []), ...targets]);
+    const prev = byName.get(row.name);
+    byName.set(row.name, {
+      targets: [...(prev?.targets ?? []), ...targets],
+      optional: prev === undefined ? Boolean(row.optional) : prev.optional && Boolean(row.optional),
+    });
   }
   const writes: Write[] = [];
   const missing: string[] = [];
-  for (const [variable, targets] of byName) {
+  const optionalMissing: string[] = [];
+  for (const [variable, { targets, optional }] of byName) {
     const from = variable.startsWith("S3_") ? `STAGING_${variable}` : variable;
     const found = value(env, from);
-    if (found === undefined) missing.push(from);
-    else writes.push({ variable, value: found, targets });
+    if (found === undefined) {
+      if (optional) optionalMissing.push(from);
+      else missing.push(from);
+    } else {
+      writes.push({ variable, value: found, targets });
+    }
   }
-  return { writes, missing };
+  return { writes, missing, optionalMissing };
 }
 
 /** Only test keys reach staging (D115): a live Stripe key is refused before anything is written. */
@@ -235,10 +248,22 @@ export function withTls(url: string): string {
   }
   if (!/^postgres(?:ql)?:$/.test(parsed.protocol))
     throw new Refusal("Payload's database address is not a postgres:// URL.");
+  if (parsed.hostname === "") throw new Refusal("Payload's database address has no host.");
+  for (const [rawKey, rawVal] of parsed.searchParams.entries()) {
+    if (rawKey.toLowerCase() === "host") {
+      const bare = rawVal.trim().replace(/^\[(.*)\]$/, "$1");
+      if (bare === "" || isLocalHost(bare))
+        throw new Refusal(
+          "Payload's database address must not use a local or empty host parameter.",
+        );
+      throw new Refusal("Payload's database address must not override host in query parameters.");
+    }
+  }
+  const strip = new Set(["sslmode", "uselibpqcompat", "sslrootcert", "ssl"]);
+  for (const key of [...new Set(parsed.searchParams.keys())]) {
+    if (strip.has(key.toLowerCase())) parsed.searchParams.delete(key);
+  }
   parsed.searchParams.set("sslmode", "verify-full");
-  parsed.searchParams.delete("uselibpqcompat");
-  parsed.searchParams.delete("sslrootcert");
-  parsed.searchParams.delete("ssl");
   const result = parsed.toString();
   const tls = postgresTls(result);
   if (tls === "invalid" || !tls.tls || tls.mode !== "verify-full" || tls.libpq || tls.rootCert) {
@@ -432,6 +457,7 @@ export class VercelApi {
     const byId = new Map<string, VercelEnvEntry>();
     const seenCursors = new Set<string>();
     let until: string | undefined;
+    let completed = false;
     for (let page = 0; page < MAX_PAGES; page++) {
       const data = await this.call(
         `/v10/projects/${encodeURIComponent(projectId)}/env`,
@@ -450,11 +476,25 @@ export class VercelApi {
         });
       }
       const next = record(data.pagination).next;
-      if (typeof next !== "number" && typeof next !== "string") break;
+      if (typeof next !== "number" && typeof next !== "string") {
+        completed = true;
+        break;
+      }
       const cursor = String(next);
-      if (cursor === "" || seenCursors.has(cursor)) break;
+      if (cursor === "") {
+        completed = true;
+        break;
+      }
+      if (seenCursors.has(cursor)) {
+        throw new Refusal("Vercel env pagination repeated a cursor before reaching the end.");
+      }
       seenCursors.add(cursor);
       until = cursor;
+    }
+    if (!completed) {
+      throw new Refusal(
+        `Vercel env pagination exceeded ${MAX_PAGES} pages; refusing truncated results.`,
+      );
     }
     return [...byId.values()];
   }
@@ -517,6 +557,7 @@ export class StripeApi {
     const matches: string[] = [];
     const seenCursors = new Set<string>();
     let startingAfter: string | undefined;
+    let completed = false;
     for (let page = 0; page < MAX_PAGES; page++) {
       const path =
         startingAfter === undefined
@@ -527,11 +568,21 @@ export class StripeApi {
       for (const each of list) {
         if (each.url === url) matches.push(String(each.id));
       }
-      if (pageBody.has_more !== true || list.length === 0) break;
+      if (pageBody.has_more !== true || list.length === 0) {
+        completed = true;
+        break;
+      }
       const lastId = String(list[list.length - 1]?.id ?? "");
-      if (lastId === "" || seenCursors.has(lastId)) break;
+      if (lastId === "" || seenCursors.has(lastId)) {
+        throw new Refusal("Stripe webhook pagination stalled before reaching the end.");
+      }
       seenCursors.add(lastId);
       startingAfter = lastId;
+    }
+    if (!completed) {
+      throw new Refusal(
+        `Stripe webhook pagination exceeded ${MAX_PAGES} pages; refusing truncated results.`,
+      );
     }
     return matches;
   }
@@ -662,10 +713,12 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
     const hasAllVercelTargets = (key: string) =>
       VERCEL_TARGETS.every((target) => vercelTargets.get(key)?.has(target) ?? false);
     const printEntries = envs.filter((each) => each.key === FINGERPRINTS_VARIABLE);
-    const printsEntry =
-      printEntries.find((each) => each.target.includes("production")) ?? printEntries[0];
+    const printValues = await Promise.all(
+      printEntries.map((each) => vercelApi.plainValue(wantVercel, each)),
+    );
+    const prodPrintIdx = printEntries.findIndex((each) => each.target.includes("production"));
     const printsText =
-      printsEntry === undefined ? undefined : await vercelApi.plainValue(wantVercel, printsEntry);
+      printEntries.length === 0 ? undefined : printValues[prodPrintIdx >= 0 ? prodPrintIdx : 0];
     const parsedPrints = parseFingerprints(printsText);
     if (typeof parsedPrints === "string")
       throw new Refusal(
@@ -696,13 +749,18 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
       say(`  set      ${write.variable}  → ${where(write.targets)}`);
     for (const name of integrations.missing)
       say(`  missing  ${name} (that integration stays on its fallback)`);
+    for (const name of integrations.optionalMissing)
+      say(`  optional ${name} (not set; using integration default)`);
 
     // Payload's database URI from Neon (D172): read from staging input, validated for remote host
     // and sslmode=verify-full before any platform mutation.
-    const payloadUrl =
-      value(env, "STAGING_PAYLOAD_DATABASE_URL") ??
-      value(env, "DATABASE_URI") ??
-      value(env, "PAYLOAD_DATABASE_URL");
+    const payloadInputs = [
+      ["STAGING_PAYLOAD_DATABASE_URL", value(env, "STAGING_PAYLOAD_DATABASE_URL")],
+      ["DATABASE_URI", value(env, "DATABASE_URI")],
+    ] as const;
+    const payloadInput = payloadInputs.find(([, each]) => each !== undefined);
+    const payloadKey = payloadInput?.[0];
+    const payloadUrl = payloadInput?.[1];
     remember(payloadUrl);
     const databaseWrites: Write[] = [];
     if (payloadUrl === undefined) {
@@ -715,13 +773,30 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
           "  missing  PAYLOAD_DATABASE_URL: set STAGING_PAYLOAD_DATABASE_URL (or DATABASE_URI) to Neon's pooled aws-eu-central-1 URI (G11)",
         );
     } else {
+      let rawParsed: URL | undefined;
+      try {
+        rawParsed = new URL(payloadUrl);
+      } catch {
+        rawParsed = undefined;
+      }
+      if (rawParsed !== undefined && /^postgres(?:ql)?:$/.test(rawParsed.protocol)) {
+        const rawHost = hostOf(payloadUrl) ?? "";
+        if (rawHost === "" || isLocalHost(rawHost))
+          throw new Refusal(
+            `${payloadKey} points to a local or empty host; staging requires Neon Postgres (aws-eu-central-1).`,
+          );
+        for (const [k, v] of rawParsed.searchParams.entries()) {
+          if (k.toLowerCase() === "host") {
+            const qHost = v.trim().replace(/^\[(.*)\]$/, "$1");
+            if (qHost === "" || isLocalHost(qHost))
+              throw new Refusal(
+                `${payloadKey} uses a local or empty host query parameter; staging requires Neon Postgres (aws-eu-central-1).`,
+              );
+          }
+        }
+      }
       const copied = withTls(payloadUrl);
       remember(copied);
-      const host = hostOf(copied);
-      if (host === undefined || isLocalHost(host))
-        throw new Refusal(
-          "STAGING_PAYLOAD_DATABASE_URL points to a local host; staging requires Neon Postgres (aws-eu-central-1).",
-        );
       databaseWrites.push({ variable: "PAYLOAD_DATABASE_URL", value: copied, targets: vercel() });
       say(
         `  set      PAYLOAD_DATABASE_URL (Neon Postgres, sslmode=verify-full)  → ${where(vercel())}`,
@@ -768,9 +843,9 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
     }
 
     // 4. The writes. Stripe's new endpoint first so its secret joins the Railway writes; on any
-    // failure before the run finishes, best-effort delete that newly created endpoint. Write
+    // failure before fingerprints commit, best-effort delete that newly created endpoint. Write
     // SHOPBLOK_SECRET_FINGERPRINTS only as a separate final commit step after all Railway and
-    // Vercel secret/integration mutations succeed; old rolled endpoints go last.
+    // Vercel secret/integration mutations succeed; old rolled endpoints go last outside rollback.
     const writes = [...secrets.writes, ...integrations.writes, ...databaseWrites];
     const prints = secrets.prints;
     const stripe = stripeKey === undefined ? undefined : new StripeApi(input.fetch, stripeKey);
@@ -813,7 +888,9 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
 
       const printsValue = formatFingerprints(prints);
       const vercelHasAllPrints =
-        hasAllVercelTargets(FINGERPRINTS_VARIABLE) && printsText === printsValue;
+        printEntries.length === 1 &&
+        hasAllVercelTargets(FINGERPRINTS_VARIABLE) &&
+        printValues.every((each) => each === printsValue);
       const railwayPrintServices = RAILWAY_SERVICES.backend.filter((service) => {
         const current = railwayVars.get(service)?.get(FINGERPRINTS_VARIABLE);
         if (current === null) return printsText !== printsValue;
@@ -833,13 +910,8 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
           say(`Vercel: ${FINGERPRINTS_VARIABLE} committed (${VERCEL_TARGETS.join(", ")}).`);
         }
       }
-
-      if (webhook?.action === "roll" && stripe !== undefined) {
-        for (const endpoint of webhook.endpoints) await stripe.remove(endpoint);
-        say(
-          `Stripe: the old webhook endpoint removed. Redeploy Medusa's server now: until it runs with the new ${WEBHOOK_RECORD}, its signature check refuses Stripe's events, which Stripe retries (for up to three days).`,
-        );
-      }
+      // Disarm webhook rollback once secrets and fingerprints have committed cleanly.
+      createdWebhookId = undefined;
     } catch (error) {
       if (createdWebhookId !== undefined && stripe !== undefined) {
         try {
@@ -850,6 +922,13 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
         }
       }
       throw error;
+    }
+
+    if (webhook?.action === "roll" && stripe !== undefined) {
+      for (const endpoint of webhook.endpoints) await stripe.remove(endpoint);
+      say(
+        `Stripe: the old webhook endpoint removed. Redeploy Medusa's server now: until it runs with the new ${WEBHOOK_RECORD}, its signature check refuses Stripe's events, which Stripe retries (for up to three days).`,
+      );
     }
 
     const rotated = decisions.find((each) => each.action === "rotate");
