@@ -1,4 +1,5 @@
 import type { InputConfigWithArrayModules } from "@medusajs/framework/types";
+import { MedusaError } from "@medusajs/framework/utils";
 
 import { deployEnv } from "./deploy-env";
 import { buildModules, getRedisUrl, type Env } from "./modules";
@@ -9,14 +10,18 @@ const DEFAULT_SECRET_ENVS = ["", "development", "test"];
 /**
  * A secret from the environment. `.env.example` leaves `JWT_SECRET` and `COOKIE_SECRET` blank,
  * but `defineConfig` only falls back on `undefined` and hands a blank string to the User module,
- * which then refuses to start. So where Medusa may use its default (development, test) a blank
- * becomes `undefined`. Anywhere else it stays blank: production refuses it
- * (`http.jwtSecret not found`), and so does any other `NODE_ENV` such as staging, so a deploy
- * that forgot its secrets can't boot on Medusa's public `supersecret`.
+ * which then refuses to start. So where Medusa may use its default (`deployEnv(env)` unset, AND
+ * `NODE_ENV` is empty/development/test) a blank becomes `undefined`. On any deployment
+ * (`deployEnv(env)` defined, even if `NODE_ENV` was omitted) or any non-default `NODE_ENV`, an
+ * unset or blank secret stays blank (`""`), so a deploy that forgot its secrets can't boot on
+ * Medusa's public `supersecret`.
  */
 export function getSecret(env: Env, key: string): string | undefined {
+  const stage = deployEnv(env);
+  const allowDefault = stage === undefined && DEFAULT_SECRET_ENVS.includes(env.NODE_ENV ?? "");
   const value = env[key];
-  return DEFAULT_SECRET_ENVS.includes(env.NODE_ENV ?? "") ? value || undefined : value;
+  if (allowDefault) return value || undefined;
+  return value ?? "";
 }
 
 /** The three ways Medusa runs (M7 D135): one image, `MEDUSA_WORKER_MODE` per Railway service. */
@@ -44,8 +49,20 @@ export function workerMode(env: Env): WorkerMode {
  */
 export function buildConfig(env: Env): InputConfigWithArrayModules {
   // M7 D133: an invalid DEPLOY_ENV stops the start here, before anything is loaded.
-  deployEnv(env);
+  const stage = deployEnv(env);
+  if (stage === "production" && (env.E2E_TEST_ROUTES ?? "").trim().toLowerCase() === "true") {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "E2E_TEST_ROUTES=true is forbidden when deployEnv is production.",
+    );
+  }
   const redisUrl = getRedisUrl(env);
+  if (stage !== undefined && !redisUrl) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `REDIS_URL must be set when deployEnv is "${stage}".`,
+    );
+  }
 
   return {
     projectConfig: {

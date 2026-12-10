@@ -8,7 +8,7 @@ import { HANDLE } from "./support/purchase";
 import { adminToken, base, freshWithinTwo } from "./support/server";
 // M6 D114 (T93): fails a test on any request to a third party an integration talks to.
 import { expect, test } from "./support/third-party";
-import { localStackOnly } from "./support/remote";
+import { e2eRoutesHeaders, localStackOnly } from "./support/remote";
 
 // T48 (D66): the shell around every market page, against `next start` with the seeded map and the
 // demo catalog. What is the visitor's is never in the server's HTML (D44): the cart's count and the
@@ -59,7 +59,9 @@ test.describe("the shell (D66)", () => {
   });
 
   test("the header shows the cart's count once the browser knows it", async ({ page }) => {
-    const made = await page.request.post("/next/e2e/cart?market=en-us&quantity=2");
+    const made = await page.request.post("/next/e2e/cart?market=en-us&quantity=2", {
+      headers: e2eRoutesHeaders(),
+    });
     expect(made.status(), "the cart hook is open (E2E_TEST_ROUTES=true)").toBe(200);
     expect(await made.json()).toEqual({ count: 2 });
     await page.goto("/us");

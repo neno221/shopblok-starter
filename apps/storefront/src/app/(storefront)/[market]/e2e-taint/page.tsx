@@ -1,7 +1,8 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { isE2eRequestAuthorized } from "../../../../lib/e2e/auth";
 import { TAINT_PROBE_VALUE } from "../../../../lib/e2e/taint-probe";
-import { e2eRoutesEnabled } from "../../../../lib/env";
 import { getCustomer } from "../../../../lib/medusa/customer";
 import { taintSecret } from "../../../../lib/security/taint";
 import { TaintProbe } from "./probe";
@@ -19,7 +20,7 @@ const PROBE = taintSecret("E2E_TAINT_PROBE", TAINT_PROBE_VALUE);
 export const instant = false;
 export default async function E2eTaintPage({ searchParams }: PageProps<"/[market]/e2e-taint">) {
   await connection();
-  if (!e2eRoutesEnabled()) notFound();
+  if (!isE2eRequestAuthorized(await headers())) notFound();
   const { leak } = await searchParams;
   if (leak === "secret") return <TaintProbe value={PROBE} />;
   if (leak === "customer" || leak === "id" || leak === "email") {

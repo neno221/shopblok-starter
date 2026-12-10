@@ -125,6 +125,7 @@ describe("env", () => {
       "CSP_MODE",
       "DEPLOY_ENV",
       "DESIGN_SYSTEM_ENABLED",
+      "E2E_ROUTES_SECRET",
       "E2E_TEST_ROUTES",
       "MEDUSA_BACKEND_URL",
       "NEXT_PHASE",
@@ -230,6 +231,12 @@ describe("e2eRoutesEnabled (the gate of the test-only routes)", () => {
     // CI's servers: a production build with neither name.
     expect(e2eRoutesEnabled(on)).toBe(true);
     expect(e2eRoutesEnabled({ ...on, DEPLOY_ENV: "staging" })).toBe(true);
+    for (const VERCEL_ENV of ["prod", "Production", "staging"]) {
+      expect(e2eRoutesEnabled({ ...on, VERCEL_ENV }), VERCEL_ENV).toBe(false);
+    }
+    expect(e2eRoutesEnabled({ ...on, VERCEL_ENV: "preview", DEPLOY_ENV: "Production" })).toBe(
+      false,
+    );
   });
 });
 

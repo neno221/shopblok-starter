@@ -92,6 +92,8 @@ export type Sink = {
   events: SinkEvent[];
   /** Every request's method and path, for what came in at all. */
   requests: string[];
+  /** Headers received on each upstream request, for verifying proxy stripping. */
+  headers: IncomingHttpHeaders[];
   /** The port it listens on (the given one, or the system's pick for 0). */
   port: number;
   close: () => Promise<void>;
@@ -100,6 +102,7 @@ export type Sink = {
 export async function startSink(port = Number(new URL(SINK_HOST).port)): Promise<Sink> {
   const events: SinkEvent[] = [];
   const requests: string[] = [];
+  const headers: IncomingHttpHeaders[] = [];
   const server: Server = createServer((request, response) => {
     const chunks: Buffer[] = [];
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -107,6 +110,7 @@ export async function startSink(port = Number(new URL(SINK_HOST).port)): Promise
       const path = request.url ?? "";
       const method = request.method ?? "";
       requests.push(`${method} ${path}`);
+      headers.push({ ...request.headers });
       try {
         const raw = Buffer.concat(chunks);
         if (raw.length > 0)
@@ -124,6 +128,7 @@ export async function startSink(port = Number(new URL(SINK_HOST).port)): Promise
   return {
     events,
     requests,
+    headers,
     port: (server.address() as AddressInfo).port,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

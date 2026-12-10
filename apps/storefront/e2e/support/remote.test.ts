@@ -60,4 +60,42 @@ describe("installTargetCookies", () => {
     }).not.toThrow();
     await expect(promise).rejects.toThrow();
   });
+
+  it("sends x-e2e-routes-secret only to target and Medusa origins on E2E paths", async () => {
+    vi.stubEnv("E2E_BASE_URL", target);
+    vi.stubEnv("MEDUSA_BACKEND_URL", "https://api-test.invalid");
+    vi.stubEnv("E2E_ROUTES_SECRET", "e2e-secret-value");
+    const calls: Array<{ url: string; secret: string | null }> = [];
+    vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const headers = new Headers(input instanceof Request ? input.headers : init?.headers);
+      if (init?.headers && input instanceof Request) {
+        new Headers(init.headers).forEach((v, k) => headers.set(k, v));
+      }
+      calls.push({ url, secret: headers.get("x-e2e-routes-secret") });
+      return new Response("ok");
+    });
+
+    const { e2eRoutesHeaders, installTargetCookies } = await import("./remote");
+    expect(e2eRoutesHeaders()).toEqual({ "x-e2e-routes-secret": "e2e-secret-value" });
+    installTargetCookies();
+
+    await fetch(`${target}/next/e2e/counter`);
+    await fetch(`${target}/api/e2e/throw`);
+    await fetch(`${target}/us/e2e-taint`);
+    await fetch(`${target}/e2e-cms/home`);
+    await fetch("https://api-test.invalid/e2e/throw");
+    await fetch(`${target}/us/products/hoodie`);
+    await fetch("https://evil.invalid/next/e2e/counter");
+
+    expect(calls).toEqual([
+      { url: `${target}/next/e2e/counter`, secret: "e2e-secret-value" },
+      { url: `${target}/api/e2e/throw`, secret: "e2e-secret-value" },
+      { url: `${target}/us/e2e-taint`, secret: "e2e-secret-value" },
+      { url: `${target}/e2e-cms/home`, secret: "e2e-secret-value" },
+      { url: "https://api-test.invalid/e2e/throw", secret: "e2e-secret-value" },
+      { url: `${target}/us/products/hoodie`, secret: null },
+      { url: "https://evil.invalid/next/e2e/counter", secret: null },
+    ]);
+  });
 });

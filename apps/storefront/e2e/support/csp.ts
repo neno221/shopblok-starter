@@ -13,7 +13,12 @@
 import { appendFileSync } from "node:fs";
 import { expect, test as base, type BrowserContext, type Request } from "@playwright/test";
 import { routeType, type RecordedRequest, type Violation } from "./csp-inventory";
-import { installTargetCookies } from "./remote";
+import {
+  E2E_ROUTES_SECRET_HEADER,
+  e2eRoutesSecret,
+  installTargetCookies,
+  isE2eRoutePath,
+} from "./remote";
 import { freshVisitor, VISITOR_HEADER } from "./visitor";
 
 // M7 T118: in the remote mode with a protected target, Node's `fetch` in this worker sends the
@@ -125,6 +130,21 @@ export const test = base.extend<{ noCspViolations: void; expectedCspViolations: 
             const entry = recorded(request, site);
             if (entry !== undefined) requests.push(entry);
           });
+        }
+        const secret = e2eRoutesSecret();
+        if (secret !== undefined) {
+          const siteOriginValue = new URL(site).origin;
+          await target.route(
+            (url) => url.origin === siteOriginValue && isE2eRoutePath(url.pathname),
+            async (route) => {
+              const request = route.request();
+              const headers = { ...request.headers() };
+              if (headers[E2E_ROUTES_SECRET_HEADER] === undefined) {
+                headers[E2E_ROUTES_SECRET_HEADER] = secret;
+              }
+              await route.fallback({ headers });
+            },
+          );
         }
       };
       await watch(context);

@@ -19,7 +19,7 @@ const CONSOLE_ADAPTER = "console";
  * person, and the answer never repeats the address.
  */
 export async function sendTestEmail(request: Request): Promise<Response> {
-  const blocked = await e2eGate();
+  const blocked = await e2eGate(request);
   if (blocked) return blocked;
   const to = new URL(request.url).searchParams.get("to") ?? "";
   if (!RESEND_TEST_ADDRESS.test(to)) {

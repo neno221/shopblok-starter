@@ -27,9 +27,20 @@ describe("getSecret", () => {
     }
   });
 
-  it("keeps a blank secret blank anywhere else, so a staging deploy can't use the default", () => {
+  it("keeps a blank or missing secret blank anywhere else, including any deployEnv(), so a deploy can't use the default", () => {
     for (const NODE_ENV of ["staging", "production", "prod"]) {
       expect(getSecret({ NODE_ENV, JWT_SECRET: "" }, "JWT_SECRET")).toBe("");
+      expect(getSecret({ NODE_ENV }, "JWT_SECRET")).toBe("");
+    }
+    for (const env of [
+      { DEPLOY_ENV: "production" },
+      { DEPLOY_ENV: "production", NODE_ENV: "development" },
+      { DEPLOY_ENV: "staging", NODE_ENV: "" },
+      { VERCEL_ENV: "production", NODE_ENV: "test" },
+      { VERCEL_ENV: "preview", NODE_ENV: "development" },
+    ]) {
+      expect(getSecret({ ...env, JWT_SECRET: "" }, "JWT_SECRET")).toBe("");
+      expect(getSecret(env, "JWT_SECRET")).toBe("");
     }
   });
 });
@@ -63,24 +74,38 @@ describe("buildConfig", () => {
         jwtSecret: "",
         cookieSecret: "",
       });
+      expect(http({ DEPLOY_ENV: "production", NODE_ENV: "development", REDIS_URL })).toMatchObject({
+        jwtSecret: "",
+        cookieSecret: "",
+      });
     });
 
     it("runs shared by default, and as the server or the worker by MEDUSA_WORKER_MODE (M7 D135)", () => {
       expect(buildConfig({}).projectConfig?.workerMode).toBe("shared");
       for (const mode of ["shared", "worker", "server"] as const) {
-        expect(buildConfig({ MEDUSA_WORKER_MODE: ` ${mode}` }).projectConfig?.workerMode).toBe(mode);
+        expect(buildConfig({ MEDUSA_WORKER_MODE: ` ${mode}` }).projectConfig?.workerMode).toBe(
+          mode,
+        );
       }
       expect(() => buildConfig({ MEDUSA_WORKER_MODE: "workers" })).toThrow(/MEDUSA_WORKER_MODE/);
     });
 
-    it("sets redisUrl for sessions only when REDIS_URL is set, trimmed", () => {
+    it("sets redisUrl for sessions when REDIS_URL is set, and requires it when deployEnv() is set", () => {
       expect(buildConfig({}).projectConfig).not.toHaveProperty("redisUrl");
       expect(buildConfig({ REDIS_URL: ` ${REDIS_URL}\n` }).projectConfig?.redisUrl).toBe(REDIS_URL);
+      for (const env of [
+        { NODE_ENV: "production" },
+        { DEPLOY_ENV: "staging" },
+        { DEPLOY_ENV: "production" },
+        { VERCEL_ENV: "production", NODE_ENV: "development" },
+      ]) {
+        expect(() => buildConfig(env)).toThrow(/REDIS_URL/);
+      }
     });
   });
 
   it("requires e-mail verification of customers who sign up with a password, always (D64)", () => {
-    for (const env of [{}, { NODE_ENV: "production" }]) {
+    for (const env of [{}, { NODE_ENV: "production", REDIS_URL }]) {
       expect(buildConfig(env).projectConfig?.http?.authVerificationsPerActor).toEqual({
         customer: [{ entity_type: "email", auth_provider: "emailpass" }],
       });
@@ -108,10 +133,19 @@ describe("buildConfig", () => {
     }
   });
 
-  it("refuses an invalid DEPLOY_ENV, and takes staging and production (M7 D133)", () => {
+  it("refuses an invalid DEPLOY_ENV, takes staging and production with REDIS_URL, and forbids E2E_TEST_ROUTES in production (M7 D133, M9 T130)", () => {
     expect(() => buildConfig({ DEPLOY_ENV: "prod" })).toThrow('(it is "prod")');
-    expect(() => buildConfig({ DEPLOY_ENV: "staging" })).not.toThrow();
-    expect(() => buildConfig({ DEPLOY_ENV: "production" })).not.toThrow();
+    expect(() => buildConfig({ DEPLOY_ENV: "staging", REDIS_URL })).not.toThrow();
+    expect(() => buildConfig({ DEPLOY_ENV: "production", REDIS_URL })).not.toThrow();
+    expect(() =>
+      buildConfig({ DEPLOY_ENV: "production", REDIS_URL, E2E_TEST_ROUTES: "true" }),
+    ).toThrow(/E2E_TEST_ROUTES/);
+    expect(() =>
+      buildConfig({ NODE_ENV: "production", REDIS_URL, E2E_TEST_ROUTES: "true" }),
+    ).toThrow(/E2E_TEST_ROUTES/);
+    expect(() =>
+      buildConfig({ DEPLOY_ENV: "staging", REDIS_URL, E2E_TEST_ROUTES: "true" }),
+    ).not.toThrow();
   });
 
   it("sets no feature flag (Medusa 2.22.7 removed the translation flag)", () => {

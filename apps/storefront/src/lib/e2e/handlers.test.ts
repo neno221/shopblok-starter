@@ -36,7 +36,7 @@ describe("the routes under /next/e2e", () => {
       vi.stubEnv("E2E_TEST_ROUTES", value);
       const responses = await Promise.all([
         respondWithRead(at("/next/e2e/pages?locale=el"), read),
-        respondWithRuns(),
+        respondWithRuns(at("/next/e2e/counter")),
         respondWithDraftMode(at("/next/e2e/draft?on=1")),
         respondWithRevalidation(at("/next/e2e/revalidate?tag=pages:el&profile=max")),
       ]);
