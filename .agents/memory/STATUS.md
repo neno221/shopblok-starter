@@ -1,43 +1,50 @@
 # Project Status
 
-- **Last Updated**: 2026-12-05
-- **Active Goal**: **Autonomous M8 implementation (`T119`–`T128`)** — Steven explicitly authorized continuous, unattended execution of all M8 tasks through `T128` using `docs/plans/M8.md` §0 defaults ("Dont stop and never ask me for anything again. Implement m8 with neon extra high orchestrator and high implementers"). Currently completing **T120 + T121** (pair 1), then **T122 + T123** (pair 2) → **T124 + T125** (pair 3) → **T126** → **T127** → **T128** (stop before W10 and before M7 deploy `T115`+ per `M8.md`!).
+- **Last Updated**: 2026-12-10
+- **Active Goal**: **Ready to execute M9 Audit Remediation (`T129`–`T142`)** per `docs/plans/M9.md` (all 5 decisions `D172`–`D176` locked). Start Wave 1 (**`T129` + `T130` in parallel**) in a fresh session under the standing **Zero-Work Main Orchestrator** rule.
 
 ## Completed
-- Installed SHA-256-verified user-local Node `v22.23.5` at `C:\Users\fwtos\.local\node-v22.23.5` (no UAC/admin needed; matches `.nvmrc` + `pnpm 12.10.1`). Always prepend `C:\Users\fwtos\.local\node-v22.23.5` to `$env:PATH` and set `$env:SWC_NATIVE_BINDING_CACHE = "$env:USERPROFILE\.swc-native-cache"` in every PowerShell command.
-- Docker Desktop Compose stack (`postgres`, `redis`, `meilisearch`, `mailpit`) verified up and healthy.
-- **PR #167** (`62c31109`) & **PR #168 / M8 T119** (`e5c74012`) merged on `main`.
-- **M8 T120 (Reviews in Medusa) — PR #169 open & review-clean (`m8/t120-medusa-reviews`, HEAD `6f56813a`)**:
-  - Built `apps/backend/src/modules/reviews` (`rev_` IDs, rating 1–5 CHECK constraint, partial unique `(product_id, customer_id) WHERE deleted_at IS NULL`, composite `(product_id, status) WHERE deleted_at IS NULL`, Knex SQL `summary`/`ratings`/`featured`), read-only product link, workflows, 6 store routes + 3 admin routes, `review-write` rate limit, `storefront-revalidate.ts`, Medusa Admin `ReviewsPage` + `ProductReviewsWidget`, `SEED_DEMO` demo reviewers + orders + 26 reviews, `doctor --online` check, `reviews.spec.ts`.
-  - Independent code review (`868206df`, saved to `.agents/archive/reviews/pr-169-code-review.md`) clean after fixing all 3 confirmed optional findings in `6f56813a`.
-  - **GitHub Actions CI on `6f56813a` nearly done**: `workflow_dispatch` run `47522290208` has passed 18/19 jobs (`gate`, `check (Node 22/24)`, `backend-integration`, `deploy-config`, `integrations-live`, `dev-console-ds`, `e2e-smoke` parts 1/3, 2/3, 3/3, `e2e-remote` parts-2-3, `design-system` shards 1–3, `windows-smoke`) with only `e2e-remote (part-1-outage)` finishing (`pull_request` run `47522285641` also running in parallel).
-- **M8 T121 (Express Checkout on Cart & Product Page) — Phase 1 committed & pushed (`m8/t121-express-checkout`, HEAD `b04ea25a`)**:
-  - All 46-file implementation + non-DB checks (`pnpm typecheck`, `pnpm lint`, `pnpm check:keys`, `turbo run test`, return-route mutation test) complete and awaiting PR #169 merge before rebase + Phase 2.
-- **Completed read-only pre-research blueprints for ALL remaining M8 tasks (T122–T128)** saved locally under `.agents/archive/m8-blueprints/`:
-  - `t122-blueprint.md`, `t123-blueprint.md`, `t124-blueprint.md`, `t125-blueprint.md`, `t126-blueprint.md`, `t127-blueprint.md`, `t128-blueprint.md`.
+- **M8 (`T119`–`T128`) fully built and merged on `main` (PRs `#167`–`#177`, final T128 merge `92f8e3b`)**:
+  - `T119` (`#168`, `e5c7401`): Next `16.5.0` unpatched (ADR 0004 expiry hang closed), Medusa `2.23.2`, `@stripe/stripe-js@10.5.0`, `site-settings.features` + `reviewsPolicy`, `COOKIE.expressCartId`.
+  - `T120` (`#169`, `a9c9d5a`): `modules/reviews` + Medusa Admin Reviews page & product widget + demo reviews.
+  - `T121` (`#170`, `f0fc02d`): Express Checkout on cart & PDP (`_shopblok_express_cart`).
+  - `T122` (`#171`, `f65b7c4`): PDP static reviews, `/reviews/[page]`, `cards` family, card stars, `AggregateRating`/`Review[]` JSON-LD, Omnibus policy line & 4-language `"How we check reviews"` page.
+  - `T123` (`#172`, `8eb4812`): Shopper comparison toggles, lazy `CompareTray` stacked above cookie banner (`--bottom-stack`), `/compare`.
+  - `T124` (`#173`, `efe4cea`): 5-state `/review` write page & `testimonials` `source: "reviews"`.
+  - `T125` (`#174`, `9329af9`) & `T126` (`#175`, `57182f8`): `modules/wishlist`, guest merge on sign-in, hearts, `/wishlist` (`grid`/`list`), `/account/wishlist`, header wishlist count.
+  - `T127` (`#176`, `8937d55`): `e2e/m8-done-when.spec.ts`, `e2e/integrations/stripe-m8-done-when.spec.ts`, `routes-a11y` (38 route types × 4 markets, 0 axe violations).
+  - `T128` (`#177`, `92f8e3b`): `docs/SPEC.md` v0.15 + M8 documentation closeout.
+- **Repository Audit merged on `main` (PR `#178`, `c6f9739`)**:
+  - `docs/AUDIT-2026-12-04.md` (66 findings, cross-verified post-M8 at `c6f9739`: 0 fully resolved, 3 partially resolved, 10 open & expanded by M8, 53 still open + `create_handoff.py` & `form-emails.ts` catches).
+- **M9 Audit Remediation Plan created (`docs/plans/M9.md`, `T129`–`T142`) with all 5 decisions locked**:
+  - **D172**: Move Payload CMS Postgres off Railway's public TCP proxy to **Neon** (`aws-eu-central-1` Frankfurt, paired with Vercel `fra1`, `sslmode=verify-full` via Let's Encrypt ISRG Root X1, zero cert pinning, PgBouncer + PITR; all Railway data stores stay 100% private on WireGuard).
+  - **D173**: Keep D118 full payment capture on first shipment (`LOG-13`), re-throw transient Stripe errors so Medusa's Redis event bus retries before auth expiry.
+  - **D174**: Self-host pinned `monaco-editor@0.55.1` under `/admin-vendor/monaco/` and remove `cdn.jsdelivr.net` from `adminPolicy` (`SEC-16`).
+  - **D175**: Add root MIT `LICENSE` + `"license": "MIT"` on all 11 missing workspace `package.json` files; keep `packages/i18n/src/address-formats.json` with verified Google `libaddressinput` (Apache-2.0) attribution in root `NOTICE.md` (`ARCH-05`).
+  - **D176**: Save plan as `docs/plans/M9.md` and execute `T129`–`T142` in a fresh session.
 
-## In Progress & Modified Files
-- Local `main` is clean (only `.agents/memory/STATUS.md` updated for handoff).
-- Remote branches active:
-  - `origin/m8/t120-medusa-reviews` (`6f56813a`, PR #169 — awaiting `e2e-remote (part-1-outage)` on `47522290208` -> merge).
-  - `origin/m8/t121-express-checkout` (`b04ea25a` — awaiting PR #169 merge, then rebase on `main` & run Phase 2).
-- Running M8 picture budget added: **0.0 MB / 12.0 MB** (T121 ~0.3 MB; T122 ~2.35 MB; T123 ~1.35 MB; T124 ~1.45 MB; T125 ~0.1 MB; T126 ~3.8 MB).
+## Post-M8 Baselines & Guardrails
+- **Keyed First-Load JS (`D168`, `>= 3.0 KB` floor)**: PDP **335.9 / 339 KB** (**3.1 KB** headroom); listings **335.4 / 340 KB** (**4.6 KB** headroom). **Hard sequencing rule**: **`T136` (`ARCH-01`) MUST merge before `T139` (`DEP-03` `tailwind-merge`)**.
+- **DS Screenshot History (`D51`, 200 MB cap)**: **187.24 / 200 MB** (**12.76 MB** left). M9 adds **0 MB** (no baseline redraws).
+- **UI Strings Exact Count**: **931** (`e2e/ui-strings.spec.ts` & `payload/seed/ui-strings.test.ts`).
+- **Zero DB Migrations in M9**: All M9 tasks work on existing tables + Redis/`Modules.LOCKING`.
 
-## Blockers & Open Questions
-- **No Stripe test keys in local `.env` or GitHub secrets**: T121/T127 live Stripe specs use `skipWithoutKeys(test, "stripe")` and document live verification pending Stripe test keys in `docs/SETUP.md`. Never ask Steven for keys or print secrets.
-- **Model tier**: Keep main orchestrator lean (`invoke_subagent` with `Model: "inherit"`, `"self"` for implementers, `"research"` for independent code reviews). Do NOT call `swarm` unprompted.
+## In Progress & Paused Tracks
+- **Active branch**: `docs/m9-audit-remediation-plan` (`docs/plans/M9.md` + `.agents/memory/{PROJECT,STATUS}.md` — PR pending review & merge).
+- **Paused — M7 deploy phase (`G11`, `T115`, `T116`, `W9` part 1)**: Waits for Steven to complete G11 (unblocked once M9 Phase 1 `T129`–`T131` merges).
+- **Paused — Windows PC checkpoints (`W8`, `W9` part 2, `W10`)**: Run only on Steven's explicit word.
+
+## Blockers & Standing Rules
+- **Zero-Work Main Orchestrator**: Main chat orchestrator does zero direct work (no reads/edits/builds/tests/git/gh). Only subagents (`Model: "inherit"`, `Workspace: "inherit"`) execute tasks (`self` implementers/plan scribe, `research` independent code reviewers).
+- **Red Vercel check**: Expected on every PR until G11 (`doctor --strict` fails without staging keys); merge on green GitHub Actions CI.
+- **No Stripe test keys in CI/local `.env`**: Live Stripe specs skip cleanly via `skipWithoutKeys`. Never ask for or print secrets.
 
 ## Exact Next Steps
-1. **Check & merge PR #169 (T120)**:
-   - Check CI runs `47522290208` and `47522285641` on `6f56813a`. Once green (ignore expected red Vercel check), merge PR #169 with a merge commit (`gh pr merge 169 --merge --delete-branch`), pull `main`, and run `pnpm -C apps/backend medusa db:migrate` + `pnpm bootstrap` if needed so local DB has `reviews` tables/demo data.
-2. **Complete T121 Phase 2 (`m8/t121-express-checkout`, starting from `b04ea25a`)** via a `self` subagent (`Workspace: "branch"`):
-   - Fetch `origin` and rebase/merge `origin/main` onto `m8/t121-express-checkout` (settle shared `apps/backend/src/lib/rate-limit/rules.ts` keeping both `review-write` and `express-cart`, update `docs/NEXT-SESSION.md` header, verify `BuyBox` compatibility with T123 blueprint).
-   - Generate Payload migration LAST on the rebased branch (`payload migrate:create` + `generate:types` + `generate:importmap`, never Prettier on migrations), and remove any temporary type assertion in `apps/storefront/src/lib/cms/templates.ts`.
-   - Run `pnpm bootstrap` (or Payload migrate), keyless `pnpm build`, and **keyed `check:first-load`** (set placeholder `NEXT_PUBLIC_POSTHOG_KEY` + `NEXT_PUBLIC_SENTRY_DSN` for build measurement per T119 `docs/SETUP.md` — verify PDP keeps `>= 3 KB` headroom under 339 KB), plus `e2e/integrations/stripe-express.spec.ts` (keyless parts pass, live parts skip cleanly) & CSP fixture check.
-   - Update `docs/SETUP.md` (`## Express checkout on the cart and the product page (T121)`, Spike 1 & 2 findings, first-load before/after, mutation result) and `docs/plans/M8.md` status line.
-   - Push `m8/t121-express-checkout`, open PR assigned to `neno221` with reviewer `stephanos221`, **dispatch `update-baselines` on the PR branch** to generate `organisms/express-checkout` PNGs (verify added bytes vs 12 MB M8 cap and 0 redrawn cart/PDP/buy-box PNGs), run an independent `research` code review (save to `.agents/archive/reviews/pr-170-code-review.md`), fix EVERY must-fix and confirmed optional finding, dispatch `ci.yml` on final commit, merge on green CI with a merge commit, and delete branch.
-3. **Immediately execute remaining M8 tasks in order without stopping** using `.agents/archive/m8-blueprints/t122-blueprint.md` through `t128-blueprint.md` (with `self` branch subagents + `research` independent code reviews + `update-baselines` where needed + merge on green CI):
-   - **Pair 2: T122 + T123** (reconcile shared files when the second merges) → **Pair 3: T124 + T125** → **T126** → **T127** → **T128** (stop before W10 and before M7 deploy `T115`+ per `M8.md`!).
-
-## Handoff Reference
-- Previous threads: `conversation://d4b3169d-a5d3-49d9-aee2-2353009a62f5`, `conversation://364d42ad-018d-489d-98b5-1a4cbfa3f8e2`
+1. **Start M9 Wave 1 (`T129` + `T130` in parallel)** in a fresh session using the kick-off prompt in `docs/plans/M9.md` §0:
+   - Launch two `self` implementer subagents (`Model: "inherit"`, `Workspace: "inherit"`) from fresh `origin/main` — zero overlapping files between `T129` and `T130`.
+   - For each PR (assigned `neno221`, reviewer `stephanos221`): run an independent `research` code review, fix every must-fix and every confirmed optional finding, verify green GitHub Actions CI, and merge (`--merge --delete-branch`).
+2. **Run `T131`** (Neon `aws-eu-central-1` Payload Postgres `verify-full`, remove `payload-postgres` from `.railway/railway.ts`, `staging-secrets.ts` atomicity) once `T129` merges — **completes Phase 1 and unblocks G11 staging deploy**.
+3. **Continue sequentially through remaining M9 waves** (updating `.agents/memory/STATUS.md` at each wave boundary via a `self` Plan Scribe subagent):
+   - **Wave 2 (Phase 2)**: `T132` + `T135` → `T133` + `T134`
+   - **Wave 3 (Phase 3)**: `T136` + `T137` → `T138` + `T139` (**`T136` MUST merge before `T139`**)
+   - **Wave 4 (Phase 4)**: `T140` → `T141` → `T142`
