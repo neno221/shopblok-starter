@@ -140,7 +140,7 @@ let installed = false;
 export const E2E_ROUTES_SECRET_HEADER = "x-e2e-routes-secret";
 
 const E2E_ROUTE_PATH_RE =
-  /^(?:\/next\/e2e(?:\/|$)|\/api\/e2e(?:\/|$)|\/e2e(?:\/|$)|\/(?:[a-z]{2,3}(?:-[a-z]{2})?\/)?(?:e2e-taint|e2e-cms)(?:\/|$))/;
+  /^(?:\/next\/e2e(?:\/|$)|\/api\/e2e(?:\/|$)|\/e2e(?:\/|$)|\/(?:[a-z]{2,3}(?:-[a-z]{2}|\/[a-z]{2,3})?\/)?(?:e2e-taint|e2e-cms)(?:\.rsc|\/|$))/;
 
 export function e2eRoutesSecret(): string | undefined {
   const value = process.env["E2E_ROUTES_SECRET"]?.trim();

@@ -12783,5 +12783,6 @@ Before M8: `main` at `750bf05c` (T119 baseline, run [47413065926](https://github
 
 ### Verification
 
-- Unit tests: `@shopblok/storefront` **269/269** files (**5,261/5,261** tests), `@shopblok/backend` `test:unit` **42/42** suites (**433/433** tests), and `@shopblok/scripts` **33/33** files (**708/708** tests).
-- Workspace, typecheck, lint, build, first-load JS (`<= 0 KB` delta on keyed build), and UI strings (`931`) verified clean; `docs/SETUP.md` kept unformatted by Prettier per repo convention.
+- Unit tests: `@shopblok/storefront` **269/269** files (**5,263/5,263** tests), `@shopblok/backend` `test:unit` **42/42** suites (**433/433** tests), and `@shopblok/scripts` **33/33** files (**708/708** tests).
+- Review fixes: explicit `NEXT_PUBLIC_POSTHOG_HOST` literal fallback in `ingest/[...path]/route.ts`, `408` stalled-stream unit test in `route.test.ts`, two-segment market & `.rsc` matching in `remote.ts`, `new URL(req.url ?? "/", "http://x/")` in `payload/e2e-throw.ts`, whitespace-trimming in backend `getSecret()`, and updated `/ingest` comments (`proxy.ts`, `posthog-sink.ts`, `ci.yml`).
+- Workspace, typecheck, lint, build, first-load JS (`0.0 KB` unkeyed / `<= 0 KB` keyed delta), and UI strings (`931`) verified clean; `docs/SETUP.md` kept unformatted by Prettier per repo convention.

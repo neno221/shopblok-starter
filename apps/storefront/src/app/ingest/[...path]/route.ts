@@ -105,7 +105,11 @@ async function handleIngest(request: Request, expectedKind: IngestPathKind): Pro
     return plain(405, "Method Not Allowed", { Allow: kind === "post" ? "POST" : "GET" });
   }
 
-  const origins = resolvePosthogOrigins(process.env);
+  const origins = resolvePosthogOrigins({
+    ...process.env,
+    NEXT_PUBLIC_POSTHOG_HOST:
+      process.env["NEXT_PUBLIC_POSTHOG_HOST"] ?? process.env.NEXT_PUBLIC_POSTHOG_HOST,
+  });
   if (origins === undefined) {
     console.warn("ingest: NEXT_PUBLIC_POSTHOG_HOST is not an allowed PostHog origin");
     return plain(500, "Internal Server Error");

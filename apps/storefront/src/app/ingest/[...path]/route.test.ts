@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   INGEST_LIMIT_PER_MINUTE,
   MAX_INGEST_BODY_BYTES,
+  UPSTREAM_TIMEOUT_MS,
   classifyIngestPath,
   resolvePosthogOrigins,
 } from "../../../lib/analytics/ingest-proxy";
@@ -50,6 +51,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   warnSpy.mockRestore();
@@ -330,6 +332,29 @@ describe("/ingest/[...path] route handler (SEC-01)", () => {
     expect(
       (await POST(makeRequest("/ingest/e/", { headers: { "content-length": "abc" } }))).status,
     ).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 408 Request Timeout and cancels a stalled POST body stream", async () => {
+    vi.useFakeTimers();
+    const { POST } = await load();
+    const cancelSpy = vi.fn();
+    const stalled = new ReadableStream<Uint8Array>({
+      cancel: cancelSpy,
+    });
+    const request = new Request("http://localhost:8000/ingest/e/", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: stalled,
+      duplex: "half",
+    } as RequestInit);
+
+    const responsePromise = POST(request);
+    await vi.advanceTimersByTimeAsync(UPSTREAM_TIMEOUT_MS + 1);
+    const response = await responsePromise;
+
+    expect(response.status).toBe(408);
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

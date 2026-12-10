@@ -14,7 +14,9 @@ export const e2eThrowEndpoint: Endpoint = {
     if (!isE2eRequestAuthorized(req.headers ?? {})) {
       return Response.json({ message: "Not Found" }, { status: 404 });
     }
-    const marker = sanitizeE2eMarker(new URL(req.url ?? "http://x/").searchParams.get("marker"));
+    const marker = sanitizeE2eMarker(
+      new URL(req.url ?? "/", "http://x/").searchParams.get("marker"),
+    );
     throw new Error(`e2e: Payload's test error ${marker}`);
   },
 };

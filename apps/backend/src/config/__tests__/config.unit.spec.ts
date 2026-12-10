@@ -20,16 +20,18 @@ describe("getSecret", () => {
     }
   });
 
-  it("turns a blank secret into undefined where Medusa may use its default", () => {
+  it("turns a blank or whitespace-only secret into undefined where Medusa may use its default", () => {
     for (const NODE_ENV of [undefined, "", "development", "test"]) {
       expect(getSecret({ NODE_ENV, JWT_SECRET: "" }, "JWT_SECRET")).toBeUndefined();
+      expect(getSecret({ NODE_ENV, JWT_SECRET: "   " }, "JWT_SECRET")).toBeUndefined();
       expect(getSecret({ NODE_ENV }, "JWT_SECRET")).toBeUndefined();
     }
   });
 
-  it("keeps a blank or missing secret blank anywhere else, including any deployEnv(), so a deploy can't use the default", () => {
+  it("keeps a blank, whitespace-only, or missing secret blank anywhere else, including any deployEnv(), so a deploy can't use the default", () => {
     for (const NODE_ENV of ["staging", "production", "prod"]) {
       expect(getSecret({ NODE_ENV, JWT_SECRET: "" }, "JWT_SECRET")).toBe("");
+      expect(getSecret({ NODE_ENV, JWT_SECRET: "   " }, "JWT_SECRET")).toBe("");
       expect(getSecret({ NODE_ENV }, "JWT_SECRET")).toBe("");
     }
     for (const env of [
@@ -40,6 +42,7 @@ describe("getSecret", () => {
       { VERCEL_ENV: "preview", NODE_ENV: "development" },
     ]) {
       expect(getSecret({ ...env, JWT_SECRET: "" }, "JWT_SECRET")).toBe("");
+      expect(getSecret({ ...env, JWT_SECRET: "   " }, "JWT_SECRET")).toBe("");
       expect(getSecret(env, "JWT_SECRET")).toBe("");
     }
   });

@@ -1,5 +1,5 @@
 // A local stand-in for PostHog's ingest (M6 D124, T97): an HTTP server that takes what `posthog-js`
-// sends through the site's `/ingest` (Next's rewrite forwards it here) and what Medusa's PostHog
+// sends through the site's `/ingest` (the App Router proxy forwards it here, M9 T130) and what Medusa's PostHog
 // provider sends (`posthog-node`, `/batch/`), decodes it (gzip, base64 or plain, as either sends it)
 // and keeps the events, so that `e2e/integrations/posthog.spec.ts` runs without a PostHog account.
 // CI's `integrations-live` builds the storefront and starts Medusa with `SINK_KEY` and `SINK_HOST`

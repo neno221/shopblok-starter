@@ -19,9 +19,9 @@ const DEFAULT_SECRET_ENVS = ["", "development", "test"];
 export function getSecret(env: Env, key: string): string | undefined {
   const stage = deployEnv(env);
   const allowDefault = stage === undefined && DEFAULT_SECRET_ENVS.includes(env.NODE_ENV ?? "");
-  const value = env[key];
+  const value = (env[key] ?? "").trim();
   if (allowDefault) return value || undefined;
-  return value ?? "";
+  return value;
 }
 
 /** The three ways Medusa runs (M7 D135): one image, `MEDUSA_WORKER_MODE` per Railway service. */

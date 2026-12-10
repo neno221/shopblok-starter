@@ -83,8 +83,12 @@ describe("installTargetCookies", () => {
     await fetch(`${target}/next/e2e/counter`);
     await fetch(`${target}/api/e2e/throw`);
     await fetch(`${target}/us/e2e-taint`);
+    await fetch(`${target}/cy/en/e2e-taint`);
+    await fetch(`${target}/us/e2e-taint.rsc`);
+    await fetch(`${target}/cy/el/e2e-cms/home.rsc`);
     await fetch(`${target}/e2e-cms/home`);
     await fetch("https://api-test.invalid/e2e/throw");
+    await fetch(`${target}/us/e2e-taint-other`);
     await fetch(`${target}/us/products/hoodie`);
     await fetch("https://evil.invalid/next/e2e/counter");
 
@@ -92,8 +96,12 @@ describe("installTargetCookies", () => {
       { url: `${target}/next/e2e/counter`, secret: "e2e-secret-value" },
       { url: `${target}/api/e2e/throw`, secret: "e2e-secret-value" },
       { url: `${target}/us/e2e-taint`, secret: "e2e-secret-value" },
+      { url: `${target}/cy/en/e2e-taint`, secret: "e2e-secret-value" },
+      { url: `${target}/us/e2e-taint.rsc`, secret: "e2e-secret-value" },
+      { url: `${target}/cy/el/e2e-cms/home.rsc`, secret: "e2e-secret-value" },
       { url: `${target}/e2e-cms/home`, secret: "e2e-secret-value" },
       { url: "https://api-test.invalid/e2e/throw", secret: "e2e-secret-value" },
+      { url: `${target}/us/e2e-taint-other`, secret: null },
       { url: `${target}/us/products/hoodie`, secret: null },
       { url: "https://evil.invalid/next/e2e/counter", secret: null },
     ]);
