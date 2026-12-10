@@ -36,11 +36,13 @@ export function stepsDone(cart: CartDto): Record<CheckoutStepId, boolean> {
   const contact = cart.email !== null && cart.shippingAddress !== null;
   // M6 D117: a kept ConfirmationToken counts too: Medusa deletes the cart's sessions when its total
   // moves (a promotion on the review page), and the review's action initiates a new one; and (D119)
-  // so does a kept saved method.
-  const delivery =
-    contact &&
-    cart.shippingMethod !== null &&
-    (cart.paymentProviderId !== null || cart.paymentToken !== null || cart.savedMethod !== null);
+  // so does a kept saved method. M9 LOG-04: when a promotion brings the total to <= 0, Stripe
+  // cannot take the payment, so only a system-payment session counts as delivery done.
+  const payment =
+    cart.total.amount <= 0
+      ? cart.paymentProviderId === SYSTEM_PAYMENT_PROVIDER
+      : cart.paymentProviderId !== null || cart.paymentToken !== null || cart.savedMethod !== null;
+  const delivery = contact && cart.shippingMethod !== null && payment;
   return { contact, delivery, review: false };
 }
 
@@ -381,8 +383,11 @@ export function paymentOf(
  * review still pays with the token's card (PR 140's review, item 2).
  */
 export function cartPaymentProvider(
-  cart: Pick<CartDto, "paymentProviderId" | "paymentToken" | "savedMethod">,
+  cart: Pick<CartDto, "paymentProviderId" | "paymentToken" | "savedMethod" | "total">,
 ) {
+  if (cart.total.amount <= 0) {
+    return cart.paymentProviderId === SYSTEM_PAYMENT_PROVIDER ? SYSTEM_PAYMENT_PROVIDER : null;
+  }
   return (
     cart.paymentProviderId ??
     (cart.paymentToken !== null || cart.savedMethod !== null ? STRIPE_PAYMENT_PROVIDER : null)

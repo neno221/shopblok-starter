@@ -430,11 +430,11 @@ describe("preparePaymentAction (step 3, M6 D117)", () => {
 });
 
 describe("placeOrderAction (step 3)", () => {
-  it("is incomplete without a shipping method or a payment, and does not complete the cart", async () => {
+  it("is incomplete without a shipping method, or without a payment on a positive total, and does not complete the cart", async () => {
     for (const cart of [
       contactDone,
       { ...deliveryDone, shippingMethod: null },
-      { ...deliveryDone, paymentProviderId: null },
+      { ...deliveryDone, total: { amount: 25, currencyCode: "eur" }, paymentProviderId: null },
     ]) {
       moveCart.mockResolvedValue(cart);
       expect(await placeOrderAction({ market: "en-de" })).toEqual({
@@ -443,14 +443,82 @@ describe("placeOrderAction (step 3)", () => {
         form: "incomplete",
       });
     }
+    expect(initiatePayment).not.toHaveBeenCalled();
     expect(completeCart).not.toHaveBeenCalled();
     expect(setReceipt).not.toHaveBeenCalled();
+  });
+
+  it("auto-initiates pp_system_default on <= 0 totals when contact + shipping are done (M9 LOG-04)", async () => {
+    for (const cart of [
+      { ...deliveryDone, total: money, paymentProviderId: null, paymentToken: "ctoken_1" },
+      {
+        ...deliveryDone,
+        total: money,
+        paymentProviderId: "pp_stripe_stripe",
+        savedMethod: "pm_card1",
+        paymentPreview: { type: "card" as const, brand: "visa", last4: "4242" },
+      },
+    ]) {
+      vi.clearAllMocks();
+      getMarketContext.mockResolvedValue(context);
+      getCart.mockResolvedValue(cart);
+      moveCart.mockResolvedValue(cart);
+      listPaymentProviders.mockResolvedValue(["pp_stripe_stripe", "pp_system_default"]);
+      completeCart.mockResolvedValue({ kind: "order", orderId: "order_free", countryCode: "de" });
+      expect(await placeOrderAction({ market: "en-de" })).toEqual({
+        ok: true,
+        data: { orderId: "order_free" },
+      });
+      expect(forgetKeptPayment).toHaveBeenCalledWith("en-US");
+      expect(initiatePayment).toHaveBeenCalledWith("pp_system_default", "en-US");
+      expect(completeCart).toHaveBeenCalledTimes(1);
+      expect(setReceipt).toHaveBeenCalledWith("order_free");
+    }
+  });
+
+  it("invalidates cart cache when <= 0 auto-initiates pp_system_default and completeCart refuses (M9 LOG-04)", async () => {
+    const cart = {
+      ...deliveryDone,
+      total: money,
+      paymentProviderId: null,
+      paymentToken: "ctoken_1",
+    };
+    getCart.mockResolvedValue(cart);
+    moveCart.mockResolvedValue(cart);
+    listPaymentProviders.mockResolvedValue(["pp_stripe_stripe", "pp_system_default"]);
+    completeCart.mockResolvedValue({
+      kind: "cart",
+      error: "out of stock",
+      cart,
+    } satisfies CompletedCart);
+    expect(await placeOrderAction({ market: "en-de" })).toEqual({
+      ok: false,
+      errors: {},
+      form: "rejected",
+    });
+    expect(forgetKeptPayment).toHaveBeenCalledWith("en-US");
+    expect(initiatePayment).toHaveBeenCalledWith("pp_system_default", "en-US");
+    expect(updateTag).toHaveBeenCalledWith("cart");
+    expect(setReceipt).not.toHaveBeenCalled();
+  });
+
+  it("is incomplete on <= 0 total without a system session if the region does not offer pp_system_default (M9 LOG-04)", async () => {
+    moveCart.mockResolvedValue({ ...deliveryDone, total: money, paymentProviderId: null });
+    listPaymentProviders.mockResolvedValue(["pp_stripe_stripe"]);
+    expect(await placeOrderAction({ market: "en-de" })).toEqual({
+      ok: false,
+      errors: {},
+      form: "incomplete",
+    });
+    expect(initiatePayment).not.toHaveBeenCalled();
+    expect(completeCart).not.toHaveBeenCalled();
   });
 
   it("stores the market and language of the order's e-mails on the cart before placing it (T99)", async () => {
     moveCart.mockResolvedValue(deliveryDone);
     completeCart.mockResolvedValue({ kind: "order", orderId: "order_1", countryCode: "de" });
     await placeOrderAction({ market: "en-de" });
+    expect(initiatePayment).not.toHaveBeenCalled();
     expect(completeCart).toHaveBeenCalledWith("en-US", {
       market: "/de/en",
       language: "en",

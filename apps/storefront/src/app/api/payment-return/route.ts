@@ -6,13 +6,11 @@ import {
   readCartPayment,
   type CartPayment,
   type CartSource,
+  type CompletedCart,
 } from "../../../lib/medusa/cart";
-import {
-  getExpressCartId,
-  removeExpressCartId,
-  setReceipt,
-} from "../../../lib/medusa/cookies";
+import { getExpressCartId, removeExpressCartId, setReceipt } from "../../../lib/medusa/cookies";
 import { STRIPE_PAYMENT_PROVIDER, stripePublishableKey } from "../../../lib/medusa/payment";
+import { MedusaRequestError } from "../../../lib/medusa/sdk";
 import { PAID_STATUSES, readIntent, secretFits } from "../../../lib/stripe/intent";
 
 // D65, M6 D117 (T100), M8 D166 (T121): where Stripe's payment return lands, whether Stripe sent
@@ -45,8 +43,7 @@ export async function GET(request: Request): Promise<Response> {
       : HANDLE_SLUG.test(rawExpress)
         ? rawExpress
         : undefined;
-  if (expressHandle === undefined)
-    return new Response(null, { status: 400, headers: NO_STORE });
+  if (expressHandle === undefined) return new Response(null, { status: 400, headers: NO_STORE });
 
   const delivery = context.url("/checkout/delivery");
   const expressFail = async (code: ExpressFailureCode) => {
@@ -59,6 +56,14 @@ export async function GET(request: Request): Promise<Response> {
     const flash = await leaveFlash(delivery, { errors, ...(values ? { values } : {}) });
     return see(`${delivery}?f=${flash}#main-payment-error`);
   };
+  // M9 LOG-05: turn Medusa transport or rejection errors into clean 303 redirects rather than raw
+  // 500s so shoppers always land back on the storefront with a clear error banner.
+  const medusaFailed = async (error: MedusaRequestError, failurePath: string) => {
+    if (expressHandle !== null) return expressFail("rejected");
+    const form = error.kind === "unreachable" ? "unavailable" : "rejected";
+    const flash = await leaveFlash(failurePath, { form, errors: {} });
+    return see(`${failurePath}?f=${flash}`);
+  };
 
   const intent = query.get("payment_intent") ?? "";
   const secret = query.get("payment_intent_client_secret") ?? "";
@@ -66,19 +71,24 @@ export async function GET(request: Request): Promise<Response> {
 
   let source: CartSource = "visitor";
   let payment: CartPayment | null = null;
-  if (expressHandle !== null) {
-    source = "express";
-    payment = await readCartPayment(STRIPE_PAYMENT_PROVIDER, "express");
-  } else if ((await getExpressCartId()) !== undefined) {
-    const expressPayment = await readCartPayment(STRIPE_PAYMENT_PROVIDER, "express");
-    if (expressPayment?.intentId === intent) {
+  try {
+    if (expressHandle !== null) {
       source = "express";
-      payment = expressPayment;
+      payment = await readCartPayment(STRIPE_PAYMENT_PROVIDER, "express");
+    } else if ((await getExpressCartId()) !== undefined) {
+      const expressPayment = await readCartPayment(STRIPE_PAYMENT_PROVIDER, "express");
+      if (expressPayment?.intentId === intent) {
+        source = "express";
+        payment = expressPayment;
+      } else {
+        payment = await readCartPayment(STRIPE_PAYMENT_PROVIDER, "visitor");
+      }
     } else {
       payment = await readCartPayment(STRIPE_PAYMENT_PROVIDER, "visitor");
     }
-  } else {
-    payment = await readCartPayment(STRIPE_PAYMENT_PROVIDER, "visitor");
+  } catch (error) {
+    if (error instanceof MedusaRequestError) return medusaFailed(error, delivery);
+    throw error;
   }
 
   // No cart (the cookie is gone: placed in another tab): for PDP buy-now go back to the product
@@ -90,14 +100,27 @@ export async function GET(request: Request): Promise<Response> {
 
   const state = await readIntent(key, intent, secret, context.market.htmlLang);
   const target = { ...mailTarget(context.market, context.map), key: context.market.key };
+  const complete = async (
+    failurePath: string,
+    onCart: () => Promise<Response>,
+  ): Promise<Response> => {
+    let answer: CompletedCart;
+    try {
+      answer = await completeCart(context.market.medusaLocale, target, source);
+    } catch (error) {
+      if (error instanceof MedusaRequestError) return medusaFailed(error, failurePath);
+      throw error;
+    }
+    if (answer.kind === "cart") return onCart();
+    await setReceipt(answer.orderId);
+    return see(context.url(`/order/${encodeURIComponent(answer.orderId)}/confirmed`));
+  };
+
   // Stripe could not be read (unreachable, a timeout, a 5xx): Medusa reads the intent itself with the
   // secret key when it completes, and refuses one that is not paid, so a paid shopper is not told
   // otherwise while the webhook places the order (PR 140's review, item 6).
   if (state === null) {
-    const answer = await completeCart(context.market.medusaLocale, target, source);
-    if (answer.kind === "cart") return refused({ paymentMethod: "unpaid" });
-    await setReceipt(answer.orderId);
-    return see(context.url(`/order/${encodeURIComponent(answer.orderId)}/confirmed`));
+    return complete(delivery, () => refused({ paymentMethod: "unpaid" }));
   }
   if (!PAID_STATUSES.has(state.status)) {
     // Stripe's API says why in English; Stripe.js said it in the market's language, and the island
@@ -109,13 +132,10 @@ export async function GET(request: Request): Promise<Response> {
       : refused({ paymentMethod: "unpaid" });
   }
 
-  const answer = await completeCart(context.market.medusaLocale, target, source);
-  if (answer.kind === "cart") {
+  const review = context.url("/checkout/review");
+  return complete(review, async () => {
     if (expressHandle !== null) return expressFail("rejected");
-    const review = context.url("/checkout/review");
     const flash = await leaveFlash(review, { form: "rejected", errors: {} });
     return see(`${review}?f=${flash}`);
-  }
-  await setReceipt(answer.orderId);
-  return see(context.url(`/order/${encodeURIComponent(answer.orderId)}/confirmed`));
+  });
 }

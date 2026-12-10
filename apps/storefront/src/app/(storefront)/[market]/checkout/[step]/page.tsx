@@ -27,6 +27,7 @@ import {
   listPaymentProviders,
   paysWithStripe,
   stripePublishableKey,
+  SYSTEM_PAYMENT_PROVIDER,
 } from "../../../../../lib/medusa/payment";
 import { listSavedMethods } from "../../../../../lib/medusa/payment-methods";
 import { PaymentElementIsland } from "../../../../../components/checkout/stripe/payment-element-island";
@@ -159,17 +160,37 @@ export default async function CheckoutStepPage({ params, searchParams }: Props) 
   // item 2). For anyone else (signed out, or the session lapsed) the page draws the cart as if no
   // payment was kept, so the review goes back to the payment; "Place order" forgets it on the cart.
   const kept = read.cart;
-  const caller = kept.savedMethod === null && !kept.paymentSave ? null : await getCustomer();
-  const cart = ownsKeptPayment(kept, caller?.id ?? null) ? kept : withoutKeptPayment(kept);
-  const shown = canOpen(cart, requested) ? requested : firstOpenStep(cart);
-  const stepHref = (id: CheckoutStepId) => context.url(`/checkout/${id}`);
-  const key = typeof query.f === "string" ? query.f : undefined;
-  const flash = shown === requested ? await readFlash(stepHref(shown), key) : null;
+  const zeroTotal = kept.total.amount <= 0;
+  const caller =
+    zeroTotal || (kept.savedMethod === null && !kept.paymentSave) ? null : await getCustomer();
+  // M9 LOG-04: when a promotion leaves nothing to pay, discard stale Stripe state (keeping only a
+  // valid Pay-later session); when Stripe is active on a positive total, discard a stale Pay-later
+  // session with no Stripe payment kept so the shopper returns cleanly to Delivery.
+  const owned = zeroTotal
+    ? kept.paymentProviderId === SYSTEM_PAYMENT_PROVIDER
+      ? { ...withoutKeptPayment(kept), paymentProviderId: SYSTEM_PAYMENT_PROVIDER }
+      : withoutKeptPayment(kept)
+    : ownsKeptPayment(kept, caller?.id ?? null)
+      ? kept
+      : withoutKeptPayment(kept);
   // M6 D117: Stripe takes the payment when the region offers it and there is a total to pay.
   const providers = await listPaymentProviders(context.region.id);
   const publishableKey = stripePublishableKey();
   const stripe =
-    publishableKey !== null && paysWithStripe(providers, cart.total.amount) ? publishableKey : null;
+    publishableKey !== null && paysWithStripe(providers, owned.total.amount)
+      ? publishableKey
+      : null;
+  const cart =
+    stripe !== null &&
+    owned.paymentProviderId === SYSTEM_PAYMENT_PROVIDER &&
+    owned.paymentToken === null &&
+    owned.savedMethod === null
+      ? withoutKeptPayment(owned)
+      : owned;
+  const shown = canOpen(cart, requested) ? requested : firstOpenStep(cart);
+  const stepHref = (id: CheckoutStepId) => context.url(`/checkout/${id}`);
+  const key = typeof query.f === "string" ? query.f : undefined;
+  const flash = shown === requested ? await readFlash(stepHref(shown), key) : null;
   const content = await stepOf(shown, cart, context, messages, flash, stripe !== null);
   if (content === null) notFound();
   const unpaid = messages.organisms.paymentStep.errors.unpaid;

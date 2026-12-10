@@ -26,8 +26,9 @@ export function secretFits(intent: string, secret: string): boolean {
 }
 
 /**
- * The intent's status and last error; `null` when Stripe does not know it or refuses (a secret
- * that is not its). `language` asks for the error in the market's language.
+ * The intent's status and last error; `null` when Stripe does not know it, refuses (a secret that
+ * is not its), times out, is unreachable, or returns malformed JSON (M9 LOG-05). `language` asks
+ * for the error in the market's language.
  */
 export async function readIntent(
   publishableKey: string,
@@ -37,18 +38,23 @@ export async function readIntent(
 ): Promise<IntentState | null> {
   const url = new URL(`https://api.stripe.com/v1/payment_intents/${encodeURIComponent(intent)}`);
   url.searchParams.set("client_secret", secret);
-  const answer = await fetch(url, {
-    headers: { authorization: `Bearer ${publishableKey}`, "accept-language": language },
-    cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!answer.ok) return null;
-  const body = (await answer.json()) as {
-    id?: unknown;
-    status?: unknown;
-    last_payment_error?: { message?: unknown } | null;
-  };
-  if (body.id !== intent || typeof body.status !== "string") return null;
-  const message = body.last_payment_error?.message;
-  return { status: body.status, reason: typeof message === "string" ? message : null };
+  try {
+    const answer = await fetch(url, {
+      headers: { authorization: `Bearer ${publishableKey}`, "accept-language": language },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!answer.ok) return null;
+    const body = (await answer.json()) as {
+      id?: unknown;
+      status?: unknown;
+      last_payment_error?: { message?: unknown } | null;
+    } | null;
+    if (typeof body !== "object" || body === null) return null;
+    if (body.id !== intent || typeof body.status !== "string") return null;
+    const message = body.last_payment_error?.message;
+    return { status: body.status, reason: typeof message === "string" ? message : null };
+  } catch {
+    return null;
+  }
 }

@@ -34,7 +34,7 @@ import {
 import { smallestUnit } from "../../components/checkout/stripe/stripe-options";
 import { action, ActionError, FieldsError, TooManyError } from "./action";
 import { MAX_LINE_QUANTITY } from "./cart-handlers";
-import { addressErrors, keepFormatFields, requireCart, requireStripe } from "./checkout-handlers";
+import { addressErrors, keepFormatFields, requireCart } from "./checkout-handlers";
 import { contextFor, formText as text, marketKey } from "./inputs";
 
 // Ours (M6 T102, SETUP.md "Express checkout (T102)"; D120). The express rail's actions: Stripe's
@@ -248,49 +248,73 @@ export const expressConfirmAction = action(
   async ({ market, source, email, name, shippingOption, confirmationToken, amount, ...rest }) => {
     const context = await contextFor(market);
     const cart = await requireSourceCart(context, source);
-    // A region without Stripe gets nothing written (the page draws no rail there).
-    await requireStripe(context, cart.total.amount);
+    // M9 LOG-11: confirm Stripe is available for the region before writing anything, but defer the
+    // `total > 0` check until after the wallet's address and shipping option recalculate the total.
+    const providers = await listPaymentProviders(context.region.id);
+    if (!providers.includes(STRIPE_PAYMENT_PROVIDER) || stripePublishableKey() === null)
+      throw new ActionError("incomplete", "the cart does not pay with Stripe");
     const htmlLang = context.market.htmlLang;
     const locale = context.market.medusaLocale;
     const address = { ...rest, ...splitName(name) };
     const errors = addressErrors(address, context.region.countries, htmlLang);
     if (Object.keys(errors).length > 0) throw new FieldsError(errors);
     const kept = keepFormatFields(address, htmlLang);
-    const options = await listShippingOptions(cart.id, cart.currencyCode, locale);
-    if (!options.some((option) => option.id === shippingOption && deliverable(option)))
-      throw new FieldsError({ shippingOption: "invalid" });
-    await setEmail(email, locale, source);
-    await setAddresses(
-      toAddressInput({
-        ...kept,
-        firstName: kept.firstName ?? "",
-        lastName: kept.lastName ?? "",
-        address1: kept.address1 ?? "",
-      }),
-      undefined,
-      locale,
-      source,
-    );
-    const shipped = await setShippingMethod(shippingOption, locale, source);
-    if (shipped.total.amount <= 0)
-      throw new ActionError("incomplete", "the cart has no total for Stripe to take");
-    if (smallestUnit(shipped.total.amount, shipped.currencyCode) !== amount)
-      throw new ActionError("rejected", "the wallet showed another total", "changed");
-    await keepPaymentToken(confirmationToken, locale, source);
-    // Stripe's webhook may place the order before the shopper is back: the order's e-mails and the
-    // consent are on the cart first, as the review's "Place order" writes them (D117, T99, D124).
-    await prepareCompletion(
-      locale,
-      {
-        ...mailTarget(context.market, context.map),
-        key: context.market.key,
-      },
-      source,
-    );
-    // No session data (M6 D119; PR 142 review, item 7): a wallet's card is never saved, and the
-    // token route cleared any saved method or saving the delivery step kept, so the session asks for
-    // neither, and one that holds a saved method is not reused (`sessionMatches`).
-    const session = await ensurePaymentSession(STRIPE_PAYMENT_PROVIDER, locale, {}, source);
+    // Keep the visitor cart's prior email/address/option if no snapshot was recorded yet (e.g. a
+    // wallet that jumped straight to confirm without a prior shippingaddresschange event).
+    if (source === "visitor") await keepExpressBefore(false, locale);
+    const rollbackVisitor = async () => {
+      if (source !== "visitor") return;
+      await restoreExpressBefore(async (optionId) => {
+        const currentOptions = await listShippingOptions(cart.id, cart.currencyCode, locale);
+        return currentOptions.some((option) => option.id === optionId);
+      }, locale);
+      updateTag("cart");
+    };
+    let session: Awaited<ReturnType<typeof ensurePaymentSession>>;
+    try {
+      await setAddresses(
+        toAddressInput({
+          ...kept,
+          firstName: kept.firstName ?? "",
+          lastName: kept.lastName ?? "",
+          address1: kept.address1 ?? "",
+        }),
+        undefined,
+        locale,
+        source,
+      );
+      const options = await listShippingOptions(cart.id, cart.currencyCode, locale);
+      if (!options.some((option) => option.id === shippingOption && deliverable(option))) {
+        throw new FieldsError({ shippingOption: "invalid" });
+      }
+      const shipped = await setShippingMethod(shippingOption, locale, source);
+      if (shipped.total.amount <= 0) {
+        throw new ActionError("incomplete", "the cart has no total for Stripe to take");
+      }
+      if (smallestUnit(shipped.total.amount, shipped.currencyCode) !== amount) {
+        throw new ActionError("rejected", "the wallet showed another total", "changed");
+      }
+      // Persist the wallet email only once the recalculated total matches what the shopper approved.
+      await setEmail(email, locale, source);
+      await keepPaymentToken(confirmationToken, locale, source);
+      // Stripe's webhook may place the order before the shopper is back: the order's e-mails and the
+      // consent are on the cart first, as the review's "Place order" writes them (D117, T99, D124).
+      await prepareCompletion(
+        locale,
+        {
+          ...mailTarget(context.market, context.map),
+          key: context.market.key,
+        },
+        source,
+      );
+      // No session data (M6 D119; PR 142 review, item 7): a wallet's card is never saved, and the
+      // token route cleared any saved method or saving the delivery step kept, so the session asks for
+      // neither, and one that holds a saved method is not reused (`sessionMatches`).
+      session = await ensurePaymentSession(STRIPE_PAYMENT_PROVIDER, locale, {}, source);
+    } catch (error) {
+      await rollbackVisitor().catch(() => undefined);
+      throw error;
+    }
     if (source === "visitor") updateTag("cart");
     return { clientSecret: session.clientSecret, intentId: session.intentId };
   },

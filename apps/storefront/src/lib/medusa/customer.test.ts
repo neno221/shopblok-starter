@@ -92,3 +92,53 @@ describe("the verification link on an unverified sign-in (PR 81 review, item 6)"
     expect(sent()).toBe(2);
   });
 });
+
+describe("logout (M9 LOG-16)", () => {
+  it("sends auth headers to DELETE /auth/session and clears JWT, cart, and express cart cookies", async () => {
+    jar.reset({
+      _medusa_jwt: "jwt_1",
+      _medusa_cart_id: "cart_1",
+      _shopblok_express_cart: "cart_express_1",
+    });
+    const calls = stubMedusaFetch(() => ({ body: { success: true } }));
+    const { logout } = await import("./customer");
+    await logout();
+    expect(calls.map((call) => [call.method, call.url.pathname])).toEqual([
+      ["DELETE", "/auth/session"],
+    ]);
+    expect(calls[0]?.headers.get("authorization")).toBe("Bearer jwt_1");
+    expect(jar.values.has("_medusa_jwt")).toBe(false);
+    expect(jar.values.has("_medusa_cart_id")).toBe(false);
+    expect(jar.values.has("_shopblok_express_cart")).toBe(false);
+  });
+
+  it("logs failures from DELETE /auth/session and still clears all three cookies in finally", async () => {
+    jar.reset({
+      _medusa_jwt: "jwt_1",
+      _medusa_cart_id: "cart_1",
+      _shopblok_express_cart: "cart_express_1",
+    });
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    stubMedusaFetch(() => ({ status: 500, body: { message: "session store down" } }));
+    const { logout } = await import("./customer");
+    await logout();
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("DELETE /auth/session failed"));
+    expect(jar.values.has("_medusa_jwt")).toBe(false);
+    expect(jar.values.has("_medusa_cart_id")).toBe(false);
+    expect(jar.values.has("_shopblok_express_cart")).toBe(false);
+    errorSpy.mockRestore();
+  });
+
+  it("skips DELETE /auth/session when signed out while still clearing stale cart cookies", async () => {
+    jar.reset({
+      _medusa_cart_id: "cart_1",
+      _shopblok_express_cart: "cart_express_1",
+    });
+    const calls = stubMedusaFetch(() => ({ body: { success: true } }));
+    const { logout } = await import("./customer");
+    await logout();
+    expect(calls).toEqual([]);
+    expect(jar.values.has("_medusa_cart_id")).toBe(false);
+    expect(jar.values.has("_shopblok_express_cart")).toBe(false);
+  });
+});

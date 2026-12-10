@@ -738,7 +738,11 @@ export async function setAddresses(
  */
 export const EXPRESS_BEFORE_KEY = "express_before";
 
-type ExpressBefore = { address: AddressInput | Record<string, never>; option: string | null };
+type ExpressBefore = {
+  email?: string | null;
+  address: AddressInput | Record<string, never>;
+  option: string | null;
+};
 
 const ADDRESS_KEYS = [
   "first_name",
@@ -766,17 +770,22 @@ export function addressInputOf(address: WireAddress | null | undefined): Express
 /** What `metadata[EXPRESS_BEFORE_KEY]` holds, or `null` when it holds nothing usable. */
 export function expressBeforeOf(value: unknown): ExpressBefore | null {
   if (typeof value !== "object" || value === null) return null;
-  const { address, option } = value as Record<string, unknown>;
+  const record = value as Record<string, unknown>;
+  const { email, address, option } = record;
   if (typeof address !== "object" || address === null) return null;
   return {
+    ...("email" in record
+      ? { email: typeof email === "string" && email !== "" ? email : null }
+      : {}),
     address: addressInputOf(address as WireAddress),
     option: typeof option === "string" && option !== "" ? option : null,
   };
 }
 
 /**
- * Keeps the cart's address and option before a wallet writes its own: always on the sheet's first
- * address event (`fresh`), else only when nothing is kept (a closed sheet wrote it back).
+ * Keeps the cart's e-mail, address and option before a wallet writes its own (M9 LOG-11): always
+ * on the sheet's first address event (`fresh`), else only when nothing is kept (a closed sheet
+ * wrote it back).
  */
 export async function keepExpressBefore(fresh: boolean, locale?: string): Promise<void> {
   const id = await requireCartId();
@@ -784,13 +793,14 @@ export async function keepExpressBefore(fresh: boolean, locale?: string): Promis
   const { cart } = await medusaRequest((sdk) =>
     sdk.store.cart.retrieve(
       id,
-      { fields: "id,metadata,*shipping_address,*shipping_methods" },
+      { fields: "id,email,metadata,*shipping_address,*shipping_methods" },
       headers,
     ),
   );
   const wire = cart as unknown as WireCart;
   if (!fresh && expressBeforeOf(wire.metadata?.[EXPRESS_BEFORE_KEY]) !== null) return;
   const before: ExpressBefore = {
+    email: typeof wire.email === "string" && wire.email !== "" ? wire.email : null,
     address: addressInputOf(wire.shipping_address),
     option: wire.shipping_methods?.at(-1)?.shipping_option_id ?? null,
   };
@@ -805,10 +815,10 @@ export async function keepExpressBefore(fresh: boolean, locale?: string): Promis
 }
 
 /**
- * Writes back what `keepExpressBefore` kept (the wallet's sheet closed without a payment): the
- * address as both addresses (M3's rule), the copy removed in the same write, then the option, when
- * one was kept and the cart can still take it (`canShip`). The cart as it is then; with nothing
- * kept, the cart unchanged.
+ * Writes back what `keepExpressBefore` kept (the wallet's sheet closed without a payment or a
+ * total mismatch rolled back): the e-mail (when recorded), the address as both addresses (M3's
+ * rule), the copy removed in the same write, then the option, when one was kept and the cart can
+ * still take it (`canShip`). The cart as it is then; with nothing kept, the cart unchanged.
  */
 export async function restoreExpressBefore(
   canShip: (optionId: string) => Promise<boolean>,
@@ -825,6 +835,7 @@ export async function restoreExpressBefore(
     sdk.store.cart.update(
       id,
       {
+        ...("email" in before ? { email: before.email ?? null } : {}),
         shipping_address: before.address,
         billing_address: before.address,
         metadata: { [EXPRESS_BEFORE_KEY]: "" },
@@ -877,7 +888,13 @@ export async function initiatePayment(
   locale?: string,
   data: SessionData = {},
   source: CartSource = "visitor",
-): Promise<{ sessionId: string; providerId: string; status: string; clientSecret?: string }> {
+): Promise<{
+  sessionId: string;
+  providerId: string;
+  status: string;
+  clientSecret?: string;
+  intentId?: string;
+}> {
   const id = await requireCartId(source);
   const headers = await headersFor(locale);
   const { payment_collection: collection } = await medusaRequest(async (sdk) => {
@@ -898,12 +915,15 @@ export async function initiatePayment(
   );
   if (session === undefined)
     throw new MedusaRequestError(`Medusa started no ${providerId} session`, "rejected");
-  const secret = (session.data as { client_secret?: unknown } | undefined)?.client_secret;
+  const sessionData = session.data as { id?: unknown; client_secret?: unknown } | undefined;
+  const secret = sessionData?.client_secret;
+  const intentId = sessionData?.id;
   return {
     sessionId: session.id,
     providerId,
     status: session.status,
-    ...(typeof secret === "string" ? { clientSecret: secret } : {}),
+    ...(typeof secret === "string" && secret !== "" ? { clientSecret: secret } : {}),
+    ...(typeof intentId === "string" && intentId !== "" ? { intentId } : {}),
   };
 }
 
@@ -976,9 +996,21 @@ export async function forgetKeptPayment(locale?: string): Promise<void> {
 export type CartPayment = {
   cartId: string;
   completed: boolean;
-  /** The cart's Stripe PaymentIntent, from its pending or authorised session. */
+  /** The cart's Stripe PaymentIntent, from its active payment session. */
   intentId: string | null;
 };
+
+/**
+ * Active payment session statuses considered by `readCartPayment` (M9 LOG-12): excludes `canceled`
+ * and `error` so stale sessions never shadow the live PaymentIntent on `/api/payment-return`.
+ */
+export const ACTIVE_PAYMENT_STATUSES: ReadonlySet<string> = new Set([
+  "pending",
+  "authorized",
+  "captured",
+  "requires_more",
+  "pending_authorization",
+]);
 
 type WireSession = {
   provider_id?: string | null;
@@ -1031,7 +1063,12 @@ export async function readCartPayment(
       payment_collection?: { payment_sessions?: (WireSession | null)[] | null } | null;
     };
     const session = (wire.payment_collection?.payment_sessions ?? []).find(
-      (each) => each?.provider_id === providerId && typeof each.data?.id === "string",
+      (each) =>
+        each?.provider_id === providerId &&
+        typeof each.status === "string" &&
+        ACTIVE_PAYMENT_STATUSES.has(each.status) &&
+        typeof each.data?.id === "string" &&
+        each.data.id !== "",
     );
     return {
       cartId: wire.id,
@@ -1081,7 +1118,9 @@ export async function ensurePaymentSession(
       each.status === "pending" &&
       each.amount === total &&
       typeof each.data?.client_secret === "string" &&
+      each.data.client_secret !== "" &&
       typeof each.data.id === "string" &&
+      each.data.id !== "" &&
       sessionMatches(each, data),
   );
   if (current?.data && wire.payment_collection?.amount === total)
@@ -1091,13 +1130,12 @@ export async function ensurePaymentSession(
       amount: total,
     };
   const started = await initiatePayment(providerId, locale, data, source);
-  const again = await readCartPayment(providerId, source);
-  if (started.clientSecret === undefined || again?.intentId == null)
+  if (started.clientSecret === undefined || started.intentId === undefined)
     throw new MedusaRequestError(
       `Medusa started no ${providerId} session with a secret`,
       "rejected",
     );
-  return { clientSecret: started.clientSecret, intentId: again.intentId, amount: total };
+  return { clientSecret: started.clientSecret, intentId: started.intentId, amount: total };
 }
 
 /**

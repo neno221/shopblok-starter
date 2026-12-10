@@ -268,9 +268,18 @@ export function buildModules(env: Env): InputConfigModules {
       },
     },
 
+    // M9 D173 / LOG-13: retry transient subscriber failures (e.g. Stripe capture on shipment)
+    // with exponential backoff before Stripe's authorization window expires (`event-bus-redis`
+    // otherwise defaults to `attempts: 1`).
     redisUrl !== undefined && {
       resolve: "@medusajs/medusa/event-bus-redis",
-      options: { redisUrl },
+      options: {
+        redisUrl,
+        jobOptions: {
+          attempts: 5,
+          backoff: { type: "exponential", delay: 30_000 },
+        },
+      },
     },
 
     redisUrl !== undefined && {
