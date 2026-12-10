@@ -65,13 +65,16 @@ export async function refreshTransitionedPriceLists(
   const windowMs = options?.windowMs ?? PRICE_TRANSITION_WINDOW_MS;
 
   const transitionedIds: string[] = [];
-  let skip = 0;
+  let after: string | undefined;
   for (;;) {
     const { data } = await query.graph({
       entity: "price_list",
       fields: ["id", "starts_at", "ends_at"],
-      filters: { status: "active" },
-      pagination: { skip, take: PAGE_SIZE },
+      filters: {
+        status: "active",
+        ...(after === undefined ? {} : { id: { $gt: after } }),
+      },
+      pagination: { take: PAGE_SIZE, order: { id: "ASC" } },
     });
     const rows = data as PriceListRow[];
     for (const row of rows) {
@@ -80,7 +83,9 @@ export async function refreshTransitionedPriceLists(
       }
     }
     if (rows.length < PAGE_SIZE) break;
-    skip += PAGE_SIZE;
+    const lastId = rows[rows.length - 1]?.id;
+    if (typeof lastId !== "string" || lastId === after) break;
+    after = lastId;
   }
 
   if (transitionedIds.length === 0) return { priceLists: 0, products: 0 };

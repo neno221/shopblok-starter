@@ -520,6 +520,56 @@ medusaIntegrationTestRunner({
           expect(rows.filter((row) => row.domain === "race.example.test")).toHaveLength(1);
         });
 
+        it("keeps store.default_region_id in sync with market_settings.primary_country across concurrent settings saves (M3)", async () => {
+          const container = getContainer();
+          await seedStore(container);
+          const before = await get();
+          const regionOf = new Map<string, string>(
+            before.countries
+              .filter((c: { code: string; region: { id: string } | null }) => c.region !== null)
+              .map((c: { code: string; region: { id: string } }) => [c.code, c.region.id]),
+          );
+          expect(regionOf.get("us")).toBeTruthy();
+          expect(regionOf.get("gb")).toBeTruthy();
+          expect(regionOf.get("cy")).toBeTruthy();
+          const languages = before.languages.map(
+            (l: { code: string; medusa_locale: string; html_lang: string | null }) => ({
+              code: l.code,
+              medusa_locale: l.medusa_locale,
+              html_lang: l.html_lang,
+            }),
+          );
+          const opts = { ...(await auth()), ...anyStatus };
+
+          // Race concurrent settings saves targeting countries in distinct regions (US vs GB vs CY).
+          const responses = await Promise.all([
+            api.post(
+              "/admin/markets/settings",
+              { primary_country: "us", fallback_market: "en-us", languages },
+              opts,
+            ),
+            api.post(
+              "/admin/markets/settings",
+              { primary_country: "gb", fallback_market: "en-gb", languages },
+              opts,
+            ),
+            api.post(
+              "/admin/markets/settings",
+              { primary_country: "cy", fallback_market: "el-cy", languages },
+              opts,
+            ),
+          ]);
+          for (const response of responses) {
+            expect(response.status).toBe(200);
+          }
+
+          const finalSettings = await markets(container).readSettings();
+          expect(["us", "gb", "cy"]).toContain(finalSettings.primary_country);
+          expect(await storeDefaultRegion(container)).toBe(
+            regionOf.get(finalSettings.primary_country!),
+          );
+        });
+
         it("deletes only the newly created settings row on restoreMarkets, preserving pre-existing settings (LOG-14)", async () => {
           const container = getContainer();
           await seedStore(container);

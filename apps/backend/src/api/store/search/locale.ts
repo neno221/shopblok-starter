@@ -60,8 +60,12 @@ type SearchModule = {
 
 /** How long the indexes' active providers are kept: `listIndexes` reads two tables. */
 export const ACTIVE_PROVIDERS_TTL_MS = 5_000;
+/** Cooldown after a failed `listIndexes` lookup so outages do not hammer the DB per request (`M2`). */
+export const ACTIVE_PROVIDERS_ERROR_COOLDOWN_MS = 5_000;
 
-let cached: { search: SearchModule; at: number; providers: Map<string, string> } | undefined;
+let cached:
+  { search: SearchModule; at: number; ttlMs: number; providers: Map<string, string> } | undefined;
+let inFlight: { search: SearchModule; promise: Promise<Map<string, string>> } | undefined;
 
 /**
  * The provider each index's *active version* runs on, by index name and entity. That is the one
@@ -74,41 +78,70 @@ export async function activeProviders(
   now: number = Date.now(),
   warn?: (message: string) => void,
 ): Promise<Map<string, string>> {
-  if (cached?.search === search && now - cached.at < ACTIVE_PROVIDERS_TTL_MS) {
+  if (cached?.search === search && now - cached.at < cached.ttlMs) {
     return cached.providers;
   }
-
-  try {
-    const providers = new Map<string, string>();
-
-    for (const index of await search.listIndexes()) {
-      providers.set(index.name, index.provider);
-      if (index.entity) {
-        providers.set(index.entity, index.provider);
-      }
-    }
-
-    cached = { search, at: now, providers };
-
-    return providers;
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    if (cached?.search === search) {
-      warn?.(
-        `[Search] activeProviders: listIndexes failed (${reason}); falling back to stale cache`,
-      );
-      return cached.providers;
-    }
-    warn?.(
-      `[Search] activeProviders: listIndexes failed (${reason}); falling back to empty provider map`,
-    );
-    return new Map<string, string>();
+  if (inFlight?.search === search) {
+    return inFlight.promise;
   }
+
+  const load = async (): Promise<Map<string, string>> => {
+    try {
+      const providers = new Map<string, string>();
+
+      for (const index of await search.listIndexes()) {
+        providers.set(index.name, index.provider);
+        if (index.entity) {
+          providers.set(index.entity, index.provider);
+        }
+      }
+
+      cached = { search, at: now, ttlMs: ACTIVE_PROVIDERS_TTL_MS, providers };
+
+      return providers;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      if (cached?.search === search) {
+        const stale = cached.providers;
+        cached = {
+          search,
+          at: now,
+          ttlMs: ACTIVE_PROVIDERS_ERROR_COOLDOWN_MS,
+          providers: stale,
+        };
+        warn?.(
+          `[Search] activeProviders: listIndexes failed (${reason}); falling back to stale cache`,
+        );
+        return stale;
+      }
+      const empty = new Map<string, string>();
+      cached = {
+        search,
+        at: now,
+        ttlMs: ACTIVE_PROVIDERS_ERROR_COOLDOWN_MS,
+        providers: empty,
+      };
+      warn?.(
+        `[Search] activeProviders: listIndexes failed (${reason}); falling back to empty provider map`,
+      );
+      return empty;
+    }
+  };
+
+  const promise = load().finally(() => {
+    if (inFlight?.promise === promise) {
+      inFlight = undefined;
+    }
+  });
+
+  inFlight = { search, promise };
+  return promise;
 }
 
-/** Forgets the cached providers, so the next request reads them again (tests). */
+/** Forgets the cached providers and any in-flight lookup, so the next request reads again (tests). */
 export function forgetActiveProviders(): void {
   cached = undefined;
+  inFlight = undefined;
 }
 
 /**

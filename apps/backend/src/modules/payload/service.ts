@@ -97,6 +97,10 @@ const idOf = (value: unknown): number | string | null =>
       : null;
 
 function parseTime(value: unknown): number | null {
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) ? ms : null;
+  }
   if (typeof value !== "string" || value === "") return null;
   const ms = Date.parse(value);
   return Number.isFinite(ms) ? ms : null;
@@ -344,6 +348,9 @@ export default class PayloadModuleService {
       if (target === null) missing.push(medusaId);
       data[name] = target?.id ?? null;
     }
+    if (previous !== null && entries.every(([name]) => data[name] === previous[name])) {
+      return { missing, previous: null, skipped: false };
+    }
     await this.client.update(collection, id, data);
     return { missing, previous, skipped: false };
   }
@@ -482,7 +489,7 @@ export default class PayloadModuleService {
       { written: 0, failed: 0 },
     );
     const message = `payload-sync: ${run.kind} wrote ${total.written} documents (${total.failed} failed)`;
-    if (total.failed > 0) this.logger.warn(message);
+    if (total.failed > 0 || run.errors.length > 0) this.logger.warn(message);
     else this.logger.info(message);
   }
 

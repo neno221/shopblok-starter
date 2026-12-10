@@ -99,7 +99,8 @@ export class MemorySyncStateStore implements SyncStateStore {
       this.#status = null;
       return;
     }
-    this.#status = { value: { ...status }, expiresAt: this.now() + ttlMs };
+    const px = Math.max(1, Math.floor(ttlMs));
+    this.#status = { value: { ...status }, expiresAt: this.now() + px };
   }
 
   async clearStatus(runId?: string): Promise<void> {
@@ -111,6 +112,19 @@ export class MemorySyncStateStore implements SyncStateStore {
     // Nothing to close.
   }
 }
+
+/** Atomically deletes `STATUS_REDIS_KEY` only when absent/corrupt or its `runId` matches `ARGV[1]`. */
+const CLEAR_STATUS_IF_RUN_SCRIPT = `
+local raw = redis.call("GET", KEYS[1])
+if not raw then
+  return 0
+end
+local ok, parsed = pcall(cjson.decode, raw)
+if (not ok) or type(parsed) ~= "table" or parsed.runId == ARGV[1] then
+  return redis.call("DEL", KEYS[1])
+end
+return 0
+`;
 
 /**
  * Redis-backed store with in-memory fallback on connection outages. Uses its own non-blocking
@@ -222,13 +236,14 @@ export class RedisSyncStateStore implements SyncStateStore {
   }
 
   async setStatus(status: BulkSyncStatus, ttlMs: number = STATUS_TTL_MS): Promise<void> {
-    await this.#fallback.setStatus(status, ttlMs);
+    const px = Math.max(1, Math.floor(ttlMs));
+    await this.#fallback.setStatus(status, px);
     if (await this.#ready()) {
       try {
         if (status.state === "idle") {
           await this.#client.del(STATUS_REDIS_KEY);
         } else {
-          await this.#client.set(STATUS_REDIS_KEY, JSON.stringify(status), "PX", ttlMs);
+          await this.#client.set(STATUS_REDIS_KEY, JSON.stringify(status), "PX", px);
         }
       } catch (error) {
         this.#unreachable(error);
@@ -244,12 +259,7 @@ export class RedisSyncStateStore implements SyncStateStore {
           await this.#client.del(STATUS_REDIS_KEY);
           return;
         }
-        const raw = await this.#client.get(STATUS_REDIS_KEY);
-        if (raw === null) return;
-        const parsed: unknown = JSON.parse(raw);
-        if (!isBulkSyncStatus(parsed) || parsed.runId === runId) {
-          await this.#client.del(STATUS_REDIS_KEY);
-        }
+        await this.#client.eval(CLEAR_STATUS_IF_RUN_SCRIPT, 1, STATUS_REDIS_KEY, runId);
       } catch (error) {
         this.#unreachable(error);
       }

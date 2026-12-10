@@ -1,25 +1,34 @@
+import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+
 import type { ILockingModule, MedusaContainer } from "@medusajs/framework/types";
-import { Modules } from "@medusajs/framework/utils";
+import { MedusaError, Modules } from "@medusajs/framework/utils";
 
 import type MarketsModuleService from "../modules/markets/service";
 import type { CountryRow, LanguageRow, SettingsRow, Snapshot } from "./types";
 
 /**
- * Serialized, transactional writes to the module's rows, and their atomic undo (`LOG-14`).
- * `withMarketsLock` serializes plan + snapshot + write (and compensation) across processes via
- * `Modules.LOCKING`; `write` delegates to `service.saveMarkets` (one transaction guarded by
- * `pg_advisory_xact_lock`, returning the pre-write `Snapshot` with `createdId`); `restore`
- * delegates to `service.restoreMarkets` (one transaction guarded by `pg_advisory_xact_lock`,
- * deleting only the newly created `settingsId`).
+ * Serialized, transactional writes to the module's rows, and their atomic undo (`LOG-14`, `M3`).
+ * `acquireMarketsLock` / `releaseMarketsLock` hold `MARKETS_LOCK_KEY` across an entire workflow
+ * (`saveMarketCountryWorkflow` / `saveMarketSettingsWorkflow`, including `setDefaultRegionStep`
+ * and compensations) via `Modules.LOCKING` (with an owner-tracked in-process mutex fallback when
+ * `Modules.LOCKING` is unregistered); `write` delegates to `service.saveMarkets` (one transaction
+ * guarded by `pg_advisory_xact_lock`, returning the pre-write `Snapshot` with `createdId`);
+ * `restore` delegates to `service.restoreMarkets` (one transaction guarded by
+ * `pg_advisory_xact_lock`, deleting only the newly created `settingsId`).
  */
 
 export const MARKETS_LOCK_KEY = "shopblok:markets";
+export const MARKETS_LOCK_TTL_SECONDS = 30;
+export const MARKETS_LOCK_TIMEOUT_MS = 15_000;
+const MARKETS_LOCK_RETRY_MS = 50;
 
 type LockResolver = Pick<MedusaContainer, "resolve"> & {
   hasRegistration?: (key: string) => boolean;
 };
 
-let localQueue: Promise<void> = Promise.resolve();
+let localOwner: string | null = null;
+const localWaiters: Array<() => void> = [];
 
 function resolveLocking(container: LockResolver): ILockingModule | undefined {
   if (
@@ -30,62 +39,110 @@ function resolveLocking(container: LockResolver): ILockingModule | undefined {
   }
   const locking = container.resolve(Modules.LOCKING, { allowUnregistered: true }) as
     Partial<ILockingModule> | undefined;
+  if (typeof locking?.acquire === "function" && typeof locking?.release === "function") {
+    return locking as ILockingModule;
+  }
   return typeof locking?.execute === "function" ? (locking as ILockingModule) : undefined;
 }
 
+async function acquireLocalLock(ownerId: string, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (localOwner !== null) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      throw new MedusaError(
+        MedusaError.Types.CONFLICT,
+        `Timed out acquiring local markets lock (${MARKETS_LOCK_KEY})`,
+      );
+    }
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const wake = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        const index = localWaiters.indexOf(wake);
+        if (index >= 0) localWaiters.splice(index, 1);
+        wake();
+      }, remaining);
+      localWaiters.push(wake);
+    });
+  }
+  localOwner = ownerId;
+}
+
+function releaseLocalLock(ownerId: string): boolean {
+  if (localOwner !== ownerId) return false;
+  localOwner = null;
+  localWaiters.shift()?.();
+  return true;
+}
+
 /**
- * Serializes all market planning, snapshotting, writes, and compensations under `Modules.LOCKING`
- * (falling back to an in-process queue when `Modules.LOCKING` is unregistered in unit tests).
+ * Acquires the workflow-spanning markets lock under `ownerId` (`M3`), polling `Modules.LOCKING`
+ * until `timeoutMs` elapses (or waiting on the owner-tracked in-process mutex when unregistered).
+ */
+export async function acquireMarketsLock(
+  container: LockResolver,
+  ownerId: string,
+  options?: { timeoutMs?: number; ttlSeconds?: number; retryMs?: number },
+): Promise<void> {
+  const timeoutMs = options?.timeoutMs ?? MARKETS_LOCK_TIMEOUT_MS;
+  const ttlSeconds = options?.ttlSeconds ?? MARKETS_LOCK_TTL_SECONDS;
+  const retryMs = options?.retryMs ?? MARKETS_LOCK_RETRY_MS;
+  const locking = resolveLocking(container);
+  if (locking && typeof locking.acquire === "function") {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      try {
+        await locking.acquire(MARKETS_LOCK_KEY, { expire: ttlSeconds, ownerId });
+        return;
+      } catch (error) {
+        if (Date.now() >= deadline) throw error;
+      }
+      await delay(retryMs);
+    }
+  }
+  await acquireLocalLock(ownerId, timeoutMs);
+}
+
+/** Releases the workflow-spanning markets lock held by `ownerId` (`M3`). */
+export async function releaseMarketsLock(
+  container: LockResolver,
+  ownerId: string,
+): Promise<boolean> {
+  const locking = resolveLocking(container);
+  if (locking && typeof locking.release === "function") {
+    return locking.release(MARKETS_LOCK_KEY, { ownerId });
+  }
+  return releaseLocalLock(ownerId);
+}
+
+/**
+ * Runs `run` while holding `MARKETS_LOCK_KEY` (uses `Modules.LOCKING` when registered, or the
+ * owner-tracked in-process mutex when unregistered).
  */
 export async function withMarketsLock<T>(
   container: LockResolver,
   run: () => Promise<T>,
 ): Promise<T> {
   const locking = resolveLocking(container);
-  if (locking !== undefined) {
-    return locking.execute(MARKETS_LOCK_KEY, run, { timeout: 15, expire: 30 });
+  if (locking && typeof locking.execute === "function" && typeof locking.acquire !== "function") {
+    return locking.execute(MARKETS_LOCK_KEY, run, {
+      timeout: Math.ceil(MARKETS_LOCK_TIMEOUT_MS / 1_000),
+      expire: MARKETS_LOCK_TTL_SECONDS,
+    });
   }
-  const previous = localQueue;
-  let release!: () => void;
-  localQueue = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await previous;
+  const ownerId = randomUUID();
+  await acquireMarketsLock(container, ownerId);
   try {
     return await run();
   } finally {
-    release();
+    await releaseMarketsLock(container, ownerId);
   }
-}
-
-export async function snapshot(
-  service: MarketsModuleService,
-  touched: { countries: string[]; languages: string[]; settings: boolean },
-): Promise<Snapshot> {
-  const [countries, languages, settings] = await Promise.all([
-    service.readCountries(),
-    service.readLanguages(),
-    service.listMarketSettings({}, { take: 1, order: { created_at: "ASC" } }),
-  ]);
-  return {
-    countries: Object.fromEntries(
-      touched.countries.map((code) => [code, countries.find((row) => row.code === code) ?? null]),
-    ),
-    languages: Object.fromEntries(
-      touched.languages.map((code) => [code, languages.find((row) => row.code === code) ?? null]),
-    ),
-    settings: touched.settings
-      ? {
-          row: settings[0]
-            ? {
-                primary_country: settings[0].primary_country ?? null,
-                fallback_market: settings[0].fallback_market ?? null,
-              }
-            : null,
-          createdId: null,
-        }
-      : null,
-  };
 }
 
 /**

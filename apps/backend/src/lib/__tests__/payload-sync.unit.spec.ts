@@ -539,8 +539,72 @@ describe("PayloadModuleService (LOG-06, LOG-18, ARCH-06)", () => {
     await store.clearStatus("run_other");
     expect((await store.getStatus()).state).toBe("queued");
 
+    // Non-positive or fractional TTL clamps to at least 1 ms (O7).
+    await store.setStatus(
+      { state: "running", runId: "run_clamped", startedAt: "2026-10-28T10:00:00.000Z" },
+      0,
+    );
+    expect((await store.getStatus()).runId).toBe("run_clamped");
+    clock += 1;
+    expect(await store.getStatus()).toEqual({ state: "idle", runId: null, startedAt: null });
+
     // Expired status resets to idle automatically.
+    await store.setStatus(
+      { state: "queued", runId: "run_2", startedAt: "2026-10-28T10:00:00.000Z" },
+      5_000,
+    );
     clock += 5_001;
     expect(await store.getStatus()).toEqual({ state: "idle", runId: null, startedAt: null });
+  });
+
+  it("accepts Date instances in isStaleUpdate (O5)", () => {
+    const older = new Date("2026-10-28T09:00:00.000Z");
+    const newer = new Date("2026-10-28T10:00:00.000Z");
+    expect(isStaleUpdate(newer, older)).toBe(true);
+    expect(isStaleUpdate(older, newer)).toBe(false);
+    expect(isStaleUpdate(newer, newer)).toBe(false);
+    expect(isStaleUpdate("2026-10-28T10:00:00.000Z", older)).toBe(true);
+    expect(isStaleUpdate(newer, new Date("not-a-date"))).toBe(false);
+  });
+
+  it("skips client.update in linkReferences when stored references already match (O9)", async () => {
+    const patches: unknown[] = [];
+    const send = jest.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "GET" && url.includes("pcat_child")) {
+        return json({
+          docs: [
+            {
+              id: 12,
+              medusaId: "pcat_child",
+              parent: 11,
+              medusaUpdatedAt: "2026-10-28T10:00:00.000Z",
+            },
+          ],
+          hasNextPage: false,
+          totalDocs: 1,
+        });
+      }
+      if (init?.method === "GET" && url.includes("pcat_same_parent")) {
+        return json({
+          docs: [{ id: 11, medusaId: "pcat_same_parent" }],
+          hasNextPage: false,
+          totalDocs: 1,
+        });
+      }
+      if (init?.method === "PATCH") {
+        patches.push(init.body);
+        return json({ doc: { id: 12, parent: 11 } });
+      }
+      throw new Error(`unexpected ${init?.method} ${url}`);
+    });
+    const service = makeService(send);
+    const result = await service.linkReferences(
+      "categories",
+      12,
+      { parent: "pcat_same_parent" },
+      { medusaId: "pcat_child", medusaUpdatedAt: "2026-10-28T10:00:00.000Z" },
+    );
+    expect(result).toEqual({ missing: [], previous: null, skipped: false });
+    expect(patches).toHaveLength(0);
   });
 });

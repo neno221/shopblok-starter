@@ -337,6 +337,24 @@ describe("reconcile", () => {
       });
       expect(run?.errors).toContain("categories pcat_b_child: payload down");
     });
+
+    it("records relinkFailed when relink still reports unresolved references (O3)", async () => {
+      missingParent(() => false);
+      const graph = jest.fn(async (input: Record<string, unknown>) => {
+        if (input["entity"] !== "product_category") return { data: [] };
+        const after = (input["filters"] as { id?: { $gt: string } } | undefined)?.id?.$gt;
+        return {
+          data: after === undefined ? pageOne : [category("pcat_c_parent", null)],
+        };
+      });
+      const run = await reconcile(containerOf(graph, []) as never, { kind: "reconcile" });
+      expect(run?.collections.categories).toMatchObject({
+        created: RECONCILE_PAGE_SIZE + 1,
+        failed: 0,
+        relinkFailed: 1,
+      });
+      expect(run?.errors).toContain("categories pcat_b_child: missing reference(s) pcat_c_parent");
+    });
   });
 
   it("skips a scheduled reconcile cleanly when another sync holds the bulk lock (ARCH-06)", async () => {
@@ -363,6 +381,129 @@ describe("reconcile", () => {
     expect(run).toBeUndefined();
     expect(graph).not.toHaveBeenCalled();
     expect(info).toHaveBeenCalledWith(expect.stringContaining("skipping scheduled reconcile"));
+  });
+
+  it("records a failed SyncRun with runId and error message when bulk lock acquisition fails (M1)", async () => {
+    const warn = jest.fn();
+    const graph = jest.fn(async () => ({ data: [] }));
+    const service = fakeService(() => []);
+    const locking = {
+      execute: jest.fn(async () => {
+        throw new Error("Timed-out acquiring lock");
+      }),
+    };
+    const container = {
+      hasRegistration: (key: string) => key === PAYLOAD_MODULE || key === Modules.LOCKING,
+      resolve: (key: string) =>
+        key === PAYLOAD_MODULE
+          ? service
+          : key === Modules.LOCKING
+            ? locking
+            : key === ContainerRegistrationKeys.QUERY
+              ? { graph }
+              : { info: jest.fn(), warn },
+    };
+    const run = await reconcile(container as never, {
+      kind: "bulk",
+      force: true,
+      runId: "run_lock_timeout",
+    });
+    expect(run).toMatchObject({
+      kind: "bulk",
+      runId: "run_lock_timeout",
+      errors: ["bulk sync could not acquire lock: Timed-out acquiring lock"],
+    });
+    expect(service.recordRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "bulk",
+        runId: "run_lock_timeout",
+        errors: ["bulk sync could not acquire lock: Timed-out acquiring lock"],
+      }),
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("bulk sync could not acquire lock"));
+  });
+
+  it("records a failed SyncRun when an error occurs inside the locked bulk run before recordRun (M1)", async () => {
+    const warn = jest.fn();
+    const service = fakeService(() => []);
+    service.setSyncStatus.mockRejectedValueOnce(new Error("redis connection lost"));
+    const locking = {
+      execute: jest.fn(async (_key: string, fn: () => Promise<unknown>) => fn()),
+    };
+    const container = {
+      hasRegistration: (key: string) => key === PAYLOAD_MODULE || key === Modules.LOCKING,
+      resolve: (key: string) =>
+        key === PAYLOAD_MODULE
+          ? service
+          : key === Modules.LOCKING
+            ? locking
+            : key === ContainerRegistrationKeys.QUERY
+              ? { graph: jest.fn(async () => ({ data: [] })) }
+              : { info: jest.fn(), warn },
+    };
+    const run = await reconcile(container as never, {
+      kind: "bulk",
+      force: true,
+      runId: "run_in_flight_fail",
+    });
+    expect(run).toMatchObject({
+      kind: "bulk",
+      runId: "run_in_flight_fail",
+      errors: ["bulk sync failed: redis connection lost"],
+    });
+    expect(service.recordRun).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: "run_in_flight_fail" }),
+    );
+  });
+
+  it("refreshes bulk sync status TTL during long multi-page runs (O2) and stamps Pass 2 deletes with verifiedAt (O4)", async () => {
+    let nowMs = Date.parse("2026-10-28T12:00:00.000Z");
+    const nowSpy = jest.spyOn(Date, "now").mockImplementation(() => nowMs);
+    const service = fakeService((collection) =>
+      collection === "products" ? [listed("prod_deleted", 99)] : [],
+    );
+    const pageOne = Array.from({ length: RECONCILE_PAGE_SIZE }, (_, i) =>
+      product(`prod_${String(i).padStart(3, "0")}`),
+    );
+    const graph = jest.fn(async (input: Record<string, unknown>) => {
+      if (input["entity"] !== "product") return { data: [] };
+      const filters = input["filters"] as { id?: string[] | { $gt: string } } | undefined;
+      if (Array.isArray(filters?.id)) {
+        return { data: [] };
+      }
+      if (filters?.id?.$gt !== undefined) {
+        // Advance clock by 65s between pages to trigger the O2 heartbeat refresh.
+        nowMs += 65_000;
+        return { data: [product("prod_last")] };
+      }
+      return { data: pageOne };
+    });
+    const container = {
+      hasRegistration: (key: string) => key === PAYLOAD_MODULE,
+      resolve: (key: string) =>
+        key === PAYLOAD_MODULE
+          ? service
+          : key === ContainerRegistrationKeys.QUERY
+            ? { graph }
+            : { info: jest.fn(), warn: jest.fn() },
+    };
+    const beforeVerify = Date.now();
+    try {
+      await reconcile(container as never, { kind: "bulk", runId: "run_heartbeat" });
+    } finally {
+      nowSpy.mockRestore();
+    }
+    // Initial setSyncStatus("running") + at least one heartbeat refresh after 65s.
+    expect(service.setSyncStatus.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(markDeleted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: "products",
+        medusaId: "prod_deleted",
+        medusaUpdatedAt: expect.any(String),
+      }),
+    );
+    const deleteInput = markDeleted.mock.calls[0]![0] as { medusaUpdatedAt: string };
+    expect(Date.parse(deleteInput.medusaUpdatedAt)).toBeGreaterThanOrEqual(beforeVerify);
   });
 });
 

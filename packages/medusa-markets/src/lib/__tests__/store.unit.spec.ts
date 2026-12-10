@@ -1,6 +1,13 @@
 import { Modules } from "@medusajs/framework/utils";
 
-import { MARKETS_LOCK_KEY, restore, withMarketsLock, write } from "../store";
+import {
+  acquireMarketsLock,
+  MARKETS_LOCK_KEY,
+  releaseMarketsLock,
+  restore,
+  withMarketsLock,
+  write,
+} from "../store";
 import type { CountryRow, LanguageRow, SettingsRow, Snapshot } from "../types";
 import MarketsModuleService, {
   MARKETS_ADVISORY_LOCK_KEY,
@@ -263,5 +270,40 @@ describe("medusa-markets store & transactional restoreMarkets (LOG-14)", () => {
       }),
     ]);
     expect(events).toEqual(["start-1", "end-1", "start-2", "end-2"]);
+  });
+
+  it("acquires/retries and releases workflow-spanning lock with ownerId via Modules.LOCKING and local fallback (M3)", async () => {
+    let attempts = 0;
+    const acquire = jest.fn(async () => {
+      attempts++;
+      if (attempts === 1) throw new Error("lock busy");
+    });
+    const release = jest.fn(async () => true);
+    const withLocking = {
+      hasRegistration: (key: string) => key === Modules.LOCKING,
+      resolve: (key: string) => (key === Modules.LOCKING ? { acquire, release } : undefined),
+    };
+
+    await acquireMarketsLock(withLocking as never, "owner_1", {
+      timeoutMs: 1_000,
+      ttlSeconds: 30,
+      retryMs: 5,
+    });
+    expect(acquire).toHaveBeenCalledTimes(2);
+    expect(acquire).toHaveBeenLastCalledWith(MARKETS_LOCK_KEY, {
+      expire: 30,
+      ownerId: "owner_1",
+    });
+    expect(await releaseMarketsLock(withLocking as never, "owner_1")).toBe(true);
+    expect(release).toHaveBeenCalledWith(MARKETS_LOCK_KEY, { ownerId: "owner_1" });
+
+    // Local fallback enforces ownerId so a foreign caller cannot prematurely release.
+    const withoutLocking = {
+      hasRegistration: () => false,
+      resolve: () => undefined,
+    };
+    await acquireMarketsLock(withoutLocking as never, "local_a");
+    expect(await releaseMarketsLock(withoutLocking as never, "wrong_owner")).toBe(false);
+    expect(await releaseMarketsLock(withoutLocking as never, "local_a")).toBe(true);
   });
 });

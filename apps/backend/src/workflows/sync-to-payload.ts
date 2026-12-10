@@ -29,6 +29,7 @@ type Undo =
       noop?: false;
       collection: SyncCollection;
       medusaId: string;
+      handle?: string;
       id: number | string;
       previous: Snapshot | null;
     };
@@ -47,6 +48,10 @@ type DeleteInput = {
 
 export function payloadSyncLockKey(collection: SyncCollection, medusaId: string): string {
   return `payload-sync:${collection}:${medusaId}`;
+}
+
+export function payloadSyncHandleLockKey(collection: SyncCollection, handle: string): string {
+  return `payload-sync-handle:${collection}:${handle}`;
 }
 
 function resolveLocking(container: MedusaContainer): ILockingModule | undefined {
@@ -75,17 +80,43 @@ async function withDocumentLock<T>(
   });
 }
 
+/**
+ * Level-2 handle lock acquired strictly inside Level-1 `withDocumentLock` (never in reverse order,
+ * never as a parallel array) so concurrent handle re-attachments across distinct `medusaId`s
+ * serialize deadlock-free (`O1`).
+ */
+async function withHandleLock<T>(
+  container: MedusaContainer,
+  collection: SyncCollection,
+  handle: string | undefined,
+  run: () => Promise<T>,
+): Promise<T> {
+  if (handle === undefined || handle === "") return run();
+  const locking = resolveLocking(container);
+  if (locking === undefined) return run();
+  return locking.execute(payloadSyncHandleLockKey(collection, handle), run, {
+    timeout: 15,
+    expire: 30,
+  });
+}
+
 export const writePayloadDocumentStep = createStep(
   "write-payload-document",
   async ({ collection, document }: DocumentInput, { container }) => {
     const payload: PayloadModuleService = container.resolve(PAYLOAD_MODULE);
     const medusaId = document.fields.medusaId;
+    const handle =
+      typeof document.fields.handle === "string" && document.fields.handle !== ""
+        ? document.fields.handle
+        : undefined;
     const {
       id,
       previous,
       skipped = false,
     } = await withDocumentLock(container, collection, medusaId, () =>
-      payload.writeDocument(collection, document),
+      withHandleLock(container, collection, handle, () =>
+        payload.writeDocument(collection, document),
+      ),
     );
     return new StepResponse(
       { id, created: !skipped && previous === null, skipped },
@@ -94,6 +125,7 @@ export const writePayloadDocumentStep = createStep(
         : ({
             collection,
             medusaId,
+            handle,
             id,
             previous,
           } satisfies Undo),
@@ -102,10 +134,12 @@ export const writePayloadDocumentStep = createStep(
   async (undo: Undo | undefined, { container }) => {
     if (!undo || undo.noop) return;
     const payload: PayloadModuleService = container.resolve(PAYLOAD_MODULE);
-    await withDocumentLock(container, undo.collection, undo.medusaId, async () => {
-      if (undo.previous === null) await payload.removeDocument(undo.collection, undo.id);
-      else await payload.restoreDocument(undo.collection, undo.id, undo.previous);
-    });
+    await withDocumentLock(container, undo.collection, undo.medusaId, () =>
+      withHandleLock(container, undo.collection, undo.handle, async () => {
+        if (undo.previous === null) await payload.removeDocument(undo.collection, undo.id);
+        else await payload.restoreDocument(undo.collection, undo.id, undo.previous);
+      }),
+    );
   },
 );
 

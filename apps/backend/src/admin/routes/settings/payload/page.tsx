@@ -59,10 +59,11 @@ const COLUMNS: { key: keyof Counts; label: string }[] = [
 const PayloadSettingsPage = () => {
   const client = useQueryClient();
   const pendingRunId = useRef<string | null>(null);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: QUERY_KEY,
     queryFn: () => sdk.client.fetch<Status>("/admin/payload/sync"),
     refetchInterval: (query) => {
+      if (query.state.status === "error") return false;
       const state = query.state.data?.status;
       return state === "queued" || state === "running" ? POLL_INTERVAL_MS : false;
     },
@@ -80,7 +81,8 @@ const PayloadSettingsPage = () => {
       void client.invalidateQueries({ queryKey: QUERY_KEY });
       toast.info(accepted.already_running ? "Sync already in progress" : "Sync started");
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : String(error)),
+    onError: (mutationError) =>
+      toast.error(mutationError instanceof Error ? mutationError.message : String(mutationError)),
   });
 
   const isSyncing = data?.status === "queued" || data?.status === "running";
@@ -91,8 +93,10 @@ const PayloadSettingsPage = () => {
     if (tracked === null || isSyncing) return;
     if (run?.runId === tracked) {
       pendingRunId.current = null;
-      toast.success(run.errors.length === 0 ? "Synced to Payload" : "Synced, with errors");
+      if (run.errors.length === 0) toast.success("Synced to Payload");
+      else toast.error("Synced, with errors");
     } else if (data?.status === "idle") {
+      toast.error("Sync did not complete — check backend logs");
       pendingRunId.current = null;
     }
   }, [data?.status, isSyncing, run]);
@@ -118,6 +122,12 @@ const PayloadSettingsPage = () => {
         </Button>
       </div>
       <div className="px-6 py-4">
+        {isError && (
+          <Text size="small" className="mb-3 text-ui-fg-error">
+            Could not load Payload sync status:{" "}
+            {error instanceof Error ? error.message : String(error)}
+          </Text>
+        )}
         {isSyncing && (
           <Text size="small" className="mb-3 text-ui-fg-subtle">
             Bulk sync {data?.status === "running" ? "running" : "queued"}
@@ -127,7 +137,7 @@ const PayloadSettingsPage = () => {
             ...
           </Text>
         )}
-        {data?.configured === false ? (
+        {isError && data === undefined ? null : data?.configured === false ? (
           <Text size="small">
             The sync is off: set PAYLOAD_SERVER_URL and PAYLOAD_API_KEY in apps/backend/.env (pnpm
             bootstrap writes both) and restart the server.

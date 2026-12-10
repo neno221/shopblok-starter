@@ -210,6 +210,15 @@ const emptyCounts = (): RunCounts => ({
   relinkFailed: 0,
 });
 
+const emptyCollections = (): Record<SyncCollection, RunCounts> =>
+  Object.fromEntries(SYNC_COLLECTIONS.map((collection) => [collection, emptyCounts()])) as Record<
+    SyncCollection,
+    RunCounts
+  >;
+
+/** Throttle interval for refreshing Redis bulk sync status TTL during long runs (`O2`). */
+export const STATUS_HEARTBEAT_MS = 60_000;
+
 export type EnqueuedBulkSync = {
   accepted: true;
   alreadyRunning: boolean;
@@ -303,13 +312,41 @@ export async function reconcile(
   const payload = payloadModule(container);
   if (payload === undefined) return undefined;
   const logger = loggerOf(container);
+  const runStartedAt = new Date().toISOString();
+  let entered = false;
+  let recorded = false;
+
+  const recordBulkFailure = async (errorMessage: string): Promise<SyncRun | undefined> => {
+    if (kind !== "bulk" || runId === undefined || recorded) return undefined;
+    const failedRun: SyncRun = {
+      kind: "bulk",
+      runId,
+      startedAt: runStartedAt,
+      finishedAt: new Date().toISOString(),
+      collections: emptyCollections(),
+      errors: [errorMessage],
+    };
+    recorded = true;
+    await payload.recordRun(failedRun).catch(() => undefined);
+    return failedRun;
+  };
 
   const executeRun = async (): Promise<SyncRun> => {
+    entered = true;
     const query = queryOf(container);
     const startedAt = new Date().toISOString();
+    let lastHeartbeatAt = Date.now();
     if (runId !== undefined) {
       await payload.setSyncStatus({ state: "running", runId, startedAt });
     }
+    const refreshStatusIfDue = async () => {
+      if (runId === undefined) return;
+      const now = Date.now();
+      if (now - lastHeartbeatAt < STATUS_HEARTBEAT_MS) return;
+      lastHeartbeatAt = now;
+      await payload.setSyncStatus({ state: "running", runId, startedAt }).catch(() => undefined);
+    };
+
     const errors: string[] = [];
     const collections = {} as Record<SyncCollection, RunCounts>;
 
@@ -343,14 +380,22 @@ export async function reconcile(
       };
 
       /**
-       * The second write of each document whose parent was not in Payload yet. Failures are
-       * tracked in `relinkFailed` without decrementing `created`/`updated` (`LOG-06`), since the
-       * document itself was written on pass 1.
+       * The second write of each document whose parent was not in Payload yet. Failures and
+       * unresolved references are tracked in `relinkFailed` without decrementing
+       * `created`/`updated` (`LOG-06`, `O3`), since the document itself was written on pass 1.
        */
       const relink = async () => {
         for (const document of again) {
           try {
-            await syncPayloadDocumentWorkflow(container).run({ input: { collection, document } });
+            const { result } = await syncPayloadDocumentWorkflow(container).run({
+              input: { collection, document },
+            });
+            if (result.missing.length > 0) {
+              counts.relinkFailed++;
+              errors.push(
+                `${collection} ${document.fields.medusaId}: missing reference(s) ${result.missing.join(", ")}`,
+              );
+            }
           } catch (error) {
             counts.relinkFailed++;
             errors.push(`${collection} ${document.fields.medusaId}: ${message(error)}`);
@@ -361,6 +406,7 @@ export async function reconcile(
       let readComplete = false;
       try {
         for await (const page of readDocumentPages(query, collection)) {
+          await refreshStatusIfDue();
           const ordered = parentsFirst(page);
           const pageIds = ordered.map((document) => document.fields.medusaId);
           for (const id of pageIds) inMedusa.add(id);
@@ -411,6 +457,7 @@ export async function reconcile(
 
       try {
         for await (const storedPage of payload.listDocumentPages(collection)) {
+          await refreshStatusIfDue();
           const candidates = storedPage.filter(
             (document) => !document.deletedInMedusa && !inMedusa.has(document.medusaId),
           );
@@ -418,6 +465,9 @@ export async function reconcile(
 
           // Verify candidates against live Medusa records so a record created after Pass 1 passed
           // its id (and already written to Payload by the subscriber) is never marked deleted.
+          // Capture `verifiedAt` right before the live query so deletes beat earlier updates
+          // without clobbering records recreated strictly after verification (`O4`).
+          const verifiedAt = new Date().toISOString();
           const { data: liveRows } = await query.graph({
             entity: ENTITY[collection],
             fields: ["id"],
@@ -436,7 +486,7 @@ export async function reconcile(
                 input: {
                   collection,
                   medusaId: document.medusaId,
-                  medusaUpdatedAt: startedAt,
+                  medusaUpdatedAt: verifiedAt,
                 },
               });
               if (result.found && !result.skipped) {
@@ -463,12 +513,19 @@ export async function reconcile(
       errors: errors.slice(0, 20),
     };
     await payload.recordRun(run);
+    recorded = true;
     return run;
   };
 
   const locking = resolveLocking(container);
   if (locking === undefined) {
-    return executeRun();
+    try {
+      return await executeRun();
+    } catch (error) {
+      const reason = message(error);
+      logger.warn(`payload-sync: ${kind} failed: ${reason}`);
+      return recordBulkFailure(`bulk sync failed: ${reason}`);
+    }
   }
   try {
     return await locking.execute(BULK_SYNC_LOCK_KEY, executeRun, {
@@ -476,14 +533,19 @@ export async function reconcile(
       expire: 60,
     });
   } catch (error) {
-    if (kind === "reconcile") {
-      logger.info(
-        `payload-sync: skipping scheduled reconcile, another sync holds the lock (${message(error)})`,
-      );
-      return undefined;
+    const reason = message(error);
+    if (!entered) {
+      if (kind === "reconcile") {
+        logger.info(
+          `payload-sync: skipping scheduled reconcile, another sync holds the lock (${reason})`,
+        );
+        return undefined;
+      }
+      logger.warn(`payload-sync: bulk sync could not acquire lock: ${reason}`);
+      return recordBulkFailure(`bulk sync could not acquire lock: ${reason}`);
     }
-    logger.warn(`payload-sync: bulk sync could not acquire lock: ${message(error)}`);
-    return undefined;
+    logger.warn(`payload-sync: ${kind} failed: ${reason}`);
+    return recordBulkFailure(`bulk sync failed: ${reason}`);
   }
 }
 

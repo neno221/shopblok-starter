@@ -77,6 +77,13 @@ describe("search-price-sync and search-drift-catchup jobs (LOG-17)", () => {
     expect(result).toEqual({ priceLists: 2, products: 2 });
     expect(graph).toHaveBeenCalledWith(
       expect.objectContaining({
+        entity: "price_list",
+        filters: { status: "active" },
+        pagination: { take: 200, order: { id: "ASC" } },
+      }),
+    );
+    expect(graph).toHaveBeenCalledWith(
+      expect.objectContaining({
         entity: "price",
         filters: { price_list_id: ["pl_started", "pl_ended"] },
         withDeleted: false,

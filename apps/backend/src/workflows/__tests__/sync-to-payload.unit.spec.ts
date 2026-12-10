@@ -11,6 +11,7 @@ import type { SyncDocument } from "../../modules/payload/mapping";
 import {
   linkPayloadReferencesStep,
   markPayloadDeletedWorkflow,
+  payloadSyncHandleLockKey,
   payloadSyncLockKey,
   syncPayloadDocumentWorkflow,
   writePayloadDocumentStep,
@@ -56,9 +57,19 @@ describe("sync-to-payload workflow steps (LOG-06)", () => {
 
   function makeContainer() {
     const lockCalls: string[] = [];
+    const activeLocks: string[] = [];
+    const heldWhenAcquiringHandle: string[][] = [];
     const execute = jest.fn(async (key: string, fn: () => Promise<unknown>) => {
       lockCalls.push(key);
-      return fn();
+      if (key.startsWith("payload-sync-handle:")) {
+        heldWhenAcquiringHandle.push([...activeLocks]);
+      }
+      activeLocks.push(key);
+      try {
+        return await fn();
+      } finally {
+        activeLocks.pop();
+      }
     });
     const service = {
       writeDocument: jest.fn(async () => ({
@@ -84,16 +95,19 @@ describe("sync-to-payload workflow steps (LOG-06)", () => {
       [PAYLOAD_MODULE]: { resolve: () => service },
       [Modules.LOCKING]: { resolve: () => ({ execute }) },
     });
-    return { container, service, execute, lockCalls };
+    return { container, service, execute, lockCalls, heldWhenAcquiringHandle };
   }
 
-  it("formats lock keys per collection:medusaId", () => {
+  it("formats lock keys per collection:medusaId and collection:handle (O1)", () => {
     expect(payloadSyncLockKey("products", "prod_1")).toBe("payload-sync:products:prod_1");
     expect(payloadSyncLockKey("categories", "pcat_1")).toBe("payload-sync:categories:pcat_1");
+    expect(payloadSyncHandleLockKey("products", "linen-shirt")).toBe(
+      "payload-sync-handle:products:linen-shirt",
+    );
   });
 
-  it("serializes write, link, and delete under Modules.LOCKING", async () => {
-    const { container, service, lockCalls } = makeContainer();
+  it("serializes write (Level-1 doc -> nested Level-2 handle), link, and delete under Modules.LOCKING (O1)", async () => {
+    const { container, service, lockCalls, heldWhenAcquiringHandle } = makeContainer();
 
     const { result } = await syncPayloadDocumentWorkflow(container).run({
       input: { collection: "categories", document: categoryDoc },
@@ -117,13 +131,16 @@ describe("sync-to-payload workflow steps (LOG-06)", () => {
     );
     expect(lockCalls).toEqual([
       "payload-sync:categories:pcat_child",
+      "payload-sync-handle:categories:shirts",
       "payload-sync:categories:pcat_child",
       "payload-sync:categories:pcat_child",
     ]);
+    // Level-2 handle lock was acquired strictly while holding Level-1 document lock.
+    expect(heldWhenAcquiringHandle).toEqual([["payload-sync:categories:pcat_child"]]);
   });
 
   it("compensates linkPayloadReferencesStep and writePayloadDocumentStep under lock on failure", async () => {
-    const { container, service, lockCalls } = makeContainer();
+    const { container, service, lockCalls, heldWhenAcquiringHandle } = makeContainer();
 
     await expect(
       syncThenFailWorkflow(container).run({
@@ -141,9 +158,15 @@ describe("sync-to-payload workflow steps (LOG-06)", () => {
     });
     expect(lockCalls).toEqual([
       "payload-sync:categories:pcat_child",
+      "payload-sync-handle:categories:shirts",
       "payload-sync:categories:pcat_child",
       "payload-sync:categories:pcat_child",
       "payload-sync:categories:pcat_child",
+      "payload-sync-handle:categories:shirts",
+    ]);
+    expect(heldWhenAcquiringHandle).toEqual([
+      ["payload-sync:categories:pcat_child"],
+      ["payload-sync:categories:pcat_child"],
     ]);
   });
 
