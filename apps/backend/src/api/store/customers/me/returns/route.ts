@@ -39,10 +39,23 @@ export async function POST(
     throw new MedusaError(MedusaError.Types.NOT_FOUND, `Order with id: ${order_id} was not found`);
   }
 
-  const country = order.shipping_address?.country_code?.toLowerCase();
+  const country = order.shipping_address?.country_code?.trim().toLowerCase();
+  if (!country) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "There is no return option for the country this order ships to.",
+    );
+  }
+
   const { data: options } = (await query.graph({
     entity: "shipping_option",
-    fields: ["id", "type.code", "rules.attribute", "rules.value", "service_zone.geo_zones.country_code"],
+    fields: [
+      "id",
+      "type.code",
+      "rules.attribute",
+      "rules.value",
+      "service_zone.geo_zones.country_code",
+    ],
   })) as { data: OptionRow[] };
   const option = options.find(
     (each) =>
@@ -51,7 +64,7 @@ export async function POST(
         (rule) => rule?.attribute === "is_return" && String(rule.value) === "true",
       ) &&
       (each.service_zone?.geo_zones ?? []).some(
-        (zone) => zone?.country_code?.toLowerCase() === country,
+        (zone) => zone?.country_code?.trim().toLowerCase() === country,
       ),
   );
 

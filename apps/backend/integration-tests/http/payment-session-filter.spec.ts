@@ -612,10 +612,52 @@ medusaIntegrationTestRunner({
           "?fields=*payment_collections.payment_sessions,*payment_collections.payments";
         const ownOrder = await call("GET", `/store/orders/${orderId}${ORDER_FIELDS}`, ada);
         expectSecrets(ownOrder);
-        expectNoSecrets(
-          await call("GET", `/store/orders/${orderId}${ORDER_FIELDS}`, { token: bob.token }),
+        for (const stranger of [{ token: bob.token }, {}, { signed: true }] as const) {
+          const denied = await call("GET", `/store/orders/${orderId}${ORDER_FIELDS}`, stranger);
+          expect(denied.status).toBe(404);
+          expectNoSecrets(denied);
+          expect(
+            (await call("GET", `/store/orders/${orderId}/payment-preview`, stranger)).status,
+          ).toBe(404);
+        }
+        expect((await call("GET", `/store/orders/${orderId}/payment-preview`, ada)).status).toBe(
+          200,
         );
-        expectNoSecrets(await call("GET", `/store/orders/${orderId}${ORDER_FIELDS}`, {}));
+
+        // Guest orders: readable (and previewable) only with a valid storefront signature.
+        const guestReady = await readyCart({ email: "guest-order@example.com", signed: true });
+        await keepIntent(guestReady.sessionId);
+        const guestDone = await call("POST", `/store/carts/${guestReady.id}/complete`, {
+          signed: true,
+        });
+        expect(guestDone.data.type).toBe("order");
+        const guestOrderId = (guestDone.data.order as { id: string }).id;
+        const [guestPayment] = await payments.listPayments({
+          payment_session_id: guestReady.sessionId,
+        });
+        await payments.paymentService_.update({ id: guestPayment!.id, data: INTENT });
+        await keepIntent(guestReady.sessionId);
+
+        expectSecrets(
+          await call("GET", `/store/orders/${guestOrderId}${ORDER_FIELDS}`, { signed: true }),
+        );
+        expect(
+          (await call("GET", `/store/orders/${guestOrderId}/payment-preview`, { signed: true }))
+            .status,
+        ).toBe(200);
+        for (const unsigned of [{}, { token: bob.token }] as const) {
+          const denied = await call(
+            "GET",
+            `/store/orders/${guestOrderId}${ORDER_FIELDS}`,
+            unsigned,
+          );
+          expect(denied.status).toBe(404);
+          expectNoSecrets(denied);
+          expect(
+            (await call("GET", `/store/orders/${guestOrderId}/payment-preview`, unsigned)).status,
+          ).toBe(404);
+        }
+
         // The list never shows them, even to the owner: the storefront reads none there.
         const listed = await call("GET", `/store/orders${ORDER_FIELDS}`, ada);
         expect(listed.status).toBe(200);

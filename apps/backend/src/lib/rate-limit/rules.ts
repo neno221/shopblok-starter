@@ -29,6 +29,8 @@ export type Rule = {
   counters: readonly Counter[];
   /** The storefront may consume it through `POST /shopblok/rate-limit`. */
   storefront: boolean;
+  /** Refuse with 503 instead of falling back to per-process memory when Redis is unreachable. */
+  failClosed?: boolean;
 };
 
 const MINUTE = 60_000;
@@ -69,8 +71,7 @@ export const RULES = {
   },
   "customer-reset": resetRequest("customer-reset"),
   "verification-request": {
-    // 5 an hour per e-mail, and (the review of PR 153) 20 an hour per address, since the caller
-    // picks the e-mail.
+    // 5 an hour per auth identity, and (the review of PR 153) 20 an hour per address.
     counters: [
       counter("verification-request:email", 5, HOUR, "key"),
       counter("verification-request:address", 20, HOUR, "address"),
@@ -78,15 +79,43 @@ export const RULES = {
     storefront: false,
   },
   "verification-confirm": {
-    counters: [counter("verification-confirm:address", 20, HOUR, "address")],
+    counters: [
+      counter("verification-confirm:code", 5, 15 * MINUTE, "key"),
+      counter("verification-confirm:address", 20, HOUR, "address"),
+    ],
+    storefront: false,
+  },
+  "password-update": {
+    counters: [
+      counter("password-update:address", 10, HOUR, "address"),
+      counter("password-update:identity", 5, HOUR, "key"),
+    ],
     storefront: false,
   },
   "admin-login": signIn("admin-login"),
   "admin-reset": resetRequest("admin-reset"),
-  // D146: Medusa Admin's two-factor code check, 5 per 15 minutes per user. In the table from T108;
-  // T109 put it on the routes of Medusa's MFA that check a code (`api/middlewares.ts`).
+  // D146: Medusa Admin's two-factor code check, 5 per 15 minutes per user and 30 per address;
+  // fails closed (503) during a Redis outage (`SEC-06`).
   "admin-code-check": {
-    counters: [counter("admin-code-check:user", 5, 15 * MINUTE, "key")],
+    counters: [
+      counter("admin-code-check:user", 5, 15 * MINUTE, "key"),
+      counter("admin-code-check:address", 30, 15 * MINUTE, "address"),
+    ],
+    storefront: false,
+    failClosed: true,
+  },
+  "mfa-challenge": {
+    counters: [
+      counter("mfa-challenge:user", 10, 15 * MINUTE, "key"),
+      counter("mfa-challenge:address", 30, 15 * MINUTE, "address"),
+    ],
+    storefront: false,
+  },
+  "mfa-factor": {
+    counters: [
+      counter("mfa-factor:user", 10, 15 * MINUTE, "key"),
+      counter("mfa-factor:address", 30, 15 * MINUTE, "address"),
+    ],
     storefront: false,
   },
   "cart-complete": {
@@ -100,7 +129,7 @@ export const RULES = {
     counters: [counter("store:address", 600, MINUTE, "address")],
     storefront: false,
   },
-  // M8 D170 (T120): customer review submission, middleware-enforced on POST /store/customers/me/reviews.
+  // M8 D170 (T120): customer review submission and deletion, middleware-enforced.
   "review-write": {
     counters: [
       counter("review-write:customer", 5, DAY, "key"),
@@ -108,18 +137,34 @@ export const RULES = {
     ],
     storefront: false,
   },
-  // M8 D170 (T125): customer wishlist item writes (300/hour per customer) and guest merge (10/hour per customer).
+  "review-delete": {
+    counters: [
+      counter("review-delete:customer", 20, HOUR, "key"),
+      counter("review-delete:address", 30, HOUR, "address"),
+    ],
+    storefront: false,
+  },
+  // M8 D170 (T125): customer wishlist item writes and guest merge, with IP caps (`SEC-06`).
   "wishlist-write": {
-    counters: [counter("wishlist-write:customer", 300, HOUR, "key")],
+    counters: [
+      counter("wishlist-write:customer", 300, HOUR, "key"),
+      counter("wishlist-write:address", 600, HOUR, "address"),
+    ],
     storefront: false,
   },
   "wishlist-merge": {
-    counters: [counter("wishlist-merge:customer", 10, HOUR, "key")],
+    counters: [
+      counter("wishlist-merge:customer", 10, HOUR, "key"),
+      counter("wishlist-merge:address", 20, HOUR, "address"),
+    ],
     storefront: false,
   },
   // The storefront's, through `POST /shopblok/rate-limit`.
   form: {
-    counters: [counter("form:address-form", 10, HOUR, "address-key")],
+    counters: [
+      counter("form:address-form", 10, HOUR, "address-key"),
+      counter("form:address", 30, HOUR, "address"),
+    ],
     storefront: true,
   },
   newsletter: {
@@ -143,7 +188,10 @@ export const RULES = {
     storefront: true,
   },
   "payload-reset": {
-    counters: [counter("payload-reset:email", 3, HOUR, "key")],
+    counters: [
+      counter("payload-reset:address", 5, HOUR, "address"),
+      counter("payload-reset:email", 3, HOUR, "key"),
+    ],
     storefront: true,
   },
   // D143: with Turnstile's keys, a form posted without scripts (no token) is taken once an hour.

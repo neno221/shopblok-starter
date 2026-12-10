@@ -7,6 +7,7 @@ import type {
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
 
+import { deployEnv } from "../config/deploy-env";
 import { clientOf } from "./rate-limit/middleware";
 import { requestPath } from "./rate-limit/signature";
 
@@ -189,7 +190,7 @@ type CustomerRef = { id?: string | null; has_account?: boolean | null } | null |
 type Row = { customer_id?: string | null; customer?: CustomerRef };
 
 /** The customer with an account a row belongs to, or `null` (a guest, or a guest customer). */
-const ownerOfRow = (row: Row | undefined): string | null =>
+export const ownerOfRow = (row: Row | undefined): string | null =>
   row?.customer_id && row.customer?.has_account === true ? row.customer_id : null;
 
 /** The cart's (or order's) owner, read from the database: `undefined` when there is no such row. */
@@ -223,6 +224,57 @@ const callerOf = (req: MedusaRequest): string | undefined => {
   const context = (req as AuthenticatedMedusaRequest).auth_context;
   return context?.actor_type === "customer" && context.actor_id ? context.actor_id : undefined;
 };
+
+/**
+ * Whether `req` may read an order whose registered owner is `found.owner` (`null` for a guest
+ * order): registered orders require that owning customer's session (`actor_type === "customer"` and
+ * `actor_id === owner`), and guest orders require a storefront-signed call (`x-shopblok-client`)
+ * whenever `STOREFRONT_SIGNING_SECRET` (or `deployEnv`) is configured.
+ */
+export function canReadOrder(
+  found: { owner: string | null } | undefined,
+  req: MedusaRequest,
+): boolean {
+  if (found === undefined) return false;
+  if (found.owner !== null) {
+    return callerOf(req) === found.owner;
+  }
+  let deployed = false;
+  try {
+    deployed = deployEnv(process.env) !== undefined;
+  } catch {
+    deployed = true;
+  }
+  const signingRequired = deployed || (process.env.STOREFRONT_SIGNING_SECRET ?? "").trim() !== "";
+  return !signingRequired || clientOf(req).signed;
+}
+
+/**
+ * Route guard for `GET /store/orders/:id` and `GET /store/orders/:id/payment-preview` (`SEC-03`):
+ * returns `404` for missing orders, registered orders read by anyone other than the owning
+ * customer, and unsigned guest order reads when `STOREFRONT_SIGNING_SECRET` is configured.
+ */
+export async function guardOrderRead(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const rawId = (req.params as Record<string, unknown> | undefined)?.id;
+  const path = requestPath(req.originalUrl ?? req.url);
+  const target =
+    typeof rawId === "string" && rawId !== ""
+      ? ({ kind: "order", id: rawId } as const)
+      : targetOf(req.method, path, undefined);
+  const orderId = target?.kind === "order" ? target.id : undefined;
+  if (orderId === undefined) {
+    throw new MedusaError(MedusaError.Types.NOT_FOUND, "Order was not found");
+  }
+  const found = await ownerOf(req.scope, { kind: "order", id: orderId });
+  if (!canReadOrder(found, req)) {
+    throw new MedusaError(MedusaError.Types.NOT_FOUND, `Order with id: ${orderId} was not found`);
+  }
+  next();
+}
 
 /** The answer's cart, as a target, when the path named none (`POST /store/carts`). */
 function cartOfBody(body: unknown): Target | undefined {

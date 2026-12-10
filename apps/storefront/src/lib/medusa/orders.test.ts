@@ -24,6 +24,8 @@ function medusa(order = wireOrder(null)) {
     if (path === "/store/customers/me")
       return { body: { customer: { id: "cus_1", email: "anna@example.com" } } };
     if (path === "/store/orders/order_1") return { body: { order } };
+    if (path === "/store/orders/order_1/transfer/preview" && call.method === "POST")
+      return { body: { order: { id: order.id, display_id: order.display_id } } };
     return { status: 404, body: { message: `no route ${path}` } };
   });
 }
@@ -219,23 +221,35 @@ describe("claimOrder (T53, D64)", () => {
   });
 });
 
-describe("getOrderNumber (T53)", () => {
-  it("is the order's number, asked without a token", async () => {
+describe("getOrderNumber (T53, SEC-03)", () => {
+  it("resolves display_id via POST /store/orders/:id/transfer/preview without a customer token", async () => {
+    const calls = medusa(wireOrder(null));
+    const ordersMod = await import("./orders");
+    expect("requestOrderTransfer" in ordersMod).toBe(false);
+    expect(await ordersMod.getOrderNumber("order_1", "tok_valid")).toBe(7);
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url.pathname).toBe("/store/orders/order_1/transfer/preview");
+    expect(calls[0]?.body).toEqual({ token: "tok_valid" });
+    expect(calls[0]?.headers.get("authorization")).toBeNull();
+  });
+
+  it("is null without calling Medusa when token is empty or oversized", async () => {
     const calls = medusa(wireOrder(null));
     const { getOrderNumber } = await import("./orders");
-    expect(await getOrderNumber("order_1")).toBe(7);
-    expect(calls[0]?.headers.get("authorization")).toBeNull();
+    expect(await getOrderNumber("order_1", "")).toBeNull();
+    expect(await getOrderNumber("order_1", "x".repeat(2049))).toBeNull();
+    expect(calls).toHaveLength(0);
   });
 
   it("is null for an order without a number", async () => {
     medusa({ ...wireOrder(null), display_id: 0 });
     const { getOrderNumber } = await import("./orders");
-    expect(await getOrderNumber("order_1")).toBeNull();
+    expect(await getOrderNumber("order_1", "tok_valid")).toBeNull();
   });
 
-  it("is null when Medusa does not know the order", async () => {
+  it("is null when Medusa rejects the token or order with 404", async () => {
     stubMedusaFetch(() => ({ status: 404, body: { message: "Order id not found" } }));
     const { getOrderNumber } = await import("./orders");
-    expect(await getOrderNumber("order_1")).toBeNull();
+    expect(await getOrderNumber("order_1", "tok_wrong")).toBeNull();
   });
 });

@@ -256,19 +256,6 @@ export async function getReceiptOrder(id: string, locale?: string): Promise<Orde
   }
 }
 
-/**
- * Starts the claim of a guest order (D64, `{m}/order/lookup`): Medusa e-mails the order's address a
- * link to accept it. The caller checks first that the customer is verified and that the e-mail
- * they typed is the order's.
- */
-export async function requestOrderTransfer(orderId: string): Promise<void> {
-  const headers = await getAuthHeaders();
-  if (headers === undefined) throw new MedusaRequestError("Nobody is signed in", "rejected", 401);
-  await medusaRequest((sdk) =>
-    sdk.store.order.requestTransfer(orderId, {}, { fields: "id" }, headers),
-  );
-}
-
 export async function acceptOrderTransfer(orderId: string, token: string): Promise<boolean> {
   const headers = await getAuthHeaders();
   return medusaRequest((sdk) => sdk.store.order.acceptTransfer(orderId, { token }, {}, headers))
@@ -355,13 +342,21 @@ export async function claimOrder(
   );
 }
 
-/** An order's number by its id, for the transfer link's page (the Store API answers anyone). */
-export async function getOrderNumber(id: string): Promise<number | null> {
+/**
+ * An order's number for the transfer link's page (`SEC-03`): validated server-side against the
+ * active transfer's `token` via `POST /store/orders/:id/transfer/preview` so arbitrary `order_id`
+ * values never reveal `display_id`.
+ */
+export async function getOrderNumber(id: string, token: string): Promise<number | null> {
+  if (!token || token.length > 2048) return null;
   try {
     const { order } = await medusaRequest((sdk) =>
-      sdk.store.order.retrieve(id, { fields: "id,display_id" }),
+      sdk.client.fetch<{ order: { id?: string; display_id?: number | null } }>(
+        `/store/orders/${encodeURIComponent(id)}/transfer/preview`,
+        { method: "POST", body: { token } },
+      ),
     );
-    const number = (order as { display_id?: number | null }).display_id;
+    const number = order.display_id;
     return typeof number === "number" && number > 0 ? number : null;
   } catch (error) {
     if (error instanceof MedusaRequestError && error.status === 404) return null;

@@ -1,6 +1,15 @@
-import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
+import { MedusaError } from "@medusajs/framework/utils";
+import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 
-import { ACCESS_FIELD, paymentSessionFilter, targetOf } from "../payment-session-filter";
+import {
+  ACCESS_FIELD,
+  canReadOrder,
+  guardOrderRead,
+  ownerOfRow,
+  paymentSessionFilter,
+  targetOf,
+} from "../payment-session-filter";
+import { CLIENT_HEADER, clientHeader } from "../rate-limit/signature";
 
 // M7 D144 (T109): the parts of the filter the integration spec cannot reach cheaply. The routes
 // themselves are `integration-tests/http/payment-session-filter.spec.ts`.
@@ -108,5 +117,133 @@ describe("paymentSessionFilter's answer when the owner can't be read (D144)", ()
     );
     expect(sessionData(body)).toEqual({ id: "pi_1" });
     expect((body.cart as Record<string, unknown>)[ACCESS_FIELD]).toBe("other");
+  });
+});
+
+describe("ownerOfRow, canReadOrder, and guardOrderRead (SEC-03)", () => {
+  const SECRET = "unit-test-signing-secret-000000000000000000000000";
+
+  const makeReq = (
+    opts: {
+      id?: string;
+      path?: string;
+      actorType?: string;
+      actorId?: string;
+      signed?: boolean;
+      graph?: () => Promise<unknown>;
+    } = {},
+  ): MedusaRequest => {
+    const path = opts.path ?? `/store/orders/${opts.id ?? "order_1"}`;
+    const headers: Record<string, string> = {};
+    if (opts.signed) {
+      headers[CLIENT_HEADER] = clientHeader(SECRET, {
+        address: "203.0.113.9",
+        time: Math.floor(Date.now() / 1000),
+        method: "GET",
+        path,
+      });
+    }
+    return {
+      method: "GET",
+      originalUrl: path,
+      url: path,
+      params: opts.id !== undefined ? { id: opts.id } : {},
+      headers,
+      ip: "203.0.113.9",
+      auth_context:
+        opts.actorType !== undefined
+          ? { actor_type: opts.actorType, actor_id: opts.actorId }
+          : undefined,
+      scope: { resolve: () => ({ graph: opts.graph ?? (async () => ({ data: [] })) }) },
+    } as unknown as MedusaRequest;
+  };
+
+  it("extracts registered owner only when customer.has_account is true", () => {
+    expect(ownerOfRow(undefined)).toBeNull();
+    expect(ownerOfRow({ customer_id: "cus_guest", customer: { has_account: false } })).toBeNull();
+    expect(ownerOfRow({ customer_id: "cus_guest", customer: null })).toBeNull();
+    expect(ownerOfRow({ customer_id: "cus_1", customer: { has_account: true } })).toBe("cus_1");
+  });
+
+  it("allows registered orders only for the owning customer", () => {
+    const prevSecret = process.env.STOREFRONT_SIGNING_SECRET;
+    process.env.STOREFRONT_SIGNING_SECRET = SECRET;
+    try {
+      expect(canReadOrder(undefined, makeReq({ actorType: "customer", actorId: "cus_1" }))).toBe(
+        false,
+      );
+      expect(
+        canReadOrder({ owner: "cus_1" }, makeReq({ actorType: "customer", actorId: "cus_1" })),
+      ).toBe(true);
+      expect(
+        canReadOrder({ owner: "cus_1" }, makeReq({ actorType: "customer", actorId: "cus_2" })),
+      ).toBe(false);
+      expect(
+        canReadOrder({ owner: "cus_1" }, makeReq({ actorType: "user", actorId: "cus_1" })),
+      ).toBe(false);
+      expect(canReadOrder({ owner: "cus_1" }, makeReq({ signed: true }))).toBe(false);
+    } finally {
+      if (prevSecret === undefined) delete process.env.STOREFRONT_SIGNING_SECRET;
+      else process.env.STOREFRONT_SIGNING_SECRET = prevSecret;
+    }
+  });
+
+  it("requires a storefront signature for guest orders when signing secret or deploy env is set", () => {
+    const prevSecret = process.env.STOREFRONT_SIGNING_SECRET;
+    const prevDeployEnv = process.env.DEPLOY_ENV;
+    try {
+      process.env.STOREFRONT_SIGNING_SECRET = SECRET;
+      expect(canReadOrder({ owner: null }, makeReq({ signed: false }))).toBe(false);
+      expect(canReadOrder({ owner: null }, makeReq({ signed: true }))).toBe(true);
+
+      delete process.env.STOREFRONT_SIGNING_SECRET;
+      delete process.env.DEPLOY_ENV;
+      expect(canReadOrder({ owner: null }, makeReq({ signed: false }))).toBe(true);
+
+      process.env.DEPLOY_ENV = "staging";
+      expect(canReadOrder({ owner: null }, makeReq({ signed: false }))).toBe(false);
+    } finally {
+      if (prevSecret === undefined) delete process.env.STOREFRONT_SIGNING_SECRET;
+      else process.env.STOREFRONT_SIGNING_SECRET = prevSecret;
+      if (prevDeployEnv === undefined) delete process.env.DEPLOY_ENV;
+      else process.env.DEPLOY_ENV = prevDeployEnv;
+    }
+  });
+
+  it("rejects unauthorized or missing orders with NOT_FOUND in guardOrderRead", async () => {
+    const prevSecret = process.env.STOREFRONT_SIGNING_SECRET;
+    process.env.STOREFRONT_SIGNING_SECRET = SECRET;
+    try {
+      const next = jest.fn() as unknown as MedusaNextFunction;
+      await expect(
+        guardOrderRead(makeReq({ id: "order_missing" }), {} as MedusaResponse, next),
+      ).rejects.toMatchObject({ type: MedusaError.Types.NOT_FOUND });
+
+      const foreignReq = makeReq({
+        id: "order_1",
+        actorType: "customer",
+        actorId: "cus_other",
+        graph: async () => ({
+          data: [{ id: "order_1", customer_id: "cus_1", customer: { has_account: true } }],
+        }),
+      });
+      await expect(guardOrderRead(foreignReq, {} as MedusaResponse, next)).rejects.toMatchObject({
+        type: MedusaError.Types.NOT_FOUND,
+      });
+
+      const ownerReq = makeReq({
+        id: "order_1",
+        actorType: "customer",
+        actorId: "cus_1",
+        graph: async () => ({
+          data: [{ id: "order_1", customer_id: "cus_1", customer: { has_account: true } }],
+        }),
+      });
+      await guardOrderRead(ownerReq, {} as MedusaResponse, next);
+      expect(next).toHaveBeenCalledTimes(1);
+    } finally {
+      if (prevSecret === undefined) delete process.env.STOREFRONT_SIGNING_SECRET;
+      else process.env.STOREFRONT_SIGNING_SECRET = prevSecret;
+    }
   });
 });

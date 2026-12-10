@@ -37,24 +37,46 @@ export function throttledWarn(warn: Warn, now: () => number = Date.now): Warn {
   };
 }
 
-/** The in-memory store: a map of windows, swept as it grows. Per process, so per Medusa instance. */
+/** Hard cap on live windows kept by `MemoryStore` before least-recently-used keys are evicted. */
+export const MEMORY_STORE_MAX_ENTRIES = 10_000;
+
+/** The in-memory store: a bounded LRU map of windows. Per process, so per Medusa instance. */
 export class MemoryStore implements CounterStore {
   readonly #windows = new Map<string, { count: number; resetAt: number }>();
 
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly maxEntries: number = MEMORY_STORE_MAX_ENTRIES,
+  ) {}
+
+  get size(): number {
+    return this.#windows.size;
+  }
 
   async hit(key: string, windowMs: number): Promise<Hit> {
     const at = this.now();
-    if (this.#windows.size > 10_000) {
-      for (const [name, window] of this.#windows) if (window.resetAt <= at) this.#windows.delete(name);
-    }
     const current = this.#windows.get(key);
-    if (current === undefined || current.resetAt <= at) {
-      this.#windows.set(key, { count: 1, resetAt: at + windowMs });
-      return { count: 1, ttlMs: windowMs };
+    if (current !== undefined && current.resetAt > at) {
+      current.count += 1;
+      // Keep active entries at the MRU end so idle keys are evicted first under cap pressure.
+      this.#windows.delete(key);
+      this.#windows.set(key, current);
+      return { count: current.count, ttlMs: current.resetAt - at };
     }
-    current.count += 1;
-    return { count: current.count, ttlMs: current.resetAt - at };
+    this.#windows.delete(key);
+    if (this.#windows.size >= this.maxEntries) {
+      for (const [name, window] of this.#windows) {
+        if (window.resetAt <= at) this.#windows.delete(name);
+      }
+      for (const name of this.#windows.keys()) {
+        if (this.#windows.size < this.maxEntries) break;
+        this.#windows.delete(name);
+      }
+    }
+    if (this.maxEntries > 0) {
+      this.#windows.set(key, { count: 1, resetAt: at + windowMs });
+    }
+    return { count: 1, ttlMs: windowMs };
   }
 }
 
@@ -89,8 +111,8 @@ export class RedisStore implements CounterStore {
   readonly #warn: Warn;
   /**
    * Settles when the first connection is up or has failed. Until then a hit waits for it (at most
-   * `FIRST_CONNECT_WAIT_MS`), so a fresh process neither lets its first requests through nor logs a
-   * false outage (the review of PR 153). After it, a connection that is not up is an outage.
+   * `FIRST_CONNECT_WAIT_MS`), so a fresh process neither drops to fallback nor logs a false outage
+   * (the review of PR 153). After it, a connection that is not ready is an outage.
    */
   readonly #firstConnection: Promise<void>;
   #settled = false;
@@ -121,7 +143,7 @@ export class RedisStore implements CounterStore {
   }
 
   #usable(): boolean {
-    return this.#client.status === "ready" || this.#client.status === "connect";
+    return this.#client.status === "ready";
   }
 
   /** On a fresh process: waits for the first connection, at most `FIRST_CONNECT_WAIT_MS`. */
@@ -139,7 +161,9 @@ export class RedisStore implements CounterStore {
 
   #unreachable(error: unknown): undefined {
     const reason = error instanceof Error ? error.message : String(error);
-    this.#warn(`rate-limit: Redis cannot be reached (${reason}); requests pass without a limit`);
+    this.#warn(
+      `rate-limit: Redis cannot be reached (${reason}); falling back to in-memory limits (fail-closed rules return 503)`,
+    );
     return undefined;
   }
 
