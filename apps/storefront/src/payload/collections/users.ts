@@ -6,7 +6,7 @@ import type {
   PayloadRequest,
 } from "payload";
 import { APIError } from "payload";
-import { firstUserClosed, isProduction } from "../../lib/env";
+import { firstUserClosed, isProduction } from "../../lib/env-shared";
 import { adminOrSelf, isAdmin, isAdminField } from "../access/roles";
 
 /** The very first user (create-first-user) becomes an admin, whatever the form said. */

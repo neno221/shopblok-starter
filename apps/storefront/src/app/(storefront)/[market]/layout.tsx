@@ -18,6 +18,7 @@ import { getMarketMap } from "../../../lib/markets/get-market-map";
 import { listMarkets } from "../../../lib/markets/market";
 import { withSeo } from "../../../lib/seo/meta";
 import { siteBase } from "../../../lib/seo/product";
+import { taintServerSecrets } from "../../../lib/security/taint";
 import { COOKIE_POLICY_PATH, SHELL_PREFETCH } from "../../../lib/site";
 import { VisitorCookieConsent } from "../../../lib/visitor/cookie-consent";
 import { VisitorSource } from "../../../lib/visitor/visitor-source";
@@ -67,6 +68,9 @@ export async function generateStaticParams() {
 // imports is an entry script of every page under it, even behind a dynamic `import()` (1.8 KB on
 // each, measured), and the home is the one page that needs it.
 export default async function RootLayout({ children }: { children: ReactNode }) {
+  // M9 T133 (SEC-20): ensure all server secrets are tainted inside the RSC `react-server` graph
+  // on first server render (idempotent with `instrumentation.ts` via `globalThis` dedupe).
+  taintServerSecrets(process.env);
   const [market, t, messages, shell] = await Promise.all([
     getCurrentMarket(),
     getTranslations("primitives.toast"),

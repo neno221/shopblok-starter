@@ -15,8 +15,7 @@ import { getCurrentMarket } from "../../../../../../../lib/current-market";
 import { getMarketContext, type MarketContext } from "../../../../../../../lib/market-context";
 import { hreflangAlternates } from "../../../../../../../lib/markets/hreflang";
 import {
-  getProductReviews,
-  REVIEWS_PAGE_SIZE,
+  getBoundedProductReviewsPage,
   type ProductReviewsDto,
 } from "../../../../../../../lib/medusa/reviews";
 import { PLACEHOLDER_HANDLE } from "../../../../../../../lib/prerender";
@@ -75,9 +74,8 @@ const readReviewsPage = cache(
       from: "product reviews page",
     });
     if (read === null) return null;
-    const dto = await getProductReviews(read.product.id, read.detail.handle, pageNum);
-    const pageCount = Math.max(1, Math.ceil(dto.summary.count / REVIEWS_PAGE_SIZE));
-    if (pageNum > pageCount) return null;
+    const dto = await getBoundedProductReviewsPage(read.product.id, read.detail.handle, pageNum);
+    if (dto === null) return null;
     return { ...read, context, messages, shell, dto, pageNum, draft };
   },
 );

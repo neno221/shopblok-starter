@@ -185,7 +185,7 @@ export function submissionData(
 ): { field: string; value: string }[] {
   return fields.flatMap((field) => {
     if (field.kind === "message") return [];
-    const answer = answers[field.name];
+    const answer = Object.hasOwn(answers, field.name) ? answers[field.name] : undefined;
     const value =
       field.kind === "checkbox"
         ? String(answer === "on")

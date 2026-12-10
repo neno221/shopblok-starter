@@ -114,3 +114,31 @@ describe("next.config.ts leaves /ingest to its route handler (SEC-01)", () => {
     expect(await rewriteOf("/ingest/static/array.js")).toBeUndefined();
   });
 });
+
+// M9 T133 (D174, SEC-16): Payload's Monaco loader URL is rewritten at build time to self-hosted
+// `/admin-vendor/monaco/vs` so `/admin` CSP drops `cdn.jsdelivr.net`.
+describe("next.config.ts rewrites Payload's Monaco loader URL to self-hosted assets (D174)", () => {
+  it("registers scripts/monaco-path-loader.cjs in turbopack.rules['*.js'] with cross-platform path matching", () => {
+    const rule = config(PHASE_PRODUCTION_BUILD).turbopack?.rules?.["*.js"] as
+      | {
+          condition?: { all?: Array<string | { path?: RegExp; content?: RegExp }> };
+          loaders?: string[];
+        }
+      | undefined;
+    expect(rule).toBeDefined();
+    expect(rule?.loaders).toHaveLength(1);
+    const loaderPath = rule?.loaders?.[0] ?? "";
+    expect(loaderPath.endsWith("monaco-path-loader.cjs")).toBe(true);
+    expect(existsSync(loaderPath)).toBe(true);
+    const pathCondition = rule?.condition?.all?.find(
+      (entry): entry is { path: RegExp } =>
+        typeof entry === "object" && entry.path instanceof RegExp,
+    );
+    expect(
+      pathCondition?.path.test("node_modules/@payloadcms/ui/dist/exports/client/index.js"),
+    ).toBe(true);
+    expect(
+      pathCondition?.path.test("node_modules\\@payloadcms\\ui\\dist\\exports\\client\\index.js"),
+    ).toBe(true);
+  });
+});

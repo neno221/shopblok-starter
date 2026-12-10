@@ -1,11 +1,13 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { NONCE_PAGES, NONCE_ROUTES, isNonceRoute } from "./nonce-routes";
+import { NONCE_PAGES, NONCE_ROUTES, SCOPED_NONCE_PAGES, isNonceRoute } from "./nonce-routes";
 
-// M7 D139 (T107): the nonce pages are exactly the pages under the nine routes, so a page added
-// there gets the nonce policy (or this test fails), and none is listed that the app does not have.
+// M7 D139 (T107) & M9 T133 (SEC-12, SEC-16): the nonce pages are every page under `NONCE_ROUTES`
+// plus `SCOPED_NONCE_PAGES` (pages under crawlable prefixes such as `/products/[handle]/review`,
+// which must NOT add `"products"` to `NONCE_ROUTES` because `robots.ts` disallows every segment in
+// `NONCE_ROUTES`).
 
 const MARKET_DIR = fileURLToPath(new URL("../../app/(storefront)/[market]", import.meta.url));
 
@@ -32,13 +34,28 @@ function pagesUnder(dir: string): string[][] {
 const key = (segments: readonly string[]) => segments.join("/");
 
 describe("NONCE_PAGES", () => {
-  it("lists exactly the app's pages under the nine routes", () => {
-    const found = NONCE_ROUTES.flatMap((route) => pagesUnder(join(MARKET_DIR, route)));
+  it("lists exactly the app's pages under NONCE_ROUTES plus SCOPED_NONCE_PAGES", () => {
+    const found = [
+      ...NONCE_ROUTES.flatMap((route) => pagesUnder(join(MARKET_DIR, route))),
+      ...SCOPED_NONCE_PAGES.map((segments) => [...segments]),
+    ];
     expect(found.map(key).sort()).toEqual(NONCE_PAGES.map(key).sort());
   });
 
-  it("starts each page with one of the nine routes", () => {
+  it("verifies every SCOPED_NONCE_PAGES entry exists on disk and does not leak into NONCE_ROUTES", () => {
+    const allMarketPages = new Set(pagesUnder(MARKET_DIR).map(key));
+    for (const page of SCOPED_NONCE_PAGES) {
+      expect(allMarketPages.has(key(page)), key(page)).toBe(true);
+      expect(NONCE_ROUTES as readonly string[], key(page)).not.toContain(page[0]);
+    }
+    expect(existsSync(join(MARKET_DIR, "products", "[handle]", "review", "page.tsx"))).toBe(true);
+    expect(existsSync(join(MARKET_DIR, "wishlist", "page.tsx"))).toBe(true);
+  });
+
+  it("starts each page with one of NONCE_ROUTES or SCOPED_NONCE_PAGES", () => {
+    const scoped = new Set(SCOPED_NONCE_PAGES.map(key));
     for (const page of NONCE_PAGES) {
+      if (scoped.has(key(page))) continue;
       expect(NONCE_ROUTES as readonly string[], key(page)).toContain(page[0]);
     }
   });
@@ -47,14 +64,26 @@ describe("NONCE_PAGES", () => {
 describe("isNonceRoute", () => {
   it.each([
     "/cart",
+    "/cart.rsc",
+    "/cart.segments/_tree.segment.rsc",
     "/checkout",
     "/checkout/delivery",
+    "/checkout/contact.rsc",
     "/account",
     "/account/orders/order_01",
+    "/account/wishlist",
+    "/account/wishlist.rsc",
+    "/account/wishlist.RSC",
+    "/account/wishlist.segments/_index.segment.rsc",
     "/account/payment-methods/new",
     "/order/lookup",
     "/order/order_01/confirmed",
     "/order/order_01/transfer/tok",
+    "/wishlist",
+    "/wishlist.rsc",
+    "/products/heritage-hoodie/review",
+    "/products/heritage-hoodie/review.rsc",
+    "/products/heritage-hoodie/review.segments/_tree.segment.rsc",
     "/login",
     "/register",
     "/forgot-password",
@@ -68,11 +97,15 @@ describe("isNonceRoute", () => {
     "/",
     "/store",
     "/products/shirt",
+    "/products/shirt.rsc",
+    "/products/shirt/reviews/2",
+    "/products/shirt/review/extra",
     "/search",
     "/journal",
     "/cartography",
     "/account-help",
-    // Under the nine routes but no page: the CMS catch-all's 404, whose prerendered shell has no
+    "/wishlist/extra",
+    // Under the nonce routes but no page: the CMS catch-all's 404, whose prerendered shell has no
     // nonce (T107's spike).
     "/cart/x",
     "/account/x",

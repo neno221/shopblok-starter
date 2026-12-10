@@ -33,12 +33,16 @@ describe("taint (T109, SPEC §11.1)", () => {
   });
 
   it("taints each server secret's value once, for the process, naming the secret and not its value", () => {
+    expect(SERVER_SECRETS).toContain("PAYLOAD_API_KEY");
+    expect(SERVER_SECRETS).toContain("E2E_ROUTES_SECRET");
     const env = {
       PAYLOAD_SECRET: "p".repeat(32),
+      PAYLOAD_API_KEY: "a".repeat(32),
       STOREFRONT_SIGNING_SECRET: "s".repeat(32),
       REVALIDATE_SECRET: "r".repeat(32),
       CRON_SECRET: "c".repeat(32),
       PREVIEW_SECRET: "v".repeat(32),
+      E2E_ROUTES_SECRET: "e".repeat(32),
       TURNSTILE_SECRET_KEY: "t".repeat(32),
       RESEND_API_KEY: "re_".padEnd(32, "x"),
       S3_SECRET_ACCESS_KEY: "k".repeat(40),
@@ -58,6 +62,12 @@ describe("taint (T109, SPEC §11.1)", () => {
     }
     expect(calls.values.find((call) => call.value === env.PAYLOAD_SECRET)?.message).toContain(
       "PAYLOAD_SECRET",
+    );
+    expect(calls.values.find((call) => call.value === env.PAYLOAD_API_KEY)?.message).toContain(
+      "PAYLOAD_API_KEY",
+    );
+    expect(calls.values.find((call) => call.value === env.E2E_ROUTES_SECRET)?.message).toContain(
+      "E2E_ROUTES_SECRET",
     );
   });
 

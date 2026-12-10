@@ -1,3 +1,4 @@
+import { signPreviewToken } from "../src/lib/cms/preview-token";
 import { expect, test } from "./support/csp";
 import { appEnv } from "./support/app-env";
 import { rest } from "./support/payload-rest";
@@ -145,8 +146,10 @@ test("a Greek draft of the layout shows in Draft Mode (live preview) and to no v
   if (localPart(test.info(), "PREVIEW_SECRET from apps/storefront/.env (Draft Mode)")) {
     const secret = appEnv("storefront", "PREVIEW_SECRET");
     const session = `payload-token=${token}`;
+    const targetPath = encoded(path.el);
+    const signed = encodeURIComponent(signPreviewToken(targetPath, secret));
     const entered = await fetch(
-      `${base()}/next/preview?secret=${encodeURIComponent(secret)}&path=${encodeURIComponent(encoded(path.el))}`,
+      `${base()}/next/preview?token=${signed}&path=${encodeURIComponent(targetPath)}`,
       { redirect: "manual", headers: { cookie: session, "sec-fetch-site": "same-origin" } },
     );
     expect(entered.status).toBe(307);

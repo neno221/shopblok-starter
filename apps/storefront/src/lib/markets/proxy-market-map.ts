@@ -1,5 +1,5 @@
 import { markets as seededMarkets } from "@shopblok/fixtures";
-import { env as processEnv, protectionBypassHeaders } from "../env";
+import { protectionBypassHeaders, proxyEnv as processEnv } from "../proxy-env";
 import {
   createMarketSource,
   defaultAllowFallback,

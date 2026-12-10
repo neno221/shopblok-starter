@@ -54,6 +54,23 @@ describe("safeNext (where a sign-in goes on to)", () => {
       expect(safeNext(next, fallback)).toBe(fallback);
   });
 
+  it("refuses encoded slashes/backslashes, control characters, and reserved app routes (SEC-18)", () => {
+    for (const next of [
+      "/%2f/evil.com",
+      "/%2F%2Fevil.com",
+      "/%5c/evil.com",
+      "/us/account\x00",
+      "/us/account\x7f",
+      "/admin",
+      "/admin/collections/pages",
+      "/api/revalidate",
+      "/next/preview?path=/",
+      "/_next/static/chunk.js",
+      "/design-system",
+    ])
+      expect(safeNext(next, fallback), next).toBe(fallback);
+  });
+
   it("refuses what is not a string, and a string over 512 characters", () => {
     for (const next of [undefined, null, 42, ["/a"], { path: "/a" }])
       expect(safeNext(next, fallback)).toBe(fallback);

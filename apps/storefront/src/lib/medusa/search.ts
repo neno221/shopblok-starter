@@ -2,6 +2,20 @@ import "server-only";
 import { CATALOG_LIFE, cached } from "../cache";
 import { localeHeaders, medusaRequest } from "./sdk";
 
+/**
+ * Normalizes a free-text search query (M9 T133, SEC-06): strips ASCII control characters,
+ * collapses whitespace runs to single spaces, trims, and caps length at 200 characters.
+ */
+export function normalizeSearchQuery(raw: string): string {
+  return (
+    raw
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f\s]+/g, " ")
+      .trim()
+      .slice(0, 200)
+  );
+}
+
 // `POST /store/search` over T43's index (D63): one `search_text` in every store locale, facets as
 // ids. The locale goes in `x-medusa-locale`, which the backend's middleware checks against the
 // store's and turns into the index's query locale where the provider takes one; the storefront never
@@ -109,7 +123,7 @@ export function searchBody(input: SearchInput): Record<string, unknown> {
     });
   if (filters.onSale === true) clauses.push({ [onSale]: true });
 
-  const query = input.query.trim();
+  const query = normalizeSearchQuery(input.query);
   // Every sort ends with a second key, so equal values keep one order from page to page: products
   // made together (a seed, an import) share `created_at` to the millisecond, and with that key
   // alone the database may answer each page in another order, so one product shows on two pages
@@ -201,13 +215,29 @@ async function fetchSearch(input: SearchInput): Promise<SearchResult> {
   return toSearchResult(input, answer.results[0] ?? {});
 }
 
-/**
- * One page of products for a query and filters (D59's listing island, the search page, T50). The
- * whole input is the key, so each URL has its entry; tag `search` is what the revalidation
- * subscriber and the price-list job refresh (D58).
- */
-export const searchProducts = cached(fetchSearch, {
+/** Tighter TTL for visitor-typed free-text queries so arbitrary query strings expire within 10 m (SEC-06). */
+export const FREE_TEXT_SEARCH_LIFE = { stale: 60, revalidate: 60, expire: 600 } as const;
+
+const cachedBrowseSearch = cached(fetchSearch, {
   name: "medusa:search",
   tags: ["search", "medusa:products"],
   life: CATALOG_LIFE,
 });
+
+const cachedFreeTextSearch = cached(fetchSearch, {
+  name: "medusa:search:query",
+  tags: ["search", "medusa:products"],
+  life: FREE_TEXT_SEARCH_LIFE,
+});
+
+/**
+ * One page of products for a query and filters (D59's listing island, the search page, T50).
+ * Empty-query browse listings keep `CATALOG_LIFE` (ADR 0004 outage resilience); free-text queries
+ * normalize whitespace/control chars, lowercase the cache key, and use `FREE_TEXT_SEARCH_LIFE`
+ * (M9 T133, SEC-06). Tag `search` is refreshed by the revalidation subscriber and price-list job.
+ */
+export async function searchProducts(input: SearchInput): Promise<SearchResult> {
+  const normalized = normalizeSearchQuery(input.query);
+  if (normalized === "") return cachedBrowseSearch({ ...input, query: "" });
+  return cachedFreeTextSearch({ ...input, query: normalized.toLowerCase() });
+}

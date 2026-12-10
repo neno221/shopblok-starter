@@ -9,7 +9,7 @@ import type {
   Thing,
   WithContext,
 } from "schema-dts";
-import { env, type RawEnv } from "../env";
+import { rawEnv as env, type RawEnv } from "../env-shared";
 
 // The product page's structured data and texts for crawlers (SPEC §12, T49): JSON-LD `Product` with
 // one `Offer` per variant that has a price, and the `BreadcrumbList` of its trail. URLs are absolute,

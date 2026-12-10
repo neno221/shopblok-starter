@@ -1,4 +1,5 @@
 import type { ProductCard } from "@shopblok/registry/contracts";
+import { isSafeUrl } from "./compare";
 
 // The visitor's recently viewed products (D61): a list in `localStorage`, per market (a card's price
 // is in the market's currency), newest first, read through `useSyncExternalStore` as the recent
@@ -20,12 +21,6 @@ let stored: Stored | undefined;
 const snapshots = new Map<string, readonly ProductCard[]>();
 const listeners = new Set<() => void>();
 
-const isPath = (value: unknown) =>
-  typeof value === "string" && value.startsWith("/") && !value.startsWith("//");
-const isPicture = (value: unknown) =>
-  isPath(value) ||
-  (typeof value === "string" && (value.startsWith("https://") || value.startsWith("data:image/")));
-
 /** Whether a stored value is a card this site could have drawn. */
 export function isStoredCard(value: unknown): value is ProductCard {
   if (typeof value !== "object" || value === null) return false;
@@ -34,10 +29,10 @@ export function isStoredCard(value: unknown): value is ProductCard {
     typeof card.id === "string" &&
     typeof card.handle === "string" &&
     typeof card.title === "string" &&
-    isPath(card.href) &&
+    isSafeUrl(card.href, 0) &&
     Array.isArray(card.images) &&
     card.images.length > 0 &&
-    card.images.every((image) => isPicture(image?.src)) &&
+    card.images.every((image) => isSafeUrl(image?.src, 2)) &&
     typeof card.price?.price?.amount === "number" &&
     typeof card.price.price.currencyCode === "string" &&
     Array.isArray(card.badges) &&

@@ -43,6 +43,8 @@ describe("robotsOpen (D133's order, as HSTS's)", () => {
 describe("the disallowed segments", () => {
   it("are the nonce routes and the search in each market, Payload's, the API's, Next's and the design system's at the root", () => {
     for (const route of NONCE_ROUTES) expect(MARKET_DISALLOWED_SEGMENTS).toContain(route);
+    expect(MARKET_DISALLOWED_SEGMENTS).toContain("wishlist");
+    expect(MARKET_DISALLOWED_SEGMENTS).not.toContain("products");
     expect(MARKET_DISALLOWED_SEGMENTS).toContain("search");
     expect(ROOT_DISALLOWED_SEGMENTS).toEqual(["admin", "api", "next", "design-system"]);
     expect(DISALLOWED_SEGMENTS).toEqual([

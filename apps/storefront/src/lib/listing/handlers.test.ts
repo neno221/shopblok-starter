@@ -172,12 +172,18 @@ describe("GET /next/search (D63)", () => {
     }
   });
 
-  it("answers 404 for a market that is none", async () => {
-    stubListingMedusa();
+  it("answers 404 for a market that is none without entering use-cache or calling Medusa (Opt-3)", async () => {
+    const calls = stubListingMedusa();
+    const { cacheLife, cacheTag } = await import("next/cache");
+    vi.mocked(cacheLife).mockClear();
+    vi.mocked(cacheTag).mockClear();
     const { searchResponse } = await import("./handlers");
     const response = await searchResponse(get("/next/search?market=xx-zz&q=hoodie"));
     expect(response.status).toBe(404);
     expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(cacheTag).not.toHaveBeenCalled();
+    expect(cacheLife).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
   });
 
   it("answers the overlay's products, asking for 8 at most, by relevance", async () => {

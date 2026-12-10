@@ -165,4 +165,17 @@ describe("searchProducts, through the SDK", () => {
     expect(calls[0]?.headers.get("x-medusa-locale")).toBe("el-GR");
     expect(calls[0]?.body).toMatchObject({ entity: "product", filters: { q: "κούπα" } });
   });
+
+  it("normalizes control chars/whitespace and lowercases free-text queries with a 10 m TTL (SEC-06)", async () => {
+    const calls = stubMedusaFetch(() => ({
+      body: { results: [{ hits: [], facets: {}, metadata: { count: 0 } }] },
+    }));
+    const { FREE_TEXT_SEARCH_LIFE, normalizeSearchQuery, searchProducts } =
+      await import("./search");
+    expect(FREE_TEXT_SEARCH_LIFE.expire).toBe(600);
+    expect(normalizeSearchQuery("  Linen\t\nShirt\x00  ")).toBe("Linen Shirt");
+    expect(normalizeSearchQuery("a".repeat(250))).toHaveLength(200);
+    await searchProducts(input({ query: "  BLUE\t\x00  Hoodie  " }));
+    expect(calls[0]?.body).toMatchObject({ filters: { q: "blue hoodie" } });
+  });
 });

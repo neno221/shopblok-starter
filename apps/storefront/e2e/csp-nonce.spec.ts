@@ -20,14 +20,16 @@ const expectedPolicy = () =>
     ? "content-security-policy-report-only"
     : "content-security-policy";
 
-/** A page of each of the nine routes that renders without a signed-in customer or an order. */
+/** A page of each nonce route that renders without a signed-in customer or an order. */
 const NONCE_PAGES = [
   "/cart",
   "/checkout/contact",
   "/account",
   "/account/orders/order_t107_missing",
+  "/account/wishlist",
   "/order/lookup",
   "/order/order_t107_missing/confirmed",
+  "/wishlist",
   "/login",
   "/register",
   "/forgot-password",
@@ -55,7 +57,9 @@ const scriptTags = (html: string): string[] => html.match(/<script\b[^>]*>/gi) ?
 test("each nonce route answers one policy with a fresh nonce on every script, never cached", async ({
   request,
 }) => {
-  for (const path of PAGES) {
+  const [handle] = await catalogHandles();
+  const routes = [...PAGES, ...MARKETS.map((prefix) => `${prefix}/products/${handle}/review`)];
+  for (const path of routes) {
     const first = await request.get(path, { maxRedirects: 0 });
     const second = await request.get(path, { maxRedirects: 0 });
     expect(first.status(), path).toBeLessThan(500);

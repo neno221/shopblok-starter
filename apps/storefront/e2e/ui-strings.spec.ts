@@ -1,8 +1,5 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
 import type { Page } from "@playwright/test";
-import { MONACO_CDN } from "../src/lib/security/csp";
+import { MONACO_VENDOR_PATH } from "../src/lib/security/csp";
 import { expect, test } from "./support/csp";
 import { adminCredentials } from "./support/admin-credentials";
 import { signInToAdmin } from "./support/admin-ui";
@@ -34,10 +31,6 @@ test.describe.configure({ mode: "serial" });
 test.setTimeout(300_000);
 
 const stamp = Date.now().toString(36);
-/** monaco-editor 0.55.1 in node_modules (the storefront's dev dependency), jsdelivr's stand-in. */
-const MONACO_DIR = realpathSync(
-  dirname(createRequire(import.meta.url).resolve("monaco-editor/package.json")),
-);
 const base = () => process.env["E2E_BASE_URL"] ?? "http://localhost:8000";
 
 /** The home page's "New arrivals" heading (T51). */
@@ -435,47 +428,40 @@ test("the CSV export has every language's column and imports back by key; a refu
   expect((await stringDoc(HEADING)).value).toEqual({ ...heading.value, de: german, el: greek });
 });
 
-test("an import's issue details open in Payload's code editor, Monaco from its pinned path only (M7 D141)", async ({
+test("an import's issue details open in Payload's code editor, self-hosted Monaco only (M9 D174)", async ({
   page,
 }) => {
-  // The admin's JSON fields render `@payloadcms/ui`'s Monaco editor, which loads Monaco from
-  // jsdelivr at the version Payload's bundle names (`MONACO_CDN`, D141's fallback). A refused file
-  // (one `value` column, which would be saved over English) changes nothing and leaves
-  // `issueDetails`, a JSON field, on the import's page.
+  // The admin's JSON fields render `@payloadcms/ui`'s Monaco editor, wired to self-hosted
+  // `monaco-editor@0.55.1` under `/admin-vendor/monaco/vs` (D174). A refused file (one `value`
+  // column, which would be saved over English) changes nothing and leaves `issueDetails`, a JSON
+  // field, on the import's page.
   const refused = await importCsv(`key,value\n${HEADING},Monaco ${stamp}\n`, admin());
   expect(refused.status, await refused.clone().text()).toBe(201);
   const { doc } = (await refused.json()) as { doc: { id: number; summary: { issues: number } } };
   expect(doc.summary.issues).toBeGreaterThan(0);
-  // jsdelivr's files are answered from the same release in node_modules, so the test needs no
-  // network and CI never waits on a CDN; the browser checks the policy on the URL before any
-  // answer, so the policy is tested as it is.
-  await page.context().route(`${MONACO_CDN}**`, async (route) => {
-    const path = new URL(route.request().url()).pathname.replace(new URL(MONACO_CDN).pathname, "");
-    const file = join(MONACO_DIR, ...path.split("/"));
-    if (!file.startsWith(MONACO_DIR) || !existsSync(file)) return route.fulfill({ status: 404 });
-    await route.fulfill({
-      body: readFileSync(file),
-      contentType: file.endsWith(".css") ? "text/css" : "text/javascript",
-      headers: { "access-control-allow-origin": "*" },
-    });
-  });
-  const requests: string[] = [];
+  const origin = new URL(base()).origin;
+  const foreign: string[] = [];
+  const monacoPaths: string[] = [];
   page.on("request", (request) => {
-    if (!request.url().startsWith(new URL(base()).origin)) requests.push(request.url());
+    const url = request.url();
+    // Monaco spawns same-origin `blob:` web workers (`worker-src 'self' blob:`).
+    if (url.startsWith(`blob:${origin}/`)) return;
+    if (url !== origin && !url.startsWith(`${origin}/`)) {
+      foreign.push(url);
+      return;
+    }
+    const pathname = new URL(url).pathname;
+    if (pathname.startsWith(`${MONACO_VENDOR_PATH}/`)) monacoPaths.push(pathname);
   });
   try {
     await signInToAdmin(page);
     await page.goto(`/admin/collections/imports/${doc.id}`);
     await expect(page.locator(".monaco-editor").first()).toBeVisible({ timeout: 30_000 });
-    // The loader and the editor from the pinned path, no other foreign request (the CSP fixture
-    // fails the test on anything the admin's policy blocks, a worker or a font included).
-    expect(requests).toContain(`${MONACO_CDN}min/vs/loader.js`);
-    expect(requests).toContain(`${MONACO_CDN}min/vs/editor/editor.main.js`);
-    expect(
-      requests.filter(
-        (url) => !url.startsWith(MONACO_CDN) && !url.startsWith("https://www.gravatar.com/"),
-      ),
-    ).toEqual([]);
+    // The loader and the editor come from same-origin `/admin-vendor/monaco/vs/`, with zero
+    // jsDelivr or other unexpected foreign requests (the CSP fixture fails on any violation).
+    expect(monacoPaths).toContain(`${MONACO_VENDOR_PATH}/loader.js`);
+    expect(monacoPaths).toContain(`${MONACO_VENDOR_PATH}/editor/editor.main.js`);
+    expect(foreign.filter((url) => !url.startsWith("https://www.gravatar.com/"))).toEqual([]);
   } finally {
     await api("DELETE", `/imports/${doc.id}`, admin());
   }

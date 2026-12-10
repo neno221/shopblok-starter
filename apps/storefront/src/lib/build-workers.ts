@@ -1,5 +1,5 @@
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
-import { env, type RawEnv } from "./env";
+import { rawEnv as env, type RawEnv } from "./env-shared";
 
 // How hard `next build` leans on the stack it prerenders against (W6 item 7). Next starts one
 // static-generation worker per logical processor less one, and each worker renders up to eight

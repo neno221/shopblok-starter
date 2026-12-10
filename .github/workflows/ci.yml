@@ -581,9 +581,32 @@ jobs:
           mkdir -p "$RUNNER_TEMP/servers"
           docker compose logs --no-color > "$RUNNER_TEMP/servers/compose.log" || true
           docker compose ps --all || true
+      - name: Mask the keys in the logs and reports
+        id: mask
+        if: always()
+        run: |
+          node scripts/mask-keys.ts \
+            --secrets-file apps/storefront/.env \
+            --secrets-file apps/backend/.env \
+            "$RUNNER_TEMP/servers" \
+            "$RUNNER_TEMP/doctor.json" \
+            apps/storefront/playwright-report \
+            apps/storefront/playwright-report-dev-console \
+            apps/storefront/playwright-report-outage \
+            apps/storefront/playwright-report-outage-recovery \
+            apps/storefront/playwright-report-ds-gate \
+            apps/storefront/test-results \
+            apps/storefront/test-results-dev-console \
+            apps/storefront/test-results-outage \
+            apps/storefront/test-results-outage-recovery \
+            apps/storefront/test-results-done-when \
+            apps/storefront/test-results-ds-gate
+      - name: Tail masked server logs (on failure)
+        if: ${{ failure() && steps.mask.outcome == 'success' }}
+        run: |
           tail -n 80 "$RUNNER_TEMP"/servers/*.log || true
       - name: Upload the Playwright report
-        if: always()
+        if: ${{ always() && steps.mask.outcome == 'success' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: playwright-report-${{ matrix.part }}
@@ -602,7 +625,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: Upload the server logs and doctor's JSON
-        if: always()
+        if: ${{ always() && steps.mask.outcome == 'success' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: server-logs-${{ matrix.part }}
@@ -789,9 +812,28 @@ jobs:
           mkdir -p "$RUNNER_TEMP/servers"
           docker compose --profile backend logs --no-color > "$RUNNER_TEMP/servers/compose.log" || true
           docker compose --profile backend ps --all || true
+      - name: Mask the keys in the logs and reports
+        id: mask
+        if: always()
+        env:
+          MASK_KEYS_FROM: E2E_ADMIN_PASSWORD,VERCEL_AUTOMATION_BYPASS_SECRET
+          E2E_ADMIN_PASSWORD: ${{ steps.target.outputs.admin-password }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ steps.stand-in.outputs.secret }}
+        run: |
+          node scripts/mask-keys.ts \
+            --secrets-file apps/storefront/.env \
+            --secrets-file apps/backend/.env \
+            "$RUNNER_TEMP/servers" \
+            apps/storefront/playwright-report-remote* \
+            apps/storefront/test-results-remote* \
+            apps/storefront/test-results-outage \
+            apps/storefront/test-results-outage-recovery
+      - name: Tail masked server logs (on failure)
+        if: ${{ failure() && steps.mask.outcome == 'success' }}
+        run: |
           tail -n 80 "$RUNNER_TEMP"/servers/*.log || true
       - name: Upload the Playwright reports
-        if: always()
+        if: ${{ always() && steps.mask.outcome == 'success' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: playwright-report-remote-${{ matrix.part }}
@@ -803,7 +845,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: Upload the server logs
-        if: always()
+        if: ${{ always() && steps.mask.outcome == 'success' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: server-logs-remote-${{ matrix.part }}
@@ -880,8 +922,21 @@ jobs:
           DEPLOY_ENV: ${{ vars.VERCEL_CHECKS_DEPLOY_ENV }}
           NEXT_PUBLIC_BASE_URL: ${{ vars.VERCEL_CHECKS_BASE_URL || steps.target.outputs.origin }}
           E2E_BACKEND: railway
-      - name: Upload the Playwright reports
+      - name: Mask the keys in the reports
+        id: mask
         if: always()
+        env:
+          MASK_KEYS_FROM: E2E_ADMIN_PASSWORD,VERCEL_AUTOMATION_BYPASS_SECRET
+          E2E_ADMIN_PASSWORD: ${{ secrets.VERCEL_CHECKS_ADMIN_PASSWORD }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          node scripts/mask-keys.ts \
+            apps/storefront/playwright-report-vercel* \
+            apps/storefront/test-results-vercel* \
+            apps/storefront/test-results-outage \
+            apps/storefront/test-results-outage-recovery
+      - name: Upload the Playwright reports
+        if: ${{ always() && steps.mask.outcome == 'success' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: playwright-report-vercel

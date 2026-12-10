@@ -26,8 +26,10 @@ import { COOKIE_POLICY_PATH } from "../site";
 async function syncCartNow(): Promise<void> {
   try {
     await syncCart();
-  } catch {
-    // Medusa out of reach: the next cart write says the same.
+  } catch (error) {
+    // Medusa out of reach: the next cart write says the same. Log a sanitized warning (M9 T133, GAP-04).
+    const kind = error instanceof Error && error.name ? error.name : "Error";
+    console.warn(`consent: could not sync cart (${kind})`);
   }
 }
 

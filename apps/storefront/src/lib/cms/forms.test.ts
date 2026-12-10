@@ -18,11 +18,13 @@ vi.mock("./read", () => ({
         : load({ find, findGlobal }, { locale: "en", draft: false, user: null }, ...args),
 }));
 
-const { isFormPlaced } = await import("./forms");
+const { isFormPlaced, PLACED_FORMS_REFRESH_COOLDOWN_MS, resetPlacedFormsRefresh } =
+  await import("./forms");
 const reader = { market: { language: "en" }, draft: false };
 
 beforeEach(() => {
   cached = undefined;
+  resetPlacedFormsRefresh();
   find.mockReset();
   findGlobal.mockReset();
 });
@@ -109,15 +111,38 @@ describe("isFormPlaced", () => {
     expect(await isFormPlaced(reader, 1)).toBe(false);
   });
 
-  it("trusts the cached list for a form in it, and reads again, uncached, for one missing", async () => {
+  it("trusts the cached list for a form in it, and coalesces/throttles uncached refreshes per locale (SEC-06)", async () => {
+    let clock = 10_000;
+    const now = () => clock;
     cached = [1];
-    expect(await isFormPlaced(reader, 1)).toBe(true);
+    expect(await isFormPlaced(reader, 1, { now })).toBe(true);
     expect(find).not.toHaveBeenCalled();
-    // Published a moment ago: the cached list is stale.
+
+    // `{ refresh: false }` skips uncached scan when missing from cache.
+    expect(await isFormPlaced(reader, 9, { refresh: false, now })).toBe(false);
+    expect(find).not.toHaveBeenCalled();
+
+    // Published a moment ago: concurrent misses coalesce into ONE uncached scan.
     findGlobal.mockResolvedValue({ newsletter: {} });
     find.mockResolvedValue({ docs: [{ layout: [{ blockType: "formBlock", form: 9 }] }] });
-    expect(await isFormPlaced(reader, 9)).toBe(true);
-    expect(await isFormPlaced(reader, 8)).toBe(false);
+    const [foundNine, missingEight] = await Promise.all([
+      isFormPlaced(reader, 9, { now }),
+      isFormPlaced(reader, 8, { now }),
+    ]);
+    expect([foundNine, missingEight]).toEqual([true, false]);
+    const callsAfterFirst = find.mock.calls.length;
+    expect(callsAfterFirst).toBe(4);
+
+    // Subsequent misses within the 30 s cooldown reuse the refreshed list without hitting Payload.
+    clock += PLACED_FORMS_REFRESH_COOLDOWN_MS - 1;
+    expect(await isFormPlaced(reader, 999, { now })).toBe(false);
+    expect(await isFormPlaced(reader, 9, { refresh: false, now })).toBe(true);
+    expect(find.mock.calls.length).toBe(callsAfterFirst);
+
+    // Once cooldown expires, a miss triggers one fresh scan.
+    clock += 1;
+    expect(await isFormPlaced(reader, 999, { now })).toBe(false);
+    expect(find.mock.calls.length).toBe(callsAfterFirst * 2);
   });
 
   it("finds no form without a content database", async () => {

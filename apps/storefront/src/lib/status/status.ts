@@ -59,17 +59,63 @@ async function check(name: string, run: () => Promise<void>): Promise<CheckResul
   }
 }
 
-/** 200 when both answer, 503 when either does not; never cached. */
-export async function statusResponse(
-  checks: StatusChecks = { medusa: checkMedusa, payload: checkPayload },
-): Promise<Response> {
+/** Short single-flight TTL so concurrent/rapid health probes coalesce without masking outages. */
+export const STATUS_CACHE_TTL_MS = 2_000;
+
+type StatusSnapshot = { medusa: CheckResult; payload: CheckResult };
+
+const DEFAULT_CHECKS: StatusChecks = { medusa: checkMedusa, payload: checkPayload };
+
+let cachedSnapshot: { value: StatusSnapshot; expiresAt: number } | null = null;
+let inFlight: Promise<StatusSnapshot> | null = null;
+
+/** For tests: drops any cached or in-flight status probe snapshot. */
+export function resetStatusCache(): void {
+  cachedSnapshot = null;
+  inFlight = null;
+}
+
+async function runChecks(checks: StatusChecks): Promise<StatusSnapshot> {
   const [medusa, payload] = await Promise.all([
     check("medusa", checks.medusa),
     check("payload", checks.payload),
   ]);
+  return { medusa, payload };
+}
+
+function toResponse({ medusa, payload }: StatusSnapshot): Response {
   const ok = medusa === "ok" && payload === "ok";
   return Response.json(
     { status: ok ? "ok" : "unavailable", checks: { medusa, payload } },
     { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
+}
+
+/**
+ * 200 when both answer, 503 when either does not; never HTTP-cached. Default production probes
+ * share a 2 s single-flight in-memory snapshot so concurrent callers cannot amplify backend/DB load.
+ */
+export async function statusResponse(
+  checks?: StatusChecks,
+  options?: { cache?: boolean; now?: () => number },
+): Promise<Response> {
+  const resolved = checks ?? DEFAULT_CHECKS;
+  const useCache = options?.cache ?? checks === undefined;
+  if (!useCache) return toResponse(await runChecks(resolved));
+
+  const now = options?.now ?? (() => performance.now());
+  if (cachedSnapshot !== null && cachedSnapshot.expiresAt > now()) {
+    return toResponse(cachedSnapshot.value);
+  }
+  if (inFlight === null) {
+    inFlight = runChecks(resolved)
+      .then((value) => {
+        cachedSnapshot = { value, expiresAt: now() + STATUS_CACHE_TTL_MS };
+        return value;
+      })
+      .finally(() => {
+        inFlight = null;
+      });
+  }
+  return toResponse(await inFlight);
 }

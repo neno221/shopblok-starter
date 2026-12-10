@@ -3,7 +3,7 @@
 // policy itself on every path its matcher takes (`src/proxy.ts`), so no response carries two
 // (D138: "one policy per response"). Pure, so `headers.test.ts` checks the rules without a build.
 import type { NextConfig } from "next";
-import { deployEnv, type RawEnv } from "../env";
+import { deployEnv, type RawEnv } from "../env-shared";
 import { REPORTING_ENDPOINTS, type CspSettings } from "./csp";
 
 type Header = { key: string; value: string };

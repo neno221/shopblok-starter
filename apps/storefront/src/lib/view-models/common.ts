@@ -22,22 +22,24 @@ export function toMoney(money: MoneyDto): Money {
  */
 export const PRODUCT_IMAGE_SIZE = { width: 1200, height: 1600 } as const;
 
-/** A neutral 3:4 picture for a product with none, so a card or a gallery keeps its shape. */
+/** A neutral 3:4 picture (`#e7e5e4`) for a product with none, as a 1×1 PNG data URI (M9 T133, SEC-18). */
 export const PLACEHOLDER_IMAGE: Image = {
-  src:
-    "data:image/svg+xml;utf8," +
-    encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 4"><rect width="3" height="4" fill="#e7e5e4"/></svg>',
-    ),
+  src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4/vQJAAVnArFjlSldAAAAAElFTkSuQmCC",
   alt: "",
   ...PRODUCT_IMAGE_SIZE,
 };
 
 /** A product picture: a URL Medusa answered with, or the placeholder for a URL that is not one. */
 export function toProductImage(url: string, alt: string): Image {
-  return /^(?:https?:\/\/|\/(?!\/))/.test(url)
-    ? { src: url, alt, ...PRODUCT_IMAGE_SIZE }
-    : PLACEHOLDER_IMAGE;
+  return (
+    // eslint-disable-next-line no-control-regex
+    /^(?:https?:\/\/[^\s\\\u0000-\u001f\u007f]+|\/(?![/\\])[^\s\\\u0000-\u001f\u007f]*)$/.test(
+      url,
+    ) &&
+      (!url.startsWith("/") || !/%(?:2f|5c)/i.test(url))
+      ? { src: url, alt, ...PRODUCT_IMAGE_SIZE }
+      : PLACEHOLDER_IMAGE
+  );
 }
 
 /** The URLs a mapper needs, built by the caller for its market (`buildPublicUrl`). */

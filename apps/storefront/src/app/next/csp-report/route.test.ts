@@ -228,4 +228,46 @@ describe("POST /next/csp-report (D140)", () => {
     );
     expect(body).not.toMatch(/tr4nsferS3cret|order_01ABC/);
   });
+
+  it("answers 408 when a streaming report stalls past the 3 s read timeout (SEC-17)", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", DSN);
+      const { POST } = await load();
+      const stalled = new ReadableStream<Uint8Array>({
+        start() {
+          // Never enqueues or closes.
+        },
+      });
+      const request = new Request("http://localhost:8000/next/csp-report", {
+        method: "POST",
+        headers: { "content-type": "application/csp-report" },
+        body: stalled,
+        duplex: "half",
+      } as RequestInit);
+      const pendingResponse = POST(request);
+      await vi.advanceTimersByTimeAsync(3_100);
+      const response = await pendingResponse;
+      expect(response.status).toBe(408);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("caps and strips control characters from the forwarded User-Agent (SEC-17)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", DSN);
+    const { POST } = await load();
+    const response = await POST(
+      post(JSON.stringify(LEGACY), "application/csp-report", {
+        "user-agent": `Mozilla/5.0\x1b[31m ${"A".repeat(400)}`,
+      }),
+    );
+    expect(response.status).toBe(204);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const forwardedUa = (init.headers as Record<string, string>)["User-Agent"] ?? "";
+    expect(forwardedUa.length).toBeLessThanOrEqual(256);
+    // eslint-disable-next-line no-control-regex
+    expect(forwardedUa).not.toMatch(/[\x00-\x1f\x7f]/);
+  });
 });

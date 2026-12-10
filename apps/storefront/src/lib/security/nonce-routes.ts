@@ -16,11 +16,14 @@
 //
 // Pure, no imports: the proxy's bundle takes it.
 
+import { stripRscSuffix } from "../markets/rsc-path";
+
 export const NONCE_ROUTES = [
   "cart",
   "checkout",
   "account",
   "order",
+  "wishlist",
   "login",
   "register",
   "forgot-password",
@@ -30,10 +33,19 @@ export const NONCE_ROUTES = [
 
 export type NonceRoute = (typeof NONCE_ROUTES)[number];
 
-/** Any one segment: a dynamic segment of the route (`[id]`, `[step]`, `[token]`). */
+/** Any one segment: a dynamic segment of the route (`[id]`, `[step]`, `[token]`, `[handle]`). */
 const ANY = "*";
 
-/** Every page (and the checkout's redirect handler) under the nine routes, segment by segment. */
+/**
+ * M9 T133 (SEC-16): nonce pages that live under a public, crawlable prefix (so their first segment
+ * must NOT enter `NONCE_ROUTES`, which `robots.ts` disallows wholesale).
+ */
+export const SCOPED_NONCE_PAGES: readonly (readonly string[])[] = [["products", ANY, "review"]];
+
+/**
+ * Every page (and the checkout's redirect handler) under `NONCE_ROUTES`, plus `SCOPED_NONCE_PAGES`,
+ * segment by segment.
+ */
 export const NONCE_PAGES: readonly (readonly string[])[] = [
   ["cart"],
   ["checkout"],
@@ -54,20 +66,25 @@ export const NONCE_PAGES: readonly (readonly string[])[] = [
   ["order", "lookup"],
   ["order", ANY, "confirmed"],
   ["order", ANY, "transfer", ANY],
+  ["wishlist"],
   ["login"],
   ["register"],
   ["forgot-password"],
   ["reset-password"],
   ["verify"],
+  ...SCOPED_NONCE_PAGES,
 ];
 
 /**
- * Whether a page's path inside its market (`/cart`, `/checkout/delivery`, `/order/x/confirmed`) is
- * one of the nonce pages. Segment by segment, exactly: `/cartography` is not `/cart`, and
- * `/cart/x` is no page.
+ * Whether a page's path inside its market (`/cart`, `/checkout/delivery`, `/order/x/confirmed`,
+ * `/wishlist`, `/products/hoodie/review`, or their `.rsc` / `.segments/…` transport forms) is one
+ * of the nonce pages. Segment by segment, exactly: `/cartography` is not `/cart`, and `/cart/x` is
+ * no page.
  */
 export function isNonceRoute(internalPath: string): boolean {
-  const segments = internalPath.split("/").filter((segment) => segment !== "");
+  const segments = stripRscSuffix(internalPath)
+    .split("/")
+    .filter((segment) => segment !== "");
   return NONCE_PAGES.some(
     (page) =>
       page.length === segments.length &&

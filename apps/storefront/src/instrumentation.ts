@@ -6,6 +6,8 @@ import type { Instrumentation } from "next";
 // import is dead code and Sentry is never loaded).
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { taintServerSecrets } = await import("./lib/security/taint");
+  taintServerSecrets(process.env);
   if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
     // An optional integration that cannot start must not stop the jobs timer below.
     try {
@@ -15,7 +17,7 @@ export async function register() {
       console.error("sentry: could not start:", error);
     }
   }
-  const { env } = await import("./lib/env");
+  const { env } = await import("./lib/server-env");
   const { startJobsTimer } = await import("./lib/cms/jobs-timer");
   startJobsTimer({
     env,

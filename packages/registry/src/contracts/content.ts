@@ -11,7 +11,15 @@ export const Id = z.string().min(1);
 /** A storefront path (`/us/products/heritage-hoodie`) or an absolute http(s) URL. */
 export const Href = z
   .string()
-  .regex(/^(?:\/(?!\/)|https?:\/\/)/, "a path from / or an http(s) URL")
+  .regex(
+    // eslint-disable-next-line no-control-regex
+    /^(?:\/(?![/\\])[^\s\\\u0000-\u001f\u007f]*|https?:\/\/[^\s\\\u0000-\u001f\u007f]+)$/,
+    "a path from / or an http(s) URL",
+  )
+  .refine(
+    (value) => !value.startsWith("/") || !/^\/%(?:2f|5c)|%5c/i.test(value),
+    "a path from / without leading encoded slashes or encoded backslashes",
+  )
   .describe("A path from / or an http(s) URL");
 
 /** An ISO 8601 date and time with its offset (`2026-10-01T09:00:00Z`). */

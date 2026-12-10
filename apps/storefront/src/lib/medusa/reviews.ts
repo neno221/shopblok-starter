@@ -96,6 +96,25 @@ export const getProductReviews = cached(fetchProductReviews, {
   life: CATALOG_LIFE,
 });
 
+/**
+ * Reads page `pageNum` (>= 2) of a product's reviews only after checking page 1's summary count
+ * (already warm from the PDP), so arbitrary out-of-range page numbers never mint `"use cache"`
+ * entries (M9 T133, SEC-06).
+ */
+export async function getBoundedProductReviewsPage(
+  productId: string,
+  handle: string,
+  pageNum: number,
+): Promise<ProductReviewsDto | null> {
+  if (!Number.isSafeInteger(pageNum) || pageNum < 2) return null;
+  const firstPage = await getProductReviews(productId, handle, 1);
+  const pageCount = Math.max(1, Math.ceil(firstPage.summary.count / REVIEWS_PAGE_SIZE));
+  if (pageNum > pageCount) return null;
+  const dto = await getProductReviews(productId, handle, pageNum);
+  const currentPageCount = Math.max(1, Math.ceil(dto.summary.count / REVIEWS_PAGE_SIZE));
+  return pageNum > currentPageCount ? null : dto;
+}
+
 async function fetchRatingsChunk(
   sortedIds: readonly string[],
 ): Promise<Record<string, RatingOverview>> {
@@ -113,6 +132,21 @@ const cachedRatingsChunk = cached(fetchRatingsChunk, {
   life: CATALOG_LIFE,
 });
 
+async function batchRatings(
+  productIds: readonly string[],
+  loadChunk: (chunk: readonly string[]) => Promise<Record<string, RatingOverview>>,
+): Promise<Record<string, RatingOverview>> {
+  const unique = [...new Set(productIds.filter((id) => id !== ""))].sort();
+  if (unique.length === 0) return {};
+  if (unique.length <= MAX_RATINGS_PRODUCTS) return loadChunk(unique);
+  const chunks: string[][] = [];
+  for (let i = 0; i < unique.length; i += MAX_RATINGS_PRODUCTS) {
+    chunks.push(unique.slice(i, i + MAX_RATINGS_PRODUCTS));
+  }
+  const parts = await Promise.all(chunks.map((chunk) => loadChunk(chunk)));
+  return Object.assign({}, ...parts);
+}
+
 /**
  * Batched rating averages and counts for product cards (`GET /store/reviews/ratings`), chunked to
  * at most 100 sorted unique ids per request so equal sets share cache entries.
@@ -120,15 +154,17 @@ const cachedRatingsChunk = cached(fetchRatingsChunk, {
 export async function getProductRatings(
   productIds: readonly string[],
 ): Promise<Record<string, RatingOverview>> {
-  const unique = [...new Set(productIds.filter((id) => id !== ""))].sort();
-  if (unique.length === 0) return {};
-  if (unique.length <= MAX_RATINGS_PRODUCTS) return cachedRatingsChunk(unique);
-  const chunks: string[][] = [];
-  for (let i = 0; i < unique.length; i += MAX_RATINGS_PRODUCTS) {
-    chunks.push(unique.slice(i, i + MAX_RATINGS_PRODUCTS));
-  }
-  const parts = await Promise.all(chunks.map((chunk) => cachedRatingsChunk(chunk)));
-  return Object.assign({}, ...parts);
+  return batchRatings(productIds, cachedRatingsChunk);
+}
+
+/**
+ * Uncached variant of `getProductRatings` for visitor-chosen id subsets such as `/compare?ids=…`
+ * so arbitrary product combinations cannot mint unbounded 30-day cache entries (M9 T133, SEC-06).
+ */
+export async function readProductRatings(
+  productIds: readonly string[],
+): Promise<Record<string, RatingOverview>> {
+  return batchRatings(productIds, fetchRatingsChunk);
 }
 
 async function fetchFeaturedReviews(

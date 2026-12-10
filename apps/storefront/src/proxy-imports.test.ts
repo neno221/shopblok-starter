@@ -97,6 +97,14 @@ describe("the proxy's import graph has no Payload and no Medusa SDK (D10, D82, D
     expect(
       names.filter((name) => name.startsWith("lib/medusa/") || name.endsWith("medusa-loader.ts")),
     ).toEqual([]);
+    // M9 T133 (ARCH-07): proxy reads `lib/proxy-env.ts` only — never `"server-only"` `server-env.ts`
+    // or `lib/env.ts`, and never pulls `react` / `taint.ts` into the proxy bundle.
+    expect(names).toContain("lib/proxy-env.ts");
+    expect(names).not.toContain("lib/server-env.ts");
+    expect(names).not.toContain("lib/env.ts");
+    expect(names).not.toContain("lib/security/taint.ts");
+    expect([...packages]).not.toContain("server-only");
+    expect([...packages]).not.toContain("react");
   });
 
   it("finds what a module imports at run time, and leaves type-only imports out", () => {

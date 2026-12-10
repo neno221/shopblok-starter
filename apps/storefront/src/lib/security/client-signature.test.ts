@@ -4,6 +4,7 @@ import {
   clientHeader,
   clientSignature,
   e2eClientIpAllowed,
+  normalizeIp,
   signedClientHeader,
   visitorAddress,
 } from "./client-signature";
@@ -59,7 +60,7 @@ describe("visitorAddress (M7 D142)", () => {
     expect(e2eClientIpAllowed({ E2E_TEST_ROUTES: "true", VERCEL_ENV: "preview" })).toBe(false);
   });
 
-  it("on Vercel, what Vercel's edge saw: x-real-ip, then x-forwarded-for's first hop", () => {
+  it("on Vercel, trusts only x-real-ip and never falls back to client-spoofable x-forwarded-for (SEC-05)", () => {
     const vercel = { VERCEL_ENV: "production", E2E_TEST_ROUTES: "true" };
     expect(
       visitorAddress(
@@ -67,11 +68,76 @@ describe("visitorAddress (M7 D142)", () => {
         vercel,
       ),
     ).toBe("203.0.113.7");
+    expect(visitorAddress(headersOf({ "x-real-ip": "2001:db8::1" }), vercel)).toBe("2001:db8::1");
+    // Missing x-real-ip never falls back to x-forwarded-for[0].
     expect(visitorAddress(headersOf({ "x-forwarded-for": "2001:db8::1, 10.0.0.1" }), vercel)).toBe(
-      "2001:db8::1",
+      undefined,
     );
     // The test header never counts there, and no address is no address.
     expect(visitorAddress(headersOf({ "x-e2e-client-ip": "203.0.113.7" }), vercel)).toBe(undefined);
+  });
+
+  it("off Vercel, supports TRUSTED_PROXY_HEADER and right-anchored TRUSTED_PROXY_HOPS (SEC-05)", () => {
+    // Explicit single-IP proxy header (e.g. Cloudflare / custom nginx).
+    expect(
+      visitorAddress(
+        headersOf({ "cf-connecting-ip": "198.51.100.9", "x-forwarded-for": "203.0.113.1" }),
+        { TRUSTED_PROXY_HEADER: "cf-connecting-ip" },
+      ),
+    ).toBe("198.51.100.9");
+    expect(
+      visitorAddress(headersOf({ "cf-connecting-ip": "198.51.100.9, 10.0.0.1" }), {
+        TRUSTED_PROXY_HEADER: "cf-connecting-ip",
+      }),
+    ).toBe(undefined);
+    expect(visitorAddress(headersOf({}), { TRUSTED_PROXY_HEADER: "cf-connecting-ip" })).toBe(
+      undefined,
+    );
+
+    // Right-anchored hop count over X-Forwarded-For: spoofed leftmost values are ignored.
+    const xff = headersOf({ "x-forwarded-for": "1.2.3.4, 203.0.113.42, 10.0.0.2" });
+    expect(visitorAddress(xff, { TRUSTED_PROXY_HOPS: "1" })).toBe("10.0.0.2");
+    expect(visitorAddress(xff, { TRUSTED_PROXY_HOPS: "2" })).toBe("203.0.113.42");
+    expect(visitorAddress(xff, { TRUSTED_PROXY_HOPS: "4" })).toBe(undefined);
+    expect(visitorAddress(xff, { TRUSTED_PROXY_HOPS: "0" })).toBe(undefined);
+    expect(visitorAddress(headersOf({}), { TRUSTED_PROXY_HOPS: "1" })).toBe(undefined);
+  });
+
+  it("normalizes bracketed IPv6 and ip:port values while rejecting invalid ports (MF-4)", () => {
+    expect(normalizeIp("  [2001:db8::1]  ")).toBe("2001:db8::1");
+    expect(normalizeIp("[2001:db8::1]:443")).toBe("2001:db8::1");
+    expect(normalizeIp("203.0.113.7:12345")).toBe("203.0.113.7");
+    expect(normalizeIp(" 203.0.113.7 ")).toBe("203.0.113.7");
+
+    for (const bad of [
+      "",
+      "   ",
+      "[2001:db8::1]:0",
+      "[2001:db8::1]:70000",
+      "[2001:db8::1]:abc",
+      "[2001:db8::1]:0443",
+      "203.0.113.7:0",
+      "203.0.113.7:70000",
+      "203.0.113.7:abc",
+      "203.0.113.7:080",
+      "[203.0.113.7]:443",
+    ]) {
+      expect(normalizeIp(bad), bad).toBe(undefined);
+    }
+
+    expect(
+      visitorAddress(
+        headersOf({ "x-forwarded-for": "1.2.3.4, [2001:db8::1]:443, 10.0.0.2:8080" }),
+        {
+          TRUSTED_PROXY_HOPS: "2",
+        },
+      ),
+    ).toBe("2001:db8::1");
+    expect(
+      visitorAddress(headersOf({ "cf-connecting-ip": "203.0.113.7:12345" }), {
+        TRUSTED_PROXY_HEADER: "cf-connecting-ip",
+      }),
+    ).toBe("203.0.113.7");
   });
 });
 

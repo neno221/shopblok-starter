@@ -1,4 +1,4 @@
-import { deployEnv, EnvError, type RawEnv } from "../lib/env";
+import { deployEnv, EnvError, type RawEnv } from "../lib/env-shared";
 
 export type PayloadDbEnv = RawEnv & {
   PAYLOAD_DB_PUSH?: string | undefined;

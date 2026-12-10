@@ -1,4 +1,5 @@
 import type { Browser } from "@playwright/test";
+import { signPreviewToken } from "../src/lib/cms/preview-token";
 import { expect, test } from "./support/csp";
 import { appEnv, appEnvOrBlank } from "./support/app-env";
 import { adminToken, base, freshWithinTwo } from "./support/server";
@@ -136,35 +137,48 @@ test("the admin saves a draft over a published page; a visitor sees the publishe
   expect(visitor.html).not.toContain(draftTitle);
 });
 
-test("/next/preview refuses a missing session and a wrong secret with 401", async () => {
+test("/next/preview refuses a missing session, wrong token, and raw ?secret= with 401", async () => {
   localStackOnly(test, "PREVIEW_SECRET from apps/storefront/.env");
   const secret = appEnv("storefront", "PREVIEW_SECRET");
   const path = encodeURIComponent(pagePath);
-  const noSession = await get(`/next/preview?secret=${encodeURIComponent(secret)}&path=${path}`);
+  const signed = encodeURIComponent(signPreviewToken(pagePath, secret));
+  const noSession = await get(`/next/preview?token=${signed}&path=${path}`);
   expect(noSession.status).toBe(401);
   expect(noSession.headers.getSetCookie().join(";")).not.toContain("__prerender_bypass");
-  const wrongSecret = await get(`/next/preview?secret=nope&path=${path}`, session());
-  expect(wrongSecret.status).toBe(401);
-  // The editor's cookie sent by another site (a link or a frame elsewhere) is no session.
-  const crossSite = await fetch(
-    `${base()}/next/preview?secret=${encodeURIComponent(secret)}&path=${path}`,
-    { redirect: "manual", headers: { cookie: session(), "sec-fetch-site": "cross-site" } },
-  );
-  expect(crossSite.status).toBe(401);
-  const offSite = await get(
-    `/next/preview?secret=${encodeURIComponent(secret)}&path=${encodeURIComponent("//evil.example")}`,
+  const wrongToken = await get(`/next/preview?token=nope&path=${path}`, session());
+  expect(wrongToken.status).toBe(401);
+  // Raw ?secret= is no longer accepted after M9 T133 (SEC-18).
+  const rawSecret = await get(
+    `/next/preview?secret=${encodeURIComponent(secret)}&path=${path}`,
     session(),
   );
+  expect(rawSecret.status).toBe(401);
+  // The editor's cookie sent by another site (a link or a frame elsewhere) is no session.
+  const crossSite = await fetch(`${base()}/next/preview?token=${signed}&path=${path}`, {
+    redirect: "manual",
+    headers: { cookie: session(), "sec-fetch-site": "cross-site" },
+  });
+  expect(crossSite.status).toBe(401);
+  // A token bound to pagePath cannot be replayed against a different ?path=.
+  const pathMismatch = await get(
+    `/next/preview?token=${signed}&path=${encodeURIComponent("//evil.example")}`,
+    session(),
+  );
+  expect(pathMismatch.status).toBe(401);
+  // Even a validly signed token for an off-site path is refused with 400 by safeRedirect.
+  const offSiteSigned = encodeURIComponent(signPreviewToken("//evil.example", secret));
+  const offSite = await get(`/next/preview?token=${offSiteSigned}`, session());
   expect(offSite.status).toBe(400);
 });
 
-test("with the secret and a session: Draft Mode, the draft title, private and not stored", async ({
+test("with a signed token and a session: Draft Mode, the draft title, private and not stored", async ({
   browser,
 }) => {
   localStackOnly(test, "PREVIEW_SECRET from apps/storefront/.env");
   const secret = appEnv("storefront", "PREVIEW_SECRET");
+  const signed = encodeURIComponent(signPreviewToken(pagePath, secret));
   const response = await get(
-    `/next/preview?secret=${encodeURIComponent(secret)}&path=${encodeURIComponent(pagePath)}`,
+    `/next/preview?token=${signed}&path=${encodeURIComponent(pagePath)}`,
     session(),
   );
   expect(response.status).toBe(307);

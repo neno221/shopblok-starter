@@ -1,3 +1,4 @@
+import { signPreviewToken } from "../src/lib/cms/preview-token";
 import { expect, test } from "./support/csp";
 import { appEnv } from "./support/app-env";
 import { marketsAdmin, type MarketsAdmin } from "./support/markets-admin";
@@ -51,12 +52,14 @@ const get = (target: string, cookie?: string) =>
     ...(cookie === undefined ? {} : { headers: { cookie, "sec-fetch-site": "same-origin" } }),
   });
 
-/** `/next/preview`'s answer for this path, as staff with the secret. */
-const preview = (path: string) =>
-  get(
-    `/next/preview?secret=${encodeURIComponent(appEnv("storefront", "PREVIEW_SECRET"))}&path=${encodeURIComponent(path)}`,
+/** `/next/preview`'s answer for this path, as staff with a short-lived signed token. */
+const preview = (path: string) => {
+  const token = signPreviewToken(path, appEnv("storefront", "PREVIEW_SECRET"));
+  return get(
+    `/next/preview?token=${encodeURIComponent(token)}&path=${encodeURIComponent(path)}`,
     staff(),
   );
+};
 
 /** The Draft Mode cookie a preview's answer sets (`__prerender_bypass`), or "". */
 const bypassCookie = (response: Response) =>

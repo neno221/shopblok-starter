@@ -20,6 +20,10 @@
     ["/account#access_token=abc", "/account"],
     ["/x?Code=ABC&CODE=DEF", "/x?Code=[Filtered]&CODE=[Filtered]"],
     ["/x?ids[]=1&token[a]=2", "/x?ids[]=1&token[a]=[Filtered]"],
+    [
+      "/checkout?phone=%2B35799000000&first_name=Ann",
+      "/checkout?phone=[Filtered]&first_name=[Filtered]"
+    ],
     ["", ""]
   ],
   "text": [
@@ -36,6 +40,28 @@
     [
       "headers x-shopblok-client=v1;2001:db8::1;1764170000;aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa sent",
       "headers x-shopblok-client=[Filtered] sent"
+    ],
+    [
+      "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig failed",
+      "Authorization: Bearer [Filtered] failed"
+    ],
+    [
+      "Authorization: JWT eyJhbGciOiJIUzI1NiJ9.payload.sig failed",
+      "Authorization: JWT [Filtered] failed"
+    ],
+    [
+      "client.address=203.0.113.7 network.peer.address=198.51.100.2 server.address=shop.example",
+      "client.address=[Filtered] network.peer.address=[Filtered] server.address=shop.example"
+    ],
+    [
+      "integrations API-Key 12345678-1234-1234-1234-1234567890ab rejected",
+      "integrations API-Key [Filtered] rejected"
+    ],
+    ["Stripe key sk_test_FAKEFAKEFAKEFAKE0000 refused", "Stripe key [Filtered] refused"],
+    ["intent pi_3AbCdEf123_secret_9876543210abcdef failed", "intent [Filtered] failed"],
+    [
+      "postgres://app:mysecretpw123@db.example:5432/shop failed",
+      "postgres://app:[Filtered]@db.example:5432/shop failed"
     ],
     ["Plain message", "Plain message"]
   ]

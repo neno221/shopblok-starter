@@ -9,5 +9,77 @@ export default defineConfig([
     "src/payload-types.ts",
     "src/app/(payload)/admin/importMap.js",
     "src/migrations/**",
+    "public/admin-vendor/**",
   ]),
+  // M9 T133 (ARCH-07): `proxy-env.ts` is strictly for `proxy.ts` and its three proxy helpers;
+  // server/RSC/route modules must import `"server-only"` `server-env.ts` (or `env.ts`), and
+  // build/CLI files (`next.config.ts`, `payload.config.ts`) must import `env-shared.ts`.
+  {
+    files: ["**/*.{ts,tsx,js,mjs,cjs}"],
+    ignores: [
+      "src/proxy.ts",
+      "src/lib/markets/proxy-market-map.ts",
+      "src/lib/redirects/proxy-redirects.ts",
+      "src/lib/security/static-csp.ts",
+      "**/*.test.{ts,tsx}",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "**/proxy-env",
+                "**/proxy-env.*",
+                "./proxy-env",
+                "./proxy-env.*",
+                "../proxy-env",
+                "../proxy-env.*",
+              ],
+              message:
+                "proxy-env.ts is restricted to proxy.ts and its helpers. Import server-env.ts (server code) or env-shared.ts (build/CLI).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/components/**/*.{ts,tsx,js,mjs,cjs}", "src/app/**/*.{ts,tsx,js,mjs,cjs}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "**/proxy-env",
+                "**/proxy-env.*",
+                "./proxy-env",
+                "./proxy-env.*",
+                "../proxy-env",
+                "../proxy-env.*",
+              ],
+              message:
+                "proxy-env.ts is restricted to proxy.ts and its helpers. Import server-env.ts (server code) or env-shared.ts (build/CLI).",
+            },
+            {
+              group: [
+                "**/env-shared",
+                "**/env-shared.*",
+                "./env-shared",
+                "./env-shared.*",
+                "../env-shared",
+                "../env-shared.*",
+              ],
+              message:
+                "env-shared.ts lacks `server-only` and is restricted to build/CLI modules. Import server-env.ts (or env.ts) inside src/components and src/app.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

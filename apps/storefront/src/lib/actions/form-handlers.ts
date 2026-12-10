@@ -12,6 +12,7 @@ import {
   action,
   ActionError,
   FieldsError,
+  FORBIDDEN_KEYS,
   TooManyError,
   toFieldErrors,
   type ActionResult,
@@ -41,23 +42,23 @@ export const filled = (trap: unknown): boolean =>
 
 /**
  * The form a post names, in the market's language, when a visitor can reach it, with the market
- * and its map (the newsletter's link is built from them); else `null`.
+ * and its map (the newsletter's link is built from them); else `null`. Checks `isFormPlaced`
+ * before `readForm` (M9 T133, SEC-06) so unplaced/forged IDs never mint `"use cache"` entries.
  */
-export async function reachableForm(market: string, form: string) {
+export async function reachableForm(market: string, form: string, options?: { refresh?: boolean }) {
   const map = await getRenderMarketMap();
   const found = findMarket(map, market);
   if (found === undefined) return null;
   const reader = { market: found, draft: false };
-  const [read, placed] = await Promise.all([
-    readForm(reader, Number(form)),
-    isFormPlaced(reader, Number(form)),
-  ]);
-  return placed && read !== null ? { form: read, market: found, map } : null;
+  const formId = Number(form);
+  if (!(await isFormPlaced(reader, formId, options))) return null;
+  const read = await readForm(reader, formId);
+  return read !== null ? { form: read, market: found, map } : null;
 }
 
 /** The form a post names, in the market's language, when a visitor can reach it; else `null`. */
-async function placedForm(market: string, form: string) {
-  return (await reachableForm(market, form))?.form ?? null;
+async function placedForm(market: string, form: string, options?: { refresh?: boolean }) {
+  return (await reachableForm(market, form, options))?.form ?? null;
 }
 
 export const submitFormAction = action(FormPost, async ({ market, form, answers }) => {
@@ -91,11 +92,31 @@ export const submitFormAction = action(FormPost, async ({ market, form, answers 
  * The names of the fields a post's form draws, to fill them in again after a refusal: none when the
  * post names no form a visitor can reach.
  */
-export async function postedFieldNames(bound: Record<string, unknown>): Promise<string[]> {
+export async function postedFieldNames(
+  bound: Record<string, unknown>,
+  options?: { refresh?: boolean },
+): Promise<string[]> {
   const parsed = FormPost.pick({ market: true, form: true }).safeParse(bound);
   if (!parsed.success) return [];
-  const read = await placedForm(parsed.data.market, parsed.data.form).catch(() => null);
+  const read = await placedForm(parsed.data.market, parsed.data.form, options).catch(() => null);
   return (read?.fields ?? []).flatMap((field) => (field.kind === "message" ? [] : [field.name]));
+}
+
+/**
+ * Field names to echo back after a form action result (M9 T133, SEC-06):
+ * - skips lookup entirely on success, `not-found`, `challenge`, or invalid bound `{ market, form }`;
+ * - uses cached placed-forms only on `too-many` so rate-limited real forms keep typed values while
+ *   forged form IDs cannot trigger uncached Payload scans.
+ */
+export async function postedFieldNamesForResult(
+  result: ActionResult<unknown>,
+  bound: Record<string, unknown>,
+): Promise<string[]> {
+  if (result.ok) return [];
+  if (result.form === "not-found" || result.form === "challenge") return [];
+  if (Object.hasOwn(result.errors, "market") || Object.hasOwn(result.errors, "form")) return [];
+  if (result.form === "too-many") return postedFieldNames(bound, { refresh: false });
+  return postedFieldNames(bound);
 }
 
 /** What a form sent, as text to fill it in again: its own fields only, each cut to a field's most. */
@@ -105,6 +126,7 @@ function typedBack(
 ): Record<string, string> {
   return Object.fromEntries(
     names.flatMap((name) => {
+      if (FORBIDDEN_KEYS.has(name) || !Object.hasOwn(answers, name)) return [];
       const value = answers[name];
       return typeof value === "string" ? [[name, value.slice(0, FORM_LIMITS.textarea)]] : [];
     }),

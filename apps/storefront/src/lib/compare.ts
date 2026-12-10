@@ -7,8 +7,8 @@ import {
   type ComparisonTemplateConfig,
 } from "./cms/templates";
 import type { MarketContext } from "./market-context";
-import { listProductMetadata, readProductsByIds, type ProductDto } from "./medusa/products";
-import { getProductRatings } from "./medusa/reviews";
+import { readProductMetadata, readProductsByIds, type ProductDto } from "./medusa/products";
+import { readProductRatings } from "./medusa/reviews";
 import { MAX_COMPARE } from "./compare-limit";
 import { toImages, toPriceSummary } from "./view-models/product";
 
@@ -162,9 +162,9 @@ export function buildComparePage({
 }
 
 /**
- * Loads the `/compare` page view model for a validated `?ids=` parameter: uncached product reads so
- * stock/prices stay current, paired with cached configured specification rows, metadata, and
- * ratings when reviews are enabled.
+ * Loads the `/compare` page view model for a validated `?ids=` parameter: uncached product,
+ * metadata, and ratings reads so stock/prices stay current and arbitrary `?ids=` combinations
+ * cannot mint unbounded 30-day cache entries (M9 T133, SEC-06).
  */
 export async function readComparePage(
   context: MarketContext,
@@ -197,9 +197,9 @@ export async function readComparePage(
   const [metadata, ratings] =
     products.length >= 2
       ? await Promise.all([
-          keys.length > 0 ? listProductMetadata(sortedProductIds, keys) : Promise.resolve({}),
+          keys.length > 0 ? readProductMetadata(sortedProductIds, keys) : Promise.resolve({}),
           options.reviewsEnabled && config.showRating
-            ? getProductRatings(productIds)
+            ? readProductRatings(productIds)
             : Promise.resolve({}),
         ])
       : [{}, {}];

@@ -75,6 +75,13 @@ export class FieldsError extends Error {
   }
 }
 
+/** Prototype keys never copied out of FormData or Zod issue paths (M9 T133, SEC-19). */
+export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
+
 /** zod's issues as one kind per field, keyed by the field's path (`shipping.city`). */
 export function toFieldErrors(
   issues: readonly z.core.$ZodIssue[],
@@ -82,7 +89,7 @@ export function toFieldErrors(
   const errors: Partial<Record<string, FieldError>> = {};
   for (const issue of issues) {
     const key = issue.path.map(String).join(".") || "_";
-    if (errors[key] !== undefined) continue;
+    if (FORBIDDEN_KEYS.has(key) || Object.hasOwn(errors, key)) continue;
     const empty =
       (issue.code === "invalid_type" && issue.input === undefined) ||
       (issue.code === "too_small" && issue.origin === "string" && issue.minimum === 1);
@@ -91,21 +98,28 @@ export function toFieldErrors(
   return errors;
 }
 
-/** A form's fields as an object: a name given twice becomes a list. Server actions' own ids skip. */
+/**
+ * A form's fields as a plain Flight-serializable object: a name given twice becomes a list.
+ * Server actions' own `$ACTION_` ids and prototype keys (`__proto__`, `constructor`, `prototype`)
+ * are skipped; accumulated in a `Map` so `Object.prototype` properties (`toString`, etc.) never
+ * collide with submitted field names (M9 T133, SEC-19).
+ */
 export function formDataToObject(data: FormData): Record<string, unknown> {
-  const object: Record<string, unknown> = {};
+  const entries = new Map<string, unknown>();
   for (const [name, value] of data.entries()) {
-    if (name.startsWith("$ACTION_")) continue;
+    if (name.startsWith("$ACTION_") || FORBIDDEN_KEYS.has(name)) continue;
     const entry = typeof value === "string" ? value : value.name;
-    const existing = object[name];
-    object[name] =
+    const existing = entries.get(name);
+    entries.set(
+      name,
       existing === undefined
         ? entry
         : Array.isArray(existing)
           ? [...existing, entry]
-          : [existing, entry];
+          : [existing, entry],
+    );
   }
-  return object;
+  return Object.fromEntries(entries);
 }
 
 type Options = {

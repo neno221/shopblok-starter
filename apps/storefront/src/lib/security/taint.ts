@@ -33,11 +33,13 @@ export const MIN_SECRET_LENGTH = 16;
  */
 export const SERVER_SECRETS = [
   "PAYLOAD_SECRET",
+  "PAYLOAD_API_KEY",
   "STOREFRONT_SIGNING_SECRET",
   "REVALIDATE_SECRET",
   "CRON_SECRET",
   "PREVIEW_SECRET",
   "PAYLOAD_DATABASE_URL",
+  "E2E_ROUTES_SECRET",
   "TURNSTILE_SECRET_KEY",
   "VERCEL_AUTOMATION_BYPASS_SECRET",
   "RESEND_API_KEY",
@@ -51,10 +53,25 @@ export type ServerSecret = (typeof SERVER_SECRETS)[number];
 /** A value's taint lives as long as the process: `globalThis` is never collected. */
 const LIFETIME: object = globalThis;
 
-const tainted = new Set<string>();
+// M9 T133 (SEC-20): Turbopack emits separate copies of this module for `instrumentation.ts` and
+// RSC chunks. Sharing the deduplication Set on `globalThis` — and inserting ONLY after
+// `experimental_taintUniqueValue` actually runs — avoids double-registering when both chunks have
+// `react-server`, while still allowing the first RSC render to taint if `instrumentation.ts` ran
+// without the `react-server` condition.
+const TAINTED_KEY = Symbol.for("shopblok.tainted");
+const globalRecord = globalThis as Record<symbol, Set<string> | undefined>;
+function taintedSet(): Set<string> {
+  let set = globalRecord[TAINTED_KEY];
+  if (set === undefined) {
+    set = new Set<string>();
+    globalRecord[TAINTED_KEY] = set;
+  }
+  return set;
+}
 
 /** Taints `value` as the secret `name` (once per value), and returns it unchanged. */
 export function taintSecret<T extends string | undefined>(name: string, value: T): T {
+  const tainted = taintedSet();
   if (value === undefined || value.length < MIN_SECRET_LENGTH || tainted.has(value)) return value;
   const taint = api.experimental_taintUniqueValue;
   if (typeof taint !== "function") return value;

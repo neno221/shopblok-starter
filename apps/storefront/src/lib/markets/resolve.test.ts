@@ -297,3 +297,25 @@ describe("resolve is the inverse of buildPublicUrl, on every map", () => {
     }
   });
 });
+
+describe("RSC transport suffixes (.rsc / .segments) (M9 T133, SEC-12)", () => {
+  it("rejects raw market keys even with .rsc or .segments suffixes", () => {
+    for (const path of [
+      "/en-us.rsc",
+      "/en-us.RSC",
+      "/en-us/account/wishlist.rsc",
+      "/en-us.segments/_tree.segment.rsc",
+      "/el-cy.rsc",
+    ]) {
+      expect(at(seeded, path), path).toEqual({ kind: "notFound" });
+    }
+  });
+
+  it("resolves public markets cleanly after stripping .rsc and .segments suffixes", () => {
+    expect(served(seeded, "/us.rsc")).toEqual(["en-us", ""]);
+    expect(served(seeded, "/us/account/wishlist.rsc")).toEqual(["en-us", "/account/wishlist"]);
+    expect(served(seeded, "/ch/fr.rsc")).toEqual(["fr-ch", ""]);
+    expect(served(seeded, "/us/cart.segments/_tree.segment.rsc")).toEqual(["en-us", "/cart"]);
+    expect(at(seeded, "/cy.rsc")).toEqual(redirectTo("/"));
+  });
+});

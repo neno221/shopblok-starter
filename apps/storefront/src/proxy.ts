@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { DRAFT_MODE_COOKIE, ownDomainPreview } from "./lib/markets/preview-market";
 import { COOKIE } from "./lib/cookie-names";
-import { designSystemGated, env, firstUserClosed } from "./lib/env";
+import { designSystemGated, firstUserClosed, proxyEnv as env } from "./lib/proxy-env";
 import type { MarketMap } from "./lib/markets/types";
 import { getProxyMarketMap } from "./lib/markets/proxy-market-map";
 import { NOT_FOUND_PATH, respondToMarketRequest } from "./lib/markets/proxy-response";
+import { splitRscSuffix } from "./lib/markets/rsc-path";
 import { compiledFor } from "./lib/redirects/match";
 import { getProxyRedirects } from "./lib/redirects/proxy-redirects";
 import { newNonce } from "./lib/security/csp";
@@ -25,7 +26,7 @@ import { nonceCsp, withStaticCsp } from "./lib/security/static-csp";
 // the redirects and the 404 too; `next.config.ts`'s `headers()` sets it only on the paths this
 // matcher skips, so no response has two.
 //
-// M7 D139 (T107): on the nine routes of `lib/security/nonce-routes.ts`, in every market, the page's
+// M7 D139 (T107): on the routes of `lib/security/nonce-routes.ts`, in every market, the page's
 // request goes on with the nonce policy (a fresh nonce per request) for Next to read and stamp on
 // every script it writes, and the response carries that policy in place of the static one, with
 // `Cache-Control: private, no-store` (a page with a nonce must never be cached).
@@ -42,7 +43,7 @@ export async function proxy(req: NextRequest) {
   // M7 D136 (6): Payload's first-user form and endpoint, closed on every deployment (the matcher's
   // third entry brings only these two paths here; the staging seed makes the first admin). They
   // are Payload's admin, so they keep its headers (T107's policy, not the shop's static one).
-  if (FIRST_USER_PATHS.has(req.nextUrl.pathname)) {
+  if (FIRST_USER_PATHS.has(splitRscSuffix(req.nextUrl.pathname).path)) {
     return firstUserClosed()
       ? new NextResponse("Forbidden", {
           status: 403,
@@ -132,10 +133,11 @@ function notFound(req: NextRequest): NextResponse {
 /**
  * `/design-system` and everything under it (D33), and Next's transport forms of the same pages
  * (`/design-system.rsc`, `/design-system.segments/…`; under it, `/design-system/en.rsc` and the
- * like are inside the prefix already): PR 152 review, item 1. `/design-systems` is a storefront path.
+ * like are inside the prefix already): PR 152 review, item 1; M9 T133 (SEC-12). `/design-systems`
+ * is a storefront path.
  */
 export function isDesignSystemPath(pathname: string): boolean {
-  return /^\/design-system(?:$|\/|\.rsc$|\.segments\/)/.test(pathname);
+  return /^\/design-system(?:$|\/|\.(?:rsc$|segments\/))/i.test(pathname);
 }
 
 /**
@@ -163,18 +165,20 @@ function designSystemResponse(req: NextRequest): NextResponse {
  * An own-domain market's page previewed on this host (M7 D148, 3): `/{key}/…` serves the market's
  * page only with Draft Mode's cookie and a staff `payload-token` (the page itself then checks the
  * session again for the draft, as on any market, T59); `noindex`, never stored, and with the policy
- * the page has on its own domain (the nonce one on the nine routes). `undefined` for every other request, which `resolve` answers as before (the key is a 404).
+ * the page has on its own domain (the nonce one on the nonce routes). `undefined` for every other
+ * request, which `resolve` answers as before (the key is a 404).
  */
 function ownDomainPreviewResponse(
   req: NextRequest,
   map: MarketMap,
   rewriteRequestHeaders: (internalPath: string) => Headers | undefined,
 ): NextResponse | undefined {
+  const { suffix } = splitRscSuffix(req.nextUrl.pathname);
   const preview = ownDomainPreview(req.nextUrl.pathname, req.headers.get("host") ?? "", map);
   if (preview === undefined) return undefined;
   if (!req.cookies.has(DRAFT_MODE_COOKIE) || !staffSignedIn(req)) return undefined;
   const url = req.nextUrl.clone();
-  url.pathname = `/${preview.market.key}${preview.internalPath}`;
+  url.pathname = `/${preview.market.key}${preview.internalPath}${suffix}`;
   // A nonce page (`/de-ch/checkout`) gets D139's nonce policy as on the market's own domain (PR 152
   // review, item 3): the same callback `respondToMarketRequest` calls.
   const headers = rewriteRequestHeaders(preview.internalPath);
@@ -217,11 +221,13 @@ function decodes(path: string): boolean {
 }
 
 export const config = {
-  // Not for Payload (`/admin`, `/api`), the
-  // draft-mode routes and the map route (`/next`), Sentry's tunnel (`/monitoring`, T96), PostHog's (`/ingest`, App Router route handler, M9 T130), Next's and Vercel's paths, `/.well-known/`, or a
-  // file: a last segment ending in `.` and a letter (`logo.png`). A dot before a digit is a slug (`size-8.5`) and stays a storefront path, and
-  // `/administrator` is not `/admin`. A skipped path also skips server function calls: Payload's
-  // routes use none. The value has to be a literal.
+  // Not for Payload (`/admin`, `/api`), self-hosted admin vendor assets (`/admin-vendor`, D174), the
+  // draft-mode routes and the map route (`/next`), Sentry's tunnel (`/monitoring`, T96), PostHog's
+  // (`/ingest`, App Router route handler, M9 T130), Next's and Vercel's paths, `/.well-known/`, or a
+  // file: a last segment ending in `.` and a letter (`logo.png`), EXCEPT `.rsc` (M9 T133, SEC-12)
+  // so RSC payload requests pass through market-key 404 checks, CSP, and nonce headers. A dot before
+  // a digit is a slug (`size-8.5`) and stays a storefront path, and `/administrator` is not `/admin`.
+  // A skipped path also skips server function calls: Payload's routes use none. The value has to be a literal.
   //
   // The second entry (T97): every path that ends in a slash, but PostHog's `/ingest/…`, for the
   // trailing-slash redirect Next no longer makes (`skipTrailingSlashRedirect`, next.config.ts).
@@ -229,13 +235,14 @@ export const config = {
   // The third (M7 D136, 6): Payload's first-user form and endpoint, which answer 403 on a
   // deployment (`FIRST_USER_PATHS`) and pass through untouched anywhere else.
   //
-  // The design-system pages (M7 D148, T111) are no longer skipped: the gate above runs on them.
-  // The fourth entry brings their transport forms too (`/design-system/en.rsc`, the prefetch files
-  // under `….segments/`), which the first entry's file rule leaves out (PR 152 review, item 1).
+  // The design-system pages (M7 D148, T111) and their transport forms (`/design-system.rsc`,
+  // `/design-system.segments/:path*`, M9 T133 SEC-12) run through the gate above.
   matcher: [
-    "/((?!(?:admin|api|ingest|monitoring|next)(?:/|$)|_next/|_vercel/|\\.well-known/|.*\\.[A-Za-z][A-Za-z0-9]*$).*)",
+    "/((?!(?:admin|admin-vendor|api|ingest|monitoring|next)(?:/|$)|_next/|_vercel/|\\.well-known/|.*\\.(?![Rr][Ss][Cc]$)[A-Za-z][A-Za-z0-9]*$).*)",
     "/((?!ingest/).*/)",
     "/(admin/create-first-user|api/users/first-register)",
     "/design-system/:path*",
+    "/design-system.rsc",
+    "/design-system.segments/:path*",
   ],
 };

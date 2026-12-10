@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { deployEnv } from "../../lib/env";
+import { deployEnv } from "../../lib/env-shared";
 import { emailTransport } from "../email";
 
 /**

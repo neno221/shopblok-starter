@@ -1,4 +1,4 @@
-import { env as processEnv, protectionBypassHeaders } from "../env";
+import { protectionBypassHeaders, proxyEnv as processEnv } from "../proxy-env";
 import { appRouteUrl } from "../markets/proxy-market-map";
 import { describeError, marketLoadTimeoutMs } from "../markets/source";
 import { REDIRECT_TYPES, type RedirectEntry, type RedirectList } from "./rules";

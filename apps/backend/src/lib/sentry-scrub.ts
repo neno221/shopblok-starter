@@ -13,11 +13,16 @@ import type { Breadcrumb, ErrorEvent, Event } from "@sentry/node";
 export const FILTERED = "[Filtered]";
 export const EMAIL = "[email]";
 
-/** A parameter name whose value is never sent. */
+/** A parameter or attribute name whose value is never sent (secrets, credentials, customer PII). */
 export function sensitiveName(name: string): boolean {
   const lower = name.toLowerCase();
   return (
-    lower === "code" || /token|e-?mail|secret|passw|auth|key|signature|session|cookie|shopblok-client/.test(lower)
+    lower === "code" ||
+    /token|e-?mail|secret|passw|auth|key|signature|session|cookie|shopblok-client/.test(lower) ||
+    /(?:^|[._-])(?:first_?name|last_?name|full_?name|given_?name|family_?name|customer_?name|phone|mobile|telephone|(?:client|peer|customer|billing|shipping|street|home|postal|mail(?:ing)?)[._-]?address|address_?[12]|address_?line\d*|street|postal_?code|zip(?:_?code)?|city|ip_?address|client_?ip|remote_?ip|tax_?id|vat(?:_?number)?|card_?number|cv[cv]|iban)(?:$|[._-])/.test(
+      lower,
+    ) ||
+    lower === "address"
   );
 }
 
@@ -30,10 +35,19 @@ const ADDRESS = /[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A
 // v1;<address>;<time>;<HMAC>`), wherever it turns up: it names a visitor's address.
 const CLIENT_SIGNATURE = /v1;[^;\s"'<>]{1,64};\d{1,12};[0-9a-f]{64}/g;
 
+// M9 T133 (SEC-20): raw credentials, payment secrets, and URI passwords in free text / error messages.
+const AUTH_SCHEME_TOKEN = /\b(Bearer|API-Key|Basic|JWT)\s+[A-Za-z0-9._~+/=-]{8,}/gi;
+const RAW_SECRET_TOKENS =
+  /(?<![A-Za-z0-9_])(?:(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9]{16,}|(?:pi|seti|cs)_[A-Za-z0-9]+_secret_[A-Za-z0-9]+|re_[A-Za-z0-9_]{16,}|phx_[A-Za-z0-9]{16,})/g;
+const URI_CREDENTIALS = /((?:postgres(?:ql)?|rediss?|https?):\/\/[^:@/\s"'<>]*:)[^@/\s"'<>]+(@)/gi;
+
 /** A message, a span name or a query string with its sensitive values and e-mail addresses removed. */
 export function scrubText(text: string): string {
   return text
     .replace(CLIENT_SIGNATURE, FILTERED)
+    .replace(AUTH_SCHEME_TOKEN, `$1 ${FILTERED}`)
+    .replace(RAW_SECRET_TOKENS, FILTERED)
+    .replace(URI_CREDENTIALS, `$1${FILTERED}$2`)
     .replace(PAIR, (pair: string, name: string) =>
       sensitiveName(name.replace(/\[.*$/, "")) ? `${name}=${FILTERED}` : pair,
     )
@@ -178,15 +192,29 @@ export function scrubEvent<T extends Event>(event: T): T {
   return out;
 }
 
-/** A span's attributes: URL-like ones through `scrubUrl`, other text through `scrubText`. */
+/** A span's attributes: sensitive names filtered, URL-like ones through `scrubUrl`, nested/text scrubbed. */
 export function scrubAttributes<T extends Record<string, unknown>>(attributes: T): T {
   return Object.fromEntries(
-    Object.entries(attributes).map(([name, value]) => [
-      name,
-      /url|target|path|route|query|referer/i.test(name)
-        ? scrubMaybe(value, scrubUrl)
-        : scrubMaybe(value, scrubText),
-    ]),
+    Object.entries(attributes).map(([name, value]) => {
+      if (
+        sensitiveName(name) &&
+        value !== null &&
+        value !== undefined &&
+        typeof value !== "boolean"
+      ) {
+        return [name, FILTERED];
+      }
+      if (typeof value === "string") {
+        return [
+          name,
+          /url|target|path|route|query|referer/i.test(name) ? scrubUrl(value) : scrubText(value),
+        ];
+      }
+      if (value !== null && typeof value === "object") {
+        return [name, scrubValue(value, name)];
+      }
+      return [name, value];
+    }),
   ) as T;
 }
 

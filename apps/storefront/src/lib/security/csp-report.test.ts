@@ -158,6 +158,26 @@ describe("logLine", () => {
       "csp-report: enforce script-src-elem blocked https://evil.example.com/x.js on https://shop.example.com/us/account/reset",
     );
   });
+
+  it("strips CR/LF, NUL, and ANSI control characters and caps field lengths (SEC-17)", () => {
+    const dirty = {
+      "csp-report": {
+        "document-uri": "https://shop.example.com/p\r\nFAKE: injected",
+        "blocked-uri": "https://evil.example.com/\x1b[31mred\x00.js",
+        "effective-directive": "script-src\nforged-line",
+        disposition: "enforce\r\n",
+        "original-policy": `default-src 'self'; ${"a".repeat(3000)}`,
+        "script-sample": `x\r\n${"b".repeat(500)}`,
+      },
+    };
+    const [violation] = parseCspReport("application/csp-report", JSON.stringify(dirty))!;
+    expect(violation).toBeDefined();
+    // eslint-disable-next-line no-control-regex
+    expect(logLine(violation!)).not.toMatch(/[\r\n\x00-\x1f\x7f]/);
+    expect(violation!["original-policy"]!.length).toBeLessThanOrEqual(2048);
+    expect(violation!["script-sample"]!.length).toBeLessThanOrEqual(200);
+    expect(violation!["effective-directive"]).toBe("script-src forged-line");
+  });
 });
 
 describe("the batch's limits (PR 148's review, item 2)", () => {

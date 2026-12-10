@@ -1,11 +1,16 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { env, type RawEnv } from "../env";
 import { expireMarketMap } from "../markets/shared-source";
+import { readCappedText } from "../security/read-capped";
 
 // `/api/revalidate` (D58, SPEC §6.2 and §8.3): Medusa's subscriber and its ten-minute job POST
 // `{ tags, expire? }` here with `Authorization: Bearer <REVALIDATE_SECRET>`. Prices and stock come
 // with `expire: 0` (fresh on the next request), everything else with `"max"` (the old page is
 // served while the new one renders, so a refresh during an outage never meets an expired entry).
+
+/** Maximum payload accepted by `/api/revalidate` (100 tags × 200 chars fits comfortably under 32 KB). */
+export const MAX_REVALIDATE_BODY_BYTES = 32 * 1024;
+export const REVALIDATE_READ_TIMEOUT_MS = 5_000;
 
 /**
  * The catalog's tags (D58): the ones the data layer's `cached()` reads carry, and the per-handle
@@ -86,9 +91,17 @@ export async function revalidateResponse(
   if (!hasSecret(request, source)) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
+  const raw = await readCappedText(request, MAX_REVALIDATE_BODY_BYTES, REVALIDATE_READ_TIMEOUT_MS);
+  if (!raw.ok) {
+    if (raw.reason === "too-large")
+      return Response.json({ error: "body too large" }, { status: 413 });
+    if (raw.reason === "timeout")
+      return Response.json({ error: "request timeout" }, { status: 408 });
+    return Response.json({ error: "body must be JSON" }, { status: 400 });
+  }
   let json: unknown;
   try {
-    json = await request.json();
+    json = JSON.parse(raw.body);
   } catch {
     return Response.json({ error: "body must be JSON" }, { status: 400 });
   }

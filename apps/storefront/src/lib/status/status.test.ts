@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { STATUS_CHECK_TIMEOUT_MS, statusResponse } from "./status";
+import {
+  resetStatusCache,
+  STATUS_CACHE_TTL_MS,
+  STATUS_CHECK_TIMEOUT_MS,
+  statusResponse,
+} from "./status";
 
 const ok = async () => {};
 const fails = async () => {
@@ -9,6 +14,7 @@ const hangs = () => new Promise<void>(() => {});
 
 describe("/next/status", () => {
   afterEach(() => {
+    resetStatusCache();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -47,5 +53,31 @@ describe("/next/status", () => {
       status: "unavailable",
       checks: { medusa: "down", payload: "down" },
     });
+  });
+
+  it("coalesces concurrent probes and caches the snapshot for STATUS_CACHE_TTL_MS (SEC-06)", async () => {
+    let clock = 1_000;
+    const medusa = vi.fn(async () => {});
+    const payload = vi.fn(async () => {});
+    const opts = { cache: true, now: () => clock };
+
+    const [a, b] = await Promise.all([
+      statusResponse({ medusa, payload }, opts),
+      statusResponse({ medusa, payload }, opts),
+    ]);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    expect(medusa).toHaveBeenCalledTimes(1);
+    expect(payload).toHaveBeenCalledTimes(1);
+
+    // Within TTL: still served from snapshot without re-probing.
+    clock += STATUS_CACHE_TTL_MS - 1;
+    expect((await statusResponse({ medusa, payload }, opts)).status).toBe(200);
+    expect(medusa).toHaveBeenCalledTimes(1);
+
+    // Past TTL: re-probes cleanly.
+    clock += 1;
+    expect((await statusResponse({ medusa, payload }, opts)).status).toBe(200);
+    expect(medusa).toHaveBeenCalledTimes(2);
   });
 });
