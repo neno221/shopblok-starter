@@ -1,4 +1,4 @@
-import { draftMode } from "next/headers";
+import { draftMode, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getMessages } from "next-intl/server";
@@ -9,7 +9,7 @@ import { readPageBySlug } from "../../../../../lib/cms/pages";
 import { commerceContext, reviewsContext } from "../../../../../lib/cms/resolve/market";
 import { postsContext } from "../../../../../lib/cms/resolve/posts";
 import { getCurrentMarket } from "../../../../../lib/current-market";
-import { e2eRoutesEnabled } from "../../../../../lib/env";
+import { isE2eRequestAuthorized } from "../../../../../lib/e2e/auth";
 import { getMarketContext } from "../../../../../lib/market-context";
 import { siteOrigin } from "../../../../../lib/site-origin";
 
@@ -23,7 +23,7 @@ import { siteOrigin } from "../../../../../lib/site-origin";
 export const instant = false;
 export default async function E2eCmsPage({ params }: PageProps<"/[market]/e2e-cms/[slug]">) {
   await connection();
-  if (!e2eRoutesEnabled()) notFound();
+  if (!isE2eRequestAuthorized(await headers())) notFound();
   const [{ slug }, market, { isEnabled: draft }, messages] = await Promise.all([
     params,
     getCurrentMarket(),

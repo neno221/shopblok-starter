@@ -12,19 +12,21 @@ import {
   type SinkEvent,
 } from "../support/posthog-sink";
 import { addToCart, checkOut, mailedLink, orderIdOf } from "../support/purchase";
+import { base } from "../support/server";
 
-// M6 D124 (T97): PostHog, live. Nothing is sent before analytics consent; after it, page views and
-// the shop's events go through the site's own `/ingest` (a POST to `/ingest/e/` with its body, which
-// Next's rewrite forwards without a trailing-slash redirect first), each with `market` and `locale`;
-// a withdrawal stops it at once and removes PostHog's cookie and storage. On the server, Medusa's
-// subscribers send `cart_created` and `order_placed` for a consented cart and order only: an order
-// placed without consent, or whose consent was withdrawn on the review page, sends nothing.
+// M6 D124 (T97) & M9 T130 (SEC-01): PostHog, live. Nothing is sent before analytics consent; after
+// it, page views and the shop's events go through the site's own `/ingest` route handler (a POST to
+// `/ingest/e/` with its body, which forwards without a trailing-slash redirect and strips browser
+// cookies/auth/proxy headers), each with `market` and `locale`; a withdrawal stops it at once and
+// removes PostHog's cookie and storage. On the server, Medusa's subscribers send `cart_created` and
+// `order_placed` for a consented cart and order only: an order placed without consent, or whose
+// consent was withdrawn on the review page, sends nothing.
 //
 // With CI's sink (both apps' keys are `SINK_KEY` and their host the sink when the PostHog secrets are
-// not set) the spec reads what arrived upstream: the browser's events through Next's rewrite, and
-// Medusa's batches. With a real key PostHog's answer is all it sees: the browser's requests are read
-// on their way out (each a POST that PostHog takes), and `doctor --online` finds the keys accepted;
-// the server's events are looked at in PostHog's Activity page (W8).
+// not set) the spec reads what arrived upstream: the browser's events through the `/ingest` proxy,
+// and Medusa's batches. With a real key PostHog's answer is all it sees: the browser's requests are
+// read on their way out (each a POST that PostHog takes), and `doctor --online` finds the keys
+// accepted; the server's events are looked at in PostHog's Activity page (W8).
 
 skipWithoutKeys(test, "posthog");
 test.describe.configure({ mode: "serial" });
@@ -359,6 +361,44 @@ test("follows a registration, a sign-in and a sign-out without a full page load"
     )
     .toMatch(/^cus_/);
 
+  // SEC-01: while both `_medusa_jwt` and `_shopblok_express_cart` are present on the browser,
+  // `/ingest/e/` receives them from the browser and strips every `cookie` header before upstream.
+  await context.addCookies([
+    {
+      name: "_shopblok_express_cart",
+      value: "cart_e2e_express_probe",
+      url: base(),
+      httpOnly: true,
+      sameSite: "Lax",
+    },
+  ]);
+  const cookieNames = (await context.cookies()).map((cookie) => cookie.name);
+  expect(cookieNames).toEqual(expect.arrayContaining(["_medusa_jwt", "_shopblok_express_cart"]));
+  const browserIngestBefore = ingest.requests.length;
+  const sinkBefore = sink?.headers.length ?? 0;
+  const proxiedEvent = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/ingest/e/",
+  );
+  await page.goto("/us/store");
+  await proxiedEvent;
+  const sentToProxy = ingest.requests
+    .slice(browserIngestBefore)
+    .filter((request) => new URL(request.url()).pathname === "/ingest/e/");
+  expect(sentToProxy.length).toBeGreaterThan(0);
+  const browserCookieHeader = await sentToProxy[0]!.headerValue("cookie");
+  expect(browserCookieHeader ?? "").toContain("_medusa_jwt=");
+  expect(browserCookieHeader ?? "").toContain("_shopblok_express_cart=");
+  if (sink !== undefined) {
+    await expect.poll(() => sink!.headers.length, { timeout: 20_000 }).toBeGreaterThan(sinkBefore);
+    expect(
+      sink.headers.filter(
+        (headers) => headers["cookie"] !== undefined || headers["authorization"] !== undefined,
+      ),
+      "upstream PostHog sink must receive 0 cookie or authorization headers",
+    ).toEqual([]);
+  }
+
+  await page.goto("/us/account");
   await page.locator('[data-slot="account-nav-sign-out"]').first().click();
   await expect(page).toHaveURL(/\/us\/login\?notice=signed-out$/);
   // Reset on this page already: PostHog's cookie holds a new anonymous id before any full load.

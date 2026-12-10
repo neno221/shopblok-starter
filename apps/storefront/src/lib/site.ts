@@ -237,8 +237,8 @@ export const cookieSettingsHref = (policyHref: string) => `${policyHref}#cookie-
 
 /**
  * PostHog's EU ingest host (M6 D124), the default when `NEXT_PUBLIC_POSTHOG_HOST` is blank: the
- * `/ingest` rewrites (`next.config.ts`) and the consent island's context. The backend
- * (`apps/backend/src/config/modules.ts`) and `doctor` (`scripts/lib/doctor-checks.ts`) keep their
- * own copy, since neither can import this app.
+ * `/ingest` route handler (`app/ingest/[...path]/route.ts`) and the consent island's context. The
+ * backend (`apps/backend/src/config/modules.ts`) and `doctor` (`scripts/lib/doctor-checks.ts`) keep
+ * their own copy, since neither can import this app.
  */
 export const POSTHOG_EU = "https://eu.i.posthog.com";

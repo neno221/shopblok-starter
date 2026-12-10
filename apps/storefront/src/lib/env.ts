@@ -32,6 +32,8 @@ export type RawEnv = {
   MEDUSA_BACKEND_URL?: string | undefined;
   PAYLOAD_DATABASE_URL?: string | undefined;
   E2E_TEST_ROUTES?: string | undefined;
+  /** Shared secret required on E2E routes whenever VERCEL_ENV or DEPLOY_ENV is set (M9 T130, SEC-07). */
+  E2E_ROUTES_SECRET?: string | undefined;
   DESIGN_SYSTEM_ENABLED?: string | undefined;
   REVALIDATE_SECRET?: string | undefined;
   PAYLOAD_SECRET?: string | undefined;
@@ -109,6 +111,9 @@ export const env: RawEnv = {
   },
   get E2E_TEST_ROUTES() {
     return process.env.E2E_TEST_ROUTES;
+  },
+  get E2E_ROUTES_SECRET() {
+    return taintSecret("E2E_ROUTES_SECRET", process.env.E2E_ROUTES_SECRET);
   },
   get DESIGN_SYSTEM_ENABLED() {
     return process.env.DESIGN_SYSTEM_ENABLED;
@@ -295,12 +300,14 @@ export function firstUserClosed(source: RawEnv = env): boolean {
 export function e2eRoutesEnabled(source: RawEnv = env): boolean {
   if (source.E2E_TEST_ROUTES !== "true") return false;
   const vercelEnv = (source.VERCEL_ENV ?? "").trim();
-  if (vercelEnv === "preview") return true;
-  if (vercelEnv === "production") return false;
+  const named = (source.DEPLOY_ENV ?? "").trim();
+  if (vercelEnv === "preview") {
+    return named === "" || named === "staging" || named === "production";
+  }
+  if (vercelEnv !== "" && vercelEnv !== "development") return false;
   // Fails closed (PR 147 review, item 3): a `DEPLOY_ENV` other than `staging` (`production`, or a
   // typo such as `Production`, which `deployEnv()` would refuse) keeps the routes shut. Not
   // `deployEnv()` itself: CI's `next start` has `NODE_ENV=production` and no `DEPLOY_ENV`.
-  const named = (source.DEPLOY_ENV ?? "").trim();
   return named === "" || named === "staging";
 }
 

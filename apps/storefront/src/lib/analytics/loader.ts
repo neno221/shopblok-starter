@@ -3,7 +3,7 @@
 // `scripts/first-load.ts` keeps it out by the marker below). `posthog-js`'s slim build without
 // external scripts: the shop uses none of its extensions (no autocapture, replay, surveys, flags or
 // toolbar), and nothing loads from PostHog's CDN. Everything goes through the site's own `/ingest`
-// (Next's rewrites to the EU host, `next.config.ts`).
+// cookie-stripping route handler (`app/ingest/[...path]/route.ts`).
 //
 // - **Consent is ours.** PostHog starts opted out with no storage (`opt_out_capturing_by_default`,
 //   `opt_out_persistence_by_default`), and `start` opts in: only then does it keep its cookie and

@@ -15,7 +15,6 @@ import {
   scopePayloadHeaders,
   securityHeaderRules,
 } from "./src/lib/security/headers";
-import { POSTHOG_EU } from "./src/lib/site";
 
 // The repo root. The shared packages are linked from `packages/*` and Next compiles their source
 // (D3), so Turbopack and the file tracing must see outside this folder. The Payload templates point
@@ -33,9 +32,10 @@ function buildConfig(phase: string): NextConfig {
     typedRoutes: true,
     poweredByHeader: false,
     // T97 (M6 D124): Next's own trailing-slash redirect would answer `posthog-js`'s `/ingest/e/`
-    // with a 308 before the `/ingest` rewrite (checked on `next start`). It is off, and the proxy
-    // makes the same redirect for every other path (`src/proxy.ts`, its matcher's second entry), so
-    // `/us/` and `/admin/` still lose their slash and only `/ingest/…` keeps it.
+    // with a 308 before reaching the `/ingest/[...path]` route handler (checked on `next start`). It
+    // is off, and the proxy makes the same redirect for every other path (`src/proxy.ts`, its
+    // matcher's second entry), so `/us/` and `/admin/` still lose their slash and only `/ingest/…`
+    // keeps it.
     skipTrailingSlashRedirect: true,
     experimental: {
       // The app has one root layout per market, so there is no single layout for a 404 page.
@@ -109,8 +109,11 @@ function buildConfig(phase: string): NextConfig {
     // that resolves to nothing falls through to the dynamic routes, `[market]` again. `.rsc` is left
     // out (PR 50 review): a deployment adapter can address a dynamic page's RSC payload as
     // `/us.rsc`, and that must still reach `[market]`.
+    //
+    // M9 T130 (SEC-01): PostHog's `/ingest/*` is served by `src/app/ingest/[...path]/route.ts`,
+    // never an external `beforeFiles` rewrite, so browser cookies and proxy headers stay off PostHog.
     rewrites: async () => ({
-      beforeFiles: posthogRewrites(process.env),
+      beforeFiles: [],
       afterFiles: [
         {
           source: "/:file([^/]*\\.(?![Rr][Ss][Cc]$)[A-Za-z][A-Za-z0-9]*)",
@@ -134,26 +137,6 @@ function buildConfig(phase: string): NextConfig {
 // `[market]` root param (`src/i18n/request.ts`). The path is relative to this folder, which is where
 // `next build` and `next dev` run; Turbopack refuses an absolute one.
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
-
-/**
- * M6 D124 (T97): PostHog behind the site's own `/ingest`, so the browser talks to this origin only
- * (PostHog's Next.js guide): `/ingest/static/*` to the region's assets host, the rest to its ingest
- * host (`NEXT_PUBLIC_POSTHOG_HOST`, the EU's when blank). In `beforeFiles`, ahead of every page,
- * `[market]` among them; the proxy's matcher skips `/ingest`. Only in a build with
- * `NEXT_PUBLIC_POSTHOG_KEY`: without it `/ingest` is no route and nothing goes to PostHog.
- */
-export function posthogRewrites(source: Record<string, string | undefined>) {
-  if (!source.NEXT_PUBLIC_POSTHOG_KEY?.trim()) return [];
-  const host = (source.NEXT_PUBLIC_POSTHOG_HOST?.trim() || POSTHOG_EU).replace(/\/+$/, "");
-  const assets = host.replace(
-    /^https:\/\/(eu|us)\.i\.posthog\.com$/,
-    "https://$1-assets.i.posthog.com",
-  );
-  return [
-    { source: "/ingest/static/:path*", destination: `${assets}/static/:path*` },
-    { source: "/ingest/:path*", destination: `${host}/:path*` },
-  ];
-}
 
 /**
  * T96 (M6 D125): the values `lib/sentry/options.ts` reads, fixed at build. The release is

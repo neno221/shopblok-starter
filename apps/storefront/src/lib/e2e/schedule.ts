@@ -9,7 +9,7 @@ import { e2eGate } from "./gate";
  * `/api/payload-jobs/run` is called with the cron secret (D74).
  */
 export async function schedulePublish(request: Request): Promise<Response> {
-  const blocked = await e2eGate();
+  const blocked = await e2eGate(request);
   if (blocked) return blocked;
   const params = new URL(request.url).searchParams;
   const id = Number(params.get("id"));

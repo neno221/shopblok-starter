@@ -23,6 +23,7 @@ import { Products } from "./payload/collections/products";
 import { UiStrings } from "./payload/collections/ui-strings";
 import { Users } from "./payload/collections/users";
 import { cronOrAdmin } from "./payload/access/jobs";
+import { payloadDbSettings } from "./payload/db-env";
 import { filterAvailableLocales } from "./payload/filter-available-locales";
 import { formBuilder } from "./payload/forms";
 import { CONTENT_GLOBALS } from "./payload/globals/content-global";
@@ -157,9 +158,9 @@ export default buildConfig({
           ? { max: DEPLOYED_POOL_MAX, idleTimeoutMillis: 5_000 }
           : {}),
     },
-    // D9: schema changes are saved migrations. Dev push is for experiments only.
-    push: process.env.PAYLOAD_DB_PUSH === "true",
-    disableCreateDatabase: process.env.NODE_ENV === "production",
+    // D9: schema changes are saved migrations. Dev push is for experiments only and forbidden on
+    // any deployment (`deployEnv()`).
+    ...payloadDbSettings(),
     migrationDir: path.resolve(dirname, "migrations"),
   }),
   sharp,

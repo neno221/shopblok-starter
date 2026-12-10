@@ -136,28 +136,74 @@ export function targetCookieHeader(stateFile = BYPASS_STATE, origin = remoteOrig
 
 let installed = false;
 
+/** Header carrying `E2E_ROUTES_SECRET` to deployed E2E routes (M9 T130, SEC-07). */
+export const E2E_ROUTES_SECRET_HEADER = "x-e2e-routes-secret";
+
+const E2E_ROUTE_PATH_RE =
+  /^(?:\/next\/e2e(?:\/|$)|\/api\/e2e(?:\/|$)|\/e2e(?:\/|$)|\/(?:[a-z]{2,3}(?:-[a-z]{2}|\/[a-z]{2,3})?\/)?(?:e2e-taint|e2e-cms)(?:\.rsc|\/|$))/;
+
+export function e2eRoutesSecret(): string | undefined {
+  const value = process.env["E2E_ROUTES_SECRET"]?.trim();
+  return value === undefined || value === "" ? undefined : value;
+}
+
+export function e2eRoutesHeaders(): Record<string, string> {
+  const secret = e2eRoutesSecret();
+  return secret === undefined ? {} : { [E2E_ROUTES_SECRET_HEADER]: secret };
+}
+
+export function isE2eRoutePath(pathname: string): boolean {
+  return E2E_ROUTE_PATH_RE.test(pathname);
+}
+
 /**
- * Node's `fetch` in the suites' workers sends the bypass cookie to the target's origin, and only
- * there. Does nothing outside the remote mode or without the secret. Idempotent.
+ * Node's `fetch` in the suites' workers sends the bypass cookie to the target's origin (and only
+ * there) when `VERCEL_AUTOMATION_BYPASS_SECRET` is set, and attaches `x-e2e-routes-secret` ONLY
+ * to the target/Medusa origins on E2E route paths when `E2E_ROUTES_SECRET` is set. Idempotent.
  */
 export function installTargetCookies(): void {
-  if (installed || !bypassWanted()) return;
+  const bypass = bypassWanted();
+  const routesSecret = e2eRoutesSecret();
+  if (installed || (!bypass && routesSecret === undefined)) return;
   installed = true;
-  const origin = remoteOrigin();
+  const bypassOrigin = bypass ? remoteOrigin() : undefined;
+  const routeOrigins = new Set<string>();
+  if (routesSecret !== undefined) {
+    routeOrigins.add(isRemote() ? remoteOrigin() : "http://localhost:8000");
+    const medusaEnv = process.env["MEDUSA_BACKEND_URL"]?.trim();
+    if (medusaEnv && URL.canParse(medusaEnv)) {
+      routeOrigins.add(new URL(medusaEnv).origin);
+    } else if (!isRemote()) {
+      routeOrigins.add("http://localhost:9000");
+    }
+  }
   const original = globalThis.fetch;
   let header: string | undefined;
   globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
     const address = input instanceof Request ? input.url : String(input);
     // An address `fetch` cannot read is its own to refuse (a rejected promise, never a throw).
     if (!URL.canParse(address)) return original(input, init);
-    if (new URL(address).origin !== origin) return original(input, init);
-    header ??= targetCookieHeader(BYPASS_STATE, origin);
-    // No cookie for the target in the state: the request goes as it was.
-    if (header === "") return original(input, init);
+    const parsed = new URL(address);
+    const addBypass = bypassOrigin !== undefined && parsed.origin === bypassOrigin;
+    const addSecret =
+      routesSecret !== undefined &&
+      routeOrigins.has(parsed.origin) &&
+      isE2eRoutePath(parsed.pathname);
+    let cookieValue = "";
+    if (addBypass) {
+      header ??= targetCookieHeader(BYPASS_STATE, bypassOrigin);
+      cookieValue = header;
+    }
+    if (cookieValue === "" && !addSecret) return original(input, init);
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
-    const own = headers.get("cookie");
-    headers.set("cookie", own ? `${own}; ${header}` : header);
+    if (cookieValue !== "") {
+      const own = headers.get("cookie");
+      headers.set("cookie", own ? `${own}; ${cookieValue}` : cookieValue);
+    }
+    if (addSecret && !headers.has(E2E_ROUTES_SECRET_HEADER)) {
+      headers.set(E2E_ROUTES_SECRET_HEADER, routesSecret);
+    }
     return original(input, { ...init, headers });
   };
 }

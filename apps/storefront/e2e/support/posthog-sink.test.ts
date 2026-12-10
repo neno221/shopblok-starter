@@ -48,6 +48,7 @@ describe("the PostHog sink", () => {
     sink = await startSink(0);
     const answer = await fetch(`http://127.0.0.1:${sink.port}/e/?compression=gzip-js`, {
       method: "POST",
+      headers: { "x-test-header": "yes" },
       body: gzipSync(JSON.stringify(batch)),
     });
     expect(answer.status).toBe(200);
@@ -55,5 +56,6 @@ describe("the PostHog sink", () => {
       ["$pageview", "/e/?compression=gzip-js"],
     ]);
     expect(sink.requests).toEqual(["POST /e/?compression=gzip-js"]);
+    expect(sink.headers[0]?.["x-test-header"]).toBe("yes");
   });
 });
