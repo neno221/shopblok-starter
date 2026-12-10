@@ -5,7 +5,7 @@ import type { EmailCopy } from "./types";
 // (Medusa's e-mails, `lib/email-copy.ts`) and the storefront (Payload's own e-mails,
 // `payload/send-email.ts`) each read Payload their own way and hand the result here.
 
-/** The seed's English for a type: what every field Payload leaves empty falls back to. */
+/** The seed's English for a type: built-in fallback copy (and field fallback for English templates). */
 export type EnglishCopy = {
   subject: string;
   preheader: string;
@@ -22,7 +22,7 @@ export type StoredCopy = Partial<
 export type CopyFromTemplate = {
   /** The copy as written: `{{variables}}` not filled in, the body as rich text. */
   copy: EmailCopy;
-  /** `language` when Payload has the subject in it, else `en` (the English filled in). */
+  /** `language` when Payload has a complete template in it (or a subject for English), else `en`. */
   language: string;
   source: "payload" | "built-in";
 };

@@ -183,15 +183,19 @@ function BuyBox({
   // three left caps a ten chosen on another one).
   const shownQuantity = amount === null ? null : Math.min(amount, maxQuantity);
   const onQuantityChangeRef = useRef(onQuantityChange);
-  const lastQuantityRef = useRef({ prop: quantity, effective: shownQuantity });
+  const lastQuantityRef = useRef<{ prop: number; effective: number | null } | null>(null);
   useEffect(() => {
     onQuantityChangeRef.current = onQuantityChange;
   });
   useEffect(() => {
     const previous = lastQuantityRef.current;
-    const propChanged = previous.prop !== quantity;
     lastQuantityRef.current = { prop: quantity, effective: shownQuantity };
     if (shownQuantity === null) return;
+    if (previous === null) {
+      if (shownQuantity !== quantity) onQuantityChangeRef.current?.(shownQuantity);
+      return;
+    }
+    const propChanged = previous.prop !== quantity;
     if (propChanged) {
       if (shownQuantity !== quantity) onQuantityChangeRef.current?.(shownQuantity);
     } else if (previous.effective !== null && shownQuantity !== previous.effective) {

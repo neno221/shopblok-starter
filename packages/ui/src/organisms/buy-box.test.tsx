@@ -598,6 +598,19 @@ describe("BuyBox: the quantity", () => {
     expect(onQuantityChange).toHaveBeenCalledTimes(1);
   });
 
+  it("notifies onQuantityChange once on mount when initial quantity exceeds maxQuantity without double-firing (Opt-6)", () => {
+    const onQuantityChange = vi.fn();
+    const { rerender } = render(
+      element("en", "ready", { quantity: 8, maxQuantity: 3, onQuantityChange }),
+    );
+    expect(quantityInput().value).toBe("3");
+    expect(onQuantityChange).toHaveBeenCalledTimes(1);
+    expect(onQuantityChange).toHaveBeenLastCalledWith(3);
+
+    rerender(element("en", "ready", { quantity: 8, maxQuantity: 3, onQuantityChange }));
+    expect(onQuantityChange).toHaveBeenCalledTimes(1);
+  });
+
   it("puts the starting number back when the field is left empty, and blocks Enter submit while empty (LOG-19)", async () => {
     const action = vi.fn();
     render(element("en", "ready", { quantity: 2, action }));

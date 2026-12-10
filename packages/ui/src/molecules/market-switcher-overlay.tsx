@@ -53,6 +53,8 @@ type MarketSwitcherPopupProps = {
   form: "popover" | "drawer";
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Stable id matching the trigger's `aria-controls` while open. */
+  popupId?: string;
   /** The trigger button element for anchoring the popover. */
   anchor: HTMLElement | null;
   /** Ref to the trigger button so focus returns to the exact same DOM node on close. */
@@ -129,6 +131,7 @@ function MarketSwitcherPopup({
   form,
   open,
   onOpenChange,
+  popupId,
   anchor,
   finalFocus,
   openedByDefault,
@@ -144,6 +147,7 @@ function MarketSwitcherPopup({
     return (
       <Drawer open={open} onOpenChange={onOpenChange} modal={modal ?? true} showSwipeHandle>
         <DrawerContent
+          id={popupId}
           data-slot="market-switcher-popup"
           initialFocus={openedByDefault ? takesFocusWhenOpenedByAReader : undefined}
           finalFocus={finalFocus}
@@ -171,6 +175,7 @@ function MarketSwitcherPopup({
   return (
     <Popover open={open} onOpenChange={onOpenChange} modal={modal === false ? false : "trap-focus"}>
       <PopoverContent
+        id={popupId}
         data-slot="market-switcher-popup"
         anchor={anchor}
         initialFocus={openedByDefault ? takesFocusWhenOpenedByAReader : undefined}

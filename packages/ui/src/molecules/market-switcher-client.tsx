@@ -14,10 +14,21 @@ import { cn } from "@shopblok/ui/lib/utils";
 import {
   getLoadedMarketSwitcherPopup,
   loadMarketSwitcherPopup,
+  MarketSwitcherPopupContext,
   type MarketSwitcherPopupComponent,
 } from "@shopblok/ui/molecules/market-switcher-overlay-loader";
 import { ChevronDownIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import type { MarketSwitcherCountry, MarketSwitcherLanguage } from "./market-switcher-overlay";
 
 type MarketSwitcherClientProps = {
@@ -92,6 +103,7 @@ function MarketSwitcherTrigger({
   form: "popover" | "drawer";
   triggerClassName?: string;
 }) {
+  const popupId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [triggerEl, setTriggerEl] = useState<HTMLButtonElement | null>(null);
   const bindTrigger = useCallback((node: HTMLButtonElement | null) => {
@@ -100,25 +112,40 @@ function MarketSwitcherTrigger({
   }, []);
   const mountedRef = useRef(true);
   const dismissedOnPointerDown = useRef(false);
-  const [Popup, setPopup] = useState<MarketSwitcherPopupComponent | undefined>(() =>
+  const dismissCleanupRef = useRef<(() => void) | undefined>(undefined);
+  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const providedPopup = useContext(MarketSwitcherPopupContext);
+  const [loadedPopup, setLoadedPopup] = useState<MarketSwitcherPopupComponent | undefined>(() =>
     getLoadedMarketSwitcherPopup(),
   );
+  const Popup = providedPopup ?? loadedPopup;
   const [open, setOpen] = useState(defaultOpen === true);
   const [openedByDefault, setOpenedByDefault] = useState(defaultOpen === true);
+
+  const clearDismissTracking = useCallback(() => {
+    dismissCleanupRef.current?.();
+    dismissCleanupRef.current = undefined;
+    if (dismissTimerRef.current !== undefined) {
+      clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = undefined;
+    }
+    dismissedOnPointerDown.current = false;
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      clearDismissTracking();
     };
-  }, []);
+  }, [clearDismissTracking]);
 
   useEffect(() => {
     if (!open || Popup !== undefined) return;
     let cancelled = false;
     loadMarketSwitcherPopup().then(
       (Component) => {
-        if (!cancelled) setPopup(() => Component);
+        if (!cancelled) setLoadedPopup(() => Component);
       },
       () => {
         if (!cancelled) setOpen(false);
@@ -133,24 +160,43 @@ function MarketSwitcherTrigger({
     if (Popup !== undefined) return;
     void loadMarketSwitcherPopup().then(
       (Component) => {
-        if (mountedRef.current) setPopup(() => Component);
+        if (mountedRef.current) setLoadedPopup(() => Component);
       },
       () => undefined,
     );
   }
 
-  function handlePointerDown() {
+  function handlePointerDown(event: PointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0) return;
+    clearDismissTracking();
     if (open && Popup !== undefined) {
       dismissedOnPointerDown.current = true;
+      const onPointerUp = () => {
+        dismissCleanupRef.current?.();
+        dismissCleanupRef.current = undefined;
+        dismissTimerRef.current = setTimeout(() => {
+          dismissedOnPointerDown.current = false;
+          dismissTimerRef.current = undefined;
+        }, 0);
+      };
+      const onPointerCancel = () => {
+        clearDismissTracking();
+      };
+      window.addEventListener("pointerup", onPointerUp, { once: true });
+      window.addEventListener("pointercancel", onPointerCancel, { once: true });
+      dismissCleanupRef.current = () => {
+        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointercancel", onPointerCancel);
+      };
       return;
     }
-    dismissedOnPointerDown.current = false;
     prefetch();
   }
 
-  function handleClick() {
-    if (dismissedOnPointerDown.current) {
-      dismissedOnPointerDown.current = false;
+  function handleClick(event: MouseEvent<HTMLButtonElement>) {
+    const wasDismissed = dismissedOnPointerDown.current;
+    clearDismissTracking();
+    if (wasDismissed && event.detail !== 0) {
       setOpen(false);
       setOpenedByDefault(false);
       return;
@@ -165,7 +211,7 @@ function MarketSwitcherTrigger({
     if (Popup === undefined) {
       void loadMarketSwitcherPopup().then(
         (Component) => {
-          if (mountedRef.current) setPopup(() => Component);
+          if (mountedRef.current) setLoadedPopup(() => Component);
         },
         () => {
           if (mountedRef.current) setOpen(false);
@@ -191,8 +237,11 @@ function MarketSwitcherTrigger({
         aria-label={triggerLabel}
         aria-haspopup="dialog"
         aria-expanded={isExpanded}
+        aria-controls={isExpanded ? popupId : undefined}
         onPointerEnter={prefetch}
         onPointerDown={handlePointerDown}
+        onPointerCancel={clearDismissTracking}
+        onBlur={clearDismissTracking}
         onFocus={prefetch}
         onClick={handleClick}
         className={cn(triggerClass, compact && compactTriggerClass, triggerClassName)}
@@ -204,6 +253,7 @@ function MarketSwitcherTrigger({
           form={form}
           open={open}
           onOpenChange={handleOpenChange}
+          popupId={popupId}
           anchor={triggerEl}
           finalFocus={triggerRef}
           openedByDefault={openedByDefault}

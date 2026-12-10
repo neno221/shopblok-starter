@@ -3,6 +3,7 @@ import { catalogs, formatDate, LOCALES } from "@shopblok/i18n";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PromoBannerSection } from "./promo-banner";
+import { promoEnds } from "./promo-banner/parts";
 import { sectionsCopy } from "./section-copy";
 
 const htmlLang = {
@@ -53,6 +54,17 @@ describe("PromoBannerSection", () => {
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("[data-slot=promo-banner-ends]")).toBeNull();
     expect(container.querySelector("[data-slot=promo-banner-terms]")).toBeNull();
+  });
+
+  it("omits the end line when endsAt is not a valid date (Opt-5)", () => {
+    const copy = sectionsCopy(catalogs.en);
+    expect(promoEnds("not-a-date", copy, "en-US")).toBeUndefined();
+    expect(promoEnds("", copy, "en-US")).toBeUndefined();
+    const { plain } = sectionFixtures.en.promoBanner;
+    const { container } = render(
+      <PromoBannerSection {...plain} endsAt="not-a-date" copy={copy} locale="en-US" />,
+    );
+    expect(container.querySelector("[data-slot=promo-banner-ends]")).toBeNull();
   });
 
   it("draws a paragraph the editor wrote twice, twice, without React's duplicate-key warning", () => {

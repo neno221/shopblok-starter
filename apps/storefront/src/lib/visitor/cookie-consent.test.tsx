@@ -510,6 +510,60 @@ describe("lazy loading (M9 T136)", () => {
     });
     expect(banner()).not.toBeNull();
   });
+
+  it("retries on #cookie-settings clicks after a failed initial load for a first-time visitor (consent: null)", async () => {
+    const { CookieConsent } = await import("@shopblok/ui/organisms/cookie-consent");
+    const first = deferred<typeof CookieConsent>();
+    const second = deferred<typeof CookieConsent>();
+    const third = deferred<typeof CookieConsent>();
+    const loader = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+      .mockReturnValueOnce(third.promise);
+    resetCookieConsentForTest(loader);
+
+    const link = document.createElement("a");
+    link.href = `${window.location.origin}/us/privacy#cookie-settings`;
+    link.textContent = "Cookie settings";
+    document.body.append(link);
+
+    await mount();
+    await act(async () => setVisitor({ cartCount: 0, consent: null }));
+    expect(loader).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      first.reject(new Error("initial chunk failed"));
+      await first.promise.catch(() => undefined);
+    });
+    expect(banner()).toBeNull();
+
+    // Clicking #cookie-settings must retry even though `known === null` kept `needed` true.
+    await act(async () => {
+      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    });
+    expect(loader).toHaveBeenCalledTimes(2);
+
+    // If that retry also fails, `settings.open` resets to false so a subsequent click retries again.
+    await act(async () => {
+      second.reject(new Error("second chunk failed"));
+      await second.promise.catch(() => undefined);
+    });
+    expect(slot("cookie-consent-dialog")).toBeNull();
+    expect(loader).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    });
+    expect(loader).toHaveBeenCalledTimes(3);
+
+    await act(async () => {
+      third.resolve(CookieConsent);
+      await third.promise;
+    });
+    await settle(() => slot("cookie-consent-dialog") !== null);
+    expect(slot("cookie-consent-dialog")).not.toBeNull();
+  });
 });
 
 describe("the file", () => {

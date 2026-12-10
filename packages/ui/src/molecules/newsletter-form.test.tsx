@@ -517,4 +517,27 @@ describe("NewsletterForm", () => {
       expect(screen.getByTestId("widget")).toBeTruthy();
     });
   });
+
+  it("preserves caller object and callback refs on SyncedInput without breaking defaultValue sync (Opt-1)", async () => {
+    const { SyncedInput } = await import("./synced-input");
+    const objectRef: { current: HTMLInputElement | null } = { current: null };
+    const { rerender } = render(<SyncedInput ref={objectRef} defaultValue="first@example.com" />);
+    expect(objectRef.current).toBeInstanceOf(HTMLInputElement);
+    expect(objectRef.current?.value).toBe("first@example.com");
+
+    rerender(<SyncedInput ref={objectRef} defaultValue="second@example.com" />);
+    expect(objectRef.current?.value).toBe("second@example.com");
+
+    const seen: Array<HTMLInputElement | null> = [];
+    rerender(
+      <SyncedInput
+        ref={(node) => {
+          seen.push(node);
+        }}
+        defaultValue="third@example.com"
+      />,
+    );
+    expect(seen.at(-1)).toBeInstanceOf(HTMLInputElement);
+    expect(seen.at(-1)?.value).toBe("third@example.com");
+  });
 });

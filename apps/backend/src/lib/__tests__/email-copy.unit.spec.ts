@@ -260,10 +260,15 @@ describe("createEmailCopy", () => {
     });
   }, 2_000);
 
-  it("fills an empty field with the built-in English, and English when Payload has no template", async () => {
+  it("falls back wholly to built-in English when a non-English template is incomplete or missing", async () => {
     const partial = createEmailCopy({ source: async () => ({ ...greek, cta: "", body: null }) });
     const copy = await partial.copyFor("verify-email", "el", values);
-    expect(copy.cta).toBe("Confirm my address");
+    expect(copy).toMatchObject({
+      subject: "Confirm your e-mail address",
+      cta: "Confirm my address",
+      language: "en",
+      source: "built-in",
+    });
     expect(copy.text).toBe(
       "Hello,\n\nPlease confirm that anna@example.com is your address by opening the link below. The link works once.",
     );
@@ -272,7 +277,11 @@ describe("createEmailCopy", () => {
       "el",
       values,
     );
-    expect(none).toMatchObject({ subject: "Confirm your e-mail address", language: "en" });
+    expect(none).toMatchObject({
+      subject: "Confirm your e-mail address",
+      language: "en",
+      source: "built-in",
+    });
   });
 });
 

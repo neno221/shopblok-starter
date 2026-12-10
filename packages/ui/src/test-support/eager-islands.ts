@@ -30,11 +30,21 @@ vi.mock(
   () => import("@shopblok/ui/sections/testimonials/carousel"),
 );
 vi.mock("@shopblok/ui/molecules/market-switcher-overlay-loader", async () => {
+  const { createContext } = await import("react");
   const { MarketSwitcherPopup } = await import("@shopblok/ui/molecules/market-switcher-overlay");
+  const MarketSwitcherPopupContext = createContext<typeof MarketSwitcherPopup | undefined>(
+    MarketSwitcherPopup,
+  );
   return {
     getLoadedMarketSwitcherPopup: () => MarketSwitcherPopup,
-    registerMarketSwitcherPopup: () => undefined,
     loadMarketSwitcherPopup: () => Promise.resolve(MarketSwitcherPopup),
+    MarketSwitcherPopupContext,
+    MarketSwitcherPopupProvider: ({
+      children,
+    }: {
+      popup: typeof MarketSwitcherPopup;
+      children: unknown;
+    }) => children,
     resetMarketSwitcherPopupForTest: () => undefined,
   };
 });

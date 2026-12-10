@@ -186,6 +186,8 @@ export function VisitorCookieConsent({
 
   // M9 T136: load CookieConsent (and its Dialog + Switch) only once the browser knows a visitor
   // has not chosen yet or clicked "Cookie settings", keeping it out of every route's first load.
+  // Include `settings.key` so every `#cookie-settings` click retries after a failed initial load
+  // even when `known === null` keeps `needed` true.
   useEffect(() => {
     if (!needed || Consent !== undefined) return;
     let cancelled = false;
@@ -200,7 +202,7 @@ export function VisitorCookieConsent({
     return () => {
       cancelled = true;
     };
-  }, [needed, Consent]);
+  }, [needed, Consent, settings.key]);
 
   if (Consent === undefined) return null;
   return (

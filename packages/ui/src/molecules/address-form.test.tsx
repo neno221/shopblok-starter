@@ -421,6 +421,7 @@ describe("AddressForm", () => {
       expect(control(container, "countryCode").value).toBe("qq");
     });
 
+    // Renders every country's form: a few seconds, which passed the 5 s default on a busy runner (PR 56 CI).
     it("draws a form for every country in the data, with the street and the city or province, and no row longer than three", () => {
       const problems: string[] = [];
       for (let a = 65; a <= 90; a += 1) {
@@ -444,7 +445,7 @@ describe("AddressForm", () => {
         }
       }
       expect(problems).toEqual([]);
-    }, 30_000); // runner (PR 56 CI). // Renders every country's form: a few seconds, which passed the 5 s default on a busy
+    }, 30_000);
 
     it("has no city field for the seven countries whose format has none, and those are all (D65)", () => {
       const NO_CITY = ["ae", "gi", "jp", "ky", "mo", "nr", "sg"];
@@ -538,6 +539,7 @@ describe("AddressForm", () => {
       },
     );
 
+    // Renders every country's form: a few seconds, which passed the 5 s default on a busy runner (PR 56 CI).
     it("gives every input and select of every country's form a token", () => {
       const problems: string[] = [];
       for (let a = 65; a <= 90; a += 1) {
@@ -562,7 +564,7 @@ describe("AddressForm", () => {
         }
       }
       expect(problems).toEqual([]);
-    }, 30_000); // runner (PR 56 CI). // Renders every country's form: a few seconds, which passed the 5 s default on a busy
+    }, 30_000);
 
     it("types each field for its keyboard: text, and tel for the phone", () => {
       const { container } = setup("en", { values: { countryCode: "de" } });

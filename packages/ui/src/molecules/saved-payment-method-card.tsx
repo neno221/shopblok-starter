@@ -103,9 +103,15 @@ function SavedMethodMark({
   );
 }
 
-/** Month and year as numbers in the locale's digits: `08/2028`; empty for Revolut Pay, which has none. */
+/** Month and year as numbers in the locale's digits: `08/2028`; empty for Revolut Pay or invalid dates. */
 function expiryText(card: SavedPaymentMethod, locale: string): string {
-  if (card.kind === "revolut_pay") return "";
+  if (
+    card.kind === "revolut_pay" ||
+    !Number.isFinite(card.expiryMonth) ||
+    !Number.isFinite(card.expiryYear)
+  ) {
+    return "";
+  }
   const month = formatNumber(card.expiryMonth, locale, {
     minimumIntegerDigits: 2,
     useGrouping: false,
@@ -189,7 +195,7 @@ function SavedPaymentMethodCard({
                 </Badge>
               ) : null}
             </div>
-            {wallet ? null : expired ? (
+            {wallet || date === "" ? null : expired ? (
               <p
                 data-slot="saved-payment-method-expiry"
                 className="flex items-start gap-1.5 text-sm font-medium text-destructive"

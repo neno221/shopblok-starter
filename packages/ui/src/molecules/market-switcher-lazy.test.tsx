@@ -9,7 +9,7 @@ vi.unmock("@shopblok/ui/molecules/market-switcher-overlay-loader");
 import { MarketSwitcherOverlay, type MarketSwitcherClientProps } from "./market-switcher-client";
 import { MarketSwitcherPopup, type MarketSwitcherPopupProps } from "./market-switcher-overlay";
 import {
-  registerMarketSwitcherPopup,
+  MarketSwitcherPopupProvider,
   resetMarketSwitcherPopupForTest,
 } from "./market-switcher-overlay-loader";
 
@@ -89,6 +89,7 @@ describe("MarketSwitcher lazy overlay loading (M9 T136)", () => {
     expect(loader).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(trigger.getAttribute("aria-controls")).toBeNull();
 
     fireEvent.pointerEnter(trigger);
     expect(loader).toHaveBeenCalledTimes(1);
@@ -104,7 +105,7 @@ describe("MarketSwitcher lazy overlay loading (M9 T136)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("never drops a click before the overlay chunk resolves, preserves the trigger DOM node, and returns focus on Escape", async () => {
+  it("never drops a click before the overlay chunk resolves, wires aria-controls, preserves the trigger DOM node, and returns focus on Escape (popover)", async () => {
     const gate = deferred<React.ComponentType<MarketSwitcherPopupProps>>();
     const loader = vi.fn(() => gate.promise);
     resetMarketSwitcherPopupForTest(loader);
@@ -112,6 +113,7 @@ describe("MarketSwitcher lazy overlay loading (M9 T136)", () => {
 
     render(<MarketSwitcherOverlay {...baseProps} form="popover" />);
     const opener = screen.getByRole("button", { name: baseProps.triggerLabel });
+    expect(opener.getAttribute("aria-controls")).toBeNull();
     opener.focus();
     await user.keyboard("{Enter}");
     expect(loader).toHaveBeenCalledTimes(1);
@@ -124,6 +126,7 @@ describe("MarketSwitcher lazy overlay loading (M9 T136)", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Country and language" });
     expect(opener.getAttribute("aria-expanded")).toBe("true");
+    expect(opener.getAttribute("aria-controls")).toBe(dialog.id);
     // The exact same trigger DOM node remains mounted across lazy load.
     expect(document.querySelector("[data-slot=market-switcher-trigger]")).toBe(opener);
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
@@ -132,12 +135,47 @@ describe("MarketSwitcher lazy overlay loading (M9 T136)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(opener);
     expect(opener.getAttribute("aria-expanded")).toBe("false");
+    expect(opener.getAttribute("aria-controls")).toBeNull();
+  });
+
+  it("never drops a click before the overlay chunk resolves, wires aria-controls, and returns focus on Escape (drawer)", async () => {
+    const gate = deferred<React.ComponentType<MarketSwitcherPopupProps>>();
+    const loader = vi.fn(() => gate.promise);
+    resetMarketSwitcherPopupForTest(loader);
+    const user = userEvent.setup();
+
+    render(<MarketSwitcherOverlay {...baseProps} form="drawer" />);
+    const opener = screen.getByRole("button", { name: baseProps.triggerLabel });
+    expect(opener.getAttribute("aria-controls")).toBeNull();
+    await user.click(opener);
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await act(async () => {
+      gate.resolve(MarketSwitcherPopup);
+      await gate.promise;
+    });
+
+    const dialog = await screen.findByRole("dialog", { name: "Country and language" });
+    expect(opener.getAttribute("aria-expanded")).toBe("true");
+    expect(opener.getAttribute("aria-controls")).toBe(dialog.id);
+    expect(document.querySelector("[data-slot=market-switcher-trigger]")).toBe(opener);
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(opener);
+    expect(opener.getAttribute("aria-expanded")).toBe("false");
+    expect(opener.getAttribute("aria-controls")).toBeNull();
   });
 
   it("closes without reopening when clicking the trigger while the popover is open", async () => {
-    registerMarketSwitcherPopup(MarketSwitcherPopup);
     const user = userEvent.setup();
-    render(<MarketSwitcherOverlay {...baseProps} form="popover" />);
+    render(
+      <MarketSwitcherPopupProvider popup={MarketSwitcherPopup}>
+        <MarketSwitcherOverlay {...baseProps} form="popover" />
+      </MarketSwitcherPopupProvider>,
+    );
     const trigger = screen.getByRole("button", { name: baseProps.triggerLabel });
 
     await user.click(trigger);
@@ -146,6 +184,68 @@ describe("MarketSwitcher lazy overlay loading (M9 T136)", () => {
     await user.click(trigger);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("does not swallow keyboard Enter after pointerDown without click or right-click while open (MF-2)", async () => {
+    const user = userEvent.setup();
+    render(
+      <MarketSwitcherPopupProvider popup={MarketSwitcherPopup}>
+        <MarketSwitcherOverlay {...baseProps} form="popover" />
+      </MarketSwitcherPopupProvider>,
+    );
+    const trigger = screen.getByRole("button", { name: baseProps.triggerLabel });
+
+    await user.click(trigger);
+    await screen.findByRole("dialog", { name: "Country and language" });
+
+    // Right-click while open never primes dismissedOnPointerDown.
+    fireEvent.pointerDown(trigger, { button: 2 });
+    // Left pointerDown without a following click (e.g. drag-off) closes via outside press.
+    fireEvent.pointerDown(trigger, { button: 0 });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // Keyboard activation (detail === 0) must still open on the very next press.
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("dialog", { name: "Country and language" })).toBeTruthy();
+
+    // Drag-off pointerup also resets pointer state cleanly for the next click.
+    fireEvent.pointerDown(trigger, { button: 0 });
+    fireEvent.pointerUp(window);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(trigger);
+    expect(await screen.findByRole("dialog", { name: "Country and language" })).toBeTruthy();
+  });
+
+  it("scopes synchronous popup rendering to MarketSwitcherPopupProvider without mutating module state (MF-3)", async () => {
+    const gate = deferred<React.ComponentType<MarketSwitcherPopupProps>>();
+    const loader = vi.fn(() => gate.promise);
+    resetMarketSwitcherPopupForTest(loader);
+
+    render(
+      <>
+        <MarketSwitcherPopupProvider popup={MarketSwitcherPopup}>
+          <MarketSwitcherOverlay {...baseProps} form="popover" defaultOpen modal={false} />
+        </MarketSwitcherPopupProvider>
+        <MarketSwitcherOverlay
+          {...baseProps}
+          triggerLabel="Outside provider trigger"
+          form="popover"
+        />
+      </>,
+    );
+
+    // Inside provider: defaultOpen renders synchronously without calling the lazy loader.
+    expect(await screen.findByRole("dialog", { name: "Country and language" })).toBeTruthy();
+    expect(loader).not.toHaveBeenCalled();
+
+    // Outside provider: module state was never mutated, so clicking still uses the lazy loader.
+    const outsideTrigger = screen.getByRole("button", { name: "Outside provider trigger" });
+    fireEvent.click(outsideTrigger);
+    expect(loader).toHaveBeenCalledTimes(1);
   });
 
   it("resets open state on fetch failure and retries cleanly on the next click", async () => {

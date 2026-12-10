@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PortalContainerProvider } from "../primitives/portal-container";
 import { CLIPPING_CLASSES, longLabels } from "../test-support/long-labels";
 import {
+  expiryText,
   isExpired,
   savedMethodName,
   SavedPaymentMethodCard,
@@ -263,6 +264,10 @@ describe("SavedPaymentMethodCard", () => {
       expect(expired(cardOf({ expiryMonth: 1, expiryYear: 2020 }), "not-a-date").result).toBe(
         false,
       );
+      expect(expiryText(cardOf({ expiryMonth: Number.NaN, expiryYear: 2028 }), "en-US")).toBe("");
+      expect(expiryText(cardOf({ expiryMonth: 8, expiryYear: Number.NaN }), "en-US")).toBe("");
+      const { container } = setup(cardOf({ expiryMonth: Number.NaN, expiryYear: 2028 }));
+      expect(container.querySelector("[data-slot=saved-payment-method-expiry]")).toBeNull();
     });
 
     it("falls back to generic card copy for unknown or prototype-key brand values", () => {

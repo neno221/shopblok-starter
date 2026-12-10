@@ -11,10 +11,11 @@ import type { Payload } from "payload";
 
 // The e-mails Payload sends itself (T99, D121, D122): the newsletter's confirmation and a form's
 // e-mail to the shop. They are laid out by `@shopblok/emails` like Medusa's, from the same copy
-// (`email-templates`, read here through the Local API in the language asked for, each empty field
-// the seed's English, as the backend's built-in copy is), and go out through Payload's adapter
-// (`payload/email.ts`: Resend with its key, Mailpit with `SMTP_HOST`, else Payload's log). No
-// `server-only` here: Payload's CLI loads the config, and the form hook with it.
+// (`email-templates`, read here through the Local API in the language asked for, falling back
+// consistently to the seed's English when a required field is missing, as the backend's built-in
+// copy does), and go out through Payload's adapter (`payload/email.ts`: Resend with its key,
+// Mailpit with `SMTP_HOST`, else Payload's log). No `server-only` here: Payload's CLI loads the
+// config, and the form hook with it.
 
 type SeedCopy = {
   subject: string;
@@ -31,10 +32,10 @@ const text = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() !== "" ? value : undefined;
 
 /**
- * The copy of `type` in `language`, as written (`{{variables}}` not filled in): Payload's document,
- * each field it leaves empty the seed's English, by `@shopblok/emails`' `copyFromTemplate` (the
- * backend's rule too). `language` is the copy's language when Payload has the subject in it, else
- * `en`.
+ * The copy of `type` in `language`, as written (`{{variables}}` not filled in): Payload's document
+ * resolved by `@shopblok/emails`' `copyFromTemplate` (the backend's rule too). Non-English
+ * templates missing any required field fall back wholly to the seed's English with `language: "en"`
+ * so `<html lang>` and `dir` always match the text.
  */
 export async function copyFor(
   payload: Payload,

@@ -5,25 +5,33 @@
 "use client";
 
 import { Input } from "@shopblok/ui/atoms/input";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type * as React from "react";
 
 type SyncedInputProps = Omit<React.ComponentProps<typeof Input>, "defaultValue"> & {
   defaultValue: string;
 };
 
-function SyncedInput({ defaultValue, ...props }: SyncedInputProps) {
-  const ref = useRef<HTMLInputElement>(null);
+function SyncedInput({ defaultValue, ref, ...props }: SyncedInputProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const previous = useRef(defaultValue);
+  const assignRef = useCallback(
+    (node: HTMLInputElement | null) => {
+      inputRef.current = node;
+      if (typeof ref === "function") return ref(node);
+      if (ref != null) ref.current = node;
+    },
+    [ref],
+  );
   useEffect(() => {
     if (previous.current !== defaultValue) {
       previous.current = defaultValue;
-      if (ref.current !== null && ref.current.value !== defaultValue) {
-        ref.current.value = defaultValue;
+      if (inputRef.current !== null && inputRef.current.value !== defaultValue) {
+        inputRef.current.value = defaultValue;
       }
     }
   }, [defaultValue]);
-  return <Input ref={ref} defaultValue={defaultValue} {...props} />;
+  return <Input ref={assignRef} defaultValue={defaultValue} {...props} />;
 }
 
 export { SyncedInput };
