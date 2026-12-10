@@ -4,10 +4,10 @@
 #   shopblok start          Medusa as MEDUSA_WORKER_MODE says (server, worker, or shared when unset)
 #   shopblok migrate        the migrations (`medusa db:migrate`) and the revision's mark, as CI's
 #                           boot test runs them
-#   shopblok predeploy      Railway's pre-deploy command of the server: the migrations, the
-#                           revision's mark (docker/schema-gate.mjs), then
-#                           `doctor --app=backend --strict --online`, then, while
-#                           SEED_ON_DEPLOY=medusa is set, the seed's Medusa half
+#   shopblok predeploy      Railway's pre-deploy command of the server: the migrations, while
+#                           SEED_ON_DEPLOY=medusa is set the seed's Medusa half, then
+#                           `doctor --app=backend --strict --online`, then the revision's mark
+#                           (docker/schema-gate.mjs)
 #   shopblok predeploy-worker  the worker's: waits until the server has migrated this revision
 #   shopblok doctor [...]   doctor's backend half (`--app=backend` and the options given)
 #   shopblok seed-staging   the staging seed's Medusa half (D148, 5), once, by hand
@@ -52,9 +52,9 @@ case "$command" in
   predeploy)
     cd "$SERVER_DIR"
     "$MEDUSA" db:migrate --execute-safe-links --execute-safe-search
-    node "$SCHEMA_GATE" mark
-    node "$DOCTOR" --app=backend --strict --online
     if [ "${SEED_ON_DEPLOY:-}" = "medusa" ]; then run_seed; fi
+    node "$DOCTOR" --app=backend --strict --online
+    node "$SCHEMA_GATE" mark
     ;;
   predeploy-worker)
     exec node "$SCHEMA_GATE" wait

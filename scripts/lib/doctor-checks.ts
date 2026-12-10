@@ -2,7 +2,7 @@
 // of the servers come in, `Check`s come out. `doctor.ts` does the looking (reads the files, opens the
 // sockets, calls the servers); every decision that can be wrong lives here, with a test.
 import type { RunResult } from "./exec.ts";
-import { describeUnreachable, jsonOf, type HttpResult } from "./http.ts";
+import { describeUnreachable, jsonOf, request, type HttpResult } from "./http.ts";
 import { corsProblems } from "./cors-check.ts";
 import { isSet, type AppEnvs, type AppName, type IntegrationStatus } from "@shopblok/integrations";
 import type { BackendMarkets } from "./markets-check.ts";
@@ -81,7 +81,7 @@ function halfConfigured(statuses: readonly IntegrationStatus[]): Check[] {
  * deliver mail. Medusa sends through Resend whenever the backend has its two keys (T98, D121: the
  * `email` channel); without them the verification link is only printed in the backend's console.
  */
-function emailVerification(statuses: readonly IntegrationStatus[]): Check {
+function emailVerification(statuses: readonly IntegrationStatus[], envs: AppEnvs): Check {
   const resend = statusOf(statuses, "resend");
   const backend = resend?.parts.find((part) => part.app === "backend");
   if (backend?.configured === true && resend?.wired === true) {
@@ -92,13 +92,18 @@ function emailVerification(statuses: readonly IntegrationStatus[]): Check {
       message: "Resend delivers the verification emails (Medusa's email channel).",
     };
   }
+  const staging = productionStage(envs.backend).stage === "staging";
+  const unset = (backend?.set.length ?? 0) === 0;
+  const acceptedOnStaging = staging && unset;
   return {
     id: "email-verification",
     title: "Email verification",
-    level: "warn",
+    level: acceptedOnStaging ? "note" : "warn",
     message:
       "Sign-up requires email verification, but the backend has no Resend key: verification links are only printed in the backend's console (notification-local).",
-    fix: "Fine for development. Before opening sign-ups, verify a sending domain with Resend and set RESEND_API_KEY and RESEND_FROM_EMAIL in both apps (GO-LIVE.md, step 5).",
+    fix: acceptedOnStaging
+      ? "Accepted on staging without Resend (D133). Before running SEED_ON_DEPLOY=medusa, set RESEND_API_KEY and RESEND_FROM_EMAIL (e.g. onboarding@resend.dev on staging, DEPLOY.md); before opening customer sign-ups, verify a sending domain with Resend and set both apps' keys (GO-LIVE.md, step 5)."
+      : "Fine for development. Before opening sign-ups, verify a sending domain with Resend and set RESEND_API_KEY and RESEND_FROM_EMAIL in both apps (GO-LIVE.md, step 5).",
   };
 }
 
@@ -690,7 +695,7 @@ export function configChecks(
     ...(backend ? [payloadKey(envs)] : []),
     ...(backend ? [mfaKey(envs, context)] : []),
     ...(backend ? corsCheck(envs) : []),
-    ...(backend ? [emailVerification(statuses)] : []),
+    ...(backend ? [emailVerification(statuses, envs)] : []),
     ...(app === undefined ? [] : optional(secretFingerprintCheck(envs[app], app, deployed))),
     ...(storefront ? optional(payloadDatabaseTlsCheck(envs.storefront, deployed)) : []),
     ...(storefront ? vercelStorage(statuses, context) : []),
@@ -778,6 +783,64 @@ export function readRegions(answer: { status: number; body: unknown }): LiveRegi
       countries: (r.countries ?? []).flatMap((c) => (typeof c.iso_2 === "string" ? [c.iso_2] : [])),
     };
   });
+}
+
+const MAX_MEDUSA_PAGES = 100;
+
+/**
+ * Fetches every page of Medusa's `GET /store/regions` using `limit` and `offset`, returning a
+ * merged `200` answer or the first unreachable / non-200 response so callers report the failure.
+ */
+export async function fetchAllRegions(
+  medusaUrl: string,
+  fields: string,
+  headers: Readonly<Record<string, string>>,
+  ask: (url: string) => Promise<HttpResult> = (url) => request(url, { headers, timeoutMs: 15_000 }),
+  pageSize = 100,
+): Promise<HttpResult> {
+  const all: unknown[] = [];
+  const seenIds = new Set<string>();
+  let offset = 0;
+  for (let page = 0; page < MAX_MEDUSA_PAGES; page++) {
+    const params = new URLSearchParams({
+      fields,
+      limit: String(pageSize),
+      offset: String(offset),
+    });
+    const answer = await ask(`${medusaUrl}/store/regions?${params}`);
+    if (answer.kind !== "response" || answer.status !== 200) return answer;
+    const body = jsonOf(answer) as
+      { regions?: unknown; count?: unknown; limit?: unknown } | undefined;
+    if (!Array.isArray(body?.regions)) return answer;
+    if (body.regions.length === 0) break;
+    const fresh: unknown[] = [];
+    let addedNew = false;
+    for (const item of body.regions) {
+      const id = (item as { id?: unknown } | null | undefined)?.id;
+      if (typeof id === "string" && id !== "") {
+        if (seenIds.has(id)) continue;
+        seenIds.add(id);
+        addedNew = true;
+      } else {
+        addedNew = true;
+      }
+      fresh.push(item);
+    }
+    if (!addedNew) break;
+    all.push(...fresh);
+    const total = typeof body.count === "number" ? body.count : undefined;
+    const effectiveLimit =
+      typeof body.limit === "number" && body.limit > 0 ? Math.min(pageSize, body.limit) : pageSize;
+    if (total !== undefined ? all.length >= total : body.regions.length < effectiveLimit) {
+      break;
+    }
+    offset += body.regions.length;
+  }
+  return {
+    kind: "response",
+    status: 200,
+    text: JSON.stringify({ regions: all, count: all.length, offset: 0, limit: all.length }),
+  };
 }
 
 /** The locale codes out of `GET /store/locales`, or why they are not there. */
@@ -1284,14 +1347,19 @@ export function resendDomainState(
   | { kind: "verified" | "not-verified"; status: string }
   | { kind: "missing" }
   | { kind: "restricted" }
+  | { kind: "transient"; reason: string }
   | { kind: "unknown"; reason: string } {
   if (answer.kind !== "response")
-    return { kind: "unknown", reason: `Resend ${describeUnreachable(answer)}` };
+    return { kind: "transient", reason: `Resend ${describeUnreachable(answer)}` };
   const body = jsonOf(answer) as { name?: unknown; data?: unknown } | undefined;
   // A key with sending access only (Resend's "restricted_api_key") cannot list the domains.
   if (answer.status === 401 && body?.name === "restricted_api_key") return { kind: "restricted" };
-  if (answer.status !== 200 || !Array.isArray(body?.data))
+  if (answer.status === 429 || answer.status >= 500)
+    return { kind: "transient", reason: `Resend answered HTTP ${answer.status}` };
+  if (answer.status !== 200)
     return { kind: "unknown", reason: `Resend answered HTTP ${answer.status}` };
+  if (!Array.isArray(body?.data))
+    return { kind: "transient", reason: "Resend answered HTTP 200 without a domain list" };
   const found = (body.data as { name?: unknown; status?: unknown }[]).find(
     (entry) => typeof entry?.name === "string" && entry.name.toLowerCase() === domain,
   );
@@ -1372,8 +1440,17 @@ export function resendDomainCheck(
     case "restricted":
       return check({
         level: "warn",
+        byHand: true,
         message: `not checked: this RESEND_API_KEY can only send, so it cannot list the domains to find ${domain}.`,
         fix: "Look in Resend's Domains page, or run doctor once with a full-access key.",
+      });
+    case "transient":
+      return check({
+        level: "warn",
+        ...(apps.includes("storefront") && !apps.includes("backend")
+          ? { byHand: true as const }
+          : {}),
+        message: `not checked: ${state.reason}.`,
       });
     default:
       return check({

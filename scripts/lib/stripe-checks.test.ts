@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { HttpResult } from "./http.ts";
 import {
   domainPlan,
+  fetchAllStripeList,
   normalizeDomain,
   siteDomains,
   stripeDomainsCheck,
@@ -142,5 +143,125 @@ describe("the payment method domains", () => {
     expect(check.level).toBe("error");
     expect(check.details).toEqual(["b.example.com: not registered"]);
     expect(stripeDomainsCheck([], answer).level).toBe("warn");
+  });
+});
+
+describe("fetchAllStripeList", () => {
+  it("follows has_more and starting_after across multiple pages for webhooks and domains", async () => {
+    const requested: string[] = [];
+    const pages = new Map<string, HttpResult>([
+      [
+        "https://stripe.test/v1/webhook_endpoints?limit=1",
+        json(200, {
+          object: "list",
+          has_more: true,
+          data: [
+            {
+              id: "we_1",
+              url: "https://other.example.com/hook",
+              status: "enabled",
+              enabled_events: ["*"],
+            },
+          ],
+        }),
+      ],
+      [
+        "https://stripe.test/v1/webhook_endpoints?limit=1&starting_after=we_1",
+        json(200, {
+          object: "list",
+          has_more: false,
+          data: [
+            {
+              id: "we_2",
+              url: "https://api.example.com/hooks/payment/stripe_stripe",
+              status: "enabled",
+              enabled_events: [...WEBHOOK_EVENTS],
+            },
+          ],
+        }),
+      ],
+      [
+        "https://stripe.test/v1/payment_method_domains?limit=1",
+        json(200, {
+          object: "list",
+          has_more: true,
+          data: [{ id: "pmd_1", domain_name: "a.example.com", enabled: true }],
+        }),
+      ],
+      [
+        "https://stripe.test/v1/payment_method_domains?limit=1&starting_after=pmd_1",
+        json(200, {
+          object: "list",
+          has_more: false,
+          data: [{ id: "pmd_2", domain_name: "b.example.com", enabled: true }],
+        }),
+      ],
+    ]);
+
+    const ask = async (url: string): Promise<HttpResult> => {
+      requested.push(url);
+      return pages.get(url) ?? json(404, {});
+    };
+
+    const webhooks = await fetchAllStripeList(
+      "https://stripe.test",
+      "/v1/webhook_endpoints",
+      { Authorization: "Bearer sk_test" },
+      ask,
+      1,
+    );
+    expect(stripeWebhookCheck(webhooks, "https://api.example.com").level).toBe("ok");
+
+    const domains = await fetchAllStripeList(
+      "https://stripe.test",
+      "/v1/payment_method_domains",
+      { Authorization: "Bearer sk_test" },
+      ask,
+      1,
+    );
+    expect(stripeDomainsCheck(["a.example.com", "b.example.com"], domains).level).toBe("ok");
+    expect(requested).toEqual([
+      "https://stripe.test/v1/webhook_endpoints?limit=1",
+      "https://stripe.test/v1/webhook_endpoints?limit=1&starting_after=we_1",
+      "https://stripe.test/v1/payment_method_domains?limit=1",
+      "https://stripe.test/v1/payment_method_domains?limit=1&starting_after=pmd_1",
+    ]);
+  });
+
+  it("returns an error response immediately if a later page fails", async () => {
+    let calls = 0;
+    const answer = await fetchAllStripeList(
+      "https://stripe.test",
+      "/v1/webhook_endpoints",
+      {},
+      async () => {
+        calls++;
+        return calls === 1
+          ? json(200, { has_more: true, data: [{ id: "we_1" }] })
+          : { kind: "unreachable", reason: "timed out" };
+      },
+      1,
+    );
+    expect(answer).toEqual({ kind: "unreachable", reason: "timed out" });
+  });
+
+  it("stops if the server repeats a cursor with has_more: true", async () => {
+    let calls = 0;
+    const answer = await fetchAllStripeList(
+      "https://stripe.test",
+      "/v1/payment_method_domains",
+      {},
+      async () => {
+        calls++;
+        return json(200, {
+          has_more: true,
+          data: [{ id: "pmd_loop", domain_name: "a.example.com", enabled: true }],
+        });
+      },
+      1,
+    );
+    expect(calls).toBe(2);
+    expect(answer.kind).toBe("response");
+    expect(stripeDomainsCheck(["a.example.com"], answer).level).toBe("ok");
   });
 });

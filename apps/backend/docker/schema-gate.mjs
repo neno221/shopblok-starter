@@ -11,31 +11,72 @@
 //
 // The revision is Railway's `RAILWAY_GIT_COMMIT_SHA`, or `SHOPBLOK_REVISION` (CI's boot test).
 // Without either, both do nothing and say so (a local run). `SCHEMA_WAIT_SECONDS` (default 840,
-// inside the predeploy's 900) bounds the wait; at the end the predeploy fails, and Railway keeps
-// the worker that runs. Connects as Medusa does: TLS, the certificate not verified, unless the
-// address is localhost or says `sslmode=disable`. Prints no address and no value.
-import pg from "@medusajs/framework/pg";
+// bounded 0..3600) bounds the wait; at the end the predeploy fails, and Railway keeps the worker
+// that runs. Connects as Medusa does (TLS over WireGuard without cert verification, unless
+// localhost or `sslmode=disable`), while honoring `sslmode=verify-full` / `verify-ca` and
+// optional `PGSSLROOTCERT` / `sslrootcert` when configured. Prints no address and no value.
+import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const TABLE = "shopblok_schema_revision";
+export const DEFAULT_WAIT_SECONDS = 840;
+export const MAX_WAIT_SECONDS = 3600;
 
-const revision = (process.env.RAILWAY_GIT_COMMIT_SHA || process.env.SHOPBLOK_REVISION || "").trim();
-const command = process.argv[2];
+export function parseWaitSeconds(raw = process.env.SCHEMA_WAIT_SECONDS) {
+  if (raw === undefined) return DEFAULT_WAIT_SECONDS;
+  const trimmed = String(raw).trim();
+  if (trimmed === "") return DEFAULT_WAIT_SECONDS;
+  const seconds = Number(trimmed);
+  if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_WAIT_SECONDS) {
+    throw new Error(
+      `SCHEMA_WAIT_SECONDS must be a finite number between 0 and ${MAX_WAIT_SECONDS} (got ${JSON.stringify(raw)})`,
+    );
+  }
+  return seconds;
+}
 
-function clientConfig(url) {
+export function clientConfig(url, env = process.env) {
   const parsed = new URL(url);
-  const local = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
-  const disabled = parsed.searchParams.get("sslmode") === "disable";
+  const local = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(parsed.hostname.toLowerCase());
+  const sslmode = (parsed.searchParams.get("sslmode") ?? env.PGSSLMODE ?? "").trim().toLowerCase();
+  const sslParam = (parsed.searchParams.get("ssl") ?? "").trim().toLowerCase();
+  const rootCertPath = (parsed.searchParams.get("sslrootcert") ?? env.PGSSLROOTCERT ?? "").trim();
   parsed.searchParams.delete("sslmode");
+  parsed.searchParams.delete("ssl");
+  parsed.searchParams.delete("sslrootcert");
+  parsed.searchParams.delete("uselibpqcompat");
+
+  let ssl;
+  if (sslmode === "verify-full" || sslmode === "verify-ca") {
+    const ca = rootCertPath !== "" ? readFileSync(rootCertPath, "utf8") : undefined;
+    ssl = {
+      rejectUnauthorized: true,
+      ...(sslmode === "verify-ca" ? { checkServerIdentity: () => undefined } : {}),
+      ...(ca !== undefined ? { ca } : {}),
+    };
+  } else if (sslmode === "disable") {
+    ssl = false;
+  } else if (sslmode === "" && (sslParam === "true" || sslParam === "1")) {
+    ssl = { rejectUnauthorized: false };
+  } else if (sslmode === "" && (sslParam === "false" || sslParam === "0")) {
+    ssl = false;
+  } else if (local && sslmode === "") {
+    ssl = false;
+  } else {
+    ssl = { rejectUnauthorized: false };
+  }
+
   return {
     connectionString: parsed.toString(),
-    ssl: local || disabled ? false : { rejectUnauthorized: false },
+    ssl,
   };
 }
 
 async function withClient(run) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
-  const client = new pg.Client(clientConfig(url));
+  const { default: pg } = await import("@medusajs/framework/pg");
+  const client = new pg.Client(clientConfig(url, process.env));
   await client.connect();
   try {
     return await run(client);
@@ -49,7 +90,7 @@ const ensureTable = (client) =>
     `CREATE TABLE IF NOT EXISTS ${TABLE} (revision text PRIMARY KEY, marked_at timestamptz NOT NULL DEFAULT now())`,
   );
 
-async function mark() {
+export async function mark(revision) {
   await withClient(async (client) => {
     await ensureTable(client);
     await client.query(`INSERT INTO ${TABLE} (revision) VALUES ($1) ON CONFLICT DO NOTHING`, [
@@ -59,7 +100,7 @@ async function mark() {
   console.log(`schema-gate: the migrations of ${revision.slice(0, 12)} are done`);
 }
 
-async function marked() {
+async function marked(revision) {
   return withClient(async (client) => {
     const exists = await client.query("SELECT to_regclass($1) AS name", [TABLE]);
     if (exists.rows[0]?.name === null) return false;
@@ -68,37 +109,57 @@ async function marked() {
   });
 }
 
-async function wait() {
-  const seconds = Number(process.env.SCHEMA_WAIT_SECONDS || 840);
+export async function wait(revision) {
+  const seconds = parseWaitSeconds(process.env.SCHEMA_WAIT_SECONDS);
   const deadline = Date.now() + seconds * 1000;
   console.log(`schema-gate: waiting for the server's migrations of ${revision.slice(0, 12)}`);
   for (;;) {
-    if (await marked()) {
+    if (await marked(revision)) {
       console.log("schema-gate: the schema is ready");
       return;
     }
-    if (Date.now() >= deadline) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
       throw new Error(
         `the server has not finished the migrations of ${revision.slice(0, 12)} within ${seconds} s (its predeploy failed or is still running), so the worker keeps its last deployment`,
       );
     }
-    await new Promise((resolve) => setTimeout(resolve, 5000));
+    await new Promise((resolve) => setTimeout(resolve, Math.min(5000, remaining)));
   }
 }
 
-if (command !== "mark" && command !== "wait") {
-  console.error("schema-gate: mark or wait");
-  process.exit(2);
+function isDirectRun() {
+  const entry = process.argv[1];
+  if (typeof entry !== "string" || entry === "") return false;
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
 }
-if (revision === "") {
-  console.log(
-    "schema-gate: no RAILWAY_GIT_COMMIT_SHA or SHOPBLOK_REVISION, so there is no revision to mark or wait for",
-  );
-  process.exit(0);
-}
-try {
-  await (command === "mark" ? mark() : wait());
-} catch (error) {
-  console.error(`schema-gate: ${error instanceof Error ? error.message : String(error)}`);
-  process.exit(1);
+
+if (isDirectRun()) {
+  const revision = (
+    process.env.RAILWAY_GIT_COMMIT_SHA ||
+    process.env.SHOPBLOK_REVISION ||
+    ""
+  ).trim();
+  const command = process.argv[2];
+
+  if (command !== "mark" && command !== "wait") {
+    console.error("schema-gate: mark or wait");
+    process.exit(2);
+  }
+  if (revision === "") {
+    console.log(
+      "schema-gate: no RAILWAY_GIT_COMMIT_SHA or SHOPBLOK_REVISION, so there is no revision to mark or wait for",
+    );
+    process.exit(0);
+  }
+  try {
+    await (command === "mark" ? mark(revision) : wait(revision));
+  } catch (error) {
+    console.error(`schema-gate: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  }
 }
