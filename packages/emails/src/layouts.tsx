@@ -44,8 +44,16 @@ function stripHeaderControls(value: string): string {
   return value.replace(HEADER_CONTROL_CHARS, "");
 }
 
+const isLexicalNode = (value: unknown): value is RichTextDocument["root"] =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 function stripAllAnswers(document: RichTextDocument): RichTextDocument {
-  if (typeof document?.root !== "object" || document.root === null) {
+  if (
+    typeof document !== "object" ||
+    document === null ||
+    Array.isArray(document) ||
+    !isLexicalNode(document.root)
+  ) {
     return { root: { type: "root", children: [] } };
   }
   const strip = (node: RichTextDocument["root"]): RichTextDocument["root"] => ({
@@ -54,7 +62,7 @@ function stripAllAnswers(document: RichTextDocument): RichTextDocument {
       ? { text: node.text.replace(ALL_ANSWERS, "") }
       : {}),
     ...(Array.isArray(node.children)
-      ? { children: (node.children as RichTextDocument["root"][]).map(strip) }
+      ? { children: (node.children as unknown[]).filter(isLexicalNode).map(strip) }
       : {}),
   });
   return { root: strip(document.root) };

@@ -106,10 +106,12 @@ export function createPayloadClient(options: PayloadClientOptions) {
   if (
     (origin.protocol !== "http:" && origin.protocol !== "https:") ||
     origin.username !== "" ||
-    origin.password !== ""
+    origin.password !== "" ||
+    origin.search !== "" ||
+    origin.hash !== ""
   ) {
     throw new PayloadRequestError(
-      "Payload serverUrl must be an http(s) URL without credentials",
+      "Payload serverUrl must be an http(s) URL without credentials, query, or fragment",
       undefined,
     );
   }

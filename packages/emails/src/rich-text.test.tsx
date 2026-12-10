@@ -109,5 +109,30 @@ describe("the rich text (D121)", () => {
     expect(fillRichText(null as unknown as never, ["email"], { email: "a@b.c" })).toEqual({
       root: { type: "root", children: [] },
     });
+
+    const arrayRoot = { root: [text("bad")] } as unknown as never;
+    expect(richTextHasText(arrayRoot)).toBe(false);
+    expect(lexicalToText(arrayRoot)).toBe("");
+    expect(fillRichText(arrayRoot, ["email"], { email: "a@b.c" })).toEqual({
+      root: { type: "root", children: [] },
+    });
+    expect(renderToStaticMarkup(<RichText document={arrayRoot} />)).toBe("");
+
+    const dirtyChildren = {
+      root: {
+        type: "root",
+        children: [
+          null,
+          "bad",
+          42,
+          [],
+          { type: "paragraph", children: [null, 1, [], text("Hi {{email}}")] },
+        ],
+      },
+    } as unknown as never;
+    expect(richTextHasText(dirtyChildren)).toBe(true);
+    const filledDirty = fillRichText(dirtyChildren, ["email"], { email: "a@b.c" });
+    expect(lexicalToText(filledDirty)).toBe("Hi a@b.c");
+    expect(renderToStaticMarkup(<RichText document={filledDirty} />)).toContain("Hi a@b.c");
   });
 });

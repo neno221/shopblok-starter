@@ -177,6 +177,12 @@ describe("the Payload client", () => {
     expect(() =>
       createPayloadClient({ serverUrl: "https://user:pass@payload.test", apiKey: "k" }),
     ).toThrow(/without credentials/);
+    expect(() =>
+      createPayloadClient({ serverUrl: "https://payload.test?token=1", apiKey: "k" }),
+    ).toThrow(/without credentials, query, or fragment/);
+    expect(() =>
+      createPayloadClient({ serverUrl: "https://payload.test#frag", apiKey: "k" }),
+    ).toThrow(/without credentials, query, or fragment/);
 
     const send = jest.fn(() => Promise.resolve(new Response(null, { status: 302 })));
     const client = createPayloadClient({

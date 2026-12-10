@@ -369,5 +369,18 @@ describe("PaymentMethodCard", () => {
         }),
       ).toBeTruthy();
     });
+
+    it("ignores Object.prototype keys in brand labels for both description and icons (SEC-19)", () => {
+      const base = method(card);
+      const { container } = setup({ ...base, brands: ["toString" as never] });
+      expect(
+        screen.getByRole("radio", {
+          name: "Credit or debit card",
+          description: "Accepts toString",
+        }),
+      ).toBeTruthy();
+      const icon = container.querySelector('[data-brand="toString"]');
+      expect(icon?.getAttribute("aria-label")).toBe("toString");
+    });
   });
 });

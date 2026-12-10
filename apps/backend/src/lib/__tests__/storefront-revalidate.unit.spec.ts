@@ -369,5 +369,21 @@ describe("postBatch", () => {
       ).resolves.toBe(false);
       expect(log.warn.mock.calls.length + log.error.mock.calls.length).toBe(1);
     }
+
+    for (const redirectResponse of [
+      new Response(null, { status: 302 }),
+      { type: "opaqueredirect", status: 0, ok: false, body: null } as unknown as Response,
+    ]) {
+      const log = logger();
+      await expect(
+        postBatch(batch, {
+          storefrontUrl: "http://localhost:8000",
+          secret: "s",
+          logger: log,
+          fetch: jest.fn().mockResolvedValue(redirectResponse),
+        }),
+      ).resolves.toBe(false);
+      expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("redirect refused"));
+    }
   });
 });

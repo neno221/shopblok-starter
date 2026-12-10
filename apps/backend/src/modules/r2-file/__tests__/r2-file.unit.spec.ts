@@ -239,6 +239,12 @@ describe("R2FileProviderService", () => {
     for (const bad of [
       "../secret.png",
       "medusa/../private/a.png",
+      "%2e%2e/secret.png",
+      "medusa/%2e%2e/x.png",
+      "a%2fb.png",
+      "a%5cb.png",
+      "a%00b.png",
+      "a%7fb.png",
       "/leading.png",
       "back\\slash.png",
       "double//slash.png",
@@ -258,6 +264,14 @@ describe("R2FileProviderService", () => {
     }
     expect(isPrivateKey("private/../medusa/x.png")).toBe(false);
     expect(received).toHaveLength(0);
+
+    const literalPercent = await service.upload({
+      filename: "50%-off.png",
+      mimeType: "image/png",
+      content: png,
+      access: "public",
+    });
+    expect(literalPercent.key).toMatch(/^medusa\/50%-off-[0-9A-Z]{26}\.png$/);
   });
 
   it("enforces raster MIME/extension allowlist on access: public uploads (SEC-14)", async () => {

@@ -91,11 +91,11 @@ function PaymentMethodCard({ method, copy, locale, ...props }: PaymentMethodCard
         </span>
         {method.brands.length === 0 ? null : (
           <span aria-hidden="true" className="flex shrink-0 flex-wrap items-center gap-2">
-            {method.brands.map((brand) => (
+            {method.brands.map((brand, index) => (
               <PaymentIcon
                 key={brand}
                 brand={brand}
-                label={copy.brands[brand]}
+                label={names[index]!}
                 size="md"
                 aria-hidden="true"
               />

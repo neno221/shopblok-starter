@@ -19,7 +19,7 @@ export type ResendOptions = {
 
 type InjectedDependencies = { logger: Logger };
 
-const HEADER_FORBIDDEN = /[\r\n\u0000]/;
+const HEADER_FORBIDDEN = /[\u0000-\u001f\u007f]/;
 const DEFAULT_SEND_TIMEOUT_MS = 10_000;
 
 /** Resend's error messages can quote an address (the recipient's, the account's): never logged. */
@@ -62,7 +62,7 @@ export class ResendNotificationProviderService extends AbstractNotificationProvi
       if (key === "from" && HEADER_FORBIDDEN.test(value)) {
         throw new MedusaError(
           MedusaError.Types.INVALID_DATA,
-          "resend: the from option must not contain CR, LF, or NUL.",
+          "resend: the from option must not contain control characters (CR, LF, NUL, C0/DEL).",
         );
       }
     }
@@ -78,7 +78,20 @@ export class ResendNotificationProviderService extends AbstractNotificationProvi
         `resend: the ${notification.template ?? "e-mail"} notification has no rendered content (subject and HTML), so nothing was sent.`,
       );
     }
-    const from = notification.from?.trim() || this.options_.from;
+    if (typeof notification.to !== "string" || notification.to.trim() === "") {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "resend: the notification recipient (to) is required.",
+      );
+    }
+    const rawFrom = notification.from;
+    if (typeof rawFrom === "string" && HEADER_FORBIDDEN.test(rawFrom)) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "resend: e-mail headers must not contain control characters (CR, LF, NUL, C0/DEL).",
+      );
+    }
+    const from = rawFrom?.trim() || this.options_.from;
     if (
       HEADER_FORBIDDEN.test(from) ||
       HEADER_FORBIDDEN.test(notification.to) ||
@@ -86,7 +99,7 @@ export class ResendNotificationProviderService extends AbstractNotificationProvi
     ) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
-        "resend: e-mail headers must not contain CR, LF, or NUL.",
+        "resend: e-mail headers must not contain control characters (CR, LF, NUL, C0/DEL).",
       );
     }
     const timeoutMs = this.options_.timeout_ms ?? DEFAULT_SEND_TIMEOUT_MS;

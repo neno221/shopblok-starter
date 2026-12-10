@@ -99,12 +99,24 @@ export function matchesMediaMagicBytes(mimeType: string, head: Buffer): boolean 
         head.subarray(8, 12).toString("ascii") === "WEBP"
       );
     case "image/avif": {
-      if (head.length < 12 || head.subarray(4, 8).toString("ascii") !== "ftyp") return false;
+      if (
+        head.length < 12 ||
+        head.readUInt32BE(0) < 12 ||
+        head.subarray(4, 8).toString("ascii") !== "ftyp"
+      ) {
+        return false;
+      }
       const box = head.subarray(8, Math.min(head.length, 64)).toString("ascii");
       return box.includes("avif") || box.includes("avis");
     }
     case "video/mp4": {
-      if (head.length < 12 || head.subarray(4, 8).toString("ascii") !== "ftyp") return false;
+      if (
+        head.length < 12 ||
+        head.readUInt32BE(0) < 12 ||
+        head.subarray(4, 8).toString("ascii") !== "ftyp"
+      ) {
+        return false;
+      }
       const major = head.subarray(8, 12).toString("ascii");
       return major !== "avif" && major !== "avis";
     }

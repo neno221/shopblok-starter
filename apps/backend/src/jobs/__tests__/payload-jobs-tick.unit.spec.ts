@@ -141,6 +141,12 @@ describe("payload-jobs-tick (M7 D148, 1)", () => {
     expect(
       tickSettings({ PAYLOAD_SERVER_URL: "https://user:pass@payload.test", CRON_SECRET: SECRET }),
     ).toBeUndefined();
+    expect(
+      tickSettings({ PAYLOAD_SERVER_URL: "https://payload.test?x=1", CRON_SECRET: SECRET }),
+    ).toBeUndefined();
+    expect(
+      tickSettings({ PAYLOAD_SERVER_URL: "https://payload.test#frag", CRON_SECRET: SECRET }),
+    ).toBeUndefined();
 
     const fetchMock = jest.fn().mockResolvedValue(new Response(null, { status: 302 }));
     const log = logger();

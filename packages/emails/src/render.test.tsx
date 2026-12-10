@@ -301,5 +301,31 @@ describe("the form e-mail (T99, D122)", () => {
       }),
     );
     expect(protoLang.text).toContain("Answers:");
+
+    const dirtyFormEmail = await render(
+      "form-message",
+      formInput({
+        message: {
+          root: {
+            type: "root",
+            children: [
+              null,
+              "ignored",
+              {
+                type: "paragraph",
+                children: [null, 0, [], { type: "text", text: "Hi {{name}} {{*}}", format: 0 }],
+              },
+            ],
+          },
+        } as never,
+      }),
+    );
+    expect(dirtyFormEmail.text).toContain("Hi Ana");
+
+    const arrayRootForm = await render(
+      "form-message",
+      formInput({ message: { root: [] } as never }),
+    );
+    expect(arrayRootForm.text).toContain("Answers:");
   });
 });

@@ -11,12 +11,16 @@ import { fillVariables } from "./variables";
 // filled in each text node before either is drawn, so a value is a text node: React escapes it in
 // the HTML, and the text part has it as written.
 
+const isNode = (value: unknown): value is LexicalNode =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 const childrenOf = (node: LexicalNode): LexicalNode[] =>
-  Array.isArray(node.children) ? (node.children as LexicalNode[]) : [];
+  Array.isArray(node.children) ? (node.children as unknown[]).filter(isNode) : [];
 
 const isDocument = (value: unknown): value is RichTextDocument => {
-  const root = (value as { root?: unknown } | null | undefined)?.root;
-  return typeof root === "object" && root !== null;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const root = (value as { root?: unknown }).root;
+  return isNode(root);
 };
 
 /** The document's text, or `""` when it is not Lexical JSON or has no text. */

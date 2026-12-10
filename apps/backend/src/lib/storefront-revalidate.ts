@@ -361,6 +361,13 @@ export async function postBatch(batch: Batch, options: PostOptions): Promise<boo
       redirect: "manual",
       signal: AbortSignal.timeout(timeoutMs),
     });
+    if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
+      await response.body?.cancel();
+      logger.warn(
+        `storefront-revalidate: ${url} redirect refused (${response.status || response.type}) for ${batch.tags.join(", ")}`,
+      );
+      return false;
+    }
     if (!response.ok) {
       await response.body?.cancel();
       logger.warn(

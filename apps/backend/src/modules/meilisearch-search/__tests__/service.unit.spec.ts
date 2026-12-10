@@ -563,6 +563,39 @@ describe("MeilisearchSearchService", () => {
           }),
         ),
       ).rejects.toThrow(/at most 20/);
+
+      for (const badBound of [null, "", true, Number.NaN, Number.POSITIVE_INFINITY]) {
+        await expect(
+          service.search(
+            query({
+              search_options: {
+                facets: [
+                  {
+                    field: "min_price_eur",
+                    type: "range",
+                    ranges: [{ from: badBound as never }],
+                  },
+                ],
+              },
+            }),
+          ),
+        ).rejects.toThrow(/must be numbers/);
+        await expect(
+          service.search(
+            query({
+              search_options: {
+                facets: [
+                  {
+                    field: "min_price_eur",
+                    type: "range",
+                    ranges: [{ to: badBound as never }],
+                  },
+                ],
+              },
+            }),
+          ),
+        ).rejects.toThrow(/must be numbers/);
+      }
     });
   });
 });

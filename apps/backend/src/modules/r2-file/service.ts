@@ -48,6 +48,7 @@ export const PRIVATE_PREFIX = "private/";
 const DEFAULT_MAX_BUFFER_BYTES = 25 * 1024 * 1024;
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const ENCODED_UNSAFE_SEGMENT = /%(?:2e|2f|5c|7f|[01][0-9a-f])/i;
 
 const PUBLIC_RASTER_MIME_EXTENSIONS = new Map<string, readonly string[]>([
   ["image/jpeg", [".jpg", ".jpeg"]],
@@ -65,7 +66,8 @@ function validateRelativeObjectPath(raw: string, label: string): string {
     raw === "" ||
     raw.startsWith("/") ||
     raw.includes("\\") ||
-    CONTROL_CHARS.test(raw)
+    CONTROL_CHARS.test(raw) ||
+    ENCODED_UNSAFE_SEGMENT.test(raw)
   ) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, `r2: invalid ${label}.`);
   }

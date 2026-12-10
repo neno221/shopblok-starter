@@ -40,7 +40,9 @@ export function tickSettings(env: Env): TickSettings | undefined {
   if (
     (origin.protocol !== "http:" && origin.protocol !== "https:") ||
     origin.username !== "" ||
-    origin.password !== ""
+    origin.password !== "" ||
+    origin.search !== "" ||
+    origin.hash !== ""
   ) {
     return undefined;
   }

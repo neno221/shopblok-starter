@@ -794,14 +794,10 @@ export class MeilisearchSearchService extends AbstractSearchProviderService {
         );
       }
       return facet.ranges.map((range) => {
-        const bounds = [
-          range.from !== undefined ? `${facet.field} >= ${Number(range.from)}` : undefined,
-          range.to !== undefined ? `${facet.field} < ${Number(range.to)}` : undefined,
-        ].filter((clause): clause is string => clause !== undefined);
-
         if (
           [range.from, range.to].some(
-            (bound) => bound !== undefined && !Number.isFinite(Number(bound)),
+            (bound) =>
+              bound !== undefined && (typeof bound !== "number" || !Number.isFinite(bound)),
           )
         ) {
           throw new MedusaError(
@@ -809,6 +805,11 @@ export class MeilisearchSearchService extends AbstractSearchProviderService {
             `Meilisearch: the range bounds of "${facet.field}" must be numbers`,
           );
         }
+
+        const bounds = [
+          range.from !== undefined ? `${facet.field} >= ${range.from}` : undefined,
+          range.to !== undefined ? `${facet.field} < ${range.to}` : undefined,
+        ].filter((clause): clause is string => clause !== undefined);
 
         const filter = [params.filter, ...bounds]
           .filter(Boolean)

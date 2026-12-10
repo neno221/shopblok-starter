@@ -1,7 +1,7 @@
 import { s3Storage } from "@payloadcms/storage-s3";
 import { APIError, Forbidden, type PayloadRequest, type Plugin } from "payload";
 import { staffUser } from "./access/roles";
-import { validateMediaUpload } from "./collections/media";
+import { normalizeMediaMime, validateMediaUpload } from "./collections/media";
 
 // Payload's media on Cloudflare R2 (M6 D127, T95; SPEC §10.7), by env: with every `S3_*` key of the
 // integration's storefront part (`@shopblok/integrations`), `media`'s files go to `S3_BUCKET` over
@@ -33,6 +33,7 @@ export const SIGNED_DOWNLOAD_SECONDS = 300;
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const ENCODED_UNSAFE_SEGMENT = /%(?:2e|2f|5c|7f|[01][0-9a-f])/i;
 
 function assertSafePathSegments(raw: string, label: string): string {
   if (
@@ -40,7 +41,8 @@ function assertSafePathSegments(raw: string, label: string): string {
     raw === "" ||
     raw.startsWith("/") ||
     raw.includes("\\") ||
-    CONTROL_CHARS.test(raw)
+    CONTROL_CHARS.test(raw) ||
+    ENCODED_UNSAFE_SEGMENT.test(raw)
   ) {
     throw new APIError(`Invalid ${label}.`, 400);
   }
@@ -83,22 +85,25 @@ export function publicFileUrl(publicUrl: string, filename: string, prefix?: stri
   return `${publicUrl}/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-export function validateSignedMediaUpload(body: unknown): void {
-  if (body === null || typeof body !== "object") {
+export function validateSignedMediaUpload(body: unknown): Record<string, unknown> {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
     throw new APIError("Signed upload request body must be a JSON object.", 400);
   }
-  const { collectionSlug, docPrefix, filename, filesize, mimeType } = body as Record<
-    string,
-    unknown
-  >;
+  const record = body as Record<string, unknown>;
+  const { collectionSlug, docPrefix, filename, filesize, mimeType } = record;
   if (collectionSlug !== "media") {
     throw new APIError("Signed client uploads are only allowed for the media collection.", 400);
   }
+  let normalizedDocPrefix: string | undefined;
   if (docPrefix !== undefined && docPrefix !== "") {
     if (typeof docPrefix !== "string") {
       throw new APIError("Invalid docPrefix.", 400);
     }
-    assertSafePathSegments(docPrefix, "docPrefix");
+    const trimmed = docPrefix.trim();
+    if (trimmed === "") {
+      throw new APIError("Invalid docPrefix.", 400);
+    }
+    normalizedDocPrefix = assertSafePathSegments(trimmed, "docPrefix");
   }
   if (
     typeof filename !== "string" ||
@@ -108,6 +113,12 @@ export function validateSignedMediaUpload(body: unknown): void {
     throw new APIError("filename, mimeType, and filesize are required for signed uploads.", 400);
   }
   validateMediaUpload({ filename, mimeType, filesize });
+  return {
+    ...record,
+    filename,
+    mimeType: normalizeMediaMime(mimeType),
+    ...(normalizedDocPrefix !== undefined ? { docPrefix: normalizedDocPrefix } : {}),
+  };
 }
 
 /**
@@ -172,9 +183,9 @@ export function mediaStorage(env: StorageEnv): Plugin {
             throw new APIError("Content-Type expected to be application/json", 400);
           }
           const body = await req.json();
-          validateSignedMediaUpload(body);
+          const normalized = validateSignedMediaUpload(body);
           const nextReq = Object.create(req, {
-            json: { value: async () => body, configurable: true },
+            json: { value: async () => normalized, configurable: true },
           });
           return inner(nextReq);
         },

@@ -10,6 +10,7 @@ import {
   SIGNED_DOWNLOAD_SECONDS,
   STORAGE_KEYS,
   storageSettings,
+  validateSignedMediaUpload,
 } from "./storage";
 
 // Stand-ins, not keys (D115).
@@ -88,8 +89,23 @@ describe("mediaStorage", () => {
   });
 
   it("refuses unsafe filenames in publicFileUrl and enforces media allowlist/staff on signed uploads (SEC-14)", async () => {
-    expect(() => publicFileUrl("https://pub-abc.r2.dev", "../secret.png", MEDIA_PREFIX)).toThrow();
-    expect(() => publicFileUrl("https://pub-abc.r2.dev", "bad\x00.png", MEDIA_PREFIX)).toThrow();
+    for (const badPath of [
+      "../secret.png",
+      "bad\x00.png",
+      "%2e%2e/secret.png",
+      "a%2fb.png",
+      "a%5cb.png",
+      "a%00b.png",
+      "a%7fb.png",
+    ]) {
+      expect(
+        () => publicFileUrl("https://pub-abc.r2.dev", badPath, MEDIA_PREFIX),
+        badPath,
+      ).toThrow();
+    }
+    expect(publicFileUrl("https://pub-abc.r2.dev", "50%-off.png", MEDIA_PREFIX)).toBe(
+      "https://pub-abc.r2.dev/media/50%25-off.png",
+    );
 
     const on = await apply(R2);
     const endpoint = on.endpoints?.find((e) => e.path === "/storage-s3-generate-signed-url");
@@ -114,6 +130,21 @@ describe("mediaStorage", () => {
       { collectionSlug: "media", filename: "bad.svg", mimeType: "image/svg+xml", filesize: 100 },
       { collectionSlug: "media", filename: "bad.html", mimeType: "text/html", filesize: 100 },
       { collectionSlug: "media", filename: "../x.png", mimeType: "image/png", filesize: 100 },
+      { collectionSlug: "media", filename: "%2e%2e/x.png", mimeType: "image/png", filesize: 100 },
+      {
+        collectionSlug: "media",
+        docPrefix: "   ",
+        filename: "pic.png",
+        mimeType: "image/png",
+        filesize: 100,
+      },
+      {
+        collectionSlug: "media",
+        docPrefix: "a%2fb",
+        filename: "pic.png",
+        mimeType: "image/png",
+        filesize: 100,
+      },
       { collectionSlug: "media", filename: "pic.jpg", mimeType: "image/png", filesize: 100 },
       {
         collectionSlug: "media",
@@ -127,6 +158,22 @@ describe("mediaStorage", () => {
         JSON.stringify(bad),
       ).rejects.toThrow();
     }
+
+    expect(
+      validateSignedMediaUpload({
+        collectionSlug: "media",
+        docPrefix: " products ",
+        filename: "50%-off.png",
+        mimeType: " IMAGE/PNG; charset=utf-8 ",
+        filesize: 1024,
+      }),
+    ).toEqual({
+      collectionSlug: "media",
+      docPrefix: "products",
+      filename: "50%-off.png",
+      mimeType: "image/png",
+      filesize: 1024,
+    });
   });
 });
 

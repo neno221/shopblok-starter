@@ -54,7 +54,9 @@ describe("Media hardening (SEC-14)", () => {
     const gif = Buffer.from("GIF89a");
     const webp = Buffer.from("RIFF\x00\x00\x00\x00WEBP");
     const avif = Buffer.from("\x00\x00\x00\x1cftypavif\x00\x00\x00\x00");
+    const shortBoxAvif = Buffer.from("\x00\x00\x00\x08ftypavif\x00\x00\x00\x00");
     const mp4 = Buffer.from("\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00");
+    const shortBoxMp4 = Buffer.from("\x00\x00\x00\x04ftypmp42\x00\x00\x00\x00");
     const webm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f]);
     const vtt = Buffer.from("WEBVTT\n\n00:00.000 --> 00:02.000\nHello\n");
     const htmlAsPng = Buffer.from("<html><script>alert(1)</script></html>");
@@ -65,7 +67,9 @@ describe("Media hardening (SEC-14)", () => {
     expect(matchesMediaMagicBytes("image/gif", gif)).toBe(true);
     expect(matchesMediaMagicBytes("image/webp", webp)).toBe(true);
     expect(matchesMediaMagicBytes("image/avif", avif)).toBe(true);
+    expect(matchesMediaMagicBytes("image/avif", shortBoxAvif)).toBe(false);
     expect(matchesMediaMagicBytes("video/mp4", mp4)).toBe(true);
+    expect(matchesMediaMagicBytes("video/mp4", shortBoxMp4)).toBe(false);
     expect(matchesMediaMagicBytes("video/mp4", avif)).toBe(false);
     expect(matchesMediaMagicBytes("video/webm", webm)).toBe(true);
     expect(matchesMediaMagicBytes("text/vtt", vtt)).toBe(true);
