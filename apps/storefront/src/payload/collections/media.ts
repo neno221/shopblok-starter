@@ -167,31 +167,45 @@ export function validateMediaUpload(input: {
   }
 }
 
-async function readMediaHead(file: { data?: Buffer; tempFilePath?: string }): Promise<Buffer> {
+async function readMediaFileInfo(file: {
+  data?: Buffer;
+  tempFilePath?: string;
+  size?: number;
+}): Promise<{ head: Buffer; filesize: number }> {
+  const reportedSize = typeof file.size === "number" ? file.size : undefined;
   if (Buffer.isBuffer(file.data) && file.data.length > 0) {
-    return file.data.subarray(0, 128);
+    return {
+      head: file.data.subarray(0, 128),
+      filesize: reportedSize ?? file.data.length,
+    };
   }
   if (typeof file.tempFilePath === "string" && file.tempFilePath !== "") {
     const handle = await open(file.tempFilePath, "r");
     try {
       const buf = Buffer.alloc(128);
-      const { bytesRead } = await handle.read(buf, 0, 128, 0);
-      return buf.subarray(0, bytesRead);
+      const [{ bytesRead }, info] = await Promise.all([
+        handle.read(buf, 0, 128, 0),
+        reportedSize === undefined ? handle.stat() : Promise.resolve(undefined),
+      ]);
+      return {
+        head: buf.subarray(0, bytesRead),
+        filesize: reportedSize ?? info?.size ?? 0,
+      };
     } finally {
       await handle.close();
     }
   }
-  return Buffer.alloc(0);
+  return { head: Buffer.alloc(0), filesize: reportedSize ?? 0 };
 }
 
 const validateMediaBeforeValidate: CollectionBeforeValidateHook = async ({ data, req }) => {
   if (req.file !== undefined) {
-    const head = await readMediaHead(req.file);
+    const { head, filesize } = await readMediaFileInfo(req.file);
     const filename = req.file.name || (typeof data?.filename === "string" ? data.filename : "");
     validateMediaUpload({
       filename,
-      mimeType: req.file.mimetype,
-      filesize: req.file.size,
+      mimeType: req.file.mimetype || (typeof data?.mimeType === "string" ? data.mimeType : ""),
+      filesize,
       head,
     });
   }

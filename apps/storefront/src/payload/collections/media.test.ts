@@ -114,6 +114,38 @@ describe("Media hardening (SEC-14)", () => {
       } as never),
     ).rejects.toThrow(/do not match declared MIME type/);
 
+    // Payload's generateFileData sets req.file.size = undefined when sharp does not reprocess root images.
+    await expect(
+      hook({
+        data: { alt: "Cleared size" },
+        operation: "create",
+        req: {
+          file: {
+            name: "cleared-size.png",
+            mimetype: "image/png",
+            size: undefined,
+            data: png,
+          },
+        } as unknown as PayloadRequest,
+      } as never),
+    ).resolves.toEqual({ alt: "Cleared size" });
+
+    // Empty 0-byte upload still fails even when size is undefined.
+    await expect(
+      hook({
+        data: { alt: "Empty" },
+        operation: "create",
+        req: {
+          file: {
+            name: "empty.png",
+            mimetype: "image/png",
+            size: undefined,
+            data: Buffer.alloc(0),
+          },
+        } as unknown as PayloadRequest,
+      } as never),
+    ).rejects.toThrow(/between 1 and/);
+
     // Client uploads via R2 stream into req.file.tempFilePath with an empty data Buffer.
     const dir = mkdtempSync(path.join(tmpdir(), "media-hook-"));
     try {
@@ -127,7 +159,7 @@ describe("Media hardening (SEC-14)", () => {
             file: {
               name: "upload.png",
               mimetype: "image/png",
-              size: png.length,
+              size: undefined,
               data: Buffer.alloc(0),
               tempFilePath,
             },
