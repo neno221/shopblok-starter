@@ -1,15 +1,10 @@
 import type { SearchTypes } from "@medusajs/framework/types";
-import {
-  defineSearchIndex,
-  graphConsume,
-  graphSeed,
-  search,
-} from "@medusajs/framework/utils";
+import { defineSearchIndex, graphConsume, graphSeed, search } from "@medusajs/framework/utils";
 
 import { toFacetIds, trimmed } from "./helpers/facets";
 import { type ProductOptionRow, toOptionValues } from "./helpers/option-values";
 import { loadPricing, priceFields, toProductPricing } from "./helpers/pricing";
-import { resolveProductIds } from "./helpers/resolve-product-ids";
+import { PRODUCT_EVENTS, resolveProductIds } from "./helpers/resolve-product-ids";
 import {
   DEFAULT_LOCALE,
   type ProductTexts,
@@ -54,10 +49,12 @@ type ProductRow = {
   sales_channels?: ({ id?: string | null } | null)[] | null;
   categories?: ({ id?: string | null; name?: string | null } | null)[] | null;
   tags?: ({ id?: string | null; value?: string | null } | null)[] | null;
-  options?: (ProductOptionRow & {
-    id?: string | null;
-    values?: ({ id?: string | null; value?: string | null } | null)[] | null;
-  })[] | null;
+  options?:
+    | (ProductOptionRow & {
+        id?: string | null;
+        values?: ({ id?: string | null; value?: string | null } | null)[] | null;
+      })[]
+    | null;
 };
 
 /**
@@ -94,26 +91,14 @@ const productFields = search.define({
   category: search.keyword().array().retrievable(),
   option_values: search.keyword().array().retrievable(),
   category_ids: search.keyword().array().filterable().facetable().retrievable(),
-  collection_ids: search
-    .keyword()
-    .array()
-    .filterable()
-    .facetable()
-    .retrievable(),
-  option_value_ids: search
-    .keyword()
-    .array()
-    .filterable()
-    .facetable()
-    .retrievable(),
+  collection_ids: search.keyword().array().filterable().facetable().retrievable(),
+  option_value_ids: search.keyword().array().filterable().facetable().retrievable(),
   tag_ids: search.keyword().array().filterable().facetable().retrievable(),
   labels: search.keyword().array().retrievable(),
   ...priceFields,
 });
 
-type ProductDocument = SearchTypes.InferSearchDocumentType<
-  typeof productFields
->;
+type ProductDocument = SearchTypes.InferSearchDocumentType<typeof productFields>;
 
 /** The fields a locale's copy replaces on Meilisearch: what is written in a language. */
 function localizedTexts(texts: ProductTexts) {
@@ -170,10 +155,7 @@ function toDocument(
  */
 const source = {
   fields: PRODUCT_GRAPH_FIELDS,
-  transform: async (
-    rows: ProductRow[],
-    context: SearchTypes.SearchIngestionContext,
-  ) => {
+  transform: async (rows: ProductRow[], context: SearchTypes.SearchIngestionContext) => {
     const { query } = context.container;
     const ids = rows.map((row) => row.id);
     const [pricing, texts] = await Promise.all([
@@ -185,9 +167,7 @@ const source = {
     // over with it (`default_provider`, or Meilisearch's once its keys are set).
     const perLocale = context.index.provider === MEILISEARCH_PROVIDER_ID;
 
-    return rows.map((row) =>
-      toDocument(row, pricing.get(row.id), texts.get(row.id), perLocale),
-    );
+    return rows.map((row) => toDocument(row, pricing.get(row.id), texts.get(row.id), perLocale));
   },
 };
 
@@ -213,38 +193,13 @@ function resolveIds(
  * script) ends with `searchModule.reindex({ index: "product" })` instead of
  * waiting for the backlog (SETUP.md, "Search on Postgres (T43)").
  *
- * TODO: price lists' events (Medusa 2.22: created, updated, deleted, prices_added,
- * prices_updated, prices_removed) are not followed here yet; the storefront's
- * revalidation follows them (`lib/storefront-revalidate.ts`, D112).
- * TODO: price lists crossing their start or end date change prices silently.
- * TODO: linkProductsToSalesChannelWorkflow emits nothing.
- * TODO: batchLinkProductsToCategoryWorkflow emits nothing.
- * TODO: upsertVariantPricesWorkflow emits nothing when called directly.
+ * Price lists emit all six Medusa 2.22+ events (`created`, `updated`, `deleted`, `prices_added`,
+ * `prices_updated`, `prices_removed`), re-indexing affected products immediately (`LOG-17`).
+ * Scheduled sales crossing `starts_at`/`ends_at` are caught every ten minutes by
+ * `jobs/search-price-sync.ts`, and un-emitted workflow links (`linkProductsToSalesChannelWorkflow`,
+ * `batchLinkProductsToCategoryWorkflow`, direct `upsertVariantPricesWorkflow`) are healed by the
+ * periodic zero-downtime `jobs/search-drift-catchup.ts` swap reindex.
  */
-const PRODUCT_EVENTS = [
-  "product.created",
-  "product.updated",
-  "product.deleted",
-  "product-variant.created",
-  "product-variant.updated",
-  "product-variant.deleted",
-  "product-option.created",
-  "product-option.updated",
-  "product-option.deleted",
-  "product-option-value.updated",
-  "product-option-value.deleted",
-  "product-tag.updated",
-  "product-tag.deleted",
-  "product-category.updated",
-  "product-category.deleted",
-  "product-collection.updated",
-  "product-collection.deleted",
-  "sales-channel.deleted",
-  "translation.created",
-  "translation.updated",
-  "translation.deleted",
-];
-
 export default defineSearchIndex({
   name: "product",
   entity: "product",
@@ -264,7 +219,7 @@ export default defineSearchIndex({
       },
     },
   },
-  events: PRODUCT_EVENTS,
+  events: [...PRODUCT_EVENTS],
   consume: graphConsume<typeof productFields, ProductRow>({
     ...source,
     resolve_ids: resolveIds,

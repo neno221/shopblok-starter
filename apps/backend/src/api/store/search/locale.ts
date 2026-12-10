@@ -1,12 +1,5 @@
-import type {
-  MedusaNextFunction,
-  MedusaRequest,
-  MedusaResponse,
-} from "@medusajs/framework/http";
-import {
-  ContainerRegistrationKeys,
-  Modules,
-} from "@medusajs/framework/utils";
+import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 
 import { MEILISEARCH_PROVIDER_ID } from "../../../modules/meilisearch-search/locales";
 import { DEFAULT_LOCALE, storeLocales } from "../../../search/helpers/translations";
@@ -79,23 +72,38 @@ let cached: { search: SearchModule; at: number; providers: Map<string, string> }
 export async function activeProviders(
   search: SearchModule,
   now: number = Date.now(),
+  warn?: (message: string) => void,
 ): Promise<Map<string, string>> {
   if (cached?.search === search && now - cached.at < ACTIVE_PROVIDERS_TTL_MS) {
     return cached.providers;
   }
 
-  const providers = new Map<string, string>();
+  try {
+    const providers = new Map<string, string>();
 
-  for (const index of await search.listIndexes()) {
-    providers.set(index.name, index.provider);
-    if (index.entity) {
-      providers.set(index.entity, index.provider);
+    for (const index of await search.listIndexes()) {
+      providers.set(index.name, index.provider);
+      if (index.entity) {
+        providers.set(index.entity, index.provider);
+      }
     }
+
+    cached = { search, at: now, providers };
+
+    return providers;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (cached?.search === search) {
+      warn?.(
+        `[Search] activeProviders: listIndexes failed (${reason}); falling back to stale cache`,
+      );
+      return cached.providers;
+    }
+    warn?.(
+      `[Search] activeProviders: listIndexes failed (${reason}); falling back to empty provider map`,
+    );
+    return new Map<string, string>();
   }
-
-  cached = { search, at: now, providers };
-
-  return providers;
 }
 
 /** Forgets the cached providers, so the next request reads them again (tests). */
@@ -116,13 +124,21 @@ export async function localizeStoreSearch(
 
   if (body) {
     const search = req.scope.resolve(Modules.SEARCH, { allowUnregistered: true }) as
-      | SearchModule
-      | undefined;
+      SearchModule | undefined;
+    const logger = req.scope.resolve(ContainerRegistrationKeys.LOGGER, {
+      allowUnregistered: true,
+    }) as { warn?: (message: string) => void } | undefined;
+    const warn = typeof logger?.warn === "function" ? logger.warn.bind(logger) : undefined;
     const [locale, providers] = await Promise.all([
-      storeLocales(req.scope.resolve(ContainerRegistrationKeys.QUERY)).then((supported) =>
-        chooseSearchLocale((req as { locale?: string }).locale, supported),
-      ),
-      search ? activeProviders(search) : new Map<string, string>(),
+      storeLocales(req.scope.resolve(ContainerRegistrationKeys.QUERY))
+        .then((supported) => chooseSearchLocale((req as { locale?: string }).locale, supported))
+        .catch((error) => {
+          warn?.(
+            `[Search] localizeStoreSearch: storeLocales failed (${error instanceof Error ? error.message : String(error)}); falling back to ${DEFAULT_LOCALE}`,
+          );
+          return DEFAULT_LOCALE;
+        }),
+      search ? activeProviders(search, Date.now(), warn) : new Map<string, string>(),
     ]);
 
     // An unknown index gets no locales: the route answers it with a 404.

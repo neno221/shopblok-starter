@@ -7,5 +7,11 @@ export const PAYLOAD_MODULE = "payload";
 
 export default Module(PAYLOAD_MODULE, { service: PayloadModuleService });
 
-export type { PayloadModuleOptions, RunCounts, SyncRun } from "./service";
+export type {
+  BulkSyncState,
+  BulkSyncStatus,
+  PayloadModuleOptions,
+  RunCounts,
+  SyncRun,
+} from "./service";
 export { PayloadModuleService };

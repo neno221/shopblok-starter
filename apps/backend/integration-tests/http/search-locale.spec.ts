@@ -13,8 +13,13 @@
  *   pnpm --filter @shopblok/backend test:integration:http search-locale.spec
  */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
-import { deleteTranslationsWorkflow } from "@medusajs/medusa/core-flows";
+import { ContainerRegistrationKeys, Modules, PriceListStatus } from "@medusajs/framework/utils";
+import {
+  batchPriceListPricesWorkflow,
+  createPriceListsWorkflow,
+  deletePriceListsWorkflow,
+  deleteTranslationsWorkflow,
+} from "@medusajs/medusa/core-flows";
 import { forgetActiveProviders } from "../../src/api/store/search/locale";
 
 import {
@@ -63,10 +68,15 @@ medusaIntegrationTestRunner({
 
       /** The ids of a `q` search's hits. A status other than 200 fails at once, with the body. */
       const hitIds = async (q: string, locale?: string, extra: object = {}) => {
-        const response = await search({ entity: "product", filters: q ? { q } : {}, ...extra }, locale);
+        const response = await search(
+          { entity: "product", filters: q ? { q } : {}, ...extra },
+          locale,
+        );
 
         if (response.status !== 200) {
-          throw new Error(`q=${q} locale=${locale}: HTTP ${response.status} ${JSON.stringify(response.data)}`);
+          throw new Error(
+            `q=${q} locale=${locale}: HTTP ${response.status} ${JSON.stringify(response.data)}`,
+          );
         }
 
         return (response.data.results[0].hits as Hit[]).map((hit) => hit.id);
@@ -133,7 +143,12 @@ medusaIntegrationTestRunner({
           ] as const) {
             const ids = await hitIds(q, locale);
 
-            expect({ locale, q, hit: ids.includes(linenId), sweater: ids.includes(sweaterId) }).toEqual({
+            expect({
+              locale,
+              q,
+              hit: ids.includes(linenId),
+              sweater: ids.includes(sweaterId),
+            }).toEqual({
               locale,
               q,
               hit: true,
@@ -154,7 +169,10 @@ medusaIntegrationTestRunner({
         });
 
         it("search_text is never returned on a hit; the default language's title is", async () => {
-          const response = await search({ entity: "product", filters: { q: "πουκάμισο" } }, "el-GR");
+          const response = await search(
+            { entity: "product", filters: { q: "πουκάμισο" } },
+            "el-GR",
+          );
           const hit = (response.data.results[0].hits as Hit[]).find((h) => h.id === linenId)!;
 
           expect(hit.document).not.toHaveProperty("search_text");
@@ -186,7 +204,9 @@ medusaIntegrationTestRunner({
           const word = "Καλοκαιρινό";
 
           expect(await hitIds(word)).toEqual([]);
-          await changeTranslation(getContainer(), linenId, "el-GR", { title: `${word} λινό πουκάμισο` });
+          await changeTranslation(getContainer(), linenId, "el-GR", {
+            title: `${word} λινό πουκάμισο`,
+          });
 
           const { elapsedMs } = await until(async () => (await hitIds(word)).includes(linenId), {
             what: "the updated Greek title to be found",
@@ -211,7 +231,9 @@ medusaIntegrationTestRunner({
           const [tag] = await products.createProductTags([{ value: "summer" }]);
 
           await products.updateProducts(linenId, { tag_ids: [tag!.id] });
-          await container.resolve(Modules.SEARCH).ingest({ name: "product.updated", data: [{ id: linenId }] });
+          await container
+            .resolve(Modules.SEARCH)
+            .ingest({ name: "product.updated", data: [{ id: linenId }] });
           expect(await hitIds("Sommer")).toEqual([]);
 
           // The tag is a facet by id, which the storefront labels in the visitor's locale.
@@ -236,7 +258,9 @@ medusaIntegrationTestRunner({
           });
 
           expect(data).toHaveLength(1);
-          await deleteTranslationsWorkflow(container).run({ input: { ids: data.map((t) => t.id) } });
+          await deleteTranslationsWorkflow(container).run({
+            input: { ids: data.map((t) => t.id) },
+          });
           await until(async () => !(await hitIds("Leinenhemd")).includes(linenId), {
             what: "the deleted German title to stop hitting",
           });
@@ -292,13 +316,15 @@ medusaIntegrationTestRunner({
             { headers: { ...headers, "x-medusa-locale": "el-GR" } },
           );
 
-          expect((response.data.product_categories as { name: string }[]).map((c) => c.name).sort()).toEqual(
-            ["Πλεκτά", "Πουκάμισα"].sort(),
-          );
+          expect(
+            (response.data.product_categories as { name: string }[]).map((c) => c.name).sort(),
+          ).toEqual(["Πλεκτά", "Πουκάμισα"].sort());
         });
 
         it("a facet id narrows the hits", async () => {
-          expect(await hitIds("", undefined, { filters: { category_ids: [knitwearId] } })).toEqual([sweaterId]);
+          expect(await hitIds("", undefined, { filters: { category_ids: [knitwearId] } })).toEqual([
+            sweaterId,
+          ]);
         });
       });
 
@@ -358,15 +384,22 @@ medusaIntegrationTestRunner({
 
             try {
               const response = await search(
-                { entity: "product", filters: { q: "x" }, ...(searchOptions ? { search_options: searchOptions } : {}) },
+                {
+                  entity: "product",
+                  filters: { q: "x" },
+                  ...(searchOptions ? { search_options: searchOptions } : {}),
+                },
                 locale,
               );
 
               expect(response.status).toBe(200);
               expect(searchSpy).toHaveBeenCalledTimes(1);
 
-              return (searchSpy.mock.calls[0]![0] as unknown as { search_options?: { locales?: string[] } }[])[0]!
-                .search_options?.locales;
+              return (
+                searchSpy.mock.calls[0]![0] as unknown as {
+                  search_options?: { locales?: string[] };
+                }[]
+              )[0]!.search_options?.locales;
             } finally {
               indexSpy.mockRestore();
               searchSpy.mockRestore();
@@ -387,6 +420,106 @@ medusaIntegrationTestRunner({
           it("overwrites the caller's locales", async () => {
             expect(await sent("de-DE", { locales: ["fr-FR", "zz-ZZ"] })).toEqual(["de-DE"]);
           });
+
+          it("does not abort POST /store/search with 500 when listIndexes fails transiently (LOG-17)", async () => {
+            const container = getContainer();
+            const searchModule = container.resolve(Modules.SEARCH);
+            const spy = jest
+              .spyOn(searchModule, "listIndexes")
+              .mockRejectedValue(new Error("transient db hiccup"));
+            forgetActiveProviders();
+            try {
+              const response = await search(
+                {
+                  entity: "product",
+                  filters: { q: "shirt" },
+                  search_options: { locales: ["zz-ZZ"] },
+                },
+                "el-GR",
+              );
+              expect(response.status).toBe(200);
+              expect((response.data.results[0].hits as Hit[]).map((h) => h.id)).toContain(linenId);
+            } finally {
+              spy.mockRestore();
+              forgetActiveProviders();
+            }
+          });
+        });
+      });
+
+      describe("LOG-17: price-list.* events keep search index prices and on_sale_* fresh", () => {
+        it("updates min_price_eur and on_sale_eur when a sale price is added and reverts when deleted", async () => {
+          const container = getContainer();
+          const query = container.resolve(ContainerRegistrationKeys.QUERY);
+          const { data: variants } = await query.graph({
+            entity: "product_variant",
+            fields: ["id"],
+            filters: { product_id: linenId },
+          });
+          const variantIds = (variants as { id: string }[]).map((v) => v.id);
+          expect(variantIds.length).toBeGreaterThan(0);
+
+          const productDoc = async () => {
+            const response = await search({ entity: "product", filters: { id: [linenId] } });
+            expect(response.status).toBe(200);
+            return (response.data.results[0].hits as Hit[]).find((h) => h.id === linenId)?.document;
+          };
+
+          const before = await productDoc();
+          expect(before).toMatchObject({ min_price_eur: 49, on_sale_eur: false });
+
+          const { result: lists } = await createPriceListsWorkflow(container).run({
+            input: {
+              price_lists_data: [
+                {
+                  title: "Search index sale",
+                  description: "LOG-17 integration test",
+                  status: PriceListStatus.ACTIVE,
+                },
+              ],
+            },
+          });
+          const listId = lists[0]!.id;
+
+          try {
+            await batchPriceListPricesWorkflow(container).run({
+              input: {
+                data: {
+                  id: listId,
+                  create: variantIds.map((variant_id) => ({
+                    amount: 35,
+                    currency_code: "eur",
+                    variant_id,
+                  })),
+                  update: [],
+                  delete: [],
+                },
+              },
+            });
+
+            await until(
+              async () => {
+                const doc = await productDoc();
+                return doc?.min_price_eur === 35 && doc?.on_sale_eur === true ? doc : undefined;
+              },
+              { what: "price-list.prices_added to update search index price" },
+            );
+
+            await deletePriceListsWorkflow(container).run({ input: { ids: [listId] } });
+
+            await until(
+              async () => {
+                const doc = await productDoc();
+                return doc?.min_price_eur === 49 && doc?.on_sale_eur === false ? doc : undefined;
+              },
+              { what: "price-list.deleted to revert search index price" },
+            );
+          } catch (error) {
+            await deletePriceListsWorkflow(container)
+              .run({ input: { ids: [listId] } })
+              .catch(() => undefined);
+            throw error;
+          }
         });
       });
     });

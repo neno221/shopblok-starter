@@ -1,3 +1,5 @@
+import type { ILockingModule, MedusaContainer } from "@medusajs/framework/types";
+import { Modules } from "@medusajs/framework/utils";
 import {
   createStep,
   createWorkflow,
@@ -12,32 +14,98 @@ import type PayloadModuleService from "../modules/payload/service";
 import type { Snapshot } from "../modules/payload/service";
 
 /**
- * The Medusa → Payload sync's writes (D75), one document per run, each step with its
- * compensation: if a later step fails, the document is put back as it was (or removed, when the
- * run created it), so Payload never keeps half of a write. The reads from Medusa and the choice of
- * what to write are in `src/lib/payload-sync.ts`.
+ * The Medusa → Payload sync's writes (D75, M9 LOG-06), one document per run, serialized per
+ * `collection:medusaId` via `Modules.LOCKING`, each step with its compensation: if a later step
+ * fails, the document is put back as it was (or removed, when the run created it), so Payload
+ * never keeps half of a write. The reads from Medusa and the choice of what to write are in
+ * `src/lib/payload-sync.ts`.
  */
 
 type DocumentInput = { collection: SyncCollection; document: SyncDocument };
 
-type Undo = { collection: SyncCollection; id: number | string; previous: Snapshot | null };
+type Undo =
+  | { noop: true }
+  | {
+      noop?: false;
+      collection: SyncCollection;
+      medusaId: string;
+      id: number | string;
+      previous: Snapshot | null;
+    };
+
+/**
+ * Explicit sentinel for no-op steps: Medusa's `StepResponse` replaces `undefined`/`null`
+ * `compensateInput` with the step's `output`, so skipped steps must pass a defined sentinel.
+ */
+const NOOP_UNDO: Undo = { noop: true };
+
+type DeleteInput = {
+  collection: SyncCollection;
+  medusaId: string;
+  medusaUpdatedAt?: string;
+};
+
+export function payloadSyncLockKey(collection: SyncCollection, medusaId: string): string {
+  return `payload-sync:${collection}:${medusaId}`;
+}
+
+function resolveLocking(container: MedusaContainer): ILockingModule | undefined {
+  if (
+    typeof container.hasRegistration === "function" &&
+    !container.hasRegistration(Modules.LOCKING)
+  ) {
+    return undefined;
+  }
+  const locking = container.resolve(Modules.LOCKING, { allowUnregistered: true }) as
+    Partial<ILockingModule> | undefined;
+  return typeof locking?.execute === "function" ? (locking as ILockingModule) : undefined;
+}
+
+async function withDocumentLock<T>(
+  container: MedusaContainer,
+  collection: SyncCollection,
+  medusaId: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  const locking = resolveLocking(container);
+  if (locking === undefined) return run();
+  return locking.execute(payloadSyncLockKey(collection, medusaId), run, {
+    timeout: 15,
+    expire: 30,
+  });
+}
 
 export const writePayloadDocumentStep = createStep(
   "write-payload-document",
   async ({ collection, document }: DocumentInput, { container }) => {
     const payload: PayloadModuleService = container.resolve(PAYLOAD_MODULE);
-    const { id, previous } = await payload.writeDocument(collection, document);
-    return new StepResponse({ id, created: previous === null }, {
-      collection,
+    const medusaId = document.fields.medusaId;
+    const {
       id,
       previous,
-    } satisfies Undo);
+      skipped = false,
+    } = await withDocumentLock(container, collection, medusaId, () =>
+      payload.writeDocument(collection, document),
+    );
+    return new StepResponse(
+      { id, created: !skipped && previous === null, skipped },
+      skipped
+        ? NOOP_UNDO
+        : ({
+            collection,
+            medusaId,
+            id,
+            previous,
+          } satisfies Undo),
+    );
   },
   async (undo: Undo | undefined, { container }) => {
-    if (!undo) return;
+    if (!undo || undo.noop) return;
     const payload: PayloadModuleService = container.resolve(PAYLOAD_MODULE);
-    if (undo.previous === null) await payload.removeDocument(undo.collection, undo.id);
-    else await payload.restoreDocument(undo.collection, undo.id, undo.previous);
+    await withDocumentLock(container, undo.collection, undo.medusaId, async () => {
+      if (undo.previous === null) await payload.removeDocument(undo.collection, undo.id);
+      else await payload.restoreDocument(undo.collection, undo.id, undo.previous);
+    });
   },
 );
 
@@ -47,14 +115,41 @@ export const linkPayloadReferencesStep = createStep(
   async (
     input: {
       collection: SyncCollection;
+      medusaId: string;
       id: number | string;
       references: SyncDocument["references"];
+      medusaUpdatedAt?: string;
+      skipped?: boolean;
     },
     { container },
   ) => {
+    if (input.skipped) {
+      return new StepResponse({ missing: [] as string[] }, NOOP_UNDO);
+    }
     const payload: PayloadModuleService = container.resolve(PAYLOAD_MODULE);
+    const result = await withDocumentLock(container, input.collection, input.medusaId, () =>
+      payload.linkReferences(input.collection, input.id, input.references, {
+        medusaId: input.medusaId,
+        medusaUpdatedAt: input.medusaUpdatedAt,
+      }),
+    );
     return new StepResponse(
-      await payload.linkReferences(input.collection, input.id, input.references),
+      { missing: result.missing },
+      result.skipped || result.previous === null
+        ? NOOP_UNDO
+        : ({
+            collection: input.collection,
+            medusaId: input.medusaId,
+            id: input.id,
+            previous: result.previous,
+          } satisfies Undo),
+    );
+  },
+  async (undo: Undo | undefined, { container }) => {
+    if (!undo || undo.noop || !undo.previous) return;
+    const payload: PayloadModuleService = container.resolve(PAYLOAD_MODULE);
+    await withDocumentLock(container, undo.collection, undo.medusaId, () =>
+      payload.restoreDocument(undo.collection, undo.id, undo.previous!),
     );
   },
 );
@@ -65,8 +160,14 @@ export const syncPayloadDocumentWorkflow = createWorkflow(
     const written = writePayloadDocumentStep(input);
     const link = transform({ input, written }, ({ input, written }) => ({
       collection: input.collection,
+      medusaId: input.document.fields.medusaId,
       id: written.id,
       references: input.document.references,
+      medusaUpdatedAt:
+        typeof input.document.fields.medusaUpdatedAt === "string"
+          ? input.document.fields.medusaUpdatedAt
+          : undefined,
+      skipped: written.skipped,
     }));
     const linked = linkPayloadReferencesStep(link);
     return new WorkflowResponse(
@@ -78,23 +179,34 @@ export const syncPayloadDocumentWorkflow = createWorkflow(
 /** Soft delete (D75), for a record Medusa no longer has at all. */
 export const markPayloadDeletedStep = createStep(
   "mark-payload-deleted",
-  async (input: { collection: SyncCollection; medusaId: string }, { container }) => {
+  async (input: DeleteInput, { container }) => {
     const payload: PayloadModuleService = container.resolve(PAYLOAD_MODULE);
-    const written = await payload.markDeleted(input.collection, input.medusaId);
+    const written = await withDocumentLock(container, input.collection, input.medusaId, () =>
+      payload.markDeleted(input.collection, input.medusaId, input.medusaUpdatedAt),
+    );
+    const skipped = written?.skipped === true;
     return new StepResponse(
-      { found: written !== null },
-      written === null ? undefined : ({ collection: input.collection, ...written } satisfies Undo),
+      { found: written !== null, skipped },
+      written === null || skipped
+        ? NOOP_UNDO
+        : ({
+            collection: input.collection,
+            medusaId: input.medusaId,
+            id: written.id,
+            previous: written.previous,
+          } satisfies Undo),
     );
   },
   async (undo: Undo | undefined, { container }) => {
-    if (!undo?.previous) return;
+    if (!undo || undo.noop || !undo.previous) return;
     const payload: PayloadModuleService = container.resolve(PAYLOAD_MODULE);
-    await payload.restoreDocument(undo.collection, undo.id, undo.previous);
+    await withDocumentLock(container, undo.collection, undo.medusaId, () =>
+      payload.restoreDocument(undo.collection, undo.id, undo.previous!),
+    );
   },
 );
 
 export const markPayloadDeletedWorkflow = createWorkflow(
   "mark-payload-deleted",
-  (input: { collection: SyncCollection; medusaId: string }) =>
-    new WorkflowResponse(markPayloadDeletedStep(input)),
+  (input: DeleteInput) => new WorkflowResponse(markPayloadDeletedStep(input)),
 );

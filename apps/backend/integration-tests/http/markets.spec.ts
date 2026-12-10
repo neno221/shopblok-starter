@@ -32,11 +32,15 @@ jest.setTimeout(180_000);
 
 const anyStatus = { validateStatus: () => true };
 
+let adminSeq = 0;
+
 /** A signed-in admin's token, the way the dashboard's session would carry one. */
 async function adminToken(container: MedusaContainer): Promise<string> {
   const users = container.resolve(Modules.USER);
   const auth = container.resolve(Modules.AUTH);
-  const user = await users.createUsers({ email: `admin-${Date.now()}@example.com` });
+  const user = await users.createUsers({
+    email: `admin-${Date.now()}-${++adminSeq}@example.com`,
+  });
   const identity = await auth.createAuthIdentities({
     provider_identities: [{ provider: "emailpass", entity_id: user.email }],
     app_metadata: { user_id: user.id },
@@ -475,6 +479,76 @@ medusaIntegrationTestRunner({
           expect(await markets(container).readSettings()).toEqual(settingsBefore);
           expect(await markets(container).readLanguages()).toEqual(languagesBefore);
           expect(await storeDefaultRegion(container)).toBe(regionBefore);
+        });
+
+        it("serializes concurrent country saves claiming the same domain without TOCTOU leaks (LOG-14)", async () => {
+          const container = getContainer();
+          const { regionId } = await seedStore(container);
+          await addAustria(container, regionId);
+          await addStoreLocales(container, ["it-IT"]);
+
+          // Two concurrent saves race for the exact same domain: locking serializes plan + write
+          // so one succeeds (200) and the second is cleanly refused (400 domain_duplicate) with
+          // zero leaked language rows.
+          const opts = { ...(await auth()), ...anyStatus };
+          const [first, second] = await Promise.all([
+            api.post(
+              "/admin/markets/countries/at",
+              {
+                enabled: true,
+                languages: ["de", "it"],
+                domain: "race.example.test",
+              },
+              opts,
+            ),
+            api.post(
+              "/admin/markets/countries/de",
+              {
+                enabled: true,
+                languages: ["de"],
+                domain: "race.example.test",
+              },
+              opts,
+            ),
+          ]);
+          const statuses = [first.status, second.status].sort((a, b) => a - b);
+          expect(statuses).toEqual([200, 400]);
+          const refused = first.status === 400 ? first : second;
+          expect(refused.data.problems?.[0]?.code).toBe("domain_duplicate");
+
+          const rows = await markets(container).readCountries();
+          expect(rows.filter((row) => row.domain === "race.example.test")).toHaveLength(1);
+        });
+
+        it("deletes only the newly created settings row on restoreMarkets, preserving pre-existing settings (LOG-14)", async () => {
+          const container = getContainer();
+          await seedStore(container);
+          const service = container.resolve<{
+            listMarketSettings(
+              filter: object,
+            ): Promise<{ id: string; primary_country: string | null }[]>;
+            restoreMarkets(before: unknown): Promise<void>;
+            readSettings(): Promise<{
+              primary_country: string | null;
+              fallback_market: string | null;
+            }>;
+          }>("markets");
+
+          const existing = await service.listMarketSettings({});
+          expect(existing).toHaveLength(1);
+
+          // Restoring a snapshot with `row: null` and a non-matching `createdId` must NOT wipe the
+          // pre-existing seeded settings row.
+          await service.restoreMarkets({
+            countries: {},
+            languages: {},
+            settings: { row: null, createdId: "ms_nonexistent_id" },
+          });
+          expect(await service.listMarketSettings({})).toHaveLength(1);
+          expect(await service.readSettings()).toEqual({
+            primary_country: "cy",
+            fallback_market: "en-us",
+          });
         });
       });
 

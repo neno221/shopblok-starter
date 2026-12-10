@@ -1,7 +1,7 @@
 // Lives here, not next to the helper: Medusa requires every file under src/search at boot.
 import type { SearchTypes } from "@medusajs/framework/types";
 
-import { resolveProductIds } from "../../search/helpers/resolve-product-ids";
+import { PRODUCT_EVENTS, resolveProductIds } from "../../search/helpers/resolve-product-ids";
 
 /** A context whose `query.graph` answers with the given rows and records its calls. */
 function contextWith(rows: unknown[]) {
@@ -12,6 +12,21 @@ function contextWith(rows: unknown[]) {
 
   return { context, graph };
 }
+
+describe("PRODUCT_EVENTS (LOG-17)", () => {
+  it("subscribes to all six price-list.* events", () => {
+    for (const event of [
+      "price-list.created",
+      "price-list.updated",
+      "price-list.deleted",
+      "price-list.prices_added",
+      "price-list.prices_updated",
+      "price-list.prices_removed",
+    ]) {
+      expect(PRODUCT_EVENTS).toContain(event);
+    }
+  });
+});
 
 describe("resolveProductIds", () => {
   it("maps a shared option to every product that uses it", async () => {
@@ -93,6 +108,63 @@ describe("resolveProductIds", () => {
     ).resolves.toEqual(["prod_2"]);
   });
 
+  it("maps price-list.prices_{added,updated,removed} via price_set_ids to deduplicated products (LOG-17)", async () => {
+    for (const name of [
+      "price-list.prices_added",
+      "price-list.prices_updated",
+      "price-list.prices_removed",
+    ]) {
+      const { context, graph } = contextWith([
+        { variant: { product_id: "prod_1" } },
+        { variant: { product_id: "prod_1" } },
+        { variant: { product_id: "prod_2" } },
+        { variant: null },
+      ]);
+      const ids = await resolveProductIds(
+        { name, data: { id: "plist_1", price_set_ids: ["pset_1", "pset_2"] } },
+        context,
+      );
+      expect(ids).toEqual(["prod_1", "prod_2"]);
+      expect(graph).toHaveBeenCalledWith({
+        entity: "product_variant_price_set",
+        fields: ["variant.product_id"],
+        filters: { price_set_id: ["pset_1", "pset_2"] },
+        withDeleted: true,
+      });
+    }
+  });
+
+  it("maps price-list.{created,updated,deleted} through price -> product_variant_price_set (LOG-17)", async () => {
+    for (const [name, expectWithDeleted] of [
+      ["price-list.created", false],
+      ["price-list.updated", false],
+      ["price-list.deleted", true],
+    ] as const) {
+      const graph = jest
+        .fn()
+        .mockResolvedValueOnce({ data: [{ price_set_id: "pset_1" }, { price_set_id: "pset_1" }] })
+        .mockResolvedValueOnce({ data: [{ variant: { product_id: "prod_9" } }] });
+      const context = {
+        container: { query: { graph } },
+      } as unknown as SearchTypes.SearchIngestionContext;
+
+      const ids = await resolveProductIds({ name, data: { id: "plist_1" } }, context);
+      expect(ids).toEqual(["prod_9"]);
+      expect(graph).toHaveBeenNthCalledWith(1, {
+        entity: "price",
+        fields: ["price_set_id"],
+        filters: { price_list_id: ["plist_1"] },
+        withDeleted: expectWithDeleted,
+      });
+      expect(graph).toHaveBeenNthCalledWith(2, {
+        entity: "product_variant_price_set",
+        fields: ["variant.product_id"],
+        filters: { price_set_id: ["pset_1"] },
+        withDeleted: true,
+      });
+    }
+  });
+
   it("passes product events through and ignores empty or unknown ones", async () => {
     const { context, graph } = contextWith([]);
 
@@ -104,6 +176,9 @@ describe("resolveProductIds", () => {
     ).resolves.toEqual(["prod_1", "prod_2"]);
     await expect(
       resolveProductIds({ name: "product-option.created", data: {} }, context),
+    ).resolves.toEqual([]);
+    await expect(
+      resolveProductIds({ name: "price-list.prices_added", data: {} }, context),
     ).resolves.toEqual([]);
     await expect(
       resolveProductIds({ name: "other.created", data: { id: "x" } }, context),

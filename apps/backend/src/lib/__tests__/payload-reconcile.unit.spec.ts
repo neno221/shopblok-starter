@@ -1,16 +1,23 @@
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 
 import { PAYLOAD_MODULE } from "../../modules/payload";
-import type { Listed } from "../../modules/payload/service";
-import { RECONCILE_PAGE_SIZE, reconcile } from "../payload-sync";
+import type { BulkSyncStatus, Listed } from "../../modules/payload/service";
+import {
+  PAYLOAD_BULK_SYNC_EVENT,
+  RECONCILE_PAGE_SIZE,
+  enqueueBulkSync,
+  reconcile,
+} from "../payload-sync";
 
-// The reconcile's order of reads (PR 91 review, item 1): a record created while a reconcile runs,
-// and written to Payload by the subscriber, must never be marked deleted. And its pages (T112,
-// D149): Medusa's records 200 at a time by id, a keyset, never the whole catalog in one query.
+// The reconcile's streaming diff (M9 ARCH-06, LOG-06): Medusa's records 200 at a time by id
+// (keyset), matched against bounded Payload batches, followed by a keyset-streamed Payload delete
+// sweep verified against live Medusa rows so a record created mid-run is never marked deleted.
 
-const markDeleted = jest.fn(async (_input: unknown) => ({ result: { found: true } }));
+const markDeleted = jest.fn(async (_input: unknown) => ({
+  result: { found: true, skipped: false },
+}));
 const writeDocument = jest.fn(async (_input: unknown) => ({
-  result: { id: 1, created: false, missing: [] as string[] },
+  result: { id: 1, created: false, skipped: false, missing: [] as string[] },
 }));
 
 jest.mock("../../workflows/sync-to-payload", () => ({
@@ -24,44 +31,86 @@ jest.mock("../../workflows/sync-to-payload", () => ({
 
 const UPDATED_AT = "2026-10-28T12:00:00.000Z";
 
-const product = (id: string) => ({
+const product = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
   title: id,
   handle: id,
   thumbnail: null,
   updated_at: UPDATED_AT,
   deleted_at: null,
+  ...extra,
 });
 
-const listed = (id: string, payloadId: number): Listed => ({
+const listed = (id: string, payloadId: number, extra: Partial<Listed> = {}): Listed => ({
   id: payloadId,
   medusaId: id,
+  title: id,
+  handle: id,
+  thumbnail: null,
   medusaUpdatedAt: UPDATED_AT,
   deletedInMedusa: false,
   parent: null,
+  ...extra,
 });
+
+function fakeService(getStored: (collection: string) => Listed[]) {
+  let status: BulkSyncStatus = { state: "idle", runId: null, startedAt: null };
+  return {
+    findDocumentsByMedusaIds: jest.fn(async (collection: string, medusaIds: readonly string[]) => {
+      const want = new Set(medusaIds);
+      return new Map(
+        getStored(collection)
+          .filter((doc) => want.has(doc.medusaId))
+          .map((doc) => [doc.medusaId, doc]),
+      );
+    }),
+    findMedusaIdsByPayloadIds: jest.fn(
+      async (collection: string, ids: readonly (number | string)[]) => {
+        const want = new Set(ids.map(String));
+        return new Map(
+          getStored(collection)
+            .filter((doc) => want.has(String(doc.id)))
+            .map((doc) => [String(doc.id), doc.medusaId]),
+        );
+      },
+    ),
+    listDocumentPages: jest.fn(async function* (collection: string) {
+      const rows = getStored(collection);
+      if (rows.length > 0) yield [...rows];
+    }),
+    recordRun: jest.fn(async () => undefined),
+    syncStatus: jest.fn(async () => ({ ...status })),
+    setSyncStatus: jest.fn(async (next: BulkSyncStatus) => {
+      status = { ...next };
+    }),
+    clearSyncStatus: jest.fn(async (runId?: string) => {
+      if (runId === undefined || status.runId === runId) {
+        status = { state: "idle", runId: null, startedAt: null };
+      }
+    }),
+  };
+}
 
 /**
  * Medusa and Payload hold `prod_a`. The moment Medusa's product read has been answered, an admin
- * creates `prod_b` and the subscriber writes it to Payload: Medusa's read lacks it, and a Payload
- * list made after that point has it.
+ * creates `prod_b` and the subscriber writes it to Payload: Pass 1's read lacks it, while Pass 2's
+ * Payload stream sees it, and the live verification against Medusa confirms `prod_b` exists.
  */
 function race() {
   const medusa = [product("prod_a")];
   const payload: Listed[] = [listed("prod_a", 1)];
-  const graph = jest.fn(async ({ entity }: { entity: string }) => {
-    if (entity !== "product") return { data: [] };
+  const graph = jest.fn(async (input: Record<string, unknown>) => {
+    if (input["entity"] !== "product") return { data: [] };
+    const filterIds = (input["filters"] as { id?: string[] } | undefined)?.id;
+    if (Array.isArray(filterIds)) {
+      return { data: medusa.filter((row) => filterIds.includes(row.id)) };
+    }
     const data = [...medusa];
     medusa.push(product("prod_b"));
     payload.push(listed("prod_b", 2));
     return { data };
   });
-  const service = {
-    listDocuments: jest.fn(async (collection: string) =>
-      collection === "products" ? [...payload] : [],
-    ),
-    recordRun: jest.fn(),
-  };
+  const service = fakeService((collection) => (collection === "products" ? payload : []));
   const container = {
     hasRegistration: (key: string) => key === PAYLOAD_MODULE,
     resolve: (key: string) =>
@@ -79,7 +128,7 @@ describe("reconcile", () => {
     markDeleted.mockClear();
     writeDocument.mockReset();
     writeDocument.mockImplementation(async () => ({
-      result: { id: 1, created: false, missing: [] as string[] },
+      result: { id: 1, created: false, skipped: false, missing: [] as string[] },
     }));
   });
 
@@ -87,7 +136,12 @@ describe("reconcile", () => {
     const { container } = race();
     const run = await reconcile(container as never, { kind: "reconcile" });
     expect(markDeleted).not.toHaveBeenCalled();
-    expect(run?.collections.products).toMatchObject({ deleted: 0, unchanged: 1, failed: 0 });
+    expect(run?.collections.products).toMatchObject({
+      deleted: 0,
+      unchanged: 1,
+      failed: 0,
+      relinkFailed: 0,
+    });
   });
 
   it("reads Medusa in pages of 200 ordered by id, each after the last id of the one before", async () => {
@@ -100,7 +154,7 @@ describe("reconcile", () => {
         data: ids
           .filter((id) => after === undefined || id > after)
           .slice(0, take)
-          .map(product),
+          .map((id) => product(id)),
       };
     });
     const run = await reconcile(containerOf(graph, []) as never, { kind: "reconcile" });
@@ -117,15 +171,35 @@ describe("reconcile", () => {
       { id: { $gt: "prod_0199" } },
       { id: { $gt: "prod_0399" } },
     ]);
-    expect(run?.collections.products).toMatchObject({ created: 450, failed: 0, deleted: 0 });
+    expect(run?.collections.products).toMatchObject({
+      created: 450,
+      failed: 0,
+      relinkFailed: 0,
+      deleted: 0,
+    });
     expect(writeDocument).toHaveBeenCalledTimes(450);
+  });
+
+  it("heals synced-field drift (title/handle/thumbnail) even with identical medusaUpdatedAt (LOG-06)", async () => {
+    const graph = jest.fn(async (input: Record<string, unknown>) => {
+      if (input["entity"] !== "product") return { data: [] };
+      return {
+        data: [product("prod_a", { title: "Fresh Title", thumbnail: "https://cdn.test/a.jpg" })],
+      };
+    });
+    const stored = [listed("prod_a", 1, { title: "Stale Title", thumbnail: null })];
+    const run = await reconcile(containerOf(graph, stored) as never, { kind: "reconcile" });
+    expect(run?.collections.products).toMatchObject({ updated: 1, unchanged: 0, failed: 0 });
+    expect(writeDocument).toHaveBeenCalledTimes(1);
   });
 
   it("marks nothing deleted when a page cannot be read", async () => {
     const graph = jest.fn(async (input: Record<string, unknown>) => {
       if (input["entity"] !== "product") return { data: [] };
       if (input["filters"] !== undefined) throw new Error("connection reset");
-      return { data: Array.from({ length: RECONCILE_PAGE_SIZE }, (_, i) => product(`prod_${i}`)) };
+      return {
+        data: Array.from({ length: RECONCILE_PAGE_SIZE }, (_, i) => product(`prod_${i}`)),
+      };
     });
     const stored = [listed("prod_zzz", 1)];
     const run = await reconcile(containerOf(graph, stored) as never, { kind: "reconcile" });
@@ -169,7 +243,12 @@ describe("reconcile", () => {
       inPayload.add(document.fields.medusaId);
       const parent = document.references.parent;
       return {
-        result: { id: 1, created: true, missing: parent && !inPayload.has(parent) ? [parent] : [] },
+        result: {
+          id: 1,
+          created: true,
+          skipped: false,
+          missing: parent && !inPayload.has(parent) ? [parent] : [],
+        },
       };
     });
     const run = await reconcile(containerOf(graph, []) as never, { kind: "reconcile" });
@@ -182,10 +261,11 @@ describe("reconcile", () => {
     expect(run?.collections.categories).toMatchObject({
       created: RECONCILE_PAGE_SIZE + 1,
       failed: 0,
+      relinkFailed: 0,
     });
   });
 
-  describe("the late parent's second write (PR 150 review, items 2 and 3)", () => {
+  describe("the late parent's second write (LOG-06 relinkFailed tracking)", () => {
     const category = (id: string, parent: string | null) => ({
       id,
       handle: id,
@@ -222,6 +302,7 @@ describe("reconcile", () => {
           result: {
             id: 1,
             created: true,
+            skipped: false,
             missing: document.references.parent ? [document.references.parent] : [],
           },
         };
@@ -239,7 +320,7 @@ describe("reconcile", () => {
       expect(childWrites()).toBe(2);
     });
 
-    it("moves the document's count to failed when it fails, so each record counts once", async () => {
+    it("tracks relink failure in relinkFailed without decrementing created (LOG-06)", async () => {
       missingParent((writes) => writes === 2);
       const graph = jest.fn(async (input: Record<string, unknown>) => {
         if (input["entity"] !== "product_category") return { data: [] };
@@ -250,23 +331,100 @@ describe("reconcile", () => {
       });
       const run = await reconcile(containerOf(graph, []) as never, { kind: "reconcile" });
       expect(run?.collections.categories).toMatchObject({
-        created: RECONCILE_PAGE_SIZE,
-        failed: 1,
+        created: RECONCILE_PAGE_SIZE + 1,
+        failed: 0,
+        relinkFailed: 1,
       });
       expect(run?.errors).toContain("categories pcat_b_child: payload down");
     });
   });
+
+  it("skips a scheduled reconcile cleanly when another sync holds the bulk lock (ARCH-06)", async () => {
+    const info = jest.fn();
+    const graph = jest.fn(async () => ({ data: [] }));
+    const service = fakeService(() => []);
+    const locking = {
+      execute: jest.fn(async () => {
+        throw new Error("Timed-out acquiring lock");
+      }),
+    };
+    const container = {
+      hasRegistration: (key: string) => key === PAYLOAD_MODULE || key === Modules.LOCKING,
+      resolve: (key: string) =>
+        key === PAYLOAD_MODULE
+          ? service
+          : key === Modules.LOCKING
+            ? locking
+            : key === ContainerRegistrationKeys.QUERY
+              ? { graph }
+              : { info, warn: jest.fn() },
+    };
+    const run = await reconcile(container as never, { kind: "reconcile" });
+    expect(run).toBeUndefined();
+    expect(graph).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledWith(expect.stringContaining("skipping scheduled reconcile"));
+  });
 });
 
-/** A container whose Query answers `graph` and whose Payload lists `stored` as its products. */
+describe("enqueueBulkSync (ARCH-06 single-flight async bulk sync)", () => {
+  it("emits one event and joins concurrent callers onto the active runId", async () => {
+    const service = fakeService(() => []);
+    const emit = jest.fn(async () => undefined);
+    const container = {
+      hasRegistration: (key: string) => key === PAYLOAD_MODULE,
+      resolve: (key: string) =>
+        key === PAYLOAD_MODULE
+          ? service
+          : key === Modules.EVENT_BUS
+            ? { emit }
+            : { info: jest.fn(), warn: jest.fn() },
+    };
+
+    const [first, second] = await Promise.all([
+      enqueueBulkSync(container as never),
+      enqueueBulkSync(container as never),
+    ]);
+
+    expect(first).toMatchObject({ accepted: true, alreadyRunning: false, status: "queued" });
+    expect(second).toMatchObject({
+      accepted: true,
+      alreadyRunning: true,
+      status: "queued",
+      runId: first?.runId,
+    });
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith({
+      name: PAYLOAD_BULK_SYNC_EVENT,
+      data: { runId: first?.runId, startedAt: first?.startedAt },
+    });
+  });
+
+  it("clears status back to idle if emitting the bulk event fails", async () => {
+    const service = fakeService(() => []);
+    const emit = jest.fn(async () => {
+      throw new Error("redis down");
+    });
+    const container = {
+      hasRegistration: (key: string) => key === PAYLOAD_MODULE,
+      resolve: (key: string) =>
+        key === PAYLOAD_MODULE
+          ? service
+          : key === Modules.EVENT_BUS
+            ? { emit }
+            : { info: jest.fn(), warn: jest.fn() },
+    };
+
+    await expect(enqueueBulkSync(container as never)).rejects.toThrow("redis down");
+    expect(await service.syncStatus()).toEqual({ state: "idle", runId: null, startedAt: null });
+  });
+});
+
+/** A container whose Query answers `graph` and whose Payload streams `stored` as its products. */
 function containerOf(
   graph: (input: Record<string, unknown>) => Promise<{ data: unknown[] }>,
   stored: Listed[],
 ) {
-  const service = {
-    listDocuments: jest.fn(async (collection: string) => (collection === "products" ? stored : [])),
-    recordRun: jest.fn(),
-  };
+  const service = fakeService((collection) => (collection === "products" ? stored : []));
   return {
     hasRegistration: (key: string) => key === PAYLOAD_MODULE,
     resolve: (key: string) =>
