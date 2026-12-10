@@ -127,15 +127,42 @@ function intlLocale(order: Pick<OrderRow, "locale">, language: string): string {
   }
 }
 
+/** ISO 4217 decimal places for `currency` (`0` for JPY, `3` for KWD/BHD, `2` by default). */
+export function currencyFractionDigits(currency: string): number {
+  const code = currency.trim().toUpperCase();
+  try {
+    return (
+      new Intl.NumberFormat("en", {
+        style: "currency",
+        currency: code,
+      }).resolvedOptions().maximumFractionDigits ?? 2
+    );
+  } catch {
+    return 2;
+  }
+}
+
+/** Rounds `amount` to `digits` decimal places, avoiding floating-point half-cent drift and `-0`. */
+export function roundCurrency(amount: number, digits: number): number {
+  if (!Number.isFinite(amount)) return 0;
+  const safeDigits = Number.isFinite(digits) ? Math.max(0, Math.min(6, Math.trunc(digits))) : 2;
+  const scale = 10 ** safeDigits;
+  const rounded = Math.round(amount * (1 + Number.EPSILON) * scale) / scale;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
 /** `amount` in the order's currency, written in `locale`. */
 export function formatAmount(amount: number, currency: string, locale: string): string {
+  const code = currency.trim().toUpperCase();
+  const digits = currencyFractionDigits(code);
+  const rounded = roundCurrency(amount, digits);
   try {
     return new Intl.NumberFormat(locale, {
       style: "currency",
-      currency: currency.toUpperCase(),
-    }).format(amount);
+      currency: code,
+    }).format(rounded);
   } catch {
-    return `${amount.toFixed(2)} ${currency.toUpperCase()}`;
+    return `${rounded.toFixed(digits)} ${code}`;
   }
 }
 
@@ -205,6 +232,7 @@ export async function orderSummary(
 ): Promise<EmailOrder> {
   const language = orderLanguage(order);
   const locale = intlLocale(order, language);
+  const digits = currencyFractionDigits(order.currency_code);
   const money = (amount: Amount) => formatAmount(amountOf(amount), order.currency_code, locale);
   const timeZone = await timeZoneOf(container, order.shipping_address?.country_code);
   const placed = new Date(order.created_at ?? Date.now());
@@ -213,9 +241,13 @@ export async function orderSummary(
   const lines = items.flatMap((item) => {
     if (options.only === undefined) return [lineOf(item, money)];
     const quantity = options.only.get(item.id);
-    if (quantity === undefined) return [];
-    const unit = amountOf(item.total) / Math.max(1, amountOf(item.quantity));
-    return [lineOf({ ...item, quantity, total: unit * quantity }, money)];
+    if (quantity === undefined || quantity <= 0) return [];
+    const ordered = Math.max(1, amountOf(item.quantity));
+    const lineTotal =
+      quantity === ordered
+        ? amountOf(item.total)
+        : roundCurrency((amountOf(item.total) * quantity) / ordered, digits);
+    return [lineOf({ ...item, quantity, total: lineTotal }, money)];
   });
 
   const sums = options.totals ?? "order";

@@ -12,8 +12,13 @@
  */
 import { createHash } from "node:crypto";
 
+import { ContainerRegistrationKeys, generateJwtToken } from "@medusajs/framework/utils";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
-import { createApiKeysWorkflow } from "@medusajs/medusa/core-flows";
+import {
+  createApiKeysWorkflow,
+  createSalesChannelsWorkflow,
+  linkSalesChannelsToApiKeyWorkflow,
+} from "@medusajs/medusa/core-flows";
 
 import { Limiter, setProcessLimiter } from "../../src/lib/rate-limit/limiter";
 import { clientHeader } from "../../src/lib/rate-limit/signature";
@@ -23,6 +28,7 @@ jest.setTimeout(180_000);
 
 const SECRET = "integration-test-signing-secret-0123456789";
 process.env.STOREFRONT_SIGNING_SECRET = SECRET;
+process.env.AUTH_MFA_ENCRYPTION_KEY ??= "integration-test-mfa-key-0123456789abcdef";
 
 const anyStatus = { validateStatus: () => true };
 const now = () => Math.floor(Date.now() / 1000);
@@ -58,8 +64,15 @@ medusaIntegrationTestRunner({
       beforeEach(async () => {
         // A fresh in-memory limiter per test, so one test's counters never decide another's.
         setProcessLimiter(new Limiter(new MemoryStore()));
-        const { result } = await createApiKeysWorkflow(getContainer()).run({
+        const container = getContainer();
+        const { result } = await createApiKeysWorkflow(container).run({
           input: { api_keys: [{ title: "Storefront", type: "publishable", created_by: "" }] },
+        });
+        const { result: channels } = await createSalesChannelsWorkflow(container).run({
+          input: { salesChannelsData: [{ name: `Rate Limit Channel ${serial}` }] },
+        });
+        await linkSalesChannelsToApiKeyWorkflow(container).run({
+          input: { id: result[0]!.id, add: [channels[0]!.id] },
         });
         storeHeaders = { "x-publishable-api-key": result[0]!.token };
       });
@@ -150,28 +163,340 @@ medusaIntegrationTestRunner({
         expect((await reset(resets[1]!)).status).toBe(429);
       });
 
-      it("limits verification requests per address, whatever e-mail each names", async () => {
-        // Medusa answers 401 before the limiter without a registration token, so a caller with one.
-        const registered = await post(
-          "/auth/customer/emailpass/register",
-          { email: visitor().email, password: "secret-password-1" },
-          signed(visitor().address, "POST", "/auth/customer/emailpass/register"),
-        );
-        expect(registered.status).toBe(200);
-        const authorization = `Bearer ${registered.data.token as string}`;
-        const { address } = visitor();
+      it("keys verification requests on auth identity instead of body.entity_id (SEC-04)", async () => {
         const PATH = "/auth/verification/request";
-        const ask = (n: number) =>
-          post(
+        const a = visitor();
+        const b = visitor();
+        const regA = await post(
+          "/auth/customer/emailpass/register",
+          { email: a.email, password: "secret-password-1" },
+          signed(a.address, "POST", "/auth/customer/emailpass/register"),
+        );
+        const regB = await post(
+          "/auth/customer/emailpass/register",
+          { email: b.email, password: "secret-password-1" },
+          signed(b.address, "POST", "/auth/customer/emailpass/register"),
+        );
+        expect(regA.status).toBe(200);
+        expect(regB.status).toBe(200);
+
+        const authA = `Bearer ${regA.data.token as string}`;
+        const authB = `Bearer ${regB.data.token as string}`;
+        // Account A targeting B's email hits A's own identity limit (5/hr) and cannot lock out B.
+        for (let n = 0; n < 5; n += 1) {
+          const res = await post(
             PATH,
-            { entity_id: `someone${n}@example.com`, entity_type: "email" },
-            { authorization, ...signed(address, "POST", PATH) },
+            { entity_id: b.email, entity_type: "email" },
+            { authorization: authA, ...signed(a.address, "POST", PATH) },
           );
+          expect(res.status).toBe(201);
+        }
+        expect(
+          (
+            await post(
+              PATH,
+              { entity_id: b.email, entity_type: "email" },
+              { authorization: authA, ...signed(a.address, "POST", PATH) },
+            )
+          ).status,
+        ).toBe(429);
+
+        expect(
+          (
+            await post(
+              PATH,
+              { entity_id: b.email, entity_type: "email" },
+              { authorization: authB, ...signed(b.address, "POST", PATH) },
+            )
+          ).status,
+        ).toBe(201);
+      });
+
+      it("limits verification requests per address across distinct auth identities", async () => {
+        const PATH = "/auth/verification/request";
+        const sharedAddress = visitor().address;
+        const tokens: { token: string; email: string }[] = [];
+        for (let i = 0; i < 6; i += 1) {
+          const who = visitor();
+          const reg = await post(
+            "/auth/customer/emailpass/register",
+            { email: who.email, password: "secret-password-1" },
+            signed(who.address, "POST", "/auth/customer/emailpass/register"),
+          );
+          expect(reg.status).toBe(200);
+          tokens.push({ token: reg.data.token as string, email: who.email });
+        }
 
         const results: number[] = [];
-        for (let n = 0; n < 20; n += 1) results.push((await ask(n)).status);
+        for (let i = 0; i < 5; i += 1) {
+          for (let j = 0; j < 4; j += 1) {
+            results.push(
+              (
+                await post(
+                  PATH,
+                  { entity_id: tokens[i]!.email, entity_type: "email" },
+                  {
+                    authorization: `Bearer ${tokens[i]!.token}`,
+                    ...signed(sharedAddress, "POST", PATH),
+                  },
+                )
+              ).status,
+            );
+          }
+        }
         expect(results).not.toContain(429);
-        expect((await ask(20)).status).toBe(429);
+        expect(
+          (
+            await post(
+              PATH,
+              { entity_id: tokens[5]!.email, entity_type: "email" },
+              {
+                authorization: `Bearer ${tokens[5]!.token}`,
+                ...signed(sharedAddress, "POST", PATH),
+              },
+            )
+          ).status,
+        ).toBe(429);
+      });
+
+      it("limits verification confirmation per code across addresses (SEC-06)", async () => {
+        const PATH = "/auth/verification/confirm";
+        const results: number[] = [];
+        for (let n = 0; n < 5; n += 1) {
+          results.push(
+            (await post(PATH, { code: "probe-code-001" }, signed(visitor().address, "POST", PATH)))
+              .status,
+          );
+        }
+        expect(results).not.toContain(429);
+        expect(
+          (await post(PATH, { code: "probe-code-001" }, signed(visitor().address, "POST", PATH)))
+            .status,
+        ).toBe(429);
+      });
+
+      it("limits password updates per identity and per address ahead of token consumption (SEC-13)", async () => {
+        const PATH = "/auth/customer/emailpass/update";
+        const ENCODED = "/auth/customer/%65mailpass/update";
+        const headers = [
+          "Bearer shared-reset-token-1",
+          "bearer shared-reset-token-1",
+          "Bearer  shared-reset-token-1",
+          "bearer   shared-reset-token-1",
+          "Bearer shared-reset-token-1",
+        ];
+        for (const authorization of headers) {
+          const res = await post(
+            PATH,
+            { password: "new-password-1" },
+            { authorization, ...signed(visitor().address, "POST", PATH) },
+          );
+          expect(res.status).not.toBe(429);
+        }
+        expect(
+          (
+            await post(
+              ENCODED,
+              { password: "new-password-1" },
+              {
+                authorization: "bearer   shared-reset-token-1",
+                ...signed(visitor().address, "POST", ENCODED),
+              },
+            )
+          ).status,
+        ).toBe(429);
+
+        // Blank Authorization headers skip the identity key instead of collapsing into sha256("").
+        for (const blank of ["", "   "]) {
+          for (let n = 0; n < 4; n += 1) {
+            const res = await post(
+              PATH,
+              { password: "new-password-1" },
+              { authorization: blank, ...signed(visitor().address, "POST", PATH) },
+            );
+            expect(res.status).not.toBe(429);
+          }
+        }
+
+        const sharedAddress = visitor().address;
+        for (let n = 0; n < 10; n += 1) {
+          const res = await post(
+            PATH,
+            { password: "new-password-1" },
+            { authorization: `Bearer token-${n}`, ...signed(sharedAddress, "POST", PATH) },
+          );
+          expect(res.status).not.toBe(429);
+        }
+        expect(
+          (
+            await post(
+              PATH,
+              { password: "new-password-1" },
+              { authorization: "Bearer token-10", ...signed(sharedAddress, "POST", PATH) },
+            )
+          ).status,
+        ).toBe(429);
+      });
+
+      it("limits MFA factor/challenge/recovery-codes creation, review deletion, and wishlist merge IP caps (SEC-06, SEC-13)", async () => {
+        const { http } = getContainer().resolve(
+          ContainerRegistrationKeys.CONFIG_MODULE,
+        ).projectConfig;
+        const makeAdminJwt = (id: string) =>
+          generateJwtToken(
+            {
+              actor_id: id,
+              actor_type: "user",
+              auth_identity_id: `auth_${id}`,
+              app_metadata: { user_id: id },
+            },
+            { secret: http.jwtSecret, expiresIn: "1h" },
+          );
+        const adminJwt = makeAdminJwt("usr_rate_mfa");
+
+        const factorStatuses = await statuses(10, () =>
+          post(
+            "/auth/mfa/factors",
+            { provider: "invalid" },
+            {
+              authorization: `Bearer ${adminJwt}`,
+              ...signed(visitor().address, "POST", "/auth/mfa/factors"),
+            },
+          ),
+        );
+        expect(factorStatuses).not.toContain(429);
+        expect(
+          (
+            await post(
+              "/auth/mfa/factors",
+              { provider: "invalid" },
+              {
+                authorization: `Bearer ${adminJwt}`,
+                ...signed(visitor().address, "POST", "/auth/mfa/factors"),
+              },
+            )
+          ).status,
+        ).toBe(429);
+
+        const recoveryJwt = makeAdminJwt("usr_rate_recovery");
+        const recoveryStatuses = await statuses(10, () =>
+          post(
+            "/auth/mfa/recovery-codes",
+            {},
+            {
+              authorization: `Bearer ${recoveryJwt}`,
+              ...signed(visitor().address, "POST", "/auth/mfa/recovery-codes"),
+            },
+          ),
+        );
+        expect(recoveryStatuses).not.toContain(429);
+        expect(
+          (
+            await post(
+              "/auth/mfa/recovery-codes",
+              {},
+              {
+                authorization: `Bearer ${recoveryJwt}`,
+                ...signed(visitor().address, "POST", "/auth/mfa/recovery-codes"),
+              },
+            )
+          ).status,
+        ).toBe(429);
+
+        const challengeStatuses = await statuses(10, () =>
+          post(
+            "/auth/mfa/challenges",
+            {},
+            {
+              authorization: `Bearer ${adminJwt}`,
+              ...signed(visitor().address, "POST", "/auth/mfa/challenges"),
+            },
+          ),
+        );
+        expect(challengeStatuses).not.toContain(429);
+        expect(
+          (
+            await post(
+              "/auth/mfa/challenges",
+              {},
+              {
+                authorization: `Bearer ${adminJwt}`,
+                ...signed(visitor().address, "POST", "/auth/mfa/challenges"),
+              },
+            )
+          ).status,
+        ).toBe(429);
+
+        const customerJwt = (id: string) =>
+          generateJwtToken(
+            {
+              actor_id: id,
+              actor_type: "customer",
+              auth_identity_id: `auth_${id}`,
+              app_metadata: { customer_id: id },
+            },
+            { secret: http.jwtSecret, expiresIn: "1h" },
+          );
+
+        const revPath = "/store/customers/me/reviews/rev_nonexistent";
+        const cusRevToken = customerJwt("cus_rate_rev");
+        const deleteStatuses = await statuses(
+          20,
+          async () =>
+            await api.delete(revPath, {
+              headers: {
+                ...storeHeaders,
+                authorization: `Bearer ${cusRevToken}`,
+                ...signed(visitor().address, "DELETE", revPath),
+              },
+              ...anyStatus,
+            }),
+        );
+        expect(deleteStatuses).not.toContain(429);
+        expect(
+          (
+            await api.delete(revPath, {
+              headers: {
+                ...storeHeaders,
+                authorization: `Bearer ${cusRevToken}`,
+                ...signed(visitor().address, "DELETE", revPath),
+              },
+              ...anyStatus,
+            })
+          ).status,
+        ).toBe(429);
+
+        // wishlist-merge:address caps at 20/hr across multiple customers from one IP.
+        const mergePath = "/store/customers/me/wishlist/merge";
+        const mergeIp = visitor().address;
+        for (const cid of ["cus_merge_1", "cus_merge_2"]) {
+          const tok = customerJwt(cid);
+          for (let n = 0; n < 10; n += 1) {
+            const res = await post(
+              mergePath,
+              { items: [] },
+              {
+                ...storeHeaders,
+                authorization: `Bearer ${tok}`,
+                ...signed(mergeIp, "POST", mergePath),
+              },
+            );
+            expect(res.status).toBe(200);
+          }
+        }
+        expect(
+          (
+            await post(
+              mergePath,
+              { items: [] },
+              {
+                ...storeHeaders,
+                authorization: `Bearer ${customerJwt("cus_merge_3")}`,
+                ...signed(mergeIp, "POST", mergePath),
+              },
+            )
+          ).status,
+        ).toBe(429);
       });
 
       it("keys an unsigned call on the caller's own address", async () => {
@@ -323,21 +648,72 @@ medusaIntegrationTestRunner({
             expect((await ask(body, signed(address, "POST", ROUTE))).status).toBe(400);
           }
         });
+
+        it("enforces IP-only address caps on form and payload-reset across keys (SEC-06)", async () => {
+          const formAddress = visitor().address;
+          const sign = () => signed(formAddress, "POST", ROUTE);
+          for (let f = 0; f < 3; f += 1) {
+            for (let n = 0; n < 10; n += 1) {
+              expect((await ask({ rule: "form", key: `form_${f}` }, sign())).data.allowed).toBe(
+                true,
+              );
+            }
+          }
+          expect((await ask({ rule: "form", key: "form_3" }, sign())).data.allowed).toBe(false);
+
+          const resetAddress = visitor().address;
+          const signReset = () => signed(resetAddress, "POST", ROUTE);
+          for (let n = 0; n < 5; n += 1) {
+            const key = createHash("sha256").update(`editor${n}@example.com`).digest("hex");
+            expect((await ask({ rule: "payload-reset", key }, signReset())).data.allowed).toBe(
+              true,
+            );
+          }
+          const sixth = createHash("sha256").update("editor5@example.com").digest("hex");
+          expect((await ask({ rule: "payload-reset", key: sixth }, signReset())).data.allowed).toBe(
+            false,
+          );
+        });
       });
 
-      it("lets requests through with Redis stopped, with one warning", async () => {
+      it("falls back to bounded memory on normal rules and fails closed (503) on admin-code-check during a Redis outage (SEC-06)", async () => {
         const warnings: string[] = [];
         // Port 1: nothing listens there, as when Medusa's Redis is down.
         const store = new RedisStore("redis://127.0.0.1:1", (message) => warnings.push(message));
 
         setProcessLimiter(new Limiter(store));
         try {
-          const { email } = visitor();
           const results = await statuses(15, () =>
-            post("/auth/customer/emailpass/register", { email, password: "secret-password-1" }),
+            post("/auth/customer/emailpass/register", {
+              email: visitor().email,
+              password: "secret-password-1",
+            }),
           );
 
-          expect(results).not.toContain(429);
+          expect(results.slice(0, 5)).not.toContain(429);
+          expect(results.slice(5)).toEqual(Array(10).fill(429));
+
+          const { http } = getContainer().resolve(
+            ContainerRegistrationKeys.CONFIG_MODULE,
+          ).projectConfig;
+          const adminJwt = generateJwtToken(
+            {
+              actor_id: "usr_outage_mfa",
+              actor_type: "user",
+              auth_identity_id: "auth_outage_mfa",
+              app_metadata: { user_id: "usr_outage_mfa" },
+            },
+            { secret: http.jwtSecret, expiresIn: "1h" },
+          );
+          const verifyRes = await post(
+            "/auth/mfa/factors/mfaf_fake/verify",
+            { code: "123456" },
+            { authorization: `Bearer ${adminJwt}` },
+          );
+          expect(verifyRes.status).toBe(503);
+          expect(verifyRes.headers["retry-after"]).toBe("60");
+          expect(verifyRes.data).toMatchObject({ type: "service_unavailable" });
+
           expect(warnings).toHaveLength(1);
           expect(warnings[0]).toMatch(/Redis cannot be reached/);
         } finally {

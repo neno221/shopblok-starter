@@ -69,7 +69,9 @@ medusaIntegrationTestRunner({
         );
         const code = (await mailTo(email, "customer-verification")).data.code as string;
 
-        expect((await api.post("/auth/verification/confirm", { code }, anyStatus)).status).toBe(200);
+        expect((await api.post("/auth/verification/confirm", { code }, anyStatus)).status).toBe(
+          200,
+        );
         const token = (await login(email)).data.token as string;
 
         expect((await api.post("/store/customers", { email }, asCustomer(token))).status).toBe(200);
@@ -125,6 +127,24 @@ medusaIntegrationTestRunner({
         );
         expect(id).toBe(order.id);
 
+        // SEC-03: preview only reveals display_id when presented with the active request's token.
+        expect(
+          (
+            await api.post(
+              `/store/orders/${order.id}/transfer/preview`,
+              { token: "wrong-transfer-token" },
+              { headers: storeHeaders, ...anyStatus },
+            )
+          ).status,
+        ).toBe(404);
+        const preview = await api.post(
+          `/store/orders/${order.id}/transfer/preview`,
+          { token: transferToken },
+          { headers: storeHeaders, ...anyStatus },
+        );
+        expect(preview.status).toBe(200);
+        expect(preview.data.order).toEqual({ id: order.id, display_id: order.display_id });
+
         const accepted = await api.post(
           `/store/orders/${order.id}/transfer/accept`,
           { token: transferToken },
@@ -132,10 +152,41 @@ medusaIntegrationTestRunner({
         );
 
         expect(accepted.status).toBe(200);
+        expect(
+          (
+            await api.post(
+              `/store/orders/${order.id}/transfer/preview`,
+              { token: transferToken },
+              { headers: storeHeaders, ...anyStatus },
+            )
+          ).status,
+        ).toBe(404);
 
         const mine = await api.get("/store/orders", asCustomer(token));
 
         expect(mine.data.orders.map((each: { id: string }) => each.id)).toEqual([order.id]);
+      });
+
+      it("closes Medusa's open POST /store/orders/:id/transfer/request route (SEC-02)", async () => {
+        const order = await placeOrder("guest.sec02@example.com");
+        const token = await signUp("attacker@example.com");
+
+        const open = await api.post(
+          `/store/orders/${order.id}/transfer/request`,
+          { description: "stolen" },
+          asCustomer(token),
+        );
+
+        expect(open.status).toBe(400);
+        expect(open.data.message).toMatch(/customers\/me\/order-transfers/);
+
+        const notifications = getContainer().resolve(Modules.NOTIFICATION);
+        expect(
+          await notifications.listNotifications({
+            to: "guest.sec02@example.com",
+            template: "order-transfer-request",
+          }),
+        ).toEqual([]);
       });
 
       it("answers a number with another e-mail as it answers a number that does not exist", async () => {
@@ -146,7 +197,10 @@ medusaIntegrationTestRunner({
           display_id: order.display_id,
           email: "someone@example.com",
         });
-        const noOrder = await claim(token, { display_id: 999_999, email: "guest.grace@example.com" });
+        const noOrder = await claim(token, {
+          display_id: 999_999,
+          email: "guest.grace@example.com",
+        });
 
         expect(wrongEmail.status).toBe(404);
         expect(noOrder.status).toBe(404);
@@ -155,7 +209,8 @@ medusaIntegrationTestRunner({
 
       it("answers another account's order as an order that does not exist, and e-mails no one", async () => {
         const owner = await signUp("owner@example.com");
-        const ownerId = (await api.get("/store/customers/me", asCustomer(owner))).data.customer.id as string;
+        const ownerId = (await api.get("/store/customers/me", asCustomer(owner))).data.customer
+          .id as string;
         const order = await placeOrder("owner@example.com", ownerId);
         const token = await signUp("claimer@example.com");
 
@@ -185,8 +240,10 @@ medusaIntegrationTestRunner({
         expect(response.status).toBe(401);
       });
 
-      it("takes a return only for the customer's own order, and closes Medusa's open route", async () => {
+      it("takes a return only for the customer's own order, requires shipping country, and closes Medusa's open route", async () => {
         const token = await signUp("hedy@example.com");
+        const meId = (await api.get("/store/customers/me", asCustomer(token))).data.customer
+          .id as string;
         const other = await placeOrder("someone.else@example.com", "cus_someone_else");
         const orders = getContainer().resolve(Modules.ORDER);
         const [line] = (await orders.retrieveOrder(other.id, { relations: ["items"] })).items ?? [];
@@ -198,6 +255,28 @@ medusaIntegrationTestRunner({
         );
 
         expect(refused.status).toBe(404);
+
+        const noCountryOrder = (await orders.createOrders({
+          email: "hedy@example.com",
+          customer_id: meId,
+          currency_code: "usd",
+          items: [{ title: "Tee", quantity: 1, unit_price: 25 }],
+        })) as unknown as { id: string };
+        const [ownLine] =
+          (await orders.retrieveOrder(noCountryOrder.id, { relations: ["items"] })).items ?? [];
+
+        const noCountry = await api.post(
+          "/store/customers/me/returns",
+          {
+            order_id: noCountryOrder.id,
+            items: [{ id: ownLine!.id, quantity: 1 }],
+            reason_id: "rr_any",
+          },
+          asCustomer(token),
+        );
+
+        expect(noCountry.status).toBe(400);
+        expect(noCountry.data.message).toMatch(/return option for the country/i);
 
         const open = await api.post(
           "/store/returns",

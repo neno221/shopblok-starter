@@ -14,9 +14,9 @@ import { MedusaError } from "@medusajs/framework/utils";
 
 import { createHash } from "node:crypto";
 
-import { paymentSessionFilter } from "../lib/payment-session-filter";
+import { guardOrderRead, paymentSessionFilter } from "../lib/payment-session-filter";
 import { processLimiter } from "../lib/rate-limit/limiter";
-import { authRateLimit, emailFrom, paramFrom, rateLimit } from "../lib/rate-limit/middleware";
+import { authRateLimit, bodyStringFrom, paramFrom, rateLimit } from "../lib/rate-limit/middleware";
 import { reportRequestError } from "../lib/sentry";
 import { securityHeaders } from "./security-headers";
 import { confirmVerificationAgain } from "./auth/verification-again";
@@ -24,6 +24,7 @@ import { StoreCreateCustomerReturn, StoreRequestOrderClaim } from "./store/custo
 import { StoreAddWishlistItem, StoreMergeWishlist } from "./store/customers/me/wishlist/validators";
 import { requireVerifiedCustomer } from "./store/customers/verified";
 import { StorePaymentToken } from "./store/carts/[id]/payment-token/route";
+import { StorePreviewOrderTransfer } from "./store/orders/[id]/transfer/preview/route";
 import { guardPaymentSession } from "./store/payment-sessions/guard";
 import { localizeStoreSearch } from "./store/search/locale";
 import {
@@ -90,6 +91,12 @@ export default defineMiddlewares({
       matcher: "/auth/:actor_type/:auth_provider/reset-password",
       middlewares: [authRateLimit("reset")],
     },
+    // RegExp runs ahead of Medusa's single-use `validateToken()` on `/update` (`SEC-13`).
+    {
+      method: ["POST"],
+      matcher: /^\/auth\/[^/]+\/[^/]+\/update\/?$/i,
+      middlewares: [rateLimit("password-update", mfaSubject)],
+    },
     {
       method: ["POST"],
       matcher: "/auth/verification/request",
@@ -100,6 +107,21 @@ export default defineMiddlewares({
     // factor off) shares `admin-code-check`, 5 per 15 minutes per auth identity, whatever the
     // address: a sixth code is refused even when it is right. Medusa authenticates these routes
     // before the project's middlewares, so the identity is known here (`mfaSubject`).
+    {
+      method: ["POST"],
+      matcher: "/auth/mfa/challenges",
+      middlewares: [rateLimit("mfa-challenge", mfaSubject)],
+    },
+    {
+      method: ["POST"],
+      matcher: "/auth/mfa/factors",
+      middlewares: [rateLimit("mfa-factor", mfaSubject)],
+    },
+    {
+      method: ["POST"],
+      matcher: "/auth/mfa/recovery-codes",
+      middlewares: [rateLimit("mfa-factor", mfaSubject)],
+    },
     {
       method: ["POST"],
       matcher: "/auth/mfa/challenges/:id/verify",
@@ -118,7 +140,7 @@ export default defineMiddlewares({
     {
       method: ["POST"],
       matcher: "/auth/verification/confirm",
-      middlewares: [rateLimit("verification-confirm")],
+      middlewares: [rateLimit("verification-confirm", bodyStringFrom("code"))],
     },
     {
       method: ["POST"],
@@ -134,6 +156,23 @@ export default defineMiddlewares({
     {
       matcher: "/store/*",
       middlewares: [paymentSessionFilter],
+    },
+    // M9 (SEC-03): registered-account orders require the owning customer's session, and guest
+    // orders require a storefront-signed request when `STOREFRONT_SIGNING_SECRET` is configured.
+    {
+      method: ["GET"],
+      matcher: "/store/orders/:id",
+      middlewares: [guardOrderRead],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/orders/:id/payment-preview",
+      middlewares: [guardOrderRead],
+    },
+    {
+      method: ["POST"],
+      matcher: "/store/orders/:id/transfer/preview",
+      middlewares: [validateAndTransformBody(StorePreviewOrderTransfer)],
     },
     {
       method: ["POST"],
@@ -202,6 +241,11 @@ export default defineMiddlewares({
         validateAndTransformBody(StoreCreateReview),
       ],
     },
+    {
+      method: ["DELETE"],
+      matcher: "/store/customers/me/reviews/:id",
+      middlewares: [rateLimit("review-delete", customerSubject)],
+    },
     // M8 D164, D170 (T125): customer-scoped wishlist writes and guest merge.
     {
       method: ["POST"],
@@ -262,22 +306,31 @@ export default defineMiddlewares({
     {
       method: ["POST"],
       matcher: "/store/returns",
-      middlewares: [closedRoute],
+      middlewares: [
+        closedRoute("Returns are requested from the account: POST /store/customers/me/returns."),
+      ],
+    },
+    // M9 (SEC-02): Medusa's own transfer request accepts any order_id without email-match or
+    // guest-only checks; claims go through `/store/customers/me/order-transfers` instead.
+    {
+      method: ["POST"],
+      matcher: "/store/orders/:id/transfer/request",
+      middlewares: [
+        closedRoute(
+          "Order transfers are requested from the account: POST /store/customers/me/order-transfers.",
+        ),
+      ],
     },
   ],
 });
 
 /**
- * Whose verification is asked for: the body's `entity_id` (the e-mail) when it names one, else the
- * identity the restricted token belongs to (a hash of the `Authorization` header), never nobody's.
+ * Whose verification is asked for (`SEC-04`): always the caller's own auth identity (never
+ * unverified `body.entity_id`, which would let one caller lock out another account's bucket), else
+ * a hash of the `Authorization` header.
  */
 function verificationSubject(req: MedusaRequest): string | undefined {
-  const email = emailFrom("entity_id")(req);
-  if (email !== undefined) return email;
-  const authorization = req.headers.authorization;
-  return typeof authorization === "string"
-    ? createHash("sha256").update(authorization).digest("hex")
-    : undefined;
+  return mfaSubject(req);
 }
 
 /**
@@ -289,19 +342,25 @@ function mfaSubject(req: MedusaRequest): string | undefined {
   const identity = (req as AuthenticatedMedusaRequest).auth_context?.auth_identity_id;
   if (typeof identity === "string" && identity !== "") return identity;
   const authorization = req.headers.authorization;
-  return typeof authorization === "string"
-    ? createHash("sha256").update(authorization).digest("hex")
-    : undefined;
+  if (typeof authorization !== "string") return undefined;
+  const trimmed = authorization.trim();
+  if (trimmed === "") return undefined;
+  const match = /(\S+)\s+(\S+)/.exec(authorization);
+  const subject = match !== null && match[1]!.toLowerCase() === "bearer" ? match[2]! : trimmed;
+  return createHash("sha256").update(subject).digest("hex");
 }
 
 function customerSubject(req: MedusaRequest): string | undefined {
-  const actorId = (req as AuthenticatedMedusaRequest).auth_context?.actor_id;
-  return typeof actorId === "string" && actorId !== "" ? actorId : undefined;
+  const context = (req as AuthenticatedMedusaRequest).auth_context;
+  return context?.actor_type === "customer" &&
+    typeof context.actor_id === "string" &&
+    context.actor_id !== ""
+    ? context.actor_id
+    : undefined;
 }
 
-function closedRoute(_req: MedusaRequest, _res: MedusaResponse, _next: MedusaNextFunction) {
-  throw new MedusaError(
-    MedusaError.Types.NOT_ALLOWED,
-    "Returns are requested from the account: POST /store/customers/me/returns.",
-  );
+function closedRoute(message: string) {
+  return function closed(_req: MedusaRequest, _res: MedusaResponse, _next: MedusaNextFunction) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, message);
+  };
 }

@@ -45,7 +45,7 @@ export default async function OrderTransferPage({ params, searchParams }: Props)
         screen={{ kind: "transfer-done", outcome: done, homeHref: context.url("/") }}
       />
     );
-  const number = await getOrderNumber(orderId);
+  const number = await getOrderNumber(orderId, token);
   if (number === null) notFound();
   return (
     <OrderLookupTemplate

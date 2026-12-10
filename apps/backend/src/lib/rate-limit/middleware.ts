@@ -60,11 +60,30 @@ export function refuse(res: MedusaResponse, seconds: number): void {
   });
 }
 
+/** Answers 503 when a fail-closed rule cannot reach the rate-limit store. */
+export function refuseUnavailable(res: MedusaResponse): void {
+  res.setHeader("Retry-After", "60");
+  res.status(503).json({
+    type: "service_unavailable",
+    message: "Verification is temporarily unavailable; try again shortly.",
+  });
+}
+
 type KeyOf = (req: MedusaRequest) => string | undefined;
 
 /** The request body's field, as a string (the routes are parsed as JSON before this runs). */
 const bodyField = (req: MedusaRequest, name: string): unknown =>
   (req.body as Record<string, unknown> | undefined)?.[name];
+
+/** A non-empty string field in the body, trimmed; `undefined` when absent or blank. */
+export const bodyStringFrom =
+  (field: string): KeyOf =>
+  (req) => {
+    const value = bodyField(req, field);
+    if (typeof value !== "string") return undefined;
+    const trimmed = value.trim();
+    return trimmed !== "" ? trimmed : undefined;
+  };
 
 /** An e-mail in the body's `field`, hashed; `undefined` without one (the route answers 400 itself). */
 export const emailFrom =
@@ -82,7 +101,7 @@ export const paramFrom =
     return typeof value === "string" ? value : undefined;
   };
 
-/** The rule `name` before a route: the caller's counters are hit, and over a limit it answers 429. */
+/** The rule `name` before a route: the caller's counters are hit, and over a limit it answers 429 (or 503 when fail-closed). */
 export function rateLimit(name: RuleName, keyOf?: KeyOf) {
   return async function rateLimited(
     req: MedusaRequest,
@@ -94,6 +113,10 @@ export function rateLimit(name: RuleName, keyOf?: KeyOf) {
       key: keyOf?.(req),
     });
     if (verdict.allowed) return next();
+    if (verdict.unavailable) {
+      refuseUnavailable(res);
+      return;
+    }
     refuse(res, verdict.retryAfterSeconds);
   };
 }
@@ -150,4 +173,3 @@ export function authRateLimit(step: AuthStep) {
     return limited(req, res, next);
   };
 }
-

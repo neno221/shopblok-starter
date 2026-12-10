@@ -11,7 +11,7 @@
  *   pnpm --filter @shopblok/backend test:integration:http auth-verification.spec
  */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
-import { Modules } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, generateJwtToken, Modules } from "@medusajs/framework/utils";
 import { createApiKeysWorkflow } from "@medusajs/medusa/core-flows";
 
 import { until } from "./search-locale.fixtures";
@@ -21,7 +21,12 @@ jest.setTimeout(120_000);
 const STOREFRONT_URL = "http://localhost:8000";
 process.env.STOREFRONT_URL = STOREFRONT_URL;
 
-type Notification = { to: string; channel: string; template: string; data: Record<string, unknown> };
+type Notification = {
+  to: string;
+  channel: string;
+  template: string;
+  data: Record<string, unknown>;
+};
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
@@ -191,7 +196,11 @@ medusaIntegrationTestRunner({
 
       it.each([
         ["names no market", "grace@example.com", undefined],
-        ["names a market that is not a prefix", "hedy@example.com", { market: "//evil.example.com" }],
+        [
+          "names a market that is not a prefix",
+          "hedy@example.com",
+          { market: "//evil.example.com" },
+        ],
       ])("links to the primary market when the request %s", async (_, email, metadata) => {
         // A fresh identity each: a repeated request keeps the first one's metadata.
         await register(email);
@@ -244,6 +253,49 @@ medusaIntegrationTestRunner({
         expect(`${url.origin}${url.pathname}`).toBe(`${STOREFRONT_URL}/ch/fr/reset-password`);
         expect(url.searchParams.get("email")).toBe(email);
         expect(url.searchParams.get("token")).toBeTruthy();
+      });
+
+      it("creates a customer even when verification entity_id casing differs from signup email (LOG-03)", async () => {
+        const registeredEmail = "Ada.Mixed@Example.com";
+        const lowerEmail = "ada.mixed@example.com";
+
+        await register(registeredEmail);
+        const restricted = (await login(registeredEmail)).data.token as string;
+        expect((await requestVerification(restricted, lowerEmail)).status).toBe(201);
+
+        const mail = await mailTo(lowerEmail, "customer-verification");
+        expect(
+          (
+            await api.post(
+              "/auth/verification/confirm",
+              { code: mail.data.code as string },
+              anyStatus,
+            )
+          ).status,
+        ).toBe(200);
+
+        // Medusa's core login compares entity_id case-sensitively in Postgres; isolate verified.ts's
+        // case-insensitive verification.entity_id vs provider.entity_id gate directly.
+        const auth = getContainer().resolve(Modules.AUTH);
+        const [identity] = await auth.listAuthIdentities({
+          provider_identities: { entity_id: registeredEmail, provider: "emailpass" },
+        });
+        expect(identity).toBeDefined();
+        const { http } = getContainer().resolve(
+          ContainerRegistrationKeys.CONFIG_MODULE,
+        ).projectConfig;
+        const unrestrictedToken = generateJwtToken(
+          {
+            actor_id: "",
+            actor_type: "customer",
+            auth_identity_id: identity!.id,
+            app_metadata: {},
+          },
+          { secret: http.jwtSecret, expiresIn: "1h" },
+        );
+
+        const created = await createCustomer(unrestrictedToken, registeredEmail);
+        expect(created.status).toBe(200);
       });
     });
   },
