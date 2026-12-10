@@ -5,6 +5,7 @@ import {
   configChecks,
   explainMedusaFailure,
   explainMedusaRun,
+  fetchAllRegions,
   medusaMarketsCheck,
   medusaReviewsCheck,
   medusaWishlistCheck,
@@ -350,6 +351,37 @@ describe("configChecks: email verification", () => {
     );
     expect(check?.level).toBe("warn");
     expect(check?.message).toContain("no Resend key");
+  });
+
+  it("emits a note on staging when backend Resend is unset, and warns when half-set or in production", () => {
+    const stagingUnset = find(
+      run({
+        backend: { ...bootstrapped.backend, DEPLOY_ENV: "staging" },
+        storefront: bootstrapped.storefront,
+      }),
+      "email-verification",
+    );
+    expect(stagingUnset?.level).toBe("note");
+    expect(stagingUnset?.fix).toContain("Accepted on staging");
+
+    const stagingHalfSet = find(
+      run({
+        backend: { ...bootstrapped.backend, DEPLOY_ENV: "staging", RESEND_API_KEY: "re_x" },
+        storefront: bootstrapped.storefront,
+      }),
+      "email-verification",
+    );
+    expect(stagingHalfSet?.level).toBe("warn");
+    expect(stagingHalfSet?.message).toContain("no Resend key");
+
+    const prodUnset = find(
+      run({
+        backend: { ...bootstrapped.backend, DEPLOY_ENV: "production" },
+        storefront: bootstrapped.storefront,
+      }),
+      "email-verification",
+    );
+    expect(prodUnset?.level).toBe("warn");
   });
 });
 
@@ -816,6 +848,75 @@ describe("readRegions and readLocales", () => {
       }),
     ).toEqual(["en-US", "el-GR"]);
     expect(readLocales({ status: 404, body: null })).toBe("HTTP 404");
+  });
+
+  it("fetchAllRegions paginates across limit and offset pages and stops on error", async () => {
+    const requested: string[] = [];
+    const merged = await fetchAllRegions(
+      "https://medusa.test",
+      "id,name,currency_code,*countries",
+      { "x-publishable-api-key": "pk_test" },
+      async (url) => {
+        requested.push(url);
+        const offset = Number(new URL(url).searchParams.get("offset"));
+        if (offset === 0) {
+          return {
+            kind: "response",
+            status: 200,
+            text: JSON.stringify({
+              count: 3,
+              offset: 0,
+              limit: 2,
+              regions: [
+                { id: "reg_1", name: "Europe", currency_code: "eur", countries: [{ iso_2: "de" }] },
+                { id: "reg_2", name: "UK", currency_code: "gbp", countries: [{ iso_2: "gb" }] },
+              ],
+            }),
+          };
+        }
+        return {
+          kind: "response",
+          status: 200,
+          text: JSON.stringify({
+            count: 3,
+            offset: 2,
+            limit: 2,
+            regions: [
+              { id: "reg_3", name: "US", currency_code: "usd", countries: [{ iso_2: "us" }] },
+            ],
+          }),
+        };
+      },
+      2,
+    );
+    expect(requested.map((u) => new URL(u).searchParams.get("offset"))).toEqual(["0", "2"]);
+    expect(merged.kind).toBe("response");
+    if (merged.kind === "response") {
+      expect(readRegions({ status: merged.status, body: JSON.parse(merged.text) })).toEqual([
+        { name: "Europe", currency: "eur", countries: ["de"] },
+        { name: "UK", currency: "gbp", countries: ["gb"] },
+        { name: "US", currency: "usd", countries: ["us"] },
+      ]);
+    }
+
+    let calls = 0;
+    const failed = await fetchAllRegions(
+      "https://medusa.test",
+      "id,name",
+      {},
+      async () => {
+        calls++;
+        return calls === 1
+          ? {
+              kind: "response",
+              status: 200,
+              text: JSON.stringify({ count: 4, regions: [{ id: "reg_1" }, { id: "reg_2" }] }),
+            }
+          : { kind: "response", status: 503, text: "unavailable" };
+      },
+      2,
+    );
+    expect(failed).toEqual({ kind: "response", status: 503, text: "unavailable" });
   });
 });
 
@@ -1385,11 +1486,33 @@ describe("--online: Resend's sender domain (T98)", () => {
       401,
     );
     expect(resendDomainState("shop.example", restricted)).toEqual({ kind: "restricted" });
-    expect(resendDomainCheck(["backend"], "o@shop.example", restricted, prod).level).toBe("warn");
+    expect(resendDomainCheck(["backend"], "o@shop.example", restricted, prod)).toMatchObject({
+      level: "warn",
+      byHand: true,
+    });
+    expect(resendDomainCheck(["storefront"], "o@shop.example", restricted, prod)).toMatchObject({
+      level: "warn",
+      byHand: true,
+    });
     const down: HttpResult = { kind: "unreachable", reason: "no answer within 15 s" };
-    expect(resendDomainCheck(["backend"], "o@shop.example", down, prod)).toMatchObject({
+    const backendDown = resendDomainCheck(["backend"], "o@shop.example", down, prod);
+    expect(backendDown).toMatchObject({
       level: "warn",
       message: "not checked: Resend does not answer (no answer within 15 s).",
+    });
+    expect(backendDown.byHand).toBeUndefined();
+    expect(
+      resendDomainCheck(["backend", "storefront"], "o@shop.example", down, prod).byHand,
+    ).toBeUndefined();
+    expect(resendDomainCheck(["storefront"], "o@shop.example", down, prod)).toMatchObject({
+      level: "warn",
+      byHand: true,
+    });
+    expect(
+      resendDomainCheck(["storefront"], "o@shop.example", ok({ error: "x" }, 500), prod),
+    ).toMatchObject({
+      level: "warn",
+      byHand: true,
     });
     expect(resendDomainState("shop.example", ok({ error: "x" }, 500))).toEqual({
       kind: "unknown",

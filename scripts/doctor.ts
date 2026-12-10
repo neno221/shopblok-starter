@@ -15,13 +15,15 @@
 // markets-check.ts) and `@shopblok/integrations`, with tests; this file looks at the machine and
 // wires them up.
 import { createHmac } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { inspectTargets, isLocalHost, targetsFrom } from "./lib/checks.ts";
 import { secretsOf } from "./lib/deploy-secrets.ts";
 import {
   configChecks,
   explainMedusaRun,
+  fetchAllRegions,
   medusaMarketsCheck,
   medusaReviewsCheck,
   medusaWishlistCheck,
@@ -48,6 +50,7 @@ import {
   type SentryDsn,
 } from "./lib/doctor-checks.ts";
 import {
+  fetchAllStripeList,
   siteDomains,
   STRIPE_API,
   stripeDomainsCheck,
@@ -71,7 +74,7 @@ import { SITEVERIFY_URL, turnstileSecretCheck } from "./lib/rate-limit-checks.ts
 import { s3Url, signS3, type S3Keys } from "./lib/s3.ts";
 import { envValue } from "./lib/env-file.ts";
 import { run } from "./lib/exec.ts";
-import { jsonOf, request, type HttpResult } from "./lib/http.ts";
+import { describeUnreachable, jsonOf, request, type HttpResult } from "./lib/http.ts";
 import {
   getIntegrationStatus,
   INTEGRATION_KEYS,
@@ -173,8 +176,6 @@ function parseArgs(argv: string[]): Options | { error: string } | "help" {
 }
 
 const root = path.resolve(import.meta.dirname, "..");
-const backendEnvFile = path.join(root, "apps", "backend", ".env");
-const storefrontEnvFile = path.join(root, "apps", "storefront", ".env");
 const backendConfigFile = path.join(root, "apps", "backend", "src", "config", "markets.ts");
 
 const readText = (file: string): string => (existsSync(file) ? readFileSync(file, "utf8") : "");
@@ -211,12 +212,12 @@ const EXTRA_KEYS = [
   ...secretsOf("storefront").map(({ variable }) => variable),
 ];
 
-function readAppEnv(text: string): EnvLike {
-  const env: Record<string, string | undefined> = {};
+function readAppEnv(text: string, env: NodeJS.ProcessEnv = process.env): EnvLike {
+  const result: Record<string, string | undefined> = {};
   for (const key of new Set([...INTEGRATION_KEYS, ...EXTRA_KEYS])) {
-    env[key] = envValue(process.env, text, key);
+    result[key] = envValue(env, text, key);
   }
-  return env;
+  return result;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -231,9 +232,9 @@ const trimSlash = (url: string): string => url.replace(/\/+$/, "");
  * `medusa exec`: the markets module's overview (what `GET /admin/markets` answers), read from the
  * database, so no server has to run. It only reads, and Medusa never creates a missing database.
  */
-async function readMarketsExec(): Promise<MarketsRead> {
+async function readMarketsExec(rootDir: string, env: NodeJS.ProcessEnv): Promise<MarketsRead> {
   // In Medusa's image (M7 D135) there is no workspace: the build's own `medusa`, in its folder.
-  const built = (process.env.DOCTOR_MEDUSA_DIR ?? "").trim();
+  const built = (env.DOCTOR_MEDUSA_DIR ?? "").trim();
   const result = await (built !== ""
     ? run(
         path.join(built, "..", "..", "node_modules", ".bin", "medusa"),
@@ -250,7 +251,7 @@ async function readMarketsExec(): Promise<MarketsRead> {
           "exec",
           "./src/scripts/doctor-markets.ts",
         ],
-        { cwd: root, env: { NO_COLOR: "1" }, timeoutMs: MEDUSA_RUN_TIMEOUT_MS },
+        { cwd: rootDir, env: { NO_COLOR: "1" }, timeoutMs: MEDUSA_RUN_TIMEOUT_MS },
       ));
   const found = extractMarker<unknown>(result.output, "doctorMarkets");
   if (result.code === 0 && found !== undefined) {
@@ -276,9 +277,10 @@ async function readMarketsExec(): Promise<MarketsRead> {
 async function readMarketsApi(
   medusaUrl: string,
   backendText: string,
+  env: NodeJS.ProcessEnv,
 ): Promise<MarketsRead | undefined> {
-  const email = envValue(process.env, backendText, "DEV_ADMIN_EMAIL");
-  const password = envValue(process.env, backendText, "DEV_ADMIN_PASSWORD");
+  const email = envValue(env, backendText, "DEV_ADMIN_EMAIL");
+  const password = envValue(env, backendText, "DEV_ADMIN_PASSWORD");
   if (!email || !password || !isLocalHost(new URL(medusaUrl).hostname)) return undefined;
   const login = await request(`${medusaUrl}/auth/user/emailpass`, {
     method: "POST",
@@ -300,26 +302,46 @@ async function readMarketsApi(
 // ---------------------------------------------------------------------------------------------
 // Running
 
-async function main(): Promise<number> {
-  const parsed = parseArgs(process.argv.slice(2));
+export type DoctorRuntime = {
+  env?: NodeJS.ProcessEnv;
+  root?: string;
+  backendConfigFile?: string;
+  inspect?: typeof inspectTargets;
+  loadExports?: typeof loadExports;
+  readMarketsExec?: () => Promise<MarketsRead>;
+  log?: (line: string) => void;
+  error?: (line: string) => void;
+};
+
+export async function main(
+  argv: string[] = process.argv.slice(2),
+  runtime: DoctorRuntime = {},
+): Promise<number> {
+  const env = runtime.env ?? process.env;
+  const rootDir = runtime.root ?? root;
+  const log = runtime.log ?? console.log;
+  const logError = runtime.error ?? console.error;
+  const parsed = parseArgs(argv);
   if (parsed === "help") {
-    console.log(HELP);
+    log(HELP);
     return 0;
   }
   if ("error" in parsed) {
-    console.error(`${parsed.error}\n\n${HELP}`);
+    logError(`${parsed.error}\n\n${HELP}`);
     return 2;
   }
   const options = parsed;
 
   const { app } = options;
-  const backendText = app === "storefront" ? "" : readText(backendEnvFile);
-  const storefrontText = app === "backend" ? "" : readText(storefrontEnvFile);
+  const backendText =
+    app === "storefront" ? "" : readText(path.join(rootDir, "apps", "backend", ".env"));
+  const storefrontText =
+    app === "backend" ? "" : readText(path.join(rootDir, "apps", "storefront", ".env"));
   // `--app` (M7 D135): the other app's environment is not there (each platform holds one app's
   // variables), so it is empty, never the shell's: the shell is this app's.
   const envs: AppEnvs = {
-    backend: app === "storefront" ? {} : readAppEnv(backendText),
-    storefront: app === "backend" ? {} : readAppEnv(storefrontText),
+    backend: app === "storefront" ? {} : readAppEnv(backendText, env),
+    storefront: app === "backend" ? {} : readAppEnv(storefrontText, env),
   };
   const statuses = getIntegrationStatus(envs, app === undefined ? {} : { app });
   const context: Context = {
@@ -332,15 +354,15 @@ async function main(): Promise<number> {
   };
 
   // Mailpit's ports are Docker Compose's variables: the shell or the root `.env`.
-  const composeText = readText(path.join(root, ".env"));
+  const composeText = readText(path.join(rootDir, ".env"));
   const targets = targetsFrom(
     {
       DATABASE_URL: envs.backend.DATABASE_URL,
       PAYLOAD_DATABASE_URL: envs.storefront.PAYLOAD_DATABASE_URL,
       REDIS_URL: envs.backend.REDIS_URL,
       MEILISEARCH_HOST: envs.backend.MEILISEARCH_HOST,
-      MAILPIT_SMTP_PORT: envValue(process.env, composeText, "MAILPIT_SMTP_PORT"),
-      MAILPIT_UI_PORT: envValue(process.env, composeText, "MAILPIT_UI_PORT"),
+      MAILPIT_SMTP_PORT: envValue(env, composeText, "MAILPIT_SMTP_PORT"),
+      MAILPIT_UI_PORT: envValue(env, composeText, "MAILPIT_UI_PORT"),
     },
     app,
   );
@@ -357,7 +379,7 @@ async function main(): Promise<number> {
   // the markets module. Its read (`medusa exec`, about 4 s) waits only for the Postgres check, not
   // for the storefront, which may take several seconds to compile its first page; with `--online`
   // and a backend that answers its health check, `GET /admin/markets` is tried first.
-  const serviceFindings = inspectTargets(targets, root);
+  const serviceFindings = (runtime.inspect ?? inspectTargets)(targets, rootDir);
   const medusaHealthRequest = request(`${medusaUrl}/health`, { timeoutMs: 5000 });
   const marketsRead = Promise.all([serviceFindings, medusaHealthRequest]).then(
     async ([findings, health]): Promise<MarketsRead | undefined> => {
@@ -365,21 +387,38 @@ async function main(): Promise<number> {
       if (app === "storefront") return undefined;
       if (databaseFailed(findings, targets, "medusa")) return { skipped: true };
       if (options.online && health.kind === "response" && health.status === 200) {
-        const viaApi = await readMarketsApi(medusaUrl, backendText);
+        const viaApi = await readMarketsApi(medusaUrl, backendText, env);
         if (viaApi !== undefined) return viaApi;
       }
-      return readMarketsExec();
+      return runtime.readMarketsExec ? runtime.readMarketsExec() : readMarketsExec(rootDir, env);
     },
   );
   // The `--online` requests need only the env, so they go out now, with the rest.
-  const online = options.online ? startOnlineRequests(envs, medusaUrl, statuses, app) : undefined;
+  const online = options.online
+    ? startOnlineRequests(envs, medusaUrl, statuses, app, env)
+    : undefined;
+  const configFile =
+    runtime.backendConfigFile ??
+    (runtime.root
+      ? path.join(rootDir, "apps", "backend", "src", "config", "markets.ts")
+      : backendConfigFile);
+  const shouldLoadConfig =
+    options.online &&
+    app !== "backend" &&
+    (runtime.loadExports !== undefined || existsSync(configFile));
   const [findings, medusaHealth, storefrontHome, backendFile, read] = await Promise.all([
     serviceFindings,
     medusaHealthRequest,
     // The first request to `next dev` compiles the page, which takes several seconds. A deploy
     // (`--app`) checks before its own server runs, so it never asks its own app.
     app === undefined ? request(storefrontUrl, { timeoutMs: 30_000 }) : Promise.resolve(undefined),
-    loadExports(backendConfigFile, ["SUPPORTED_CURRENCIES", "MARKET_REGIONS", "SUPPORTED_LOCALES"]),
+    shouldLoadConfig
+      ? (runtime.loadExports ?? loadExports)(configFile, [
+          "SUPPORTED_CURRENCIES",
+          "MARKET_REGIONS",
+          "SUPPORTED_LOCALES",
+        ])
+      : Promise.resolve(undefined),
     marketsRead,
   ]);
 
@@ -410,7 +449,10 @@ async function main(): Promise<number> {
 
   if (online !== undefined) {
     // `config/markets.ts` is the regions' seed input: the leftover-regions check reads it.
-    const seeded = "error" in backendFile ? undefined : readBackendMarkets(backendFile.exports);
+    const seeded =
+      backendFile === undefined || "error" in backendFile
+        ? undefined
+        : readBackendMarkets(backendFile.exports);
     checks.push(
       ...(await onlineChecks(
         online,
@@ -434,7 +476,7 @@ async function main(): Promise<number> {
   }
 
   const report: Report = { integrations: statuses, checks };
-  console.log(options.json ? renderJson(report, options) : renderText(report, options));
+  log(options.json ? renderJson(report, options) : renderText(report, options));
   return exitCodeOf(report, options);
 }
 
@@ -477,6 +519,7 @@ function startOnlineRequests(
   medusaUrl: string,
   statuses: readonly IntegrationStatus[],
   app: AppName | undefined,
+  env: NodeJS.ProcessEnv = process.env,
 ): OnlineRequests {
   const payloadUrl = trimSlash((envs.backend.PAYLOAD_SERVER_URL ?? "").trim());
   const payloadKey = (envs.backend.PAYLOAD_API_KEY ?? "").trim();
@@ -509,10 +552,7 @@ function startOnlineRequests(
       key === ""
         ? Promise.resolve(undefined)
         : Promise.all([
-            request(`${medusaUrl}/store/regions?fields=id,name,currency_code,*countries`, {
-              headers,
-              timeoutMs: 15_000,
-            }),
+            fetchAllRegions(medusaUrl, "id,name,currency_code,*countries", headers),
             request(`${medusaUrl}/store/locales`, { headers, timeoutMs: 15_000 }),
           ]).then(([regions, locales]) => ({ regions, locales })),
     reviews:
@@ -520,10 +560,10 @@ function startOnlineRequests(
         ? Promise.resolve(undefined)
         : request(`${medusaUrl}/store/reviews?limit=1`, { headers, timeoutMs: 15_000 }),
     wishlist: wishlistHealthRequest(envs, medusaUrl, app),
-    resend: resendDomains(envs, statuses),
+    resend: resendDomains(envs, statuses, env),
     sentry: sentryEnvelopes(envs),
     posthog: posthogFlags(envs),
-    stripe: stripeChecks(envs, medusaUrl, headers, app),
+    stripe: stripeChecks(envs, medusaUrl, headers, app, env),
     r2: r2Checks(envs),
     turnstile: turnstileChecks(envs, statuses, app),
   };
@@ -680,8 +720,9 @@ async function stripeChecks(
   medusaUrl: string,
   headers: Record<string, string>,
   app: AppName | undefined,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<Check[]> {
-  const base = trimSlash(process.env.STRIPE_BASE_URL?.trim() || STRIPE_API);
+  const base = trimSlash(env.STRIPE_BASE_URL?.trim() || STRIPE_API);
   const secret = (envs.backend.STRIPE_API_KEY ?? "").trim();
   const stripeOn = secret !== "" && (envs.backend.STRIPE_WEBHOOK_SECRET ?? "").trim() !== "";
   const auth = { Authorization: `Bearer ${secret}` };
@@ -690,13 +731,24 @@ async function stripeChecks(
     checks.push(
       request(`${base}/v1/account`, { headers: auth, timeoutMs: 15_000 }).then(stripeKeyCheck),
     );
-  if (headers["x-publishable-api-key"] !== "")
+  if (app !== "storefront" && headers["x-publishable-api-key"] !== "")
     checks.push(
       (async () => {
-        const answer = await request(`${medusaUrl}/store/regions?fields=id,name&limit=200`, {
-          headers,
-          timeoutMs: 15_000,
-        });
+        const answer = await fetchAllRegions(medusaUrl, "id,name", headers);
+        if (answer.kind !== "response")
+          return {
+            id: "stripe-regions",
+            title: "Stripe on every region",
+            level: "warn",
+            message: `not checked: Medusa ${describeUnreachable(answer)}.`,
+          };
+        if (answer.status !== 200)
+          return {
+            id: "stripe-regions",
+            title: "Stripe on every region",
+            level: "warn",
+            message: `not checked: Medusa returned HTTP ${answer.status} for /store/regions.`,
+          };
         const regions = ((jsonOf(answer) as { regions?: { id: string; name: string }[] })
           ?.regions ?? []) as { id: string; name: string }[];
         const listed: RegionProviders[] = await Promise.all(
@@ -724,8 +776,8 @@ async function stripeChecks(
   if (secret !== "" && productionStage(envs.backend).stage !== undefined) {
     const backendUrl = trimSlash((envs.backend.MEDUSA_BACKEND_URL ?? "").trim());
     checks.push(
-      request(`${base}/v1/webhook_endpoints?limit=100`, { headers: auth, timeoutMs: 15_000 }).then(
-        (answer) => stripeWebhookCheck(answer, backendUrl),
+      fetchAllStripeList(base, "/v1/webhook_endpoints", auth).then((answer) =>
+        stripeWebhookCheck(answer, backendUrl),
       ),
     );
   }
@@ -739,10 +791,7 @@ async function stripeChecks(
           envs.storefront.NEXT_PUBLIC_BASE_URL,
           (jsonOf(markets) as { markets?: Parameters<typeof siteDomains>[1] })?.markets,
         );
-        const answer = await request(`${base}/v1/payment_method_domains?limit=100`, {
-          headers: auth,
-          timeoutMs: 15_000,
-        });
+        const answer = await fetchAllStripeList(base, "/v1/payment_method_domains", auth);
         return stripeDomainsCheck(wanted, answer);
       })(),
     );
@@ -822,8 +871,9 @@ function sentryEnvelopes(envs: AppEnvs): OnlineRequests["sentry"] {
 function resendDomains(
   envs: AppEnvs,
   statuses: readonly IntegrationStatus[],
+  env: NodeJS.ProcessEnv = process.env,
 ): OnlineRequests["resend"] {
-  const base = trimSlash(process.env.RESEND_BASE_URL?.trim() || "https://api.resend.com");
+  const base = trimSlash(env.RESEND_BASE_URL?.trim() || "https://api.resend.com");
   const parts = statuses.find((status) => status.id === "resend")?.parts ?? [];
   const senders = new Map<string, { apps: AppName[]; key: string; from: string | undefined }>();
   for (const { app } of parts.filter((part) => part.configured)) {
@@ -916,11 +966,23 @@ async function onlineChecks(
   return checks;
 }
 
-try {
-  process.exitCode = await main();
-} catch (error) {
-  // A bug in doctor itself, not a finding: say so plainly and fail.
-  const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
-  console.error(`doctor failed unexpectedly:\n${redact(message)}`);
-  process.exitCode = 1;
+function isDirectRun(metaUrl: string): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(metaUrl));
+  } catch {
+    return path.resolve(entry) === fileURLToPath(metaUrl);
+  }
+}
+
+if (isDirectRun(import.meta.url)) {
+  try {
+    process.exitCode = await main();
+  } catch (error) {
+    // A bug in doctor itself, not a finding: say so plainly and fail.
+    const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    console.error(`doctor failed unexpectedly:\n${redact(message)}`);
+    process.exitCode = 1;
+  }
 }

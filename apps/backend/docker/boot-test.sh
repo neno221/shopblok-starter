@@ -19,12 +19,21 @@
 set -euo pipefail
 
 IMAGE="${1:-shopblok-backend:dev}"
-PROJECT="${COMPOSE_PROJECT_NAME:-shopblok-starter}"
-NETWORK="${PROJECT}_default"
 PORT="${BOOT_TEST_PORT:-9100}"
 SERVER="shopblok-boot-server"
 WORKER="shopblok-boot-worker"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+
+pg_cid="$(docker compose -f "$ROOT/compose.yaml" ps -q postgres)"
+if [ -z "$pg_cid" ]; then
+  echo "boot-test: compose postgres container is not running (run pnpm infra:up first)" >&2
+  exit 1
+fi
+NETWORK="$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$pg_cid" | awk 'NF {print; exit}' | tr -d '\r')"
+if [ -z "$NETWORK" ]; then
+  echo "boot-test: could not determine compose network for postgres container $pg_cid" >&2
+  exit 1
+fi
 
 workdir="$(mktemp -d)"
 envfile="$workdir/env"
@@ -50,7 +59,7 @@ cron_secret="$(secret)"
 signing_secret="$(secret)"
 meili_key=shopblok-local-dev-master-key
 
-echo "boot-test: a fresh database medusa_deploy"
+echo "boot-test: a fresh database medusa_deploy (network $NETWORK)"
 docker compose -f "$ROOT/compose.yaml" exec -T postgres psql -q -U postgres -d postgres \
   -c "DROP DATABASE IF EXISTS medusa_deploy WITH (FORCE)" -c "CREATE DATABASE medusa_deploy" >/dev/null
 
@@ -106,6 +115,25 @@ run "$IMAGE" migrate >"$workdir/migrate.log" 2>&1 || {
 echo "boot-test: the worker's predeploy passes once the server has migrated the revision"
 run -e SCHEMA_WAIT_SECONDS=30 "$IMAGE" predeploy-worker >"$workdir/wait.log" 2>&1 || {
   tail -20 "$workdir/wait.log" >&2
+  exit 1
+}
+
+echo "boot-test: shopblok predeploy leaves schema-gate unmarked when doctor fails"
+fail_rev="boot-test-fail-$(secret)"
+if run -e SHOPBLOK_REVISION="$fail_rev" -e CRON_SECRET=stale "$IMAGE" predeploy >"$workdir/predeploy-fail.log" 2>&1; then
+  echo "boot-test: predeploy passed with a stale CRON_SECRET" >&2
+  exit 1
+fi
+grep -q "does not match its fingerprint" "$workdir/predeploy-fail.log" || {
+  tail -30 "$workdir/predeploy-fail.log" >&2
+  exit 1
+fi
+if run -e SHOPBLOK_REVISION="$fail_rev" -e SCHEMA_WAIT_SECONDS=0 "$IMAGE" predeploy-worker >"$workdir/predeploy-unmarked.log" 2>&1; then
+  echo "boot-test: schema-gate was marked even though predeploy doctor failed" >&2
+  exit 1
+fi
+grep -q "has not finished the migrations" "$workdir/predeploy-unmarked.log" || {
+  tail -20 "$workdir/predeploy-unmarked.log" >&2
   exit 1
 }
 

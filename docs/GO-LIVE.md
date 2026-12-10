@@ -138,7 +138,7 @@ In step 9, once Medusa answers: its start runs `sync-stripe-regions`, which puts
 In staging's order (`DEPLOY.md`, "The first deployment"), with production's names:
 
 1. **The seed's variables:** `SEED_ADMIN_EMAIL` at your verified domain (step 5) in both apps, `SEED_ON_DEPLOY=medusa` on `medusa`, `SEED_ON_BUILD=payload` on Vercel's Production, and **no `SEED_DEMO`**. **`CSP_MODE=report-only`** on Vercel's Production, with step 0's date, for step 10's week.
-2. **Medusa:** fast-forward the `production` branch to a commit staging has passed. Railway deploys `medusa`: its predeploy migrates, runs `doctor --app=backend --strict --online` (Payload not answering yet is a note) and the seed's Medusa half (step 0); the worker follows. The deploy log's result line names the store's publishable key, which is public: set it as `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` on Vercel's Production.
+2. **Medusa:** fast-forward the `production` branch to a commit staging has passed. Railway deploys `medusa`: its predeploy migrates, runs the seed's Medusa half (while `SEED_ON_DEPLOY=medusa` is set, step 0), runs `doctor --app=backend --strict --online` (Payload not answering yet is a note), and then marks the commit in `schema-gate.mjs`; the worker follows once marked. The deploy log's result line names the store's publishable key, which is public: set it as `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` on Vercel's Production.
 3. **Medusa Admin → Markets:** each country's own domain (step 3). Then `pnpm stripe:domains` (step 6).
 4. **The storefront:** Vercel's first Production deployment of the `production` branch: `doctor --app=storefront --strict --online`, `payload migrate`, and the seed's Payload half.
 5. **Your two e-mails:** accept Medusa Admin's invite and set your Payload password from its reset link. Then **remove `SEED_ON_BUILD` and `SEED_ON_DEPLOY`**: the next deployments seed nothing (a repeat would change nothing either).
@@ -193,7 +193,7 @@ D151: uptime checks on production's `/next/status` (it answers 503 when Medusa o
 
 ## 15. `doctor --online --strict`
 
-Both deployments run it on every deploy: **`pnpm run doctor --app=backend --strict --online`** in Railway's predeploy and **`--app=storefront --strict --online`** in Vercel's Production build. `--strict` makes a warning fail the deploy; only a `byHand` warning stays a warning (R2's CORS rules, step 7), and, until its date, the CSP's report-only note (step 0). Run it in full from your shell too (`pnpm run doctor --online --strict` with production's variables, never a file of them): only the full run checks Stripe's payment method domains, which need both apps' variables.
+Both deployments run it on every deploy: **`pnpm run doctor --app=backend --strict --online`** in Railway's predeploy and **`--app=storefront --strict --online`** in Vercel's Production build. `--strict` makes a warning fail the deploy; only a `byHand` warning stays a warning (R2's CORS rules, step 7, and restricted Resend keys or transient storefront Resend domain checks), and, until its date, the CSP's report-only note (step 0). Run it in full from your shell too (`pnpm run doctor --online --strict` with production's variables, never a file of them): only the full run checks Stripe's payment method domains, which need both apps' variables.
 
 **Check:** both deploys are green on the last deployment of the day, and the full run is green.
 

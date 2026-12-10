@@ -1,11 +1,48 @@
 // Stripe's checks (M6 T100, D117), as pure functions: what `pnpm run doctor` and
 // `scripts/stripe-domains.ts` conclude from the env and from Stripe's and Medusa's answers. The
 // looking (the requests) is in `doctor.ts` and `stripe-domains.ts`; no key is ever printed.
-import { describeUnreachable, jsonOf, type HttpResult } from "./http.ts";
+import { describeUnreachable, jsonOf, request, type HttpResult } from "./http.ts";
 import type { Check } from "./report.ts";
 
 /** Stripe's API, unless `STRIPE_BASE_URL` points at a fake (the tests'). */
 export const STRIPE_API = "https://api.stripe.com";
+
+const MAX_STRIPE_PAGES = 100;
+
+/**
+ * Fetches every page of a Stripe cursor-paginated list endpoint (`has_more` + `starting_after`).
+ * Stops and returns immediately on any non-200 or unreachable answer so callers report the failure.
+ */
+export async function fetchAllStripeList(
+  baseUrl: string,
+  listPath: string,
+  headers: Readonly<Record<string, string>>,
+  ask: (url: string) => Promise<HttpResult> = (url) => request(url, { headers, timeoutMs: 15_000 }),
+  pageSize = 100,
+): Promise<HttpResult> {
+  const all: unknown[] = [];
+  let startingAfter: string | undefined;
+  const seenCursors = new Set<string>();
+  for (let page = 0; page < MAX_STRIPE_PAGES; page++) {
+    const params = new URLSearchParams({ limit: String(pageSize) });
+    if (startingAfter !== undefined) params.set("starting_after", startingAfter);
+    const answer = await ask(`${baseUrl}${listPath}?${params}`);
+    if (answer.kind !== "response" || answer.status !== 200) return answer;
+    const body = jsonOf(answer) as { data?: unknown; has_more?: unknown } | undefined;
+    if (!Array.isArray(body?.data)) return answer;
+    all.push(...body.data);
+    if (body.has_more !== true || body.data.length === 0) break;
+    const lastId = (body.data.at(-1) as { id?: unknown } | undefined)?.id;
+    if (typeof lastId !== "string" || lastId === "" || seenCursors.has(lastId)) break;
+    seenCursors.add(lastId);
+    startingAfter = lastId;
+  }
+  return {
+    kind: "response",
+    status: 200,
+    text: JSON.stringify({ object: "list", has_more: false, data: all }),
+  };
+}
 
 /** Medusa's webhook route for the provider `stripe` (`pp_stripe_stripe`). */
 export const WEBHOOK_PATH = "/hooks/payment/stripe_stripe";
