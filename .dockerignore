@@ -42,8 +42,11 @@
 **/coverage
 **/*.tsbuildinfo
 **/uploads
+**/static
 apps/backend/integration-tests
 **/__tests__
 **/*.test.ts
+**/*.test.tsx
 **/*.spec.ts
+**/*.spec.tsx
 **/__screenshots__

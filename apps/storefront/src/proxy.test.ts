@@ -29,6 +29,14 @@ vi.mock("./lib/redirects/proxy-redirects", () => ({
     redirects: [{ from: "/old", type: "301", to: { url: "/store" } }],
   }),
 }));
+// Active staff session verification goes through `/next/ds-session` (M9 T140, SEC-22).
+const activeStaffSession = vi.hoisted(() => ({ valid: true, calls: [] as (string | undefined)[] }));
+vi.mock("./lib/security/proxy-staff-session", () => ({
+  verifyActiveStaffSession: async (token: string | undefined) => {
+    activeStaffSession.calls.push(token);
+    return activeStaffSession.valid;
+  },
+}));
 
 // (The docs call the helper `unstable_doesProxyMatch`; 16.4.1 still exports it as
 // `unstable_doesMiddlewareMatch`.)
@@ -213,6 +221,8 @@ const withCookie = (path: string, cookie?: string) =>
 describe("the design-system gate (M7 D148, 4; T111)", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    activeStaffSession.valid = true;
+    activeStaffSession.calls.length = 0;
   });
 
   const deployment = () => {
@@ -305,6 +315,16 @@ describe("the design-system gate (M7 D148, 4; T111)", () => {
     expect(
       notFound(await proxy(withCookie("/design-system/en", `payload-token=${editor()}`))),
     ).toBe(true);
+  });
+
+  it("refuses a signed staff token whose active session has been revoked (M9 T140, SEC-22)", async () => {
+    deployment();
+    activeStaffSession.valid = false;
+    const token = editor();
+    const response = await proxy(withCookie("/design-system/en", `payload-token=${token}`));
+    expect(notFound(response)).toBe(true);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(activeStaffSession.calls).toEqual([token]);
   });
 
   it("still drops a trailing slash first, for anyone", async () => {

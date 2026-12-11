@@ -18,8 +18,15 @@
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       // M7 T105 (D133): which deployment a build is for. Strict mode would drop both from `next
       // build` (a prerendered page asks `deployEnv()`), and a staging build must not replay a
-      // production one from the cache.
-      "env": ["MEDUSA_BACKEND_URL", "STOREFRONT_URL", "DEPLOY_ENV", "VERCEL_ENV"],
+      // production one from the cache. `DISABLE_MEDUSA_ADMIN` (M9 T140 / LOG-20) decides whether
+      // Medusa builds the admin UI.
+      "env": [
+        "MEDUSA_BACKEND_URL",
+        "STOREFRONT_URL",
+        "DEPLOY_ENV",
+        "VERCEL_ENV",
+        "DISABLE_MEDUSA_ADMIN"
+      ],
       "outputs": [".next/**", "!.next/cache/**", ".medusa/server/**", "dist/**"]
     },
     "dev": {

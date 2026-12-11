@@ -4,11 +4,51 @@
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
+
+
+def validate_loopback_address(addr: str) -> str | None:
+    """Return normalized loopback `host:port` for ANTIGRAVITY_LS_ADDRESS, or None if invalid/non-loopback."""
+    raw = (addr or "").strip()
+    if not raw or any(ch in raw for ch in ("/", "?", "#", "@", "\r", "\n", "\x00")):
+        return None
+    try:
+        parsed = urllib.parse.urlsplit(f"http://{raw}")
+    except Exception:
+        return None
+    if parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
+        return None
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname:
+        return None
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    if port is None or not (1 <= port <= 65535):
+        return None
+    if hostname == "localhost":
+        return f"localhost:{port}"
+    try:
+        ip = ipaddress.ip_address(hostname)
+    except ValueError:
+        return None
+    if not ip.is_loopback:
+        return None
+    if ip.version == 6:
+        return f"[{ip.compressed}]:{port}"
+    return f"{ip.compressed}:{port}"
+
+
+def build_direct_opener() -> urllib.request.OpenerDirector:
+    """Build a urllib opener that bypasses all HTTP/HTTPS environment proxies."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def build_prompt(
@@ -59,12 +99,13 @@ def build_prompt(
 
 
 def fetch_environment_id(addr: str, csrf: str, conv_id: str) -> str:
-    """Best-effort lookup of metadata.environmentId from the current conversation."""
-    if not addr or not csrf or not conv_id:
+    """Best-effort lookup of metadata.environmentId from the current conversation (loopback-only, no proxies)."""
+    safe_addr = validate_loopback_address(addr)
+    if not safe_addr or not csrf or not conv_id:
         return ""
     try:
         req = urllib.request.Request(
-            f"http://{addr}/product.v1.ConversationService/GetConversation",
+            f"http://{safe_addr}/product.v1.ConversationService/GetConversation",
             data=json.dumps({"conversationId": conv_id}).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
@@ -73,7 +114,8 @@ def fetch_environment_id(addr: str, csrf: str, conv_id: str) -> str:
             },
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=1.5) as resp:
+        opener = build_direct_opener()
+        with opener.open(req, timeout=1.5) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
             data = json.loads(raw) if raw.strip() else {}
         if not isinstance(data, dict):
@@ -140,16 +182,32 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
+    raw_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
     csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
     project_id = os.environ.get("ANTIGRAVITY_PROJECT_ID", "").strip()
     prev_conv_id = os.environ.get("ANTIGRAVITY_CONVERSATION_ID", "").strip()
+
+    safe_addr: str | None = None
+    if raw_addr:
+        safe_addr = validate_loopback_address(raw_addr)
+        if safe_addr is None and not args.dry_run:
+            print(
+                json.dumps(
+                    {
+                        "created": False,
+                        "fallback": False,
+                        "error": "Refusing non-loopback or invalid ANTIGRAVITY_LS_ADDRESS.",
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            return 1
 
     tags = [t.strip() for t in args.tags.split(",") if t.strip()]
     if "handoff" not in tags:
         tags.insert(0, "handoff")
 
-    is_cloud_fallback = not (addr and csrf)
+    is_cloud_fallback = not (safe_addr and csrf)
     prompt_text = build_prompt(
         next_step=args.next_step.strip(),
         workspace=args.workspace.strip(),
@@ -168,8 +226,8 @@ def main() -> int:
     if has_project_id:
         body["projectId"] = project_id
         env_id = args.environment_id.strip() or os.environ.get("ANTIGRAVITY_ENVIRONMENT_ID", "").strip()
-        if not env_id and not args.dry_run and addr and csrf and prev_conv_id:
-            env_id = fetch_environment_id(addr, csrf, prev_conv_id)
+        if not env_id and not args.dry_run and safe_addr and csrf and prev_conv_id:
+            env_id = fetch_environment_id(safe_addr, csrf, prev_conv_id)
         if env_id:
             body["environmentId"] = env_id
     if args.model.strip():
@@ -196,7 +254,7 @@ def main() -> int:
         print(json.dumps(fallback_out, indent=2, ensure_ascii=False))
         return 0
 
-    url = f"http://{addr}/product.v1.ConversationService/CreateConversation"
+    url = f"http://{safe_addr}/product.v1.ConversationService/CreateConversation"
     req = urllib.request.Request(
         url,
         data=json.dumps(body).encode("utf-8"),
@@ -209,7 +267,8 @@ def main() -> int:
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        opener = build_direct_opener()
+        with opener.open(req, timeout=15) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
             data = json.loads(raw) if raw.strip() else {}
     except urllib.error.HTTPError as exc:

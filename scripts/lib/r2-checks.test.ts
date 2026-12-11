@@ -142,7 +142,15 @@ describe("r2CorsCheck", () => {
   });
 
   it("warns about any origin (*)", () => {
-    expect(r2CorsCheck(publicBucket, origin, answer(200, rule(["*"]))).level).toBe("warn");
+    const wildcardXml = corsXml([
+      {
+        allowedOrigins: ["*"],
+        allowedMethods: ["GET", "HEAD", "PUT"],
+        allowedHeaders: ["content-type", "if-none-match"],
+        exposeHeaders: ["ETag"],
+      },
+    ]);
+    expect(r2CorsCheck(publicBucket, origin, answer(200, wildcardXml)).level).toBe("warn");
   });
 
   it("warns when the token may not read the rules (an Object Read & Write token: 403)", () => {

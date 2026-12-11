@@ -141,6 +141,14 @@ describe("reading", () => {
     expect(getEnvValue(text, "MISSING")).toBeUndefined();
   });
 
+  it("handles escaped quotes and backslashes inside double-quoted values (M9 T140, LOG-20)", () => {
+    const text = 'A="say \\"hi\\" # still inside" # real comment\nB="path\\\\end" # note\n';
+    expect(getEnvValue(text, "A")).toBe('say "hi" # still inside');
+    expect(getEnvValue(text, "B")).toBe("path\\end");
+    const replaced = mergeEnv(text, { A: "fresh" }, { replace: ["A"] });
+    expect(replaced.text).toBe('A=fresh # real comment\nB="path\\\\end" # note\n');
+  });
+
   it("isUnset is true for an absent key and a blank one, false otherwise", () => {
     const text = "A=\nB=1\n";
     expect(isUnset(text, "A")).toBe(true);

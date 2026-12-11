@@ -26,6 +26,7 @@ import {
   corsDashboardJson,
   corsXml,
   parseCorsArgs,
+  parseCorsOrigin,
   parseCorsRules,
   s3Url,
   signS3,
@@ -53,13 +54,8 @@ const describe = (answer: HttpResult) =>
       ? "not running"
       : answer.reason;
 
-const originOf = (value: string, fallback: string): string | undefined => {
-  try {
-    return new URL(value || fallback).origin;
-  } catch {
-    return undefined;
-  }
-};
+const originOf = (value: string, fallback: string): string | undefined =>
+  parseCorsOrigin(value || fallback);
 
 type Target = {
   bucket: string;

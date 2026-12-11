@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   exitedInSilence,
   invocation,
@@ -48,11 +48,15 @@ describe("quoteForCmd", () => {
     expect(quoteForCmd("has space")).toBe('"has space"');
     expect(quoteForCmd("")).toBe('""');
     expect(quoteForCmd('say "hi"')).toBe('"say ""hi"""');
+    expect(quoteForCmd('say \\"hi\\"')).toBe('"say \\\\""hi\\\\"""');
+    expect(quoteForCmd("C:\\foo bar\\")).toBe('"C:\\foo bar\\\\"');
     expect(quoteForCmd("a&b")).toBe('"a&b"');
   });
 
-  it("refuses an argument cmd.exe would expand", () => {
+  it("refuses an argument cmd.exe would expand or split", () => {
     expect(() => quoteForCmd("%PATH%")).toThrow(/safely/);
+    expect(() => quoteForCmd("!DELAYED!")).toThrow(/safely/);
+    expect(() => quoteForCmd("a\0b")).toThrow(/safely/);
     expect(() => quoteForCmd("a\nb")).toThrow(/safely/);
   });
 
@@ -132,22 +136,18 @@ describe("run", () => {
     expect(result.prompt).toBe("? Proceed (y/N)");
   });
 
-  it(
-    "finds a question whatever the case of its hint",
-    async () => {
-      for (const hint of ["(Y/N)", "(Yes/No)", "[y/n]", "[YES/NO]"]) {
-        const result = await run(node, [
-          "-e",
-          `console.log("Proceed? ${hint}"); setInterval(() => {}, 1000)`,
-        ]);
-        expect(result.prompt, hint).toContain(hint);
-        expect(result.code, hint).not.toBe(0);
-      }
-    },
-    // Four Node processes started and killed: past the 5 s default on the Windows runner, where
-    // each kill is a `taskkill` (PR 63 CI, windows-smoke).
-    30_000,
-  );
+  it("finds a question whatever the case of its hint", async () => {
+    for (const hint of ["(Y/N)", "(Yes/No)", "[y/n]", "[YES/NO]"]) {
+      const result = await run(node, [
+        "-e",
+        `console.log("Proceed? ${hint}"); setInterval(() => {}, 1000)`,
+      ]);
+      expect(result.prompt, hint).toContain(hint);
+      expect(result.code, hint).not.toBe(0);
+    }
+  }, // Four Node processes started and killed: past the 5 s default on the Windows runner, where
+  // each kill is a `taskkill` (PR 63 CI, windows-smoke).
+  30_000);
 
   it("kills a command that ignores SIGTERM instead of waiting for it for ever", async () => {
     const started = Date.now();
@@ -210,6 +210,34 @@ describe("run", () => {
     const result = await run("bootstrap-test-no-such-program", []);
     expect(result.code).toBeNull();
     expect(result.error).toMatch(/ENOENT/);
+  });
+
+  it("redacts secrets when streaming stdout line by line (M9 T140, SEC-24)", async () => {
+    const chunks: string[] = [];
+    const writeSpy = vi.spyOn(process.stdout, "write").mockImplementation(((chunk: unknown) => {
+      chunks.push(String(chunk));
+      return true;
+    }) as typeof process.stdout.write);
+    try {
+      const result = await run(
+        node,
+        [
+          "-e",
+          'process.stdout.write("DATABASE_URL=postgres://user:super"); process.stdout.write("secret@localhost:5432/db\\n"); process.stdout.write("pk_0123456789abcdef {\\"apiKey\\":\\"topsecret\\"}");',
+        ],
+        { stream: true },
+      );
+      expect(result.code).toBe(0);
+    } finally {
+      writeSpy.mockRestore();
+    }
+    const streamed = chunks.join("");
+    expect(streamed).not.toContain("supersecret");
+    expect(streamed).not.toContain("pk_0123456789abcdef");
+    expect(streamed).not.toContain("topsecret");
+    expect(streamed).toContain("postgres://user:…@localhost:5432/db");
+    expect(streamed).toContain("pk_…");
+    expect(streamed).toContain('"apiKey":"…"');
   });
 });
 

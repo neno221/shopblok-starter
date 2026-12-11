@@ -22,11 +22,43 @@ export type MergeOptions = {
 // `KEY=value`, optionally `export KEY=value`; a commented-out line is not an assignment.
 const ASSIGNMENT = /^(\s*(?:export\s+)?)([A-Za-z_][A-Za-z0-9_.-]*)(\s*=\s*)(.*)$/;
 
-/** The value part of an assignment as dotenv reads it: quotes removed, an unquoted ` # comment` cut. */
+/** The value part of an assignment as dotenv reads it: quotes removed, escaped `\"` respected, unquoted ` # comment` cut. */
 function readValue(rest: string): { value: string; comment: string } {
   const quote = rest[0];
-  if (quote === '"' || quote === "'") {
-    const end = rest.indexOf(quote, 1);
+  if (quote === '"') {
+    let value = "";
+    for (let i = 1; i < rest.length; i += 1) {
+      const ch = rest[i]!;
+      if (ch === "\\" && i + 1 < rest.length) {
+        const next = rest[i + 1]!;
+        if (next === '"' || next === "\\") {
+          value += next;
+          i += 1;
+          continue;
+        }
+        if (next === "n") {
+          value += "\n";
+          i += 1;
+          continue;
+        }
+        if (next === "r") {
+          value += "\r";
+          i += 1;
+          continue;
+        }
+        if (next === "t") {
+          value += "\t";
+          i += 1;
+          continue;
+        }
+      }
+      if (ch === '"') {
+        return { value, comment: rest.slice(i + 1) };
+      }
+      value += ch;
+    }
+  } else if (quote === "'") {
+    const end = rest.indexOf("'", 1);
     if (end !== -1) {
       return { value: rest.slice(1, end), comment: rest.slice(end + 1) };
     }

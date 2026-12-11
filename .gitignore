@@ -20,8 +20,17 @@ coverage
 # Committed on purpose: the backend's integration-test settings, no secrets
 !apps/backend/.env.test
 
-# Local Payload uploads
+# Local Payload and Medusa uploads
 apps/storefront/media/
+apps/backend/static/
+
+# Local deployment / agent artifacts and sensitive keys or dumps (M9 T140, SEC-24)
+.vercel
+.agents/archive/
+*.pem
+*.key
+*.sql
+!infra/postgres/init/*.sql
 
 # Playwright output
 playwright-report/

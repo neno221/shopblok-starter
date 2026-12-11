@@ -33,6 +33,9 @@
       // direct uploads), which `headers()` freezes at build.
       // `E2E_SHELL_EXPIRE_SECONDS` (M7 T118): the market map's `expire`, which the build writes into
       // every page's cache life; only the remote mode's proof sets it (`shellExpireSeconds`).
+      // `VERCEL_GIT_COMMIT_SHA`, `GITHUB_SHA` and `VERCEL` (M9 T140 / LOG-20): `next.config.ts`
+      // (`sentryBuildEnv`) and `payload.config.ts` read these at build time; strict mode would drop
+      // them and empty `SENTRY_RELEASE` in CI.
       "env": [
         "$TURBO_EXTENDS$",
         "PAYLOAD_*",
@@ -44,6 +47,9 @@
         "SENTRY_ENVIRONMENT",
         "SENTRY_RELEASE",
         "SENTRY_TRACES_SAMPLE_RATE",
+        "VERCEL",
+        "VERCEL_GIT_COMMIT_SHA",
+        "GITHUB_SHA",
         "VERCEL_PROJECT_PRODUCTION_URL",
         "VERCEL_BRANCH_URL",
         "VERCEL_URL",

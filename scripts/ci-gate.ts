@@ -7,7 +7,13 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { decideJobs, outputLines, runtimeImports, type Importer } from "./lib/ci-gate.ts";
+import {
+  MAX_PR_FILES,
+  decideJobs,
+  outputLines,
+  runtimeImports,
+  type Importer,
+} from "./lib/ci-gate.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 
@@ -46,8 +52,8 @@ function importers(): Importer[] {
   );
 }
 
-/** The PR's changed files, both names of a rename, from the API. */
-function pullRequestFiles(repo: string, pull: string): string[] {
+/** The PR's changed files, both names of a rename, from the API, plus whether it hit the 3,000-file cap. */
+function pullRequestFiles(repo: string, pull: string): { files: string[]; truncated: boolean } {
   const output = execFileSync(
     "gh",
     [
@@ -55,11 +61,18 @@ function pullRequestFiles(repo: string, pull: string): string[] {
       "--paginate",
       `repos/${repo}/pulls/${pull}/files`,
       "--jq",
-      ".[] | .filename, (.previous_filename // empty)",
+      '.[] | [.filename, (.previous_filename // "")] | @tsv',
     ],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
-  return output.split("\n").filter((line) => line !== "");
+  const rows = output.split("\n").filter((line) => line !== "");
+  const files: string[] = [];
+  for (const row of rows) {
+    const [filename, previous] = row.split("\t");
+    if (filename) files.push(filename);
+    if (previous) files.push(previous);
+  }
+  return { files, truncated: rows.length >= MAX_PR_FILES };
 }
 
 function required(name: string): string {
@@ -70,23 +83,26 @@ function required(name: string): string {
 
 const listed = process.argv.indexOf("--files");
 const event = listed === -1 ? required("EVENT") : "pull_request";
-const files =
+const pr =
   listed !== -1
-    ? process.argv.slice(listed + 1)
+    ? { files: process.argv.slice(listed + 1), truncated: false }
     : event === "pull_request"
       ? pullRequestFiles(required("REPO"), required("PULL"))
-      : [];
+      : { files: [], truncated: false };
 
 const decision = decideJobs({
   event,
-  files,
+  files: pr.files,
+  truncated: pr.truncated,
   importers: event === "pull_request" ? importers() : [],
   updateBaselines: process.env["UPDATE_BASELINES"] === "true",
   // As the jobs' own conditions read it (`inputs.vercel-url != ''`): a blank one is still given.
   vercelChecks: (process.env["VERCEL_CHECKS_URL"] ?? "") !== "",
   ...(process.env["SCHEDULE"] ? { schedule: process.env["SCHEDULE"] } : {}),
 });
-if (event === "pull_request") console.log(`${files.length} changed files`);
+if (event === "pull_request") {
+  console.log(`${pr.files.length} changed files${pr.truncated ? " (truncated at API cap)" : ""}`);
+}
 for (const reason of decision.reasons) console.log(reason);
 const outputFile = process.env["GITHUB_OUTPUT"];
 if (outputFile !== undefined && outputFile !== "" && listed === -1) {

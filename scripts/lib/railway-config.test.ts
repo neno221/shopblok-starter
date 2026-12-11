@@ -144,4 +144,12 @@ describe(".railway/railway.ts", () => {
       expect(resolve(literal(node, "ADMIN_CORS"))).toBe("https://shopblok-server.up.railway.app");
     }
   });
+
+  it("pins every container image by @sha256 digest (M9 T140, DEP-01)", async () => {
+    const { byName } = await graph();
+    for (const name of ["medusa-postgres", "redis", "meilisearch"]) {
+      const node = byName(name);
+      expect(node.source?.image, name).toMatch(/@sha256:[0-9a-f]{64}$/);
+    }
+  });
 });

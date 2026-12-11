@@ -19,6 +19,7 @@ export const ROUTE_LIMITS = {
   "block-tab": { limit: 240, windowMs: MINUTE },
   "guest-wishlist": { limit: 120, windowMs: MINUTE },
   "newsletter-ip": { limit: 30, windowMs: MINUTE },
+  "ds-session": { limit: 600, windowMs: MINUTE },
 } as const satisfies Record<string, { limit: number; windowMs: number }>;
 
 export type RouteLimitName = keyof typeof ROUTE_LIMITS;
