@@ -115,6 +115,7 @@ function VerificationResend({
 }: VerificationResendProps) {
   const hintId = useId();
   // The status is a dependency on purpose: a resend starts the wait again from the same number.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- status resets the cooldown on resend
   const cooldown = useMemo(() => createCooldown(resendInSeconds), [resendInSeconds, status]);
   const left = useSyncExternalStore(
     cooldown.subscribe,

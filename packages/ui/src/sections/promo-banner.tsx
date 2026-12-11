@@ -3,7 +3,7 @@
 // `variant`, each in its own file in `./promo-banner/` (`standard.tsx`, M4's, is the first; T82
 // adds the other five of M5 plan §1a). A value the family does not have draws the first
 // (`pickVariant`).
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import { PromoBannerCountdown } from "./promo-banner/countdown";
 import { PromoBannerFullBleed } from "./promo-banner/full-bleed";
@@ -23,8 +23,7 @@ const MEMBERS: Members<"promo-banner", (props: PromoBannerSectionProps) => React
 };
 
 function PromoBannerSection(props: PromoBannerSectionProps) {
-  const Member = pickVariant("promo-banner", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("promo-banner", MEMBERS, props.variant, props);
 }
 
 export { PromoBannerSection };

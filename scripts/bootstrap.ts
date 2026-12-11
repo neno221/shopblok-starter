@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { ImportCounts } from "@shopblok/fixtures/sync";
+import type { ImportCounts } from "@shopblok/registry/sync";
 import {
   dockerUnavailableWarning,
   inspectTargets,
@@ -333,9 +333,11 @@ function envFiles(): StepResult {
 // ---- 3. Medusa migrations -------------------------------------------------------------------
 
 async function medusaMigrations(ctx: Context): Promise<StepResult> {
-  // T73 (D89): the markets plugin is loaded from its `.medusa/server`, which a fresh clone does not
-  // have, and Medusa skips a plugin's modules without a word when the folder is missing (the
-  // migration below would not create its tables). So it is built first, every run (about 5 s).
+  // M6 D121 / M9 DEP-04: `@shopblok/emails` builds to `dist/` (no `prepare` hook on install), and
+  // T73 (D89): the markets plugin is loaded from `.medusa/server`. Build both before Medusa or
+  // Payload CLI commands load them on a fresh clone.
+  const emails = await run("pnpm", ["--filter", "@shopblok/emails", "build"], commandOptions(ctx));
+  if (emails.code !== 0) throw failed("`tsup` (@shopblok/emails)", emails);
   const plugin = await run(
     "pnpm",
     ["--filter", "@shopblok/medusa-markets", "build"],

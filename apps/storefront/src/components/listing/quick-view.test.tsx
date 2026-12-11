@@ -266,4 +266,78 @@ describe("the quick view's island (T83)", () => {
     expect(assign).toHaveBeenCalledWith("/us/products/gone");
     expect(document.querySelector('[data-slot="quick-view"]')).toBeNull();
   });
+
+  it("preloads the active variant chunk concurrently with fetch and holds aria-busy until both finish", async () => {
+    const members = await import("@shopblok/ui/organisms/quick-view/members-island");
+    let finishPreload: () => void = () => {};
+    const preloadSpy = vi.spyOn(members, "preloadQuickViewMember").mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishPreload = resolve;
+        }),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(answer)),
+    );
+    const { QuickViewIsland } = await import("./quick-view-island");
+    const { button } = cardForm("drawer");
+    await act(async () =>
+      root.render(
+        <QuickViewIsland
+          market="en-us"
+          handle={box.product.handle}
+          href={box.product.href}
+          variant="drawer"
+          from={button}
+          press={1}
+        />,
+      ),
+    );
+    await flush();
+    expect(preloadSpy).toHaveBeenCalledWith("drawer");
+    // Product fetch already resolved, yet aria-busy stays true until the variant chunk resolves.
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(document.querySelector('[data-slot="quick-view"]')).toBeNull();
+
+    await act(async () => finishPreload());
+    await flush();
+    expect(button.hasAttribute("aria-busy")).toBe(false);
+    expect(document.querySelector('[data-slot="quick-view"]')?.getAttribute("data-variant")).toBe(
+      "drawer",
+    );
+    preloadSpy.mockRestore();
+    button.closest("form")?.remove();
+  });
+
+  it("falls back to the product's page and clears aria-busy when preloading the variant chunk fails", async () => {
+    const members = await import("@shopblok/ui/organisms/quick-view/members-island");
+    const preloadSpy = vi
+      .spyOn(members, "preloadQuickViewMember")
+      .mockRejectedValue(new Error("ChunkLoadError"));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(answer)),
+    );
+    const { QuickViewIsland } = await import("./quick-view-island");
+    const { button } = cardForm("compact");
+    await act(async () =>
+      root.render(
+        <QuickViewIsland
+          market="en-us"
+          handle={box.product.handle}
+          href={box.product.href}
+          variant="compact"
+          from={button}
+          press={1}
+        />,
+      ),
+    );
+    await flush();
+    expect(assign).toHaveBeenCalledWith(box.product.href);
+    expect(button.hasAttribute("aria-busy")).toBe(false);
+    expect(document.querySelector('[data-slot="quick-view"]')).toBeNull();
+    preloadSpy.mockRestore();
+    button.closest("form")?.remove();
+  });
 });

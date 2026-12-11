@@ -3,7 +3,7 @@
 // block's `variant`, each in its own file in `./media-with-text/` (`standard.tsx`, M4's, is the
 // first; T82 adds `overlap` and `full-bleed`, M5 plan §1a). A value the family does not have draws
 // the first (`pickVariant`).
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import { MediaWithTextFullBleed } from "./media-with-text/full-bleed";
 import { MediaWithTextOverlap } from "./media-with-text/overlap";
@@ -16,8 +16,7 @@ const MEMBERS: Members<"media-with-text", (props: MediaWithTextSectionProps) => 
 };
 
 function MediaWithTextSection(props: MediaWithTextSectionProps) {
-  const Member = pickVariant("media-with-text", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("media-with-text", MEMBERS, props.variant, props);
 }
 
 export { MediaWithTextSection };

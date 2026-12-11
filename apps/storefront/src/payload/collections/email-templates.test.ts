@@ -1,5 +1,6 @@
-import { EMAIL_TYPES as LAYOUT_TYPES, paragraphs } from "@shopblok/emails";
-import emailCopy from "@shopblok/fixtures/email/templates.json";
+import { EMAIL_TYPES as LAYOUT_TYPES, paragraphs, THEME_TOKENS, theme } from "@shopblok/emails";
+import { DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_VARIABLES } from "@shopblok/emails/defaults";
+import { colors } from "@shopblok/ui/tokens";
 import type { AccessArgs, Field, FieldAccess, PayloadRequest } from "payload";
 import { describe, expect, it, vi } from "vitest";
 import { emailEditor } from "../fields/section-editor";
@@ -15,8 +16,8 @@ import {
 } from "./email-templates";
 
 // T70 (D84): who may read and change the e-mails' copy, and the seed of M3's three e-mails in the
-// seeded markets' four languages. The backend's test reads the same fixture for its built-in
-// English and its variables.
+// seeded markets' four languages. The backend's test reads `@shopblok/emails/defaults` for its
+// built-in English and its variables.
 
 const admin = { collection: "users", id: 1, role: "admin" };
 const editor = { collection: "users", id: 2, role: "editor" };
@@ -75,12 +76,12 @@ describe("the e-mail templates seed", () => {
     };
     expect(body.root.children.map((block) => block.type)).toEqual(["paragraph", "paragraph"]);
     expect(body.root.children[1]?.children[0]?.text).toBe(
-      emailCopy.templates["verify-email"].el.body[1],
+      DEFAULT_EMAIL_TEMPLATES["verify-email"]["el"]?.body[1],
     );
   });
 
   it("uses only each type's variables, which the collection's description lists", async () => {
-    expect(EMAIL_VARIABLES).toEqual(emailCopy.variables);
+    expect(EMAIL_VARIABLES).toEqual(DEFAULT_EMAIL_VARIABLES);
     // The layouts' types and the collection's are one list (T99, D122).
     expect([...EMAIL_TYPES]).toEqual([...LAYOUT_TYPES]);
     for (const type of EMAIL_TYPES) {
@@ -170,5 +171,12 @@ describe("email-templates variable validation and constrained editor (M9 T138, G
     expect(findByID).toHaveBeenCalledWith(
       expect.objectContaining({ collection: "email-templates", id: 8, select: { type: true } }),
     );
+  });
+});
+
+describe("the e-mails' theme matches @shopblok/ui tokens", () => {
+  it.each(Object.entries(THEME_TOKENS))("%s matches --%s", (key, token) => {
+    const found = colors.find((color) => color.name === token);
+    expect(found?.value).toBe(theme[key as keyof typeof THEME_TOKENS]);
   });
 });

@@ -1,6 +1,6 @@
-import type { MarketMap } from "@shopblok/fixtures/markets";
+import type { MarketCountry, MarketLanguage, MarketMap } from "@shopblok/i18n/markets";
 
-export type { MarketMap };
+export type { MarketCountry, MarketLanguage, MarketMap };
 
 /** A country of one of Medusa's regions, with the region it is in. */
 export type RegionCountry = {

@@ -3,7 +3,7 @@
 // `variant` (the `templates` global's pick), each in its own file in `./product-listing/`
 // (`default.tsx`, M3's, is the first; T84 added the six other filter layouts), so a page passes the `variant` it read and nothing else
 // changes. A value the family does not have draws the first (`pickVariant`).
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import {
   ProductListingDefault,
@@ -34,8 +34,7 @@ const MEMBERS: Members<"product-listing", (props: ProductListingTemplateProps) =
   };
 
 function ProductListingTemplate(props: ProductListingTemplateProps) {
-  const Member = pickVariant("product-listing", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("product-listing", MEMBERS, props.variant, props);
 }
 
 export { ProductListingTemplate, ListingResults, listingResultsCopy, productListingCopy };

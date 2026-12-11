@@ -1,4 +1,4 @@
-import { markets } from "@shopblok/fixtures/markets";
+import { DEFAULT_MARKET_MAP as markets } from "../default-markets";
 
 import { buildMarketMap } from "../map";
 import { seededState } from "./state.fixtures";

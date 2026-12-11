@@ -105,6 +105,11 @@ describe("the proxy's import graph has no Payload and no Medusa SDK (D10, D82, D
     expect(names).not.toContain("lib/security/taint.ts");
     expect([...packages]).not.toContain("server-only");
     expect([...packages]).not.toContain("react");
+    // M9 T139 (ARCH-02): proxy reads default markets from `@shopblok/i18n/markets`, never
+    // `@shopblok/fixtures` or `zod`.
+    expect([...packages]).not.toContain("@shopblok/fixtures");
+    expect([...packages]).not.toContain("zod");
+    expect(names.filter((name) => name.includes("packages/fixtures"))).toEqual([]);
   });
 
   it("finds what a module imports at run time, and leaves type-only imports out", () => {

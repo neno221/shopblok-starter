@@ -1,6 +1,7 @@
 packages: ["apps/*", "packages/*", "scripts"]
 allowBuilds:
-  "@medusajs/telemetry": true
+  # Telemetry is disabled everywhere (MEDUSA_DISABLE_TELEMETRY=true), so its install script should never run (DEP-04).
+  "@medusajs/telemetry": false
   esbuild: true
   "@swc/core": true
   sharp: true
@@ -20,8 +21,9 @@ allowBuilds:
 # which holds the Medusa admin's React 18.3.1 and @types/react 18.3.31, so `RootLayout`'s children
 # were typed with React 18 (TS2322 in (payload)/layout.tsx) and @payloadcms/next would load React 18
 # outside Next's own alias. Declared as peers, they come from the app that uses them (T09).
+# Scoped to `@3` so a future Payload 4 major is re-evaluated cleanly (DEP-04).
 packageExtensions:
-  "@payloadcms/next":
+  "@payloadcms/next@3":
     peerDependencies:
       react: "~19.0.9 || ~19.1.10 || ~19.2.9 || ^19.3.1"
       react-dom: "~19.0.9 || ~19.1.10 || ~19.2.9 || ^19.3.1"
@@ -32,7 +34,7 @@ packageExtensions:
         optional: true
       "@types/react-dom":
         optional: true
-  "@payloadcms/ui":
+  "@payloadcms/ui@3":
     peerDependencies:
       "@types/react": "^19.0.0"
       "@types/react-dom": "^19.0.0"
@@ -41,7 +43,7 @@ packageExtensions:
         optional: true
       "@types/react-dom":
         optional: true
-  "@payloadcms/richtext-lexical":
+  "@payloadcms/richtext-lexical@3":
     peerDependencies:
       "@types/react": "^19.0.0"
       "@types/react-dom": "^19.0.0"
@@ -75,8 +77,6 @@ overrides:
   "express@4>body-parser": "~1.20.9"
   "inquirer>lodash": "^4.18.1"
   "json-schema-to-typescript>lodash": "^4.18.1"
-  "postcss-nested>postcss-selector-parser": "^6.1.5"
-  "tailwindcss>postcss-selector-parser": "^6.1.5"
   # T57: qs 6.16.0's advisory (GHSA-6pq8-jhm2-2vcw, published after T55). Every dependant's range
   # admits the fix (Medusa's `^6.15.2`, express 4's and body-parser 1's `~6.16.0`), so the override
   # names the version rather than four edges. Exact, at the first fixed release (2026-10-14): 6.16.2
@@ -128,10 +128,9 @@ overrides:
   # esbuild `^0.25.4`), so the package goes. Drop it once drizzle-kit stops declaring it.
   "drizzle-kit@0.31.7>@esbuild-kit/esm-loader": "-"
   # @smithy/core 3.35.1 to 3.38.0 are deprecated on npm (aws/aws-sdk-js-v3#8393: a custom logger could
-  # get data unredacted). Not an advisory, so `pnpm audit` does not list it. Every dependant asks
-  # `^3.33.2`, `^3.33.3` or `^3.35.0`, so the version moves to 3.38.1, the first release after them
-  # (2026-10-30). Drop it once no dependant resolves 3.35.1.
-  "@smithy/core@3.35.1": "3.38.1"
+  # get data unredacted). Every dependant asks `^3.x`; consolidating on `^3.39.0` avoids splitting the
+  # lockfile between 3.38.1 and 3.39.0+ (DEP-04). Drop it once every dependant asks `>=3.39.0`.
+  "@smithy/core": "^3.39.0"
   # Audit of 2026-12-04 (SETUP.md, "Audit of 2026-12-04"), kept on Medusa 2.23.2 (M8 T119):
   # dompurify 3.5.1, outside @medusajs/cloud 2.23.2's exact `3.4.17` pin, for GHSA-qm7q-q8h9-jg8q
   # (moderate) and GHSA-hrxw-jjj6-2g2j (high), both SAFE_FOR_TEMPLATES bypasses fixed in 3.4.18 and
@@ -153,3 +152,11 @@ overrides:
   # override above and is scoped to the checked 2.0.3 parent. Drop it once `@mapbox/node-pre-gyp`
   # depends on tar >=8.0.2 or `@vercel/nft` drops `@mapbox/node-pre-gyp`.
   "@mapbox/node-pre-gyp@2.0.3>tar": "-"
+  # M9 T139 (DEP-05): `@medusajs/medusa` 2.23.2 declares `yalc` `^1.0.0-pre.53` as an optional
+  # peerDependency (`peerDependenciesMeta.yalc.optional: true`) even though zero runtime files in
+  # `@medusajs/medusa` or `@medusajs/cli` import it (and `packages/medusa-markets/scripts/dev.mjs`
+  # deliberately avoids `yalc`). With pnpm's auto-install-peers, removing `yalc` from workspace
+  # devDependencies still leaves `yalc@1.0.0-pre.53` (and its `glob@7.2.3`, GHSA-c6wh-w8c3-cv3g)
+  # under `@medusajs/medusa`. Removing it mirrors `lib-address@0.7.0>zod: "-"` above and is scoped
+  # to the checked 2.23.2 parent. Drop it once `@medusajs/medusa` drops its optional `yalc` peer.
+  "@medusajs/medusa@2.23.2>yalc": "-"

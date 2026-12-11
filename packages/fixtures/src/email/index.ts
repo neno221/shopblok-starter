@@ -1,3 +1,8 @@
+import {
+  DEFAULT_EMAIL_TEMPLATES,
+  type DefaultEmailCopy,
+  type EmailType,
+} from "@shopblok/emails/defaults";
 import type { EmailView, Money, SummaryItem } from "@shopblok/registry/contracts";
 import { commerceFixtures } from "../commerce";
 import { fixtureNow } from "../commerce/now";
@@ -6,24 +11,17 @@ import {
   designSystemLocales,
   type DesignSystemLocale,
 } from "../design-system";
-import seed from "./templates.json" with { type: "json" };
 
-// The e-mails' DS fixtures (M6 D130): each layout of `@shopblok/emails` with the seed's copy (the
-// Payload documents `pnpm bootstrap` writes, `templates.json`) in the DS locale, the body as the
-// seed's Lexical paragraphs, sample values for the type's variables, and the link a market's page
-// would get. The address has an apostrophe, so the DS shows it escaped once. The order e-mails
-// (T99) draw the delivered order of the checkout's fixtures, written as the backend writes it: the
+// The e-mails' DS fixtures (M6 D130): each layout of `@shopblok/emails` with the built-in default
+// copy (`@shopblok/emails/defaults`, M9 T139 ARCH-02) in the DS locale, the body as the seed's
+// Lexical paragraphs, sample values for the type's variables, and the link a market's page would
+// get. The address has an apostrophe, so the DS shows it escaped once. The order e-mails (T99)
+// draw the delivered order of the checkout's fixtures, written as the backend writes it: the
 // amounts in the market's currency and the date in the locale.
 
-export type EmailFixtureType = keyof typeof seed.templates;
+export type EmailFixtureType = EmailType;
 
-type SeedCopy = {
-  subject: string;
-  preheader: string;
-  heading: string;
-  body: string[];
-  cta: string;
-};
+type SeedCopy = DefaultEmailCopy;
 
 const ADDRESSES: Record<DesignSystemLocale, string> = {
   en: "o'brien@example.com",
@@ -177,8 +175,8 @@ const FORM: Record<DesignSystemLocale, NonNullable<EmailView["form"]>> = {
 };
 
 function view(locale: DesignSystemLocale, type: EmailFixtureType): EmailView {
-  const copy = (seed.templates[type] as Record<string, SeedCopy>)[locale];
-  if (copy === undefined) throw new Error(`templates.json has no ${type} in ${locale}`);
+  const copy = (DEFAULT_EMAIL_TEMPLATES[type] as Record<string, SeedCopy>)[locale];
+  if (copy === undefined) throw new Error(`@shopblok/emails/defaults has no ${type} in ${locale}`);
   const email = ADDRESSES[locale];
   // The market's public prefix (`/us`), or none for a market at the root (`/`).
   const prefix = commerceFixtures[locale].header.content.homeHref.replace(/\/$/, "");
@@ -213,7 +211,7 @@ function view(locale: DesignSystemLocale, type: EmailFixtureType): EmailView {
   };
 }
 
-const types = Object.keys(seed.templates) as EmailFixtureType[];
+const types = Object.keys(DEFAULT_EMAIL_TEMPLATES) as EmailFixtureType[];
 
 /** Each e-mail type's layout input in each DS locale. */
 export const emailFixtures = Object.fromEntries(

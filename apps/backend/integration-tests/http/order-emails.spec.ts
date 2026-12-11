@@ -15,7 +15,6 @@
  *
  *   pnpm --filter @shopblok/backend test:integration:http order-emails.spec
  */
-import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
@@ -25,6 +24,7 @@ import {
   createApiKeysWorkflow,
   createInvitesWorkflow,
 } from "@medusajs/medusa/core-flows";
+import { DEFAULT_EMAIL_TEMPLATES } from "@shopblok/emails/defaults";
 
 import { until } from "./search-locale.fixtures";
 
@@ -47,16 +47,15 @@ process.env.RESEND_API_KEY = "fake-resend-key-for-tests";
 process.env.RESEND_FROM_EMAIL = "Shop <shop@example.com>";
 process.env.RESEND_BASE_URL = FAKE;
 
-type SeedCopy = {
-  subject: string;
-  preheader: string;
-  heading: string;
-  body: string[];
-  cta: string;
+const seed = {
+  templates: DEFAULT_EMAIL_TEMPLATES as Record<
+    string,
+    Record<
+      string,
+      { subject: string; preheader: string; heading: string; body: string[]; cta: string }
+    >
+  >,
 };
-const seed = JSON.parse(
-  readFileSync(require.resolve("@shopblok/fixtures/email/templates.json"), "utf8"),
-) as { templates: Record<string, Record<string, SeedCopy>> };
 
 type Sent = { to: string[]; subject: string; html: string; text: string };
 
@@ -371,6 +370,7 @@ medusaIntegrationTestRunner({
           data: {},
         });
         const payment = await payments.authorizePaymentSession(session.id, {});
+        if (!payment) throw new Error("expected authorized payment");
         await payments.capturePayment({ payment_id: payment.id, amount: 107.5 });
         await payments.refundPayment({ payment_id: payment.id, amount: 12.5 });
 

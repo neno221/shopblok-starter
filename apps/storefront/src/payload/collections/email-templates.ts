@@ -1,4 +1,4 @@
-import emailCopy from "@shopblok/fixtures/email/templates.json";
+import { EMAIL_VARIABLES as DEFAULT_EMAIL_VARIABLES } from "@shopblok/emails";
 import type {
   CollectionBeforeChangeHook,
   CollectionConfig,
@@ -34,7 +34,7 @@ export const EMAIL_TYPES = [
 export type EmailType = (typeof EMAIL_TYPES)[number];
 
 /** The `{{variables}}` each type's copy may use; the backend fills them (`email-copy.ts`). */
-export const EMAIL_VARIABLES: Record<EmailType, readonly string[]> = emailCopy.variables;
+export const EMAIL_VARIABLES: Record<EmailType, readonly string[]> = DEFAULT_EMAIL_VARIABLES;
 
 const EMAIL_TYPE_SET: ReadonlySet<string> = new Set(EMAIL_TYPES);
 const ORIGINAL_TYPE_BY_ID = "shopblokEmailTemplateTypeById";

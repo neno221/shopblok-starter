@@ -57,4 +57,9 @@ describe("the registry's sources", () => {
     // A quoted word in a comment is not an import (PriceSummary's comment says "from").
     expect(specifiers('/** shown as "from"). */\nconst a = z.string().describe("b");')).toEqual([]);
   });
+
+  it("keeps contracts/variants-data.ts (@shopblok/registry/variants) completely zod-free (ARCH-08)", () => {
+    const file = path.join(folder, "contracts", "variants-data.ts");
+    expect(specifiers(readFileSync(file, "utf8"))).toEqual([]);
+  });
 });

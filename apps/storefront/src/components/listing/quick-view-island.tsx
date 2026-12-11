@@ -4,6 +4,7 @@ import type { VariantSelection } from "@shopblok/registry/contracts";
 import type { AddStatus } from "@shopblok/ui/organisms/buy-box";
 import { variantFor } from "@shopblok/ui/organisms/buy-box-choice";
 import { QuickViewDialog } from "@shopblok/ui/organisms/quick-view-dialog";
+import { preloadQuickViewMember } from "@shopblok/ui/organisms/quick-view/members-island";
 import { useActionState, useEffect, useState } from "react";
 import { addToCart } from "../../lib/actions/cart";
 import { trackAdded } from "../../lib/analytics/events";
@@ -60,19 +61,28 @@ export function QuickViewIsland({
     const abort = new AbortController();
     from?.setAttribute("aria-busy", "true");
     const params = new URLSearchParams({ market, handle });
-    fetch(`${QUICK_VIEW_ROUTE}?${params}`, { signal: abort.signal })
-      .then(async (response) => {
+    const productRequest = fetch(`${QUICK_VIEW_ROUTE}?${params}`, { signal: abort.signal }).then(
+      async (response) => {
         if (!response.ok) throw new Error(`quick view: ${response.status}`);
         return (await response.json()) as QuickViewAnswer;
-      })
-      .then(setAnswer, () => {
-        if (!abort.signal.aborted) window.location.assign(href);
-      })
+      },
+    );
+    // Download the active variant chunk concurrently with `/next/quick-view` so the dialog paints
+    // immediately when `aria-busy` clears (M9 T139 ARCH-08).
+    Promise.all([productRequest, preloadQuickViewMember(variant)])
+      .then(
+        ([data]) => {
+          if (!abort.signal.aborted) setAnswer(data);
+        },
+        () => {
+          if (!abort.signal.aborted) window.location.assign(href);
+        },
+      )
       .finally(() => from?.removeAttribute("aria-busy"));
     return () => abort.abort();
     // The product is read once per island; a later press reopens it. `from` is the first press's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [market, handle, href]);
+  }, [market, handle, href, variant]);
 
   if (answer === null) return null;
   // Keyed on the press, so each opening starts with no add in it (PR 120 review, item 3): an

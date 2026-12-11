@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 
 import {
@@ -14,24 +13,16 @@ import {
 } from "../email-copy";
 import { sendStorefrontLink } from "../storefront-mail";
 import { paragraphs } from "@shopblok/emails";
+import { DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_VARIABLES } from "@shopblok/emails/defaults";
 
 /**
  * T70 (D84): the e-mails' copy from Payload, the built-in English when Payload does not answer,
- * the variables and the Lexical walker. The shared fixture is what the storefront's seed writes.
+ * the variables and the Lexical walker. `@shopblok/emails/defaults` is what the storefront seeds.
  */
 
-type FixtureCopy = {
-  subject: string;
-  preheader: string;
-  heading: string;
-  body: string[];
-  cta: string;
-};
-const fixture = JSON.parse(
-  readFileSync(require.resolve("@shopblok/fixtures/email/templates.json"), "utf8"),
-) as {
-  variables: Record<string, string[]>;
-  templates: Record<string, Record<string, FixtureCopy>>;
+const fixture = {
+  variables: DEFAULT_EMAIL_VARIABLES,
+  templates: DEFAULT_EMAIL_TEMPLATES,
 };
 
 const paragraph = (...children: unknown[]) => ({ type: "paragraph", children });

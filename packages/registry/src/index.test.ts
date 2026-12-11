@@ -652,7 +652,15 @@ describe("contracts/variants.ts (D99)", () => {
 
   it("is a leaf module: it imports nothing from entries/ (D99)", () => {
     const source = readFileSync(new URL("./contracts/variants.ts", import.meta.url), "utf8");
-    expect(source.match(/from\s+["']([^"']+)["']/g)).toEqual([`from "zod"`]);
+    expect(source.match(/from\s+["']([^"']+)["']/g)).toEqual([
+      `from "zod"`,
+      `from "./variants-data"`,
+    ]);
+    const dataSource = readFileSync(
+      new URL("./contracts/variants-data.ts", import.meta.url),
+      "utf8",
+    );
+    expect(dataSource.match(/from\s+["']([^"']+)["']/g)).toBeNull();
   });
 
   it("refuses a view model whose variant needs a field it lacks (D99)", () => {

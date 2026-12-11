@@ -21,7 +21,8 @@
 // server component.
 import type { Messages } from "@shopblok/i18n";
 import { formatDate, formatMessage } from "@shopblok/i18n/format";
-import { VARIANTS, type AccountPage } from "@shopblok/registry/contracts";
+import type { AccountPage } from "@shopblok/registry/contracts";
+import { VARIANTS } from "@shopblok/registry/variants";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
 import { Button } from "@shopblok/ui/atoms/button";
 import { Price } from "@shopblok/ui/atoms/price";

@@ -4,6 +4,7 @@
   "private": true,
   "description": "Which integrations are on (SPEC §10): getIntegrationStatus from the apps' environments, for doctor and Payload's integrations panel (D85). Pure, no imports. Exports TypeScript source: no build step (D3).",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },

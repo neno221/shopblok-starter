@@ -11,8 +11,8 @@
   },
   "devDependencies": {
     "@shopblok/config": "workspace:*",
-    "@shopblok/fixtures": "workspace:*",
     "@shopblok/integrations": "workspace:*",
+    "@shopblok/registry": "workspace:*",
     "@types/node": "22.20.5",
     "esbuild": "0.28.2",
     "eslint": "9.39.5",

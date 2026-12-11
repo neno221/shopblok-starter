@@ -201,10 +201,8 @@ describe("Stepper", () => {
   });
 
   it("counts its steps however deep the items sit", () => {
-    let count = 0;
     function Count() {
-      count = useStepper().stepsCount;
-      return null;
+      return <output data-testid="steps-count">{useStepper().stepsCount}</output>;
     }
     render(
       <Stepper>
@@ -220,7 +218,7 @@ describe("Stepper", () => {
         <Count />
       </Stepper>,
     );
-    expect(count).toBe(3);
+    expect(screen.getByTestId("steps-count").textContent).toBe("3");
   });
 
   it("does not choose a disabled step", async () => {

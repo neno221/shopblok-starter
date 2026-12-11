@@ -6,7 +6,7 @@
 // shop's header island (T85): the server renders the chosen member's parts, and the island draws
 // them with the drawer's client part.
 import type { VariantOf } from "@shopblok/registry/contracts";
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { pickVariant, renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import type { CartDrawerClientProps } from "./mini-cart/drawer-client";
 import {
@@ -32,8 +32,7 @@ const PARTS: Members<"mini-cart", (props: MemberProps) => CartDrawerClientProps>
 };
 
 function CartDrawer({ variant, ...props }: CartDrawerProps) {
-  const Member = pickVariant("mini-cart", MEMBERS, variant);
-  return <Member {...props} />;
+  return renderVariant("mini-cart", MEMBERS, variant, props);
 }
 
 /** The parts of `variant`'s member (the first for a value the family does not have). */

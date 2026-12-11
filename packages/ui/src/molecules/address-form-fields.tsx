@@ -288,7 +288,10 @@ function AddressFormFields({
       const name = input.name as AddressInputName;
       if (input.value !== (startValues[name] ?? "")) typed[name] = input.value;
     }
-    if (Object.keys(typed).length > 0) setValues((current) => ({ ...current, ...typed }));
+    if (Object.keys(typed).length > 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- T58: adopts user input typed into SSR HTML before hydration
+      setValues((current) => ({ ...current, ...typed }));
+    }
     const chosen = root.querySelector<HTMLSelectElement>('select[name="countryCode"]')?.value;
     const next = countries.find((candidate) => candidate.code === chosen);
     if (next !== undefined && next.code !== startCountry) {
@@ -296,6 +299,7 @@ function AddressFormFields({
       setAnnouncement(next.announcement);
     }
     // No dependencies: after hydration, changes reach the state through the fields' own handlers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const view = countries.find((candidate) => candidate.code === country) ?? countries[0];
   if (view === undefined) return null;
