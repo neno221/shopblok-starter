@@ -16,11 +16,13 @@ export const OUTSIDE_NEXT = "static generation store missing";
 
 /**
  * `req.context` key: for each document saved in this request (`<slug>:<id>`, or the global's
- * slug), whether the row visitors read was published before the save. A bulk update runs its
- * documents on one shared `req`, so this is a record, not one flag.
+ * slug), whether the row visitors read was published before the save, plus any `listFields` values
+ * read from that live row so `afterChange` can tell whether list/path tags need invalidation even
+ * when an autosave draft sat between the previous publish and this one (M9 T138, ARCH-09).
  */
 const PUBLISHED_BEFORE = "publishedBeforeSave";
-type PublishedBefore = Record<string, boolean>;
+type RowSnapshot = { published: boolean; row?: Record<string, unknown> | null };
+type PublishedBefore = Record<string, RowSnapshot>;
 
 type Doc = Record<string, unknown> | null | undefined;
 
@@ -38,7 +40,17 @@ export type TagsFor = (locale: string, doc: Record<string, unknown>) => readonly
  */
 export type RevalidateProfile = "max" | { expire: number };
 
-export type RevalidateOnPublishOptions = { tags: TagsFor; profile?: RevalidateProfile };
+export type RevalidateOnPublishOptions = {
+  tags: TagsFor;
+  /**
+   * Optional list/path tags emitted only when published status changes (create, first publish,
+   * unpublish, delete) or one of `listFields` changes on the live row (M9 T138, ARCH-09).
+   */
+  listTags?: TagsFor;
+  /** Live-row fields whose change on an already-published document must also invalidate `listTags`. */
+  listFields?: readonly string[];
+  profile?: RevalidateProfile;
+};
 
 const isPublished = (doc: Doc) => doc?.["_status"] === "published";
 
@@ -51,12 +63,19 @@ function tagsOf(tags: TagsFor, docs: readonly Doc[]): string[] {
   return [...all];
 }
 
+function mergeTags(...groups: readonly (readonly string[])[]): string[] {
+  const all = new Set<string>();
+  for (const group of groups) for (const tag of group) all.add(tag);
+  return [...all];
+}
+
 function revalidate(
   req: PayloadRequest,
   entity: string,
   tags: readonly string[],
   profile: RevalidateProfile = "max",
 ): void {
+  if (tags.length === 0) return;
   try {
     for (const tag of tags) revalidateTag(tag, profile);
   } catch (error) {
@@ -77,13 +96,21 @@ function revalidate(
 
 const disabled = (req: PayloadRequest) => Boolean(req.context?.["disableRevalidate"]);
 
-function remember(req: PayloadRequest, key: string, published: boolean): void {
+function remember(
+  req: PayloadRequest,
+  key: string,
+  published: boolean,
+  row?: Record<string, unknown> | null,
+): void {
   const before = (req.context[PUBLISHED_BEFORE] ??= {}) as PublishedBefore;
-  before[key] = published;
+  before[key] = row === undefined ? { published } : { published, row };
 }
 
+const snapshotBefore = (req: PayloadRequest, key: string): RowSnapshot | undefined =>
+  (req.context?.[PUBLISHED_BEFORE] as PublishedBefore | undefined)?.[key];
+
 const wasPublished = (req: PayloadRequest, key: string) =>
-  (req.context?.[PUBLISHED_BEFORE] as PublishedBefore | undefined)?.[key] === true;
+  snapshotBefore(req, key)?.published === true;
 
 /**
  * Does a save with drafts on change what visitors read? Payload hands `afterChange` no draft flag
@@ -112,13 +139,36 @@ async function changesPublished(
   return (await readRowStatus()) !== "published";
 }
 
+function canonical(value: unknown): unknown {
+  if (value === null || value === undefined) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  if (Array.isArray(value)) return value.map(canonical);
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => [k, canonical(v)]);
+    return Object.fromEntries(entries);
+  }
+  return value;
+}
+
+const sameValue = (a: unknown, b: unknown) =>
+  JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+
+function rowSelect(listFields: readonly string[]): Record<string, true> {
+  const select: Record<string, true> = { _status: true };
+  for (const field of listFields) select[field] = true;
+  return select;
+}
+
 /**
- * The hooks that keep the storefront's cached content reads fresh (D73, ADR 0001): a change to a
- * published document revalidates the kind's tags in **every** language Payload has. Payload
- * publishes every language at once but tells the hook only the one being edited (`req.locale`),
- * and English is every language's fallback, so a narrower set would leave other markets stale.
- * `'max'` is stale-while-revalidate: the first request after a save may still show the old text
- * and starts the refresh, and the next one shows the new.
+ * The hooks that keep the storefront's cached content reads fresh (D73, ADR 0001; M9 T138 ARCH-09):
+ * a change to a published document revalidates the document's tags (and, when `listTags` is
+ * configured, its list/path tags only when published status or a `listFields` value changed) in
+ * **every** language Payload has. Payload publishes every language at once but tells the hook only
+ * the one being edited (`req.locale`), and English is every language's fallback, so a narrower
+ * locale set would leave other markets stale. `'max'` is stale-while-revalidate: the first request
+ * after a save may still show the old text and starts the refresh, and the next one shows the new.
  *
  * - **Revalidates:** a publish; an edit of a published document; an unpublish, also over a newer
  *   draft; the delete of a published document. A collection or global without drafts revalidates
@@ -132,21 +182,25 @@ async function changesPublished(
  *   refresh; it logs a warning naming the tags, since those pages stay stale until their
  *   `revalidate`. Any other failure is logged the same way.
  */
-export function revalidateOnPublish({ tags, profile }: RevalidateOnPublishOptions): {
+export function revalidateOnPublish({
+  tags,
+  listTags,
+  listFields = [],
+  profile,
+}: RevalidateOnPublishOptions): {
   beforeChange: CollectionBeforeChangeHook[];
   afterChange: CollectionAfterChangeHook[];
   afterDelete: CollectionAfterDeleteHook[];
 } {
-  const rowStatus =
-    (req: PayloadRequest, collection: CollectionSlug, id: number | string) => async () => {
-      const row = await req.payload.db.findOne<{ id: number | string; _status?: string }>({
+  const select = rowSelect(listFields);
+  const readRow =
+    (req: PayloadRequest, collection: CollectionSlug, id: number | string) => async () =>
+      req.payload.db.findOne<{ id: number | string; _status?: string } & Record<string, unknown>>({
         collection,
         where: { id: { equals: id } },
-        select: { _status: true },
+        select,
         req,
       });
-      return row?._status;
-    };
 
   const beforeChange: CollectionBeforeChangeHook = async ({
     collection,
@@ -159,29 +213,72 @@ export function revalidateOnPublish({ tags, profile }: RevalidateOnPublishOption
     if (operation !== "update" || id == null || disabled(req) || !hasDraftsEnabled(collection)) {
       return data;
     }
-    const status = await rowStatus(req, collection.slug, id)();
-    remember(req, `${collection.slug}:${String(id)}`, status === "published");
+    const row = await readRow(req, collection.slug, id)();
+    remember(req, `${collection.slug}:${String(id)}`, row?._status === "published", row);
     return data;
   };
 
-  const afterChange: CollectionAfterChangeHook = async ({ collection, doc, previousDoc, req }) => {
+  const afterChange: CollectionAfterChangeHook = async ({
+    collection,
+    doc,
+    operation,
+    previousDoc,
+    req,
+  }) => {
     if (disabled(req)) return doc;
-    const changed =
-      !hasDraftsEnabled(collection) ||
-      (await changesPublished(
-        req,
-        `${collection.slug}:${String(doc?.id)}`,
-        doc,
-        rowStatus(req, collection.slug, doc?.id),
-      ));
-    if (changed) revalidate(req, collection.slug, tagsOf(tags, [doc, previousDoc]), profile);
+    const key = `${collection.slug}:${String(doc?.id)}`;
+    const drafts = hasDraftsEnabled(collection);
+    if (!drafts) {
+      const includeList =
+        listTags !== undefined &&
+        (operation !== "update" ||
+          listFields.some((field) => !sameValue(doc?.[field], previousDoc?.[field])));
+      const emitted = includeList
+        ? mergeTags(tagsOf(tags, [doc, previousDoc]), tagsOf(listTags, [doc, previousDoc]))
+        : tagsOf(tags, [doc, previousDoc]);
+      revalidate(req, collection.slug, emitted, profile);
+      return doc;
+    }
+
+    const before = snapshotBefore(req, key);
+    const changed = await changesPublished(req, key, doc, async () => {
+      const row = await readRow(req, collection.slug, doc?.id)();
+      return row?._status;
+    });
+    if (!changed) return doc;
+
+    let includeList = false;
+    if (listTags !== undefined) {
+      const stayedPublished =
+        operation === "update" && before?.published === true && isPublished(doc);
+      if (!stayedPublished) {
+        // Create-as-published, draft -> published, unpublish, or missing before-snapshot.
+        includeList = true;
+      } else if (listFields.length > 0) {
+        const afterRow = await readRow(req, collection.slug, doc?.id)();
+        includeList =
+          afterRow == null ||
+          before.row == null ||
+          listFields.some((field) => !sameValue(before.row?.[field], afterRow[field]));
+      }
+    }
+
+    const emitted =
+      includeList && listTags !== undefined
+        ? mergeTags(tagsOf(tags, [doc, previousDoc]), tagsOf(listTags, [doc, previousDoc]))
+        : tagsOf(tags, [doc, previousDoc]);
+    revalidate(req, collection.slug, emitted, profile);
     return doc;
   };
 
   // The row is what is deleted, so its `_status` is what visitors could read.
   const afterDelete: CollectionAfterDeleteHook = ({ collection, doc, req }) => {
     if (!disabled(req) && (!hasDraftsEnabled(collection) || isPublished(doc))) {
-      revalidate(req, collection.slug, tagsOf(tags, [doc]), profile);
+      const emitted =
+        listTags !== undefined
+          ? mergeTags(tagsOf(tags, [doc]), tagsOf(listTags, [doc]))
+          : tagsOf(tags, [doc]);
+      revalidate(req, collection.slug, emitted, profile);
     }
     return doc;
   };
@@ -227,9 +324,6 @@ export type RevalidateWhenChangedOptions = {
   /** The tags of the entries that copy them, for one language. */
   tags: (locale: string) => readonly string[];
 };
-
-const sameValue = (a: unknown, b: unknown) =>
-  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /**
  * For a document that other cached reads embed rather than read themselves (PR 94 review, item 2):

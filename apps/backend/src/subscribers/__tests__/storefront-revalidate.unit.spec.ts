@@ -217,9 +217,19 @@ describe("storefront-revalidate subscriber", () => {
         "PriceList:list:*",
       ]);
 
-      const quiet = cachingModule();
+      const marketsCache = cachingModule();
       await storefrontRevalidate({
         event: { name: "shopblok.markets.updated", data: { scope: "country", codes: ["at"] } },
+        container: containerWith(jest.fn(), undefined, marketsCache),
+      } as never);
+      expect(marketsCache.clear).toHaveBeenCalledWith({
+        tags: ["shopblok:store:markets"],
+        options: { autoInvalidate: true },
+      });
+
+      const quiet = cachingModule();
+      await storefrontRevalidate({
+        event: { name: "product.created", data: {} },
         container: containerWith(jest.fn(), undefined, quiet),
       } as never);
       expect(quiet.clear).not.toHaveBeenCalled();

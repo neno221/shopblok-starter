@@ -1,8 +1,15 @@
 import { messageProblem } from "@shopblok/i18n/icu";
-import type { CollectionBeforeChangeHook, CollectionConfig, FieldAccess, Validate } from "payload";
+import type {
+  CollectionBeforeChangeHook,
+  CollectionConfig,
+  FieldAccess,
+  PayloadRequest,
+  Validate,
+} from "payload";
 import { isAdmin, isStaff } from "../access/roles";
 import { keepRefusalReason } from "../hooks/keep-refusal-reason";
 import { revalidateOnPublish } from "../hooks/revalidate-on-publish";
+import { keepingRequest } from "../keeping-request";
 
 export const UI_STRINGS = "ui-strings";
 
@@ -20,16 +27,81 @@ export const validateKey: Validate<string> = (value) =>
     ? true
     : "A key is the message's dotted path, such as molecules.cartLineItem.remove.";
 
+/** `req.context` key: persisted `source.message` by document id, stashed from `originalDoc` before field validation. */
+const ORIGINAL_SOURCE_BY_ID = "shopblokUiStringsSourceById";
+
+const nonEmptyText = (text: string | null | undefined): string | undefined =>
+  typeof text === "string" && text !== "" ? text : undefined;
+
+const sourceMessageOf = (doc: unknown): string | undefined =>
+  nonEmptyText((doc as { source?: { message?: string | null } } | undefined)?.source?.message);
+
+function rememberSource(req: PayloadRequest | undefined, id: unknown, message: string): void {
+  if (id === undefined || id === null || !req?.context) return;
+  const byId = (req.context[ORIGINAL_SOURCE_BY_ID] ??= Object.create(null)) as Record<
+    string,
+    string
+  >;
+  byId[String(id)] = message;
+}
+
+function rememberedSource(req: PayloadRequest | undefined, id: unknown): string | undefined {
+  if (id === undefined || id === null || !req?.context) return undefined;
+  const byId = req.context[ORIGINAL_SOURCE_BY_ID] as Record<string, string> | undefined;
+  return byId && Object.hasOwn(byId, String(id)) ? byId[String(id)] : undefined;
+}
+
 /**
- * The ICU check on save (D77): a value must parse and use exactly the arguments of the code's
- * English (`source.message`), each of the same kind, or the save is refused with the reason. An
- * empty value is allowed: the language then falls back to English (Payload's fallback), then to the
+ * Stashes `originalDoc.source.message` on `req.context` before Payload runs field validation
+ * (M9 T138, LOG-18). Field `validate` receives `ValidateOptions` without `originalDoc`, so this
+ * ensures partial `PATCH` updates that omit or blank read-only `source` still check ICU
+ * placeholder parity against the persisted English source without an extra DB read.
+ */
+const stashOriginalSource: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => {
+  const message = sourceMessageOf(originalDoc);
+  const id = (originalDoc as { id?: unknown } | undefined)?.id;
+  if (message !== undefined) rememberSource(req, id, message);
+  return data;
+};
+
+/**
+ * The ICU check on save (D77, M9 T138 / LOG-18): a value must parse and use exactly the arguments
+ * of the code's English (`source.message`), each of the same kind, or the save is refused with the
+ * reason. When `data.source.message` is omitted or empty on a partial `PATCH`, falls back to
+ * `siblingData.source.message`, the `originalDoc` source stashed by `stashOriginalSource`, or a
+ * primary-key lookup by `id` (for admin live-form validation outside `beforeChange`). An empty
+ * value is allowed: the language then falls back to English (Payload's fallback), then to the
  * code. A document without a source (an admin's own key) is checked for its syntax only.
  */
-export const validateValue: Validate<string | null | undefined> = (value, { data }) => {
+export const validateValue: Validate<string | null | undefined> = (
+  value,
+  { data, siblingData, id, req },
+) => {
   if (value === undefined || value === null || value === "") return true;
-  const source = (data as { source?: { message?: string | null } } | undefined)?.source?.message;
-  return messageProblem(value, source ?? value) ?? true;
+  const known = sourceMessageOf(data) ?? sourceMessageOf(siblingData) ?? rememberedSource(req, id);
+  if (known !== undefined) {
+    return messageProblem(value, known) ?? true;
+  }
+  if (id !== undefined && id !== null && typeof req?.payload?.findByID === "function") {
+    return keepingRequest(req, async () => {
+      try {
+        const doc = await req.payload.findByID({
+          collection: UI_STRINGS,
+          id,
+          depth: 0,
+          select: { source: true },
+          overrideAccess: true,
+          req,
+        });
+        const persisted = sourceMessageOf(doc);
+        if (persisted !== undefined) rememberSource(req, id, persisted);
+        return messageProblem(value, persisted ?? value) ?? true;
+      } catch {
+        return messageProblem(value, value) ?? true;
+      }
+    });
+  }
+  return messageProblem(value, value) ?? true;
 };
 
 /** The namespace follows the key, so a namespace new in the catalog needs no migration (D77). */
@@ -77,7 +149,7 @@ export const UiStrings: CollectionConfig = {
   },
   hooks: {
     ...revalidate,
-    beforeChange: [...revalidate.beforeChange, setNamespace],
+    beforeChange: [...revalidate.beforeChange, setNamespace, stashOriginalSource],
     afterError: [keepRefusalReason],
   },
   fields: [

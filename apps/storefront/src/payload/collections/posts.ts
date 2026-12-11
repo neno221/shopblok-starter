@@ -7,13 +7,17 @@ import { translationStatusField } from "../fields/translation-status";
 import { postSlugField } from "../fields/slug";
 import { keepRefusalReason } from "../hooks/keep-refusal-reason";
 import { revalidateOnPublish } from "../hooks/revalidate-on-publish";
-import { postTags } from "../../lib/cms/tags";
+import { postDocTag, postTags } from "../../lib/cms/tags";
 import { PUBLISH_ALL_BUTTON } from "../publish-all";
 
-// `posts:<locale>` for the reads of one language, `payload:posts` for every reader. A page whose
-// `editorialList` block lists posts reads them through the same tagged reads (`lib/cms/posts.ts`),
-// so its cached render is refreshed with them.
-const revalidate = revalidateOnPublish({ tags: postTags });
+// M9 T138 (ARCH-09): document-scoped `cms:post:<id>` on every published edit; `posts:<locale>` and
+// `payload:posts` (journal lists, slugs, editorial lists) only when status, slug, or card summary
+// fields change.
+const revalidate = revalidateOnPublish({
+  tags: (_locale, doc) => (doc["id"] == null ? [] : [postDocTag(doc["id"] as number | string)]),
+  listTags: postTags,
+  listFields: ["slug", "title", "excerpt", "author", "publishedAt", "hero"],
+});
 
 /**
  * A post of the journal (D80, T66): its title, slug, summary and text in each language, its hero

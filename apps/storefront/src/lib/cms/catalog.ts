@@ -3,6 +3,7 @@ import type { Payload } from "payload";
 import { cmsRead, type CmsQuery } from "./read";
 import { catalogContent, type CatalogContent } from "./catalog-content";
 import { blocksOf, sectionsModeOf, type StoredSections } from "./catalog-sections";
+import { BLOCK_POPULATE, CATALOG_CONTENT_POPULATE } from "./populate";
 import { CATALOG_CONTENT_TAG, catalogContentTag, type CatalogContentSlug } from "./tags";
 
 // The catalog's content (D83, T69): the shop's own fields on Medusa's synced documents, read by
@@ -12,14 +13,6 @@ import { CATALOG_CONTENT_TAG, catalogContentTag, type CatalogContentSlug } from 
 // document, refreshes every one: `linkedTags`). The uploads come populated with what `mediaImage`
 // needs and nothing else; a rich text's internal link with its document's handle, whether Medusa
 // deleted it, and a page's address (`CMS_PATHS`).
-
-const POPULATE = {
-  media: { url: true, filename: true, alt: true, width: true, height: true, mimeType: true },
-  products: { handle: true, deletedInMedusa: true },
-  categories: { handle: true, deletedInMedusa: true },
-  collections: { handle: true, deletedInMedusa: true },
-  pages: { title: true, slug: true, parent: true, breadcrumbs: true },
-} as const;
 
 // `meta` is the SEO plugin's group (T68, D82), with its picture populated like the others.
 const SELECT: Record<CatalogContentSlug, Record<string, true>> = {
@@ -46,7 +39,7 @@ function readContent<S extends CatalogContentSlug>(slug: S) {
         where: { and: [{ handle: { equals: handle } }, { deletedInMedusa: { not_equals: true } }] },
         depth: 1,
         select: SELECT[slug] as never,
-        populate: POPULATE as never,
+        populate: CATALOG_CONTENT_POPULATE as never,
         sort: "-updatedAt",
         limit: 1,
         pagination: false,
@@ -72,11 +65,11 @@ export const readCollectionContent = readContent("collections");
 
 /**
  * The sections of a product, a category or a collection (D104, T87): its `sectionsMode` and its own
- * blocks, by its handle, in the market's language. A read of its own, at depth 1 with every
- * reference populated as a page's `layout` is (`pages.ts`): the blocks' resolvers need more of an
- * upload, a form or a catalog document than the content read's `POPULATE` keeps. Unlike that
- * read's texts, a block's texts fall back to English (D73), as a page's blocks do: there is no
- * Medusa text to show instead. The same tags as the content read: a save of the document
+ * blocks, by its handle, in the market's language. A read of its own, at depth 1 with references
+ * bounded by `BLOCK_POPULATE` (M9 T138, ARCH-09): uploads, forms, pages, posts, and synced catalog
+ * documents (`medusaId`, `handle`, `deletedInMedusa`, including M8 `testimonials`). Unlike the
+ * content read's texts, a block's texts fall back to English (D73), as a page's blocks do: there is
+ * no Medusa text to show instead. The same tags as the content read: a save of the document
  * (`cms:<kind>:<handle>`), and a replaced upload, a renamed or deleted linked document or a changed
  * form (`cms:catalog`: `linkedTags`, `formTags`). `null` when Payload has no live document with
  * that handle, or with no database.
@@ -91,6 +84,7 @@ function readSections(slug: CatalogContentSlug) {
         where: { and: [{ handle: { equals: handle } }, { deletedInMedusa: { not_equals: true } }] },
         depth: 1,
         select: { sectionsMode: true, sections: true } as never,
+        populate: BLOCK_POPULATE as never,
         sort: "-updatedAt",
         limit: 1,
         pagination: false,

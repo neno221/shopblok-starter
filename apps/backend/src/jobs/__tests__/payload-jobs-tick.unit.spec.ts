@@ -2,9 +2,13 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import payloadJobsTick, { config } from "../payload-jobs-tick";
+import payloadMaintenanceTick, { config as maintenanceConfig } from "../payload-maintenance-tick";
 import {
   createPayloadJobsTick,
+  DEFAULT_PAYLOAD_QUEUE,
   FAILURE_LOG_INTERVAL_MS,
+  MAINTENANCE_PAYLOAD_QUEUE,
+  MAINTENANCE_TICK_TIMEOUT_MS,
   PAYLOAD_JOBS_PATH,
   tickSettings,
   TICK_TIMEOUT_MS,
@@ -16,6 +20,7 @@ import {
 // which the first test catches.
 
 const SECRET = "cron-stand-in";
+const MAINTENANCE_PATH = `${PAYLOAD_JOBS_PATH}?queue=${MAINTENANCE_PAYLOAD_QUEUE}&limit=1`;
 
 let server: Server;
 let base = "";
@@ -31,7 +36,8 @@ beforeAll(async () => {
     });
     if (hold) return; // never answers: the timeout's case
     const allowed =
-      req.url === PAYLOAD_JOBS_PATH && req.headers.authorization === `Bearer ${SECRET}`;
+      (req.url === PAYLOAD_JOBS_PATH || req.url === MAINTENANCE_PATH) &&
+      req.headers.authorization === `Bearer ${SECRET}`;
     res.writeHead(allowed ? 200 : 401, { "content-type": "application/json" });
     res.end(
       JSON.stringify(
@@ -154,5 +160,33 @@ describe("payload-jobs-tick (M7 D148, 1)", () => {
     await expect(tick(env(), log)).resolves.toBe("failed");
     expect((fetchMock.mock.calls[0] as [string, RequestInit])[1].redirect).toBe("manual");
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("redirect refused"));
+  });
+
+  it("separates default and maintenance queues with ?queue=maintenance&limit=1 and rejects bad queue names (M9 T138, ARCH-04)", async () => {
+    expect(DEFAULT_PAYLOAD_QUEUE).toBe("default");
+    expect(MAINTENANCE_PAYLOAD_QUEUE).toBe("maintenance");
+    expect(MAINTENANCE_TICK_TIMEOUT_MS).toBe(55_000);
+    expect(maintenanceConfig).toEqual({
+      name: "payload-maintenance-tick",
+      schedule: "*/5 * * * *",
+    });
+    expect(tickSettings(env(), DEFAULT_PAYLOAD_QUEUE)?.url).toBe(`${base}${PAYLOAD_JOBS_PATH}`);
+    expect(tickSettings(env(), MAINTENANCE_PAYLOAD_QUEUE)?.url).toBe(`${base}${MAINTENANCE_PATH}`);
+    expect(tickSettings(env(), "other")?.url).toBe(`${base}${PAYLOAD_JOBS_PATH}?queue=other`);
+    expect(tickSettings(env(), "bad queue!")).toBeUndefined();
+
+    process.env.PAYLOAD_SERVER_URL = base;
+    process.env.CRON_SECRET = SECRET;
+    const log = logger();
+    try {
+      await payloadMaintenanceTick({ resolve: () => log } as never);
+    } finally {
+      delete process.env.PAYLOAD_SERVER_URL;
+      delete process.env.CRON_SECRET;
+    }
+    expect(calls).toEqual([
+      { method: "GET", path: MAINTENANCE_PATH, authorization: `Bearer ${SECRET}` },
+    ]);
+    expect(log.warn).not.toHaveBeenCalled();
   });
 });

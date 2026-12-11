@@ -11,13 +11,18 @@ import {
   populateBreadcrumbs,
   resaveInEveryLanguage,
 } from "../nested-pages";
-import { pageTags } from "../../lib/cms/tags";
+import { pageDocTag, pageTags } from "../../lib/cms/tags";
 import { LAYOUT_BLOCKS, localizedLayoutBlocks } from "../blocks";
 import { copyLayoutIntoOtherLanguages, copyLayoutOnSwitch } from "../hooks/layout-per-language";
 import { PUBLISH_ALL_BUTTON } from "../publish-all";
 
-// `pages:<locale>` for the reads of one language, `payload:pages` for every reader.
-const revalidate = revalidateOnPublish({ tags: pageTags });
+// M9 T138 (ARCH-09): document-scoped `cms:page:<id>` on every published edit; `pages:<locale>` and
+// `payload:pages` (path/breadcrumb/sitemap lists) only when status, slug, parent, or title changes.
+const revalidate = revalidateOnPublish({
+  tags: (_locale, doc) => (doc["id"] == null ? [] : [pageDocTag(doc["id"] as number | string)]),
+  listTags: pageTags,
+  listFields: ["slug", "parent", "title"],
+});
 
 /**
  * A page (D12, D80): its title and slug, and its `layout`, the blocks between the header and the

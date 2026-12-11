@@ -408,6 +408,9 @@ export async function postBatch(batch: Batch, options: PostOptions): Promise<boo
  * throws: a failed clear is logged and the storefront is still told, since its page would be as
  * old without the POST.
  */
+/** Cache tag shared with `@shopblok/medusa-markets` `GET /store/markets` (M9 T138, ARCH-09). */
+export const STORE_MARKETS_CACHE_TAG = "shopblok:store:markets";
+
 export async function clearMedusaCache(
   container: MedusaContainer,
   event: string,
@@ -421,6 +424,9 @@ export async function clearMedusaCache(
     const operation = parts.at(-1);
     const type = upperCaseFirst(toCamelCase(parts.at(-2) ?? ""));
     const tags: string[] = [];
+    if (event === MARKETS_UPDATED) {
+      tags.push(STORE_MARKETS_CACHE_TAG);
+    }
     for (const item of [data].flat()) {
       const value = (item as { id?: unknown } | null | undefined)?.id;
       for (const id of [value ?? []].flat()) {

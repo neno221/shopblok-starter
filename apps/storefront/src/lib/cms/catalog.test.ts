@@ -10,7 +10,13 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 const find = vi.fn();
 vi.mock("./payload", () => ({ getPayloadClient: async () => ({ find }) }));
 
-import { readCategoryContent, readCollectionContent, readProductContent } from "./catalog";
+import {
+  readCategoryContent,
+  readCollectionContent,
+  readProductContent,
+  readProductSections,
+} from "./catalog";
+import { BLOCK_POPULATE, CATALOG_CONTENT_POPULATE } from "./populate";
 
 // T69 (D73, D83): a catalog document's content, read by its handle in the market's language.
 
@@ -38,6 +44,7 @@ describe("the catalog's content reads", () => {
       user: null,
       depth: 1,
       select: { richDescription: true, gallery: true },
+      populate: CATALOG_CONTENT_POPULATE,
       where: {
         and: [
           { handle: { equals: "demo-heritage-hoodie" } },
@@ -45,6 +52,18 @@ describe("the catalog's content reads", () => {
         ],
       },
     });
+  });
+
+  it("reads catalog sections with BLOCK_POPULATE (M9 T138, ARCH-09)", async () => {
+    find.mockResolvedValue({ docs: [{ sectionsMode: "custom", sections: [] }] });
+    await readProductSections(greek, "demo-heritage-hoodie");
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: "products",
+        depth: 1,
+        populate: BLOCK_POPULATE,
+      }),
+    );
   });
 
   it("are tagged cms:<kind>:<handle> and cms:catalog", async () => {

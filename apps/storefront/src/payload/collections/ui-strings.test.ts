@@ -95,6 +95,61 @@ describe("the ICU check on save (D77)", () => {
     expect(validate("{broken", undefined)).toMatch(/not a valid ICU message/);
   });
 
+  it("enforces source placeholder parity on partial PATCH via beforeChange originalDoc stash and findByID fallback (M9 T138, LOG-18)", async () => {
+    const context: Record<string, unknown> = {};
+    const request = { locale: "el", context, payload: { logger: { warn: vi.fn() } } };
+    for (const hook of UiStrings.hooks?.beforeChange ?? []) {
+      await hook({
+        collection: UiStrings,
+        data: { value: "updated" },
+        operation: "update",
+        originalDoc: { id: 42, key: "pdp.reviews", source: { message: REVIEWS } },
+        req: request,
+      } as never);
+    }
+    // Partial PATCH omits data.source or blanks it; stashed originalDoc.source.message is enforced synchronously.
+    expect(
+      validateValue("{count, plural, other {# reviews}}: {average} / 5", {
+        id: 42,
+        data: {},
+        req: request,
+      } as never),
+    ).toBe(true);
+    expect(
+      validateValue("{wrong} / 5, {count, plural, other {#}}", {
+        id: 42,
+        data: {},
+        req: request,
+      } as never),
+    ).toContain("{average} is missing");
+    expect(
+      validateValue("{wrong}", {
+        id: 42,
+        data: { source: { message: "" } },
+        req: request,
+      } as never),
+    ).toContain("{average} is missing");
+
+    // Outside beforeChange (e.g. admin live form validation), falls back to findByID by id.
+    const findByID = vi.fn().mockResolvedValue({ id: 99, source: { message: REVIEWS } });
+    const liveReq = { locale: "el", context: {}, payload: { findByID } };
+    expect(await validateValue("{wrong}", { id: 99, data: {}, req: liveReq } as never)).toContain(
+      "{average} is missing",
+    );
+    expect(findByID).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: "ui-strings", id: 99, select: { source: true } }),
+    );
+
+    // Explicit non-empty incoming source.message (e.g. seed update) takes precedence.
+    expect(
+      validateValue("Hello {name}", {
+        id: 42,
+        data: { source: { message: "Hi {name}" } },
+        req: request,
+      } as never),
+    ).toBe(true);
+  });
+
   it("takes every key of the code catalogs, and refuses one that is no dotted path", () => {
     for (const key of codeMessages("en").keys())
       expect(validateKey(key, {} as never), key).toBe(true);

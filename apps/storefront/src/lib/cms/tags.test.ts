@@ -5,7 +5,9 @@ import {
   embeddingTags,
   formTags,
   linkedTags,
+  pageDocTag,
   pageTags,
+  postDocTag,
   postTags,
 } from "./tags";
 
@@ -33,6 +35,11 @@ describe("the tag lists (D73, D101)", () => {
     expect(formTags("fr")).toEqual(["forms:fr", ...embeddingTags("fr"), "cms:catalog"]);
     for (const tags of [embeddingTags("en"), linkedTags("en"), formTags("en")])
       expect(tags).toContain("global:templates:en");
+  });
+
+  it("formats document-scoped tags for pages and posts (M9 T138, ARCH-09)", () => {
+    expect(pageDocTag(42)).toBe("cms:page:42");
+    expect(postDocTag("17")).toBe("cms:post:17");
   });
 });
 

@@ -14,7 +14,13 @@ import { getRegionForCountry } from "../medusa/regions";
 import { medusaRequest } from "../medusa/sdk";
 import { buildReadsMedusa } from "../prerender";
 import { toProductDetail } from "../view-models/product";
-import { addressCount, newest, sitemapIdsByMarket, type SitemapAddress } from "./sitemap";
+import {
+  addressCount,
+  newest,
+  SITEMAP_LIMIT,
+  sitemapIdsByMarket,
+  type SitemapAddress,
+} from "./sitemap";
 
 // M7 D147 (T110): what each market's sitemap lists, from cached reads tagged as the catalog's and
 // Payload's other reads are (`medusa:products`, `medusa:categories`, `medusa:collections`,
@@ -65,6 +71,17 @@ export const listSoldProducts = cached(fetchSoldProducts, {
   life: CATALOG_LIFE,
 });
 
+/** Count of products in a region (upper bound on sold products; M9 T138, GAP-04). */
+export const countRegionProducts = cached(
+  async (regionId: string): Promise<number> => {
+    const page = await medusaRequest((sdk) =>
+      sdk.store.product.list({ region_id: regionId, fields: "id", limit: 1 }),
+    );
+    return page.count;
+  },
+  { name: "seo:sitemap:products:count", tags: ["medusa:products"], life: CATALOG_LIFE },
+);
+
 /** A category's or a collection's address: its path of handles and when it last changed. */
 export type DatedHandle = { path: string; updatedAt?: string };
 
@@ -102,6 +119,15 @@ export const listCategoryDates = cached(fetchCategoryDates, {
   life: CATALOG_LIFE,
 });
 
+/** Count of published categories (M9 T138, GAP-04). */
+export const countCategories = cached(
+  async (): Promise<number> => {
+    const page = await medusaRequest((sdk) => sdk.store.category.list({ fields: "id", limit: 1 }));
+    return page.count;
+  },
+  { name: "seo:sitemap:categories:count", tags: ["medusa:categories"], life: CATALOG_LIFE },
+);
+
 async function fetchCollectionDates(): Promise<DatedHandle[]> {
   const found: DatedHandle[] = [];
   let offset = 0;
@@ -129,6 +155,17 @@ export const listCollectionDates = cached(fetchCollectionDates, {
   tags: ["medusa:collections"],
   life: CATALOG_LIFE,
 });
+
+/** Count of published collections (M9 T138, GAP-04). */
+export const countCollections = cached(
+  async (): Promise<number> => {
+    const page = await medusaRequest((sdk) =>
+      sdk.store.collection.list({ fields: "id", limit: 1 }),
+    );
+    return page.count;
+  },
+  { name: "seo:sitemap:collections:count", tags: ["medusa:collections"], life: CATALOG_LIFE },
+);
 
 /** Each published document's `updatedAt` by its id (Payload keeps one per document, not per language). */
 type Dates = Record<string, string>;
@@ -173,7 +210,36 @@ const readPostDates = cmsRead(
   { name: "seo:sitemap:post-dates", tags: (locale) => postTags(locale) },
 );
 
+const readPageCount = cmsRead(
+  async (payload, query): Promise<number> => {
+    const { totalDocs } = await payload.count({
+      collection: "pages",
+      locale: query.locale as never,
+      overrideAccess: query.overrideAccess,
+      user: query.user,
+    });
+    return totalDocs;
+  },
+  { name: "seo:sitemap:page-count", tags: (locale) => pageTags(locale) },
+);
+
+const readPostCount = cmsRead(
+  async (payload, query): Promise<number> => {
+    const { totalDocs } = await payload.count({
+      collection: "posts",
+      locale: query.locale as never,
+      overrideAccess: query.overrideAccess,
+      user: query.user,
+    });
+    return totalDocs;
+  },
+  { name: "seo:sitemap:post-count", tags: (locale) => postTags(locale) },
+);
+
 const published = (language: string) => ({ market: { language }, draft: false });
+
+const countOf = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
 
 /** The catalog a market sells: its region's products, and every category and collection. */
 async function catalogOf(market: Market) {
@@ -185,6 +251,37 @@ async function catalogOf(market: Market) {
     listCollectionDates(),
   ]);
   return { products, categories, collections };
+}
+
+/**
+ * Cached upper bound on a market's sitemap URL count (M9 T138, GAP-04): `/` + `/store` + `/journal`
+ * (at most 3) plus the region's product count, categories, collections, published pages, and
+ * published posts. Because `fetchSoldProducts` only drops unsellable products and `marketAddresses`
+ * only drops the homepage, the true count is never larger than this bound.
+ */
+async function marketAddressUpperBound(market: Market): Promise<number> {
+  const [catalogCounts, pageCount, postCount] = await Promise.all([
+    (async () => {
+      if (!buildReadsMedusa()) return [0, 0, 0] as const;
+      const region = await getRegionForCountry(market.country);
+      const [products, categories, collections] = await Promise.all([
+        region === undefined ? 0 : countRegionProducts(region.id),
+        countCategories(),
+        countCollections(),
+      ]);
+      return [products, categories, collections] as const;
+    })(),
+    readPageCount(published(market.language)),
+    readPostCount(published(market.language)),
+  ]);
+  return (
+    3 +
+    countOf(catalogCounts[0]) +
+    countOf(catalogCounts[1]) +
+    countOf(catalogCounts[2]) +
+    countOf(pageCount) +
+    countOf(postCount)
+  );
 }
 
 /**
@@ -255,16 +352,25 @@ export async function marketAddresses(market: Market, map: MarketMap): Promise<S
 
 /**
  * Every market's sitemap ids (`{key}`, then `{key}_2`… past 50,000 addresses), by the market's key:
- * what `generateSitemaps()` returns and what `robots.txt` lists. A market whose reads fail (Payload
- * or Medusa down while an entry is cold) keeps its first sitemap, with one warning, so `robots.txt`
- * and the other markets' sitemaps never answer 500 for it (PR 155 review, item 2): a crawler takes a
- * 5xx `robots.txt` as "crawl nothing".
+ * what `generateSitemaps()` returns and what `robots.txt` lists. Uses cached count-only queries
+ * first and falls back to full `marketAddresses` enumeration only when a market's upper bound
+ * exceeds `SITEMAP_LIMIT` (50,000) (M9 T138, GAP-04). When `markets` is provided (for example
+ * `marketsOnHost` in `robots.ts`), only those markets are queried and returned.
+ *
+ * A market whose reads fail (Payload or Medusa down while an entry is cold) keeps its first
+ * sitemap, with one warning, so `robots.txt` and the other markets' sitemaps never answer 500 for
+ * it (PR 155 review, item 2): a crawler takes a 5xx `robots.txt` as "crawl nothing".
  */
-export async function sitemapIds(map: MarketMap): Promise<Record<string, string[]>> {
-  const markets = listMarkets(map);
+export async function sitemapIds(
+  map: MarketMap,
+  markets?: readonly Market[],
+): Promise<Record<string, string[]>> {
+  const target = markets ?? listMarkets(map);
   const counts = await Promise.all(
-    markets.map(async (market) => {
+    target.map(async (market) => {
       try {
+        const upperBound = await marketAddressUpperBound(market);
+        if (upperBound <= SITEMAP_LIMIT) return [market.key, 1] as const;
         return [market.key, addressCount(market, await marketAddresses(market, map))] as const;
       } catch (error) {
         console.warn(
@@ -274,5 +380,8 @@ export async function sitemapIds(map: MarketMap): Promise<Record<string, string[
       }
     }),
   );
-  return sitemapIdsByMarket(Object.fromEntries(counts), map);
+  const ids = sitemapIdsByMarket(Object.fromEntries(counts), map);
+  if (markets === undefined) return ids;
+  const wanted = new Set(target.map((market) => market.key));
+  return Object.fromEntries(Object.entries(ids).filter(([key]) => wanted.has(key)));
 }

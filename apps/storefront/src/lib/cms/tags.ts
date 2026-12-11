@@ -1,9 +1,24 @@
 import { contentGlobalTags } from "./globals";
 
-/** The tags a page's read carries in one language (D73): its language's, and every reader's. */
+/**
+ * The tag of a single page's cached read (`cms:page:<id>`, M9 T138 / ARCH-09). Shared across
+ * languages because Payload publishes every language at once and English is every language's
+ * fallback; body/layout/meta edits revalidate this tag without invalidating unrelated pages or
+ * the site-wide path table.
+ */
+export const pageDocTag = (id: number | string) => `cms:page:${String(id)}`;
+
+/**
+ * The tag of a single post's cached read (`cms:post:<id>`, M9 T138 / ARCH-09). Shared across
+ * languages; content/meta edits revalidate this tag without invalidating journal lists or other
+ * posts.
+ */
+export const postDocTag = (id: number | string) => `cms:post:${String(id)}`;
+
+/** The list/path tags a page's read carries in one language (D73): its language's, and every reader's. */
 export const pageTags = (locale: string) => [`pages:${locale}`, "payload:pages"];
 
-/** The tags a post's read carries in one language (T66): its language's, and every reader's. */
+/** The list/slug tags a post's read carries in one language (T66): its language's, and every reader's. */
 export const postTags = (locale: string) => [`posts:${locale}`, "payload:posts"];
 
 /**

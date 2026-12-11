@@ -4,9 +4,10 @@ import type { SeoFields } from "../seo/meta";
 import { metaOf } from "./meta";
 import { pageLayout, type PageRow } from "./page-layout";
 import { pageIdOf, pagePaths, type PageNode, type PagePaths } from "./page-path";
+import { BLOCK_POPULATE } from "./populate";
 import { cmsRead } from "./read";
 import { readSiteSettings } from "./site";
-import { pageTags } from "./tags";
+import { pageDocTag, pageTags } from "./tags";
 
 /** What a page read returns: its id, title, slug, parent, blocks (T63, T65) and SEO fields (T68). */
 export type CmsPage = {
@@ -29,7 +30,8 @@ const toCmsPage = (page: PageRow): CmsPage => ({
 
 /**
  * The page fields a page read selects; the blocks' uploads and internal links, and the SEO
- * picture, come populated. Both layouts, since the switch says which one the page draws.
+ * picture, come populated under `BLOCK_POPULATE`. Both layouts, since the switch says which one
+ * the page draws.
  */
 const PAGE_SELECT = {
   title: true,
@@ -65,7 +67,11 @@ export const readPagePaths = cmsRead(
   { name: "cms:page-paths", tags: (locale) => pageTags(locale) },
 );
 
-/** One page by its id, in the market's language, with its blocks (read at depth 1). */
+/**
+ * One page by its id, in the market's language, with its blocks (depth 1, bounded by
+ * `BLOCK_POPULATE`). Tagged with document-scoped `cms:page:<id>` plus list/embedding tags so
+ * body-only edits refresh only this page (M9 T138, ARCH-09).
+ */
 export const readPageById = cmsRead(
   async (payload, query, id: number): Promise<CmsPage | null> => {
     const { docs } = await payload.find({
@@ -75,36 +81,42 @@ export const readPageById = cmsRead(
       where: { id: { equals: id } },
       depth: 1,
       select: PAGE_SELECT,
+      populate: BLOCK_POPULATE as never,
       limit: 1,
       pagination: false,
     });
     const page = docs[0];
     return page === undefined ? null : toCmsPage(page);
   },
-  { name: "cms:page-by-id", tags: (locale) => pageTags(locale) },
+  { name: "cms:page-by-id", tags: (locale, id) => [pageDocTag(id), ...pageTags(locale)] },
 );
 
-/**
- * One page by its slug in the market's language, whatever its parent: the test-only page
- * `/[market]/e2e-cms/[slug]` reads it (`cms-blocks`, `cms-commerce-blocks` and `forms` specs).
- */
-export const readPageBySlug = cmsRead(
-  async (payload, query, slug: string): Promise<CmsPage | null> => {
+const readPageIdBySlug = cmsRead(
+  async (payload, query, slug: string): Promise<number | null> => {
     const { docs } = await payload.find({
       collection: "pages",
       ...query,
       locale: query.locale as never,
       where: { slug: { equals: slug } },
-      depth: 1,
-      select: PAGE_SELECT,
+      depth: 0,
+      select: { slug: true },
       limit: 1,
       pagination: false,
     });
-    const page = docs[0];
-    return page === undefined ? null : toCmsPage(page);
+    return docs[0]?.id ?? null;
   },
-  { name: "cms:page-by-slug", tags: (locale) => pageTags(locale) },
+  { name: "cms:page-id-by-slug", tags: (locale) => pageTags(locale) },
 );
+
+/**
+ * One page by its slug in the market's language, whatever its parent: the test-only page
+ * `/[market]/e2e-cms/[slug]` reads it (`cms-blocks`, `cms-commerce-blocks` and `forms` specs).
+ * Resolves the id via `pageTags` then shares `readPageById`'s document-scoped cache entry.
+ */
+export async function readPageBySlug(reader: Reader, slug: string): Promise<CmsPage | null> {
+  const id = await readPageIdBySlug(reader, slug);
+  return id === null ? null : readPageById(reader, id);
+}
 
 type Reader = Parameters<typeof readPagePaths>[0];
 

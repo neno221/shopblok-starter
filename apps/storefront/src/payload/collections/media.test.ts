@@ -1,8 +1,17 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CollectionBeforeValidateHook, PayloadRequest } from "payload";
-import { describe, expect, it } from "vitest";
+import type {
+  CollectionAfterChangeHook,
+  CollectionAfterDeleteHook,
+  CollectionBeforeValidateHook,
+  PayloadRequest,
+} from "payload";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const revalidateTag = vi.fn();
+vi.mock("next/cache", () => ({ revalidateTag: (...args: unknown[]) => revalidateTag(...args) }));
+
 import {
   IMAGE_MIME_TYPES,
   MAX_MEDIA_FILESIZE,
@@ -169,5 +178,57 @@ describe("Media hardening (SEC-14)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("Media revalidation (M9 T138, ARCH-09)", () => {
+  const afterChange = Media.hooks?.afterChange?.[0] as CollectionAfterChangeHook;
+  const afterDelete = Media.hooks?.afterDelete?.[0] as CollectionAfterDeleteHook;
+  const req = () =>
+    ({
+      locale: "en",
+      context: {},
+      payload: { logger: { warn: vi.fn() } },
+    }) as unknown as PayloadRequest;
+
+  beforeEach(() => revalidateTag.mockReset());
+
+  it("emits 0 tags on media create and on caption-only updates", () => {
+    afterChange({
+      collection: Media,
+      doc: { id: 1, filename: "hero.webp", alt: "Hero", url: "/api/media/file/hero.webp" },
+      previousDoc: {},
+      operation: "create",
+      req: req(),
+    } as never);
+    afterChange({
+      collection: Media,
+      doc: { id: 1, filename: "hero.webp", alt: "Hero", caption: "New caption" },
+      previousDoc: { id: 1, filename: "hero.webp", alt: "Hero", caption: "Old caption" },
+      operation: "update",
+      req: req(),
+    } as never);
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it("emits linkedTags when an embedded media field changes or the upload is deleted", () => {
+    afterChange({
+      collection: Media,
+      doc: { id: 1, filename: "hero.webp", alt: "Updated alt" },
+      previousDoc: { id: 1, filename: "hero.webp", alt: "Old alt" },
+      operation: "update",
+      req: req(),
+    } as never);
+    expect(revalidateTag).toHaveBeenCalledWith("cms:catalog", "max");
+    expect(revalidateTag).toHaveBeenCalledWith("pages:en", "max");
+
+    revalidateTag.mockReset();
+    afterDelete({
+      collection: Media,
+      doc: { id: 1, filename: "hero.webp" },
+      id: 1,
+      req: req(),
+    } as never);
+    expect(revalidateTag).toHaveBeenCalledWith("cms:catalog", "max");
   });
 });
