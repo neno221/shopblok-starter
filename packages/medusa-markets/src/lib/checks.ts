@@ -256,7 +256,7 @@ export function planCountrySave(state: MarketsState, input: CountrySaveInput): C
         path: "enabled",
         message: `${label} is the fallback market's country (${fallback}, hreflang x-default). Choose another fallback market before closing it.`,
       });
-    } else if (wasOpen && !languages.includes(fallback.slice(0, 2))) {
+    } else if (enabled && !languages.includes(fallback.slice(0, 2))) {
       problems.push({
         code: "fallback_language_removed",
         path: "languages",

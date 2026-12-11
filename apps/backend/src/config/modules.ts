@@ -153,6 +153,7 @@ export function buildModules(env: Env): InputConfigModules {
         serverUrl: env.PAYLOAD_SERVER_URL?.trim(),
         apiKey: env.PAYLOAD_API_KEY?.trim(),
         userCollection: env.PAYLOAD_USER_COLLECTION?.trim() || "integrations",
+        ...(redisUrl !== undefined ? { redisUrl } : {}),
       },
     },
 

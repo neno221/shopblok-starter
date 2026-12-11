@@ -139,15 +139,34 @@ describe("planCountrySave", () => {
     ).toEqual(["fallback_language_removed"]);
   });
 
+  it("refuses re-opening a closed fallback country without its fallback language (LOG-14)", () => {
+    const closedUs = seededState({
+      countries: seededState().countries.map((row) =>
+        row.code === "us" ? { ...row, enabled: false } : row,
+      ),
+    });
+    expect(
+      codes(planCountrySave(closedUs, { code: "us", enabled: true, languages: ["de"] }).problems),
+    ).toEqual(["fallback_language_removed"]);
+    // Re-opening with the fallback language succeeds.
+    expect(
+      planCountrySave(closedUs, { code: "us", enabled: true, languages: ["en", "de"] }).problems,
+    ).toEqual([]);
+    // Editing languages while keeping the country closed is not blocked as a fallback language removal.
+    expect(
+      planCountrySave(closedUs, { code: "us", enabled: false, languages: ["de"] }).problems,
+    ).toEqual([]);
+  });
+
   it("names the country by its name in a refusal, as the drawer's title does (W6 item 4)", () => {
     const plan = planCountrySave(seededState(), { code: "at", enabled: true, languages: [] });
     expect(codes(plan.problems)).toEqual(["country_open_without_language"]);
     expect(plan.problems[0]!.message).toBe(
       "Austria cannot be opened without a language. Pick at least one of the store's languages, the default first.",
     );
-    expect(planCountrySave(seededState(), { code: "cy", enabled: false }).problems[0]!.message).toMatch(
-      /^Cyprus is the primary country/,
-    );
+    expect(
+      planCountrySave(seededState(), { code: "cy", enabled: false }).problems[0]!.message,
+    ).toMatch(/^Cyprus is the primary country/);
     // A domain another country has is named by that country's name.
     const state = seededState();
     state.countries.find((row) => row.code === "us")!.domain = "shop.example.com";

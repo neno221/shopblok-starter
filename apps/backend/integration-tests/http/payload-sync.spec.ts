@@ -111,11 +111,60 @@ class FakePayload {
       id === undefined ? undefined : docs.find((candidate) => String(candidate.id) === id);
 
     if (req.method === "GET") {
+      let found = [...docs];
       const medusaId = url.searchParams.get("where[medusaId][equals]");
-      const found = medusaId === null ? docs : docs.filter((d) => d.medusaId === medusaId);
-      return { status: 200, body: { docs: found, hasNextPage: false, totalDocs: found.length } };
+      if (medusaId !== null) found = found.filter((d) => d.medusaId === medusaId);
+
+      const medusaIdIn: string[] = [];
+      const idIn: string[] = [];
+      for (const [key, value] of url.searchParams.entries()) {
+        if (/^where\[medusaId\]\[in\]\[\d+\]$/.test(key)) medusaIdIn.push(value);
+        if (/^where\[id\]\[in\]\[\d+\]$/.test(key)) idIn.push(value);
+      }
+      if (medusaIdIn.length > 0) {
+        found = found.filter((d) => medusaIdIn.includes(String(d.medusaId)));
+      }
+      if (idIn.length > 0) {
+        found = found.filter((d) => idIn.includes(String(d.id)));
+      }
+
+      const handle = url.searchParams.get("where[handle][equals]");
+      if (handle !== null) found = found.filter((d) => d.handle === handle);
+
+      const deletedInMedusa = url.searchParams.get("where[deletedInMedusa][equals]");
+      if (deletedInMedusa !== null) {
+        found = found.filter((d) => String(Boolean(d.deletedInMedusa)) === deletedInMedusa);
+      }
+
+      const greaterThan = url.searchParams.get("where[id][greater_than]");
+      if (greaterThan !== null) {
+        found = found.filter((d) => Number(d.id) > Number(greaterThan));
+      }
+
+      const sort = url.searchParams.get("sort");
+      if (sort === "id") found.sort((a, b) => a.id - b.id);
+      else if (sort === "-updatedAt") found.sort((a, b) => b.id - a.id);
+
+      const limitParam = url.searchParams.get("limit");
+      const limit = limitParam !== null ? Number(limitParam) : found.length;
+      const sliced = found.slice(0, limit);
+      return {
+        status: 200,
+        body: {
+          docs: sliced,
+          hasNextPage: sliced.length < found.length,
+          totalDocs: found.length,
+        },
+      };
     }
     if (req.method === "POST") {
+      if (
+        body &&
+        typeof body.medusaId === "string" &&
+        docs.some((candidate) => candidate.medusaId === body.medusaId)
+      ) {
+        return { status: 409, body: { errors: [{ message: "medusaId already exists" }] } };
+      }
       const created = { ...body, id: this.next++ } as Doc;
       docs.push(created);
       return { status: 201, body: { doc: created } };
@@ -399,7 +448,7 @@ medusaIntegrationTestRunner({
         expect(fake.find("products", "prod_gone")).toMatchObject({ deletedInMedusa: true });
       });
 
-      it("answers the bulk route for an admin's token only, not a secret key or nobody", async () => {
+      it("answers the bulk route with 202 Accepted for an admin's token only, and settles status on GET (ARCH-06)", async () => {
         const container = getContainer();
         const anyStatus = { validateStatus: () => true };
         expect((await api.post("/admin/payload/sync", {}, anyStatus)).status).toBe(401);
@@ -421,13 +470,96 @@ medusaIntegrationTestRunner({
           {},
           { headers: { authorization: `Bearer ${token}` } },
         );
-        expect(response.status).toBe(200);
-        expect(response.data.run).toMatchObject({ kind: "bulk" });
-        expect(response.data.run).not.toHaveProperty("markets");
-        const last = await api.get("/admin/payload/sync", {
-          headers: { authorization: `Bearer ${token}` },
+        expect(response.status).toBe(202);
+        expect(response.data).toMatchObject({
+          accepted: true,
+          already_running: false,
+          status: "queued",
         });
-        expect(last.data).toMatchObject({ configured: true, last_run: { kind: "bulk" } });
+        expect(typeof response.data.run_id).toBe("string");
+
+        const { value: settled } = await until(
+          async () => {
+            const last = await api.get("/admin/payload/sync", {
+              headers: { authorization: `Bearer ${token}` },
+            });
+            return last.data.status === "idle" && last.data.last_run?.runId === response.data.run_id
+              ? last.data
+              : undefined;
+          },
+          { what: "async bulk sync to complete", timeoutMs: 30_000 },
+        );
+        expect(settled).toMatchObject({
+          configured: true,
+          status: "idle",
+          active_run: null,
+          last_run: { kind: "bulk", runId: response.data.run_id },
+        });
+        expect(settled.last_run).not.toHaveProperty("markets");
+        expect(settled.last_run.collections.products).toHaveProperty("relinkFailed", 0);
+      });
+
+      it("guards medusaUpdatedAt monotonicity and re-attaches soft-deleted handles preserving CMS content (LOG-06, LOG-18)", async () => {
+        const container = getContainer();
+        const seeded = await seedStore(container);
+        const categoryId = await createCategory(container, SHIRTS_CATEGORY, "reattach-cat");
+        const collectionId = await createCollection(container, "ReattachCol");
+        const firstId = await createProduct(container, seeded, {
+          handle: "reattach-shirt",
+          text: LINEN_SHIRT,
+          categoryId,
+          collectionId,
+        });
+        const { value: created } = await until(async () => fake.find("products", firstId), {
+          what: "initial product sync",
+        });
+        // Simulate CMS editor content authored on the Payload document.
+        created.richDescription = { note: "Keep me across recreate" };
+
+        // Out-of-order stale update must not overwrite the newer title/timestamp.
+        const staleAt = new Date(
+          Date.parse(String(created.medusaUpdatedAt)) - 60_000,
+        ).toISOString();
+        const { result: staleResult } = await syncPayloadDocumentWorkflow(container).run({
+          input: {
+            collection: "products",
+            document: {
+              fields: {
+                medusaId: firstId,
+                title: "Stale Title Should Not Win",
+                handle: "reattach-shirt",
+                thumbnail: null,
+                deletedInMedusa: false,
+                medusaUpdatedAt: staleAt,
+              },
+              references: {},
+            },
+          },
+        });
+        expect(staleResult.skipped).toBe(true);
+        expect(fake.find("products", firstId)?.title).toBe(LINEN_SHIRT["en-US"].title);
+
+        // Delete the product in Medusa -> Payload soft-deletes it and keeps medusaUpdatedAt.
+        await deleteProductsWorkflow(container).run({ input: { ids: [firstId] } });
+        await until(async () => fake.find("products", firstId)?.deletedInMedusa === true, {
+          what: "soft delete before recreate",
+        });
+        const deletedDoc = fake.find("products", firstId)!;
+        expect(typeof deletedDoc.medusaUpdatedAt).toBe("string");
+
+        // Recreate a new product with the same handle -> re-attaches to the existing Payload doc id!
+        const secondId = await createProduct(container, seeded, {
+          handle: "reattach-shirt",
+          text: LINEN_SHIRT,
+          categoryId,
+          collectionId,
+        });
+        const { value: reattached } = await until(async () => fake.find("products", secondId), {
+          what: "re-attached product sync",
+        });
+        expect(reattached.id).toBe(created.id);
+        expect(reattached.deletedInMedusa).toBe(false);
+        expect(reattached.richDescription).toEqual({ note: "Keep me across recreate" });
       });
 
       it("a new store locale (store.store-locale.created) reaches subscribers, writes nothing to Payload, and the markets seed keeps it", async () => {
