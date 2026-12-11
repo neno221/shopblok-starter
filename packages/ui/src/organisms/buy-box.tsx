@@ -59,7 +59,7 @@ import { cn } from "@shopblok/ui/lib/utils";
 import { PriceBlock } from "@shopblok/ui/molecules/price-block";
 import { VariantSelector } from "@shopblok/ui/molecules/variant-selector";
 import { CheckIcon, CircleAlertIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type * as React from "react";
 import { missingOptions, priceFor, stockFor, variantFor } from "./buy-box-choice";
 import { useChosenSelection } from "./use-chosen-selection";
@@ -160,12 +160,16 @@ function BuyBox({
   };
   const optionsRef = useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = useChosenSelection(selection);
-  // The quantity follows its prop as the choice does: compared during render, not in an effect.
-  const [amount, setAmount] = useState<number | null>(quantity);
+  // The quantity follows its prop and stays clamped to `maxQuantity` in state so switching to a
+  // tighter cap and back does not jump back to the old unclamped number.
+  const [amount, setAmount] = useState<number | null>(() => Math.min(quantity, maxQuantity));
   const [followedQuantity, setFollowedQuantity] = useState(quantity);
   if (followedQuantity !== quantity) {
     setFollowedQuantity(quantity);
-    setAmount(quantity);
+    setAmount(Math.min(quantity, maxQuantity));
+  }
+  if (amount !== null && amount > maxQuantity) {
+    setAmount(maxQuantity);
   }
 
   const missing = missingOptions(product, chosen);
@@ -178,12 +182,44 @@ function BuyBox({
   // What the stepper shows: the shopper's number, held to what a line takes now (a variant with
   // three left caps a ten chosen on another one).
   const shownQuantity = amount === null ? null : Math.min(amount, maxQuantity);
+  const onQuantityChangeRef = useRef(onQuantityChange);
+  const lastQuantityRef = useRef<{ prop: number; effective: number | null } | null>(null);
+  useEffect(() => {
+    onQuantityChangeRef.current = onQuantityChange;
+  });
+  useEffect(() => {
+    const previous = lastQuantityRef.current;
+    lastQuantityRef.current = { prop: quantity, effective: shownQuantity };
+    if (shownQuantity === null) return;
+    if (previous === null) {
+      if (shownQuantity !== quantity) onQuantityChangeRef.current?.(shownQuantity);
+      return;
+    }
+    const propChanged = previous.prop !== quantity;
+    if (propChanged) {
+      if (shownQuantity !== quantity) onQuantityChangeRef.current?.(shownQuantity);
+    } else if (previous.effective !== null && shownQuantity !== previous.effective) {
+      onQuantityChangeRef.current?.(shownQuantity);
+    }
+  }, [quantity, shownQuantity]);
   // "Added to cart" and the error answer the choice and the quantity that were sent. M3's status
-  // stays on its last answer until the next submit, so the answer is drawn only while the shopper
-  // has changed neither (compared during render, as the choice is).
-  const asked = JSON.stringify([chosen, shownQuantity]);
-  const [answered, setAnswered] = useState<{ status: AddStatus; asked: string }>({ status, asked });
-  if (answered.status !== status) setAnswered({ status, asked });
+  // stays on its last answer until the next submit, so once the shopper moves away from the
+  // answered choice or quantity, clear it permanently (`asked: null`) so returning to the original
+  // variant does not resurrect a stale status banner.
+  const asked = JSON.stringify([
+    product.id,
+    product.options.map((option) => chosen[option.id] ?? ""),
+    shownQuantity,
+  ]);
+  const [answered, setAnswered] = useState<{ status: AddStatus; asked: string | null }>({
+    status,
+    asked,
+  });
+  if (answered.status !== status) {
+    setAnswered({ status, asked });
+  } else if (answered.asked !== null && answered.asked !== asked) {
+    setAnswered({ status, asked: null });
+  }
   const answerShown = answered.status === status && answered.asked === asked;
 
   const Heading = HEADINGS[headingLevel - 1] ?? "h1";
@@ -214,10 +250,15 @@ function BuyBox({
   }
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
-    if (action !== undefined && !blocked) return;
+    if (action !== undefined && !blocked && shownQuantity !== null && shownQuantity >= 1) return;
     event.preventDefault();
     const first = missing[0];
-    if (first !== undefined && !adding) focusOption(first);
+    if (first !== undefined && !adding) {
+      focusOption(first);
+    } else if (!blocked && (shownQuantity === null || shownQuantity < 1)) {
+      const input = document.getElementById(ids.quantity);
+      if (input instanceof HTMLInputElement) input.focus();
+    }
   }
 
   return (
@@ -308,14 +349,19 @@ function BuyBox({
           name="quantity"
           value={shownQuantity}
           onValueChange={(next) => {
-            setAmount(next);
-            if (next !== null) onQuantityChange?.(Math.min(next, maxQuantity));
+            const clamped = next === null ? null : Math.min(next, maxQuantity);
+            setAmount(clamped);
+            if (clamped !== null) {
+              lastQuantityRef.current = { prop: quantity, effective: clamped };
+              onQuantityChange?.(clamped);
+            }
           }}
           // An emptied field is not a quantity: leaving it puts the starting number back.
           onValueCommitted={(next) => {
             if (next === null) {
               const restored = Math.min(quantity, maxQuantity);
               setAmount(restored);
+              lastQuantityRef.current = { prop: quantity, effective: restored };
               onQuantityChange?.(restored);
             }
           }}

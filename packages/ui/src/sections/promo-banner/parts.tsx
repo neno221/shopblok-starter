@@ -2,7 +2,7 @@
 // members share, moved out of `standard.tsx` (T64) with the same classes, so the first member's
 // pixels are unchanged: the props, the end as a sentence in the market's time zone, and the offer's
 // parts (the words, the code to copy, the end, the link and the small print). Server components.
-import { formatDate, formatMessage } from "@shopblok/i18n";
+import { formatDate, formatMessage } from "@shopblok/i18n/format";
 import type { PromoBannerSection as PromoBannerSectionData } from "@shopblok/registry/contracts";
 import { cn } from "@shopblok/ui/lib/utils";
 import { CopyCodeChip } from "@shopblok/ui/molecules/copy-code-chip";
@@ -42,30 +42,29 @@ type PromoBannerSectionProps = PromoBannerSectionData & {
   className?: string;
 };
 
-/** "Offer ends 30 November 2026, 13:30 UTC", in the market's time zone; none without an end. */
+/** "Offer ends 30 November 2026, 13:30 UTC", in the market's time zone; none without a valid end. */
 function promoEnds(
   endsAt: string | undefined,
   copy: PromoBannerSectionProps["copy"],
   locale: string,
   timeZone = "UTC",
 ): string | undefined {
-  return endsAt === undefined
-    ? undefined
-    : formatMessage(
-        copy.promoBanner.ends,
-        {
-          date: formatDate(endsAt, locale, {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-            timeZoneName: "short",
-            timeZone,
-          }),
-        },
-        locale,
-      );
+  if (endsAt === undefined || !Number.isFinite(Date.parse(endsAt))) return undefined;
+  return formatMessage(
+    copy.promoBanner.ends,
+    {
+      date: formatDate(endsAt, locale, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short",
+        timeZone,
+      }),
+    },
+    locale,
+  );
 }
 
 /** The editor's paragraphs. */

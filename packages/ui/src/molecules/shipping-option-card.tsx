@@ -13,7 +13,9 @@
 // per-country order is written here.
 // A server component: it holds no state, and the chosen option is the browser's (`defaultChecked`) or
 // the caller's (`checked` with `onChange`).
-import { addressLines, formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { addressLines } from "@shopblok/i18n/address";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { LocationAddress, ShippingOption } from "@shopblok/registry/contracts";
 import { Price } from "@shopblok/ui/atoms/price";
 import { RadioCard, type RadioCardProps } from "@shopblok/ui/molecules/radio-card";

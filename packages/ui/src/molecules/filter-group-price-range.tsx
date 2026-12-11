@@ -54,12 +54,23 @@ function PriceRange({
 }: PriceRangeProps) {
   const uid = useId();
   // A bound that is the slider's own end is "no limit": its field starts empty.
-  const [low, setLow] = useState(
-    selected === undefined || selected.min <= min ? "" : String(selected.min),
-  );
-  const [high, setHigh] = useState(
-    selected === undefined || selected.max >= max ? "" : String(selected.max),
-  );
+  const lowFromProps =
+    selected === undefined || !Number.isFinite(selected.min) || selected.min <= min
+      ? ""
+      : String(selected.min);
+  const highFromProps =
+    selected === undefined || !Number.isFinite(selected.max) || selected.max >= max
+      ? ""
+      : String(selected.max);
+  const propsKey = `${min}|${max}|${lowFromProps}|${highFromProps}`;
+  const [low, setLow] = useState(lowFromProps);
+  const [high, setHigh] = useState(highFromProps);
+  const [followedProps, setFollowedProps] = useState(propsKey);
+  if (followedProps !== propsKey) {
+    setFollowedProps(propsKey);
+    setLow(lowFromProps);
+    setHigh(highFromProps);
+  }
 
   const clamp = (value: number) => Math.min(Math.max(value, min), max);
   const lowValue = clamp(parse(low) ?? min);
@@ -100,11 +111,11 @@ function PriceRange({
         // The thumbs' 44 px hit areas reach 15 px past the track at its ends: the padding keeps
         // them inside the column. A thumb's hidden `<input type="range">` is as big as the thumb
         // (14 px inside its border), which the design-system check would read as a 14 px control:
-        // the classes make it the 44 px of the thumb's own hit area (14 + 15 each way), still
-        // clipped away and out of the pointer's reach.
+        // `-inset-[15px]!` mirrors the thumb's own `after:-inset-[15px]` so the 44 px box is
+        // centered identically in both LTR and RTL, still clipped away and out of the pointer's reach.
         <div className="px-4">
           <Slider
-            className="[&_[data-slot=slider-thumb]>input]:-translate-x-[15px]! [&_[data-slot=slider-thumb]>input]:-translate-y-[15px]! [&_[data-slot=slider-thumb]>input]:size-11!"
+            className="[&_[data-slot=slider-thumb]>input]:-inset-[15px]! [&_[data-slot=slider-thumb]>input]:size-11!"
             // Whole bounds, so steps of 1 land on both ends with fractional prices (19.99): the
             // far end then reads as no limit, as the checks below expect (PR 55 review).
             min={Math.floor(min)}

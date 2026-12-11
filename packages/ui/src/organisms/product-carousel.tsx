@@ -44,7 +44,8 @@
 //   scrolls sideways either.
 // - The quick-add variant takes the grid's `quickAdd` (ListingCard). `viewAll` is the shop's own
 //   listing, so its `external` flag is not used. Every link takes `prefetch` from the prop.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { ProductCarousel as ProductCarouselContent } from "@shopblok/registry/contracts";
 import { Link } from "@shopblok/ui/atoms/link";
 import { cn } from "@shopblok/ui/lib/utils";

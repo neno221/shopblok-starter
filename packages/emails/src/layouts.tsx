@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactElement, ReactNode } from "react";
+import { directionOf } from "./direction";
 import { EmailFrame } from "./frame";
 import { labelsFor, type EmailLabels } from "./labels";
 import { buttonLink, safeLink } from "./links";
@@ -260,7 +261,17 @@ function ButtonAndLink({ email }: { email: PreparedEmail }) {
 }
 
 /** A row of label and value at the card's two edges (a sum, an answer). */
-function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+function Row({
+  label,
+  value,
+  dir,
+  strong = false,
+}: {
+  label: string;
+  value: string;
+  dir: "ltr" | "rtl";
+  strong?: boolean;
+}) {
   const text: CSSProperties = {
     padding: "4px 0",
     fontSize: strong ? "16px" : "14px",
@@ -272,7 +283,14 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
   return (
     <tr>
       <td style={{ ...text, ...breakable }}>{label}</td>
-      <td style={{ ...text, textAlign: "end", whiteSpace: "nowrap", paddingInlineStart: "16px" }}>
+      <td
+        style={{
+          ...text,
+          padding: dir === "rtl" ? "4px 16px 4px 0" : "4px 0 4px 16px",
+          textAlign: dir === "rtl" ? "left" : "right",
+          whiteSpace: "nowrap",
+        }}
+      >
         {value}
       </td>
     </tr>
@@ -285,7 +303,15 @@ const rule: CSSProperties = { borderTop: `1px solid ${theme.border}` };
  * An order's summary (D122): its number and date, each line with its quantity and total, the sums,
  * the tracking numbers (a carrier's link only when it is http(s)) and where it ships.
  */
-function OrderSummary({ order, labels }: { order: EmailOrder; labels: EmailLabels }) {
+function OrderSummary({
+  order,
+  labels,
+  dir,
+}: {
+  order: EmailOrder;
+  labels: EmailLabels;
+  dir: "ltr" | "rtl";
+}) {
   return (
     <table
       {...presentation}
@@ -325,10 +351,9 @@ function OrderSummary({ order, labels }: { order: EmailOrder; labels: EmailLabel
                     </td>
                     <td
                       style={{
-                        padding: "8px 0",
-                        paddingInlineStart: "16px",
+                        padding: dir === "rtl" ? "8px 16px 8px 0" : "8px 0 8px 16px",
                         verticalAlign: "top",
-                        textAlign: "end",
+                        textAlign: dir === "rtl" ? "left" : "right",
                         whiteSpace: "nowrap",
                         fontSize: "16px",
                         lineHeight: "24px",
@@ -353,6 +378,7 @@ function OrderSummary({ order, labels }: { order: EmailOrder; labels: EmailLabel
                       key={index}
                       label={labels.totals[row.kind]}
                       value={row.amount}
+                      dir={dir}
                       strong={row.kind === "total" || row.kind === "refunded"}
                     />
                   ))}
@@ -464,11 +490,12 @@ function Answers({ answers, labels }: { answers: EmailForm["answers"]; labels: E
  * and the button with its link. M3's three and the account and newsletter e-mails add nothing.
  */
 function EmailLayout({ email, input }: PreparedLayoutProps) {
+  const dir = directionOf(input.language);
   return (
     <EmailFrame shop={input.shop} language={input.language}>
       <Heading>{email.heading}</Heading>
-      <RichText document={email.body} />
-      {email.order ? <OrderSummary order={email.order} labels={email.labels} /> : null}
+      <RichText document={email.body} dir={dir} />
+      {email.order ? <OrderSummary order={email.order} labels={email.labels} dir={dir} /> : null}
       {email.answers?.length ? <Answers answers={email.answers} labels={email.labels} /> : null}
       <ButtonAndLink email={email} />
     </EmailFrame>

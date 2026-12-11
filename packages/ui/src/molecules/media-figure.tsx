@@ -5,7 +5,7 @@
 // Image atom's closest to the picture's own, so a figure is cropped as little as the atom allows,
 // and `ratio` sets it when the page knows better. A server component: it holds no state and
 // handles no events.
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type { MediaFigure as MediaFigureData } from "@shopblok/registry/contracts";
 import { Image, type ImageProps } from "@shopblok/ui/atoms/image";

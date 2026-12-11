@@ -2,7 +2,8 @@
 // Native `<fieldset>` + `<legend>` + 5 `<input type="radio">` in natural 1..5 DOM order inside
 // 44 × 44 px `<label>` targets (D32), styled with CSS `:has()` so stars 1..n fill when checked or
 // hovered while arrow keys and screen readers move 1 → 5 naturally. Server component.
-import { formatMessage, formatNumber, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage, formatNumber } from "@shopblok/i18n/format";
 import { cn } from "@shopblok/ui/lib/utils";
 import { CircleAlertIcon, StarIcon } from "lucide-react";
 import { useId } from "react";

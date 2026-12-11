@@ -421,6 +421,7 @@ describe("AddressForm", () => {
       expect(control(container, "countryCode").value).toBe("qq");
     });
 
+    // Renders every country's form: a few seconds, which passed the 5 s default on a busy runner (PR 56 CI).
     it("draws a form for every country in the data, with the street and the city or province, and no row longer than three", () => {
       const problems: string[] = [];
       for (let a = 65; a <= 90; a += 1) {
@@ -444,9 +445,7 @@ describe("AddressForm", () => {
         }
       }
       expect(problems).toEqual([]);
-    }, // Renders every country's form: a few seconds, which passed the 5 s default on a busy
-    // runner (PR 56 CI).
-    30_000);
+    }, 30_000);
 
     it("has no city field for the seven countries whose format has none, and those are all (D65)", () => {
       const NO_CITY = ["ae", "gi", "jp", "ky", "mo", "nr", "sg"];
@@ -540,6 +539,7 @@ describe("AddressForm", () => {
       },
     );
 
+    // Renders every country's form: a few seconds, which passed the 5 s default on a busy runner (PR 56 CI).
     it("gives every input and select of every country's form a token", () => {
       const problems: string[] = [];
       for (let a = 65; a <= 90; a += 1) {
@@ -564,9 +564,7 @@ describe("AddressForm", () => {
         }
       }
       expect(problems).toEqual([]);
-    }, // Renders every country's form: a few seconds, which passed the 5 s default on a busy
-    // runner (PR 56 CI).
-    30_000);
+    }, 30_000);
 
     it("types each field for its keyboard: text, and tel for the phone", () => {
       const { container } = setup("en", { values: { countryCode: "de" } });
@@ -974,6 +972,37 @@ describe("AddressForm", () => {
         <AddressForm {...props} values={{ countryCode: "us", id: "addr_2", firstName: "Lena" }} />,
       );
       expect((control(container, "firstName") as HTMLInputElement).value).toBe("Lena");
+    });
+
+    it("syncs country and field values when props change without changing the address id (LOG-19)", () => {
+      const { container, rerender } = setup("en", {
+        values: { countryCode: "us", firstName: "Jordan", city: "Brooklyn" },
+      });
+      fireEvent.change(control(container, "firstName"), { target: { value: "Draft" } });
+      const props = {
+        countries: SEEDED,
+        copy: catalogs.en.molecules.addressForm,
+        locale: "en-US",
+      };
+      // Equal props keep the shopper's in-progress typing.
+      rerender(
+        <AddressForm
+          {...props}
+          values={{ countryCode: "us", firstName: "Jordan", city: "Brooklyn" }}
+        />,
+      );
+      expect((control(container, "firstName") as HTMLInputElement).value).toBe("Draft");
+
+      // Updated country and values sync even when `id` stays unset/unchanged.
+      rerender(
+        <AddressForm
+          {...props}
+          values={{ countryCode: "de", firstName: "Hannah", city: "Berlin" }}
+        />,
+      );
+      expect((control(container, "countryCode") as HTMLSelectElement).value).toBe("de");
+      expect((control(container, "firstName") as HTMLInputElement).value).toBe("Hannah");
+      expect((control(container, "city") as HTMLInputElement).value).toBe("Berlin");
     });
   });
 

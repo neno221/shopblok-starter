@@ -260,15 +260,28 @@ export function addressLines(address: AddressLinesInput, language?: string): Add
     const texts = parts.map((part) =>
       "literal" in part ? part.literal : valueOf(part.code, address),
     );
-    // An empty field goes with the literal before it, or after it when it comes first in the line.
+    // An empty field drops its own separator: when no earlier field on the line survived, both any
+    // prefix before it (such as `CH-`) and the separator after it go; otherwise the undropped
+    // separator before it goes (or the one after it if its preceding separator was already dropped).
     const dropped = new Set<number>();
+    let hasKeptCode = false;
     parts.forEach((part, index) => {
-      if (!("code" in part) || texts[index] !== "") return;
+      if (!("code" in part)) return;
+      if (texts[index] !== "") {
+        hasKeptCode = true;
+        return;
+      }
       dropped.add(index);
       const before = parts[index - 1];
       const after = parts[index + 1];
-      if (before !== undefined && "literal" in before) dropped.add(index - 1);
-      else if (after !== undefined && "literal" in after) dropped.add(index + 1);
+      if (!hasKeptCode) {
+        if (before !== undefined && "literal" in before) dropped.add(index - 1);
+        if (after !== undefined && "literal" in after) dropped.add(index + 1);
+      } else if (before !== undefined && "literal" in before && !dropped.has(index - 1)) {
+        dropped.add(index - 1);
+      } else if (after !== undefined && "literal" in after) {
+        dropped.add(index + 1);
+      }
     });
     const text = texts.filter((_, index) => !dropped.has(index)).join("");
     for (const piece of text.split("\n")) {

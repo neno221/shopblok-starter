@@ -12,7 +12,9 @@
 // (`aria-disabled`, `type="button"`, as NewsletterForm's does); an always-present `role="status"`
 // region says it. The card is an `<article>` named by its name line. A server component: it only
 // formats, and the action is the caller's.
-import { addressLines, countryName, formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { addressLines } from "@shopblok/i18n/address";
+import { countryName, formatMessage } from "@shopblok/i18n/format";
 import type { Address } from "@shopblok/registry/contracts";
 import { Badge } from "@shopblok/ui/atoms/badge";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";

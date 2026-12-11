@@ -10,7 +10,8 @@
 // cannot work, so it is hidden and the lines are shown (`noscript:`). The rows are always shown: the
 // total is what a shopper checks at every step. A server component but for the toggle: it formats
 // every word and hands the toggle plain strings.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { OrderSummary as OrderSummaryContent } from "@shopblok/registry/contracts";
 import { Image } from "@shopblok/ui/atoms/image";
 import { Price } from "@shopblok/ui/atoms/price";

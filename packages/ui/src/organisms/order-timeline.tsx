@@ -12,7 +12,8 @@
 // canceled order's last event says so in the destructive colour, with the same words. A server
 // component: the primitive's parts are client components that share the active step, which this
 // renders; it holds no state.
-import { formatDate, formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatDate, formatMessage } from "@shopblok/i18n/format";
 import type {
   OrderEvent,
   OrderTimeline as OrderTimelineContent,

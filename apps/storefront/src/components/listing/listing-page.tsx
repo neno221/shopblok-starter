@@ -1,5 +1,5 @@
 import type { Messages } from "@shopblok/i18n";
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { ListingResults } from "@shopblok/registry/contracts";
 import { ProductListingTemplate, productListingCopy } from "@shopblok/ui/templates/product-listing";
 import type { Metadata } from "next";

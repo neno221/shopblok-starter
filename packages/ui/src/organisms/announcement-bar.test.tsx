@@ -937,4 +937,44 @@ describe("focusAfter", () => {
     expect(focusAfter(document.getElementById("from") as HTMLElement)).toBe(false);
     document.body.innerHTML = "";
   });
+
+  it("skips form controls inside <fieldset disabled>, except controls in its first <legend> (LOG-21)", () => {
+    document.body.innerHTML = `
+      <section id="from"><button id="inside">Inside</button></section>
+      <fieldset disabled>
+        <button id="fs-button">Disabled by fieldset</button>
+        <input id="fs-input" type="text" />
+        <select id="fs-select"><option>A</option></select>
+        <textarea id="fs-textarea"></textarea>
+      </fieldset>
+      <button id="after-fs">After fieldset</button>`;
+    expect(focusAfter(document.getElementById("from") as HTMLElement)).toBe(true);
+    expect(document.activeElement?.id).toBe("after-fs");
+
+    // Controls inside the first <legend> child remain enabled per HTML spec, while a second
+    // <legend> does not exempt controls.
+    document.body.innerHTML = `
+      <section id="from"><button id="inside">Inside</button></section>
+      <fieldset disabled>
+        <legend>Heading</legend>
+        <legend><button id="second-legend">Still disabled</button></legend>
+      </fieldset>
+      <fieldset disabled>
+        <legend><button id="first-legend">Enabled in first legend</button></legend>
+      </fieldset>
+      <button id="after">After</button>`;
+    expect(focusAfter(document.getElementById("from") as HTMLElement)).toBe(true);
+    expect(document.activeElement?.id).toBe("first-legend");
+
+    // Links inside a disabled fieldset are not form controls and remain focusable.
+    document.body.innerHTML = `
+      <section id="from"><button id="inside">Inside</button></section>
+      <fieldset disabled>
+        <button id="fs-btn">Disabled</button>
+        <a href="/help" id="fs-link">Help</a>
+      </fieldset>`;
+    expect(focusAfter(document.getElementById("from") as HTMLElement)).toBe(true);
+    expect(document.activeElement?.id).toBe("fs-link");
+    document.body.innerHTML = "";
+  });
 });

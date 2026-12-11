@@ -4,7 +4,7 @@
 // totals in a column at its end, then where it goes, how and how it is paid. It prints as it is, with
 // no header, footer or navigation around it (`data-print="statement"`, the rule in `globals.css`)
 // and without the way back to the shop. A server component.
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import { Price } from "@shopblok/ui/atoms/price";
 import { cn } from "@shopblok/ui/lib/utils";
 import { OrderSummaryRow } from "@shopblok/ui/molecules/order-summary-row";

@@ -234,5 +234,8 @@ function CookieConsent({
   );
 }
 
+// Marker read by `apps/storefront/scripts/first-load.ts` (`keptOut`) so the banner and dialog stay out of first-load JS.
+CookieConsent.displayName = "shopblok:cookie-consent";
+
 export { CookieConsent };
 export type { CookieConsentProps };

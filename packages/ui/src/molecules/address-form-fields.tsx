@@ -227,6 +227,25 @@ function AddressField({
   );
 }
 
+const INPUT_NAMES: readonly AddressInputName[] = [
+  "firstName",
+  "lastName",
+  "company",
+  "address1",
+  "address2",
+  "city",
+  "province",
+  "postalCode",
+  "phone",
+];
+
+function sameAddressValues(
+  a: Partial<Record<AddressInputName, string>>,
+  b: Partial<Record<AddressInputName, string>>,
+): boolean {
+  return INPUT_NAMES.every((name) => (a[name] ?? "") === (b[name] ?? ""));
+}
+
 function AddressFormFields({
   section,
   countryLabel,
@@ -240,8 +259,19 @@ function AddressFormFields({
 }: AddressFormFieldsProps) {
   const id = useId();
   const [country, setCountry] = useState(startCountry);
+  const [followedCountry, setFollowedCountry] = useState(startCountry);
   const [values, setValues] = useState(startValues);
+  const [followedValues, setFollowedValues] = useState(startValues);
   const [announcement, setAnnouncement] = useState("");
+  if (followedCountry !== startCountry) {
+    setFollowedCountry(startCountry);
+    setCountry(startCountry);
+    setAnnouncement("");
+  }
+  if (!sameAddressValues(followedValues, startValues)) {
+    setFollowedValues(startValues);
+    setValues(startValues);
+  }
   const grid = useRef<HTMLDivElement>(null);
   // T58: a field typed in (or a country chosen) before hydration keeps its text in the page, but
   // React hydrates the state from the server's values, and the next render of a controlled field

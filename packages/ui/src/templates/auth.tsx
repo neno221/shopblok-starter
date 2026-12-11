@@ -14,7 +14,8 @@
 // alert at the top; a rate limit's refusal (M7 D142, T108) says how many minutes to wait. With the
 // shop's Turnstile on (D143), the registration form draws the shop's widget (`challenge`) above its
 // button. A server component.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { AuthPage } from "@shopblok/registry/contracts";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { minutesToWait } from "@shopblok/ui/lib/refusal";

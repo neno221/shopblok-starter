@@ -4,7 +4,8 @@
 // that layers things uses a grid), and any other control sits outside the link and above it
 // (`relative z-10`), so nothing interactive is nested in a link. A server component throughout:
 // nothing here has state or an event.
-import { formatMessage, formatNumber, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage, formatNumber } from "@shopblok/i18n/format";
 import type { ColorSwatch, ProductCard } from "@shopblok/registry/contracts";
 import { Badge } from "@shopblok/ui/atoms/badge";
 import { Button } from "@shopblok/ui/atoms/button";

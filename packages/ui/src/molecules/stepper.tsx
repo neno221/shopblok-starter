@@ -19,7 +19,8 @@
 // more room for their labels than three. A server component: the primitive's parts are
 // client components (they share the step in a context), which this renders, and the page sends
 // their code and no more; the molecule itself holds no state.
-import { formatMessage, formatNumber, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage, formatNumber } from "@shopblok/i18n/format";
 import type { StepperState } from "@shopblok/registry/contracts";
 import { Link } from "@shopblok/ui/atoms/link";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";

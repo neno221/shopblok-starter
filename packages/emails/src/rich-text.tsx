@@ -168,7 +168,7 @@ function inlineElements(nodes: readonly LexicalNode[]): ReactNode[] {
   });
 }
 
-function listElement(node: LexicalNode, key: number): ReactNode {
+function listElement(node: LexicalNode, key: number, dir: "ltr" | "rtl"): ReactNode {
   const items = childrenOf(node).map((item, index) => {
     const nested = childrenOf(item).filter((child) => child.type === "list");
     const own = childrenOf(item).filter((child) => child.type !== "list");
@@ -180,11 +180,17 @@ function listElement(node: LexicalNode, key: number): ReactNode {
         }
       >
         {inlineElements(own)}
-        {nested.map(listElement)}
+        {nested.map((child, nestedKey) => listElement(child, nestedKey, dir))}
       </li>
     );
   });
-  const style: CSSProperties = { margin: "0 0 16px", paddingInlineStart: "24px", ...paragraph };
+  const style: CSSProperties = {
+    ...paragraph,
+    margin: "0 0 16px",
+    ...(dir === "rtl"
+      ? { paddingLeft: 0, paddingRight: "24px" }
+      : { paddingLeft: "24px", paddingRight: 0 }),
+  };
   return node.listType === "number" ? (
     <ol key={key} style={style}>
       {items}
@@ -196,8 +202,8 @@ function listElement(node: LexicalNode, key: number): ReactNode {
   );
 }
 
-function blockElement(node: LexicalNode, key: number): ReactNode {
-  if (node.type === "list") return listElement(node, key);
+function blockElement(node: LexicalNode, key: number, dir: "ltr" | "rtl"): ReactNode {
+  if (node.type === "list") return listElement(node, key, dir);
   const children = inlineElements(childrenOf(node));
   if (node.type === "heading") {
     // The e-mail's own heading is its h1; the body's headings start at h2 (the editor offers h2 to h4).
@@ -216,8 +222,9 @@ function blockElement(node: LexicalNode, key: number): ReactNode {
         style={{
           ...paragraph,
           margin: "0 0 16px",
-          paddingInlineStart: "16px",
-          borderInlineStart: `4px solid ${theme.border}`,
+          ...(dir === "rtl"
+            ? { paddingRight: "16px", borderRight: `4px solid ${theme.border}` }
+            : { paddingLeft: "16px", borderLeft: `4px solid ${theme.border}` }),
           color: theme.mutedForeground,
         }}
       >
@@ -232,7 +239,19 @@ function blockElement(node: LexicalNode, key: number): ReactNode {
 }
 
 /** A Lexical document as the e-mail's body: its blocks, without the empty ones. */
-export function RichText({ document }: { document: RichTextDocument }) {
+export function RichText({
+  document,
+  dir = "ltr",
+}: {
+  document: RichTextDocument;
+  dir?: "ltr" | "rtl";
+}) {
   if (!isDocument(document)) return null;
-  return <>{childrenOf(document.root).filter(hasText).map(blockElement)}</>;
+  return (
+    <>
+      {childrenOf(document.root)
+        .filter(hasText)
+        .map((node, key) => blockElement(node, key, dir))}
+    </>
+  );
 }

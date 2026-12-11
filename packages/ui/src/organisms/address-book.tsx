@@ -10,7 +10,8 @@
 // always there), so nothing is sent twice. With no address the book is EmptyState with the add link.
 // Forms post unless the action is a function (M3's server actions). A server component: it holds no
 // state.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { AddressBook as AddressBookContent } from "@shopblok/registry/contracts";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { Icon } from "@shopblok/ui/atoms/icon";

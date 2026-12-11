@@ -17,7 +17,7 @@
 // opens it, and the focus stays on the summary when it opens, so the next Tab is the first new option.
 // Long names wrap. A server component: it holds no state; its client parts are the checkboxes, the
 // switch, the swatch and the price range, each given plain strings.
-import { formatMessage, formatMoney, formatNumber } from "@shopblok/i18n";
+import { formatMessage, formatMoney, formatNumber } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type {
   CheckboxFacet,

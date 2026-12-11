@@ -2,7 +2,8 @@
 // which the checkout's review (and `one-page`'s finished steps) and the receipt's parts draw alike:
 // the shipping method's name and its price ("Free" for nothing), and the provider's name or the
 // card's brand with its last four digits. Server components.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import { Price } from "@shopblok/ui/atoms/price";
 
 /** The shipping method's name and its price, `free`'s word for nothing. */

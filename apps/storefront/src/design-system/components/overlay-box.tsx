@@ -1,6 +1,8 @@
 "use client";
 
 import { catalogs, formatMessage } from "@shopblok/i18n";
+import { MarketSwitcherPopup } from "@shopblok/ui/molecules/market-switcher-overlay";
+import { MarketSwitcherPopupProvider } from "@shopblok/ui/molecules/market-switcher-overlay-loader";
 import { PortalContainerProvider } from "@shopblok/ui/primitives/portal-container";
 import { useState, type ReactNode } from "react";
 
@@ -38,7 +40,12 @@ export function OverlayBox({
       className="relative w-full overflow-hidden rounded-lg border border-dashed bg-muted [contain:paint]"
       style={{ blockSize: `${height}px` }}
     >
-      <PortalContainerProvider container={box}>{children}</PortalContainerProvider>
+      <PortalContainerProvider container={box}>
+        {/* DS-only (never imported by storefront routes): keep open-state MarketSwitcher stories synchronous. */}
+        <MarketSwitcherPopupProvider popup={MarketSwitcherPopup}>
+          {children}
+        </MarketSwitcherPopupProvider>
+      </PortalContainerProvider>
     </div>
   );
 }

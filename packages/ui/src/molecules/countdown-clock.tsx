@@ -34,10 +34,13 @@ type Unit = (typeof UNITS)[number]["unit"];
 
 /**
  * Whole seconds from `nowMs` to `endsMs`, rounded up so that the last second shows 1 and 0 means
- * over, and never below 0.
+ * over, and never below 0. Non-finite timestamps return 0 so invalid dates resolve as ended.
  */
 function secondsLeft(endsMs: number, nowMs: number): number {
-  return Math.max(0, Math.ceil((endsMs - nowMs) / 1000));
+  if (!Number.isFinite(endsMs) || !Number.isFinite(nowMs)) return 0;
+  const diff = endsMs - nowMs;
+  if (!Number.isFinite(diff)) return 0;
+  return Math.max(0, Math.ceil(diff / 1000));
 }
 
 type Clock = {
@@ -49,9 +52,10 @@ type Clock = {
  * The browser's side of one countdown: the whole seconds left to `endsMs` by `Date.now()`. It
  * keeps its last reading (a snapshot has to be the same on every call until the time changes), asks
  * the clock only while someone listens, wakes exactly when the reading changes, and stops asking
- * when it reaches 0.
+ * when it reaches 0. Non-finite `endsMs` values return a frozen zero clock without timers.
  */
 function createClock(endsMs: number): Clock {
+  if (!Number.isFinite(endsMs)) return createFrozenClock(0);
   const listeners = new Set<() => void>();
   let reading: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -61,6 +65,7 @@ function createClock(endsMs: number): Clock {
   // The reading drops by one when the time left falls to a whole number of seconds.
   const schedule = () => {
     const rest = (endsMs - Date.now()) % 1000;
+    if (!Number.isFinite(rest)) return;
     timer = setTimeout(tick, rest <= 0 ? 1000 + rest : rest);
   };
 
@@ -146,7 +151,7 @@ const listOf = (locale: string) =>
 
 /** The days, hours, minutes and seconds in `total` seconds, each as the locale writes it. */
 function describe(total: number, locale: string) {
-  let rest = total;
+  let rest = Number.isFinite(total) && total > 0 ? total : 0;
   const parts = UNITS.map(({ unit, seconds }) => {
     const value = Math.floor(rest / seconds);
     rest -= value * seconds;
@@ -189,7 +194,8 @@ type CountdownClockProps = Omit<React.ComponentProps<"div">, "children"> & {
 
 /** A clock that never moves: the reading at `now`, for a frozen countdown. */
 function createFrozenClock(seconds: number): Clock {
-  return { subscribe: () => () => {}, getSnapshot: () => seconds };
+  const safe = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+  return { subscribe: () => () => {}, getSnapshot: () => safe };
 }
 
 function CountdownClock({
@@ -212,8 +218,8 @@ function CountdownClock({
   const left = useSyncExternalStore(clock.subscribe, clock.getSnapshot, () =>
     secondsLeft(endsMs, nowMs),
   );
-  const ended = left <= 0;
-  const { parts, spoken } = describe(left, locale);
+  const ended = !Number.isFinite(left) || left <= 0;
+  const { parts, spoken } = ended ? { parts: [], spoken: "" } : describe(left, locale);
   return (
     <div
       data-slot="countdown-timer"

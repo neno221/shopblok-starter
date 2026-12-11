@@ -1,4 +1,4 @@
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import { JournalTemplate, journalCopy } from "@shopblok/ui/templates/journal";
 import type { Metadata } from "next";
 import { draftMode } from "next/headers";

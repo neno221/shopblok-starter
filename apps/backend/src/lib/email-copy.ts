@@ -271,7 +271,7 @@ export function createEmailCopy({
     ): Promise<EmailCopy> {
       const stored = await template(type, language);
       const fill = (text: string) => fillVariables(text, EMAIL_VARIABLES[type], values);
-      // A field Payload leaves empty takes the built-in English one (`@shopblok/emails`' rule).
+      // Incomplete non-English templates fall back wholly to built-in English (`@shopblok/emails` rule).
       const {
         copy: written,
         language: copyLanguage,

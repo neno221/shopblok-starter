@@ -1,4 +1,5 @@
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { cn } from "@shopblok/ui/lib/utils";
 import { FormAlert, FormStatus } from "@shopblok/ui/templates/form-parts";

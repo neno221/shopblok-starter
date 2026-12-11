@@ -17,14 +17,15 @@
 // announced once. The chips are drawn here and not with the Chip atom: its remove control is a
 // link or a click handler, and removing a code is a form post. Server component but for the
 // disclosure.
-import { formatMessage, formatMoney, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage, formatMoney } from "@shopblok/i18n/format";
 import type { PromoCodeEntry } from "@shopblok/registry/contracts";
 import { Button } from "@shopblok/ui/atoms/button";
-import { Input } from "@shopblok/ui/atoms/input";
 import { Spinner } from "@shopblok/ui/atoms/spinner";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
 import { cn } from "@shopblok/ui/lib/utils";
 import { PromoCodeDisclosure } from "@shopblok/ui/molecules/promo-code-disclosure";
+import { SyncedInput } from "@shopblok/ui/molecules/synced-input";
 import { Field, FieldLabel } from "@shopblok/ui/primitives/field";
 import { CircleAlertIcon, XIcon } from "lucide-react";
 import { useId } from "react";
@@ -173,7 +174,7 @@ function PromoCodeField({
           <Field>
             <FieldLabel htmlFor={inputId}>{copy.label}</FieldLabel>
             <div className="flex flex-wrap items-start gap-2">
-              <Input
+              <SyncedInput
                 id={inputId}
                 name="code"
                 type="text"

@@ -40,9 +40,7 @@ const px = (value: number): string => (value === 0 ? "0" : `${value}px`);
 
 export function shadowValue(layers: readonly ShadowLayer[]): string {
   return layers
-    .map(
-      (l) => `${px(l.x)} ${px(l.y)} ${px(l.blur)} ${px(l.spread)} ${l.color}`,
-    )
+    .map((l) => `${px(l.x)} ${px(l.y)} ${px(l.blur)} ${px(l.spread)} ${l.color}`)
     .join(", ");
 }
 
@@ -58,9 +56,7 @@ export function renderCss(model: Model): string {
   line(" */");
   line();
   line(":root {");
-  line(
-    "  /* Primitives that a semantic token below is written as var() of. */",
-  );
+  line("  /* Primitives that a semantic token below is written as var() of. */");
   for (const p of model.primitives) line(`  --${p.name}: ${p.value};`);
   line();
   line("  /* shadcn's contract (SPEC §9.2). Light only. */");
@@ -76,9 +72,7 @@ export function renderCss(model: Model): string {
     line(`  --${c.name}: ${colorValue(c)};${note}`);
   }
   line();
-  line(
-    "  /* The design widths of SPEC §9.2, for tests and the design-system pages. */",
-  );
+  line("  /* The design widths of SPEC §9.2, for tests and the design-system pages. */");
   for (const v of model.viewports) line(`  --viewport-${v.name}: ${v.value};`);
   line();
   line("  /* Layers, as z-(--z-…). */");
@@ -95,7 +89,13 @@ export function renderCss(model: Model): string {
   line("  /* Radius: one --radius, and the scale derived from it (D27). */");
   for (const step of model.radius.steps)
     line(
-      `  --radius-${step.step}: ${step.offset === 0 ? "var(--radius)" : `calc(var(--radius) ${step.offset < 0 ? "-" : "+"} ${Math.abs(step.offset)}px)`};`,
+      `  --radius-${step.step}: ${
+        step.offset === 0
+          ? "var(--radius)"
+          : step.offset < 0
+            ? `max(0px, var(--radius) - ${Math.abs(step.offset)}px)`
+            : `calc(var(--radius) + ${step.offset}px)`
+      };`,
     );
   line();
   line("  /* Spacing: Tailwind's step. */");
@@ -118,16 +118,13 @@ export function renderCss(model: Model): string {
   }
   line();
   line("  /* Breakpoints: the kit's, which are Tailwind's. */");
-  for (const b of model.breakpoints)
-    line(`  --breakpoint-${b.name}: ${rem(b.px)};`);
+  for (const b of model.breakpoints) line(`  --breakpoint-${b.name}: ${rem(b.px)};`);
   line();
   line("  /* Containers. */");
-  for (const c of model.containers)
-    line(`  --container-${c.name}: ${c.value};`);
+  for (const c of model.containers) line(`  --container-${c.name}: ${c.value};`);
   line();
   line("  /* Shadows: the kit's effect styles. */");
-  for (const s of model.shadows)
-    line(`  --shadow-${s.name}: ${shadowValue(s.layers)};`);
+  for (const s of model.shadows) line(`  --shadow-${s.name}: ${shadowValue(s.layers)};`);
   line();
   line("  /* Easing. */");
   for (const e of model.easings) line(`  --ease-${e.name}: ${e.value};`);
@@ -139,11 +136,7 @@ export function renderCss(model: Model): string {
  * A comma-separated list wrapped the way Prettier fills it: as many items per line as fit in
  * `width` columns after `indent` spaces; the last line ends with ";".
  */
-export function wrapList(
-  items: readonly string[],
-  indent: number,
-  width: number,
-): string[] {
+export function wrapList(items: readonly string[], indent: number, width: number): string[] {
   const lines: string[] = [];
   let current = "";
   items.forEach((item, index) => {
@@ -164,8 +157,7 @@ export function wrapList(
 // ---------------------------------------------------------------------------------------------
 // tokens.ts
 
-type Json =
-  string | number | boolean | undefined | Json[] | { [key: string]: Json };
+type Json = string | number | boolean | undefined | Json[] | { [key: string]: Json };
 
 /** Prettier's default, which the repo's `prettier --check` uses (no config is set). */
 const PRINT_WIDTH = 80;
@@ -239,10 +231,7 @@ export function renderTs(model: Model): string {
     zIndex: model.zIndex,
   };
   const body = Object.entries(data)
-    .map(
-      ([name, value]) =>
-        `export const ${name} = ${serialize(value as Json)} as const;`,
-    )
+    .map(([name, value]) => `export const ${name} = ${serialize(value as Json)} as const;`)
     .join("\n\n");
   return `${GENERATED_BY.map((text) => `// ${text}`).join("\n")}\n// For the design-system pages (T26): what tokens.css holds, where each value comes from, the\n// kit's value where this repo overrides it, and the ratio of every contrast pair. Not a runtime\n// dependency of any component.\n\n${body}\n`;
 }
@@ -257,14 +246,12 @@ export function renderTs(model: Model): string {
  */
 export function createFormats(options: BuildOptions = {}) {
   let model: Model | undefined;
-  const modelOf = (dictionary: Dictionary): Model =>
-    (model ??= buildModel(dictionary, options));
+  const modelOf = (dictionary: Dictionary): Model => (model ??= buildModel(dictionary, options));
   return {
     formats: {
       "shopblok/css": ({ dictionary }: { dictionary: Dictionary }) =>
         renderCss(modelOf(dictionary)),
-      "shopblok/ts": ({ dictionary }: { dictionary: Dictionary }) =>
-        renderTs(modelOf(dictionary)),
+      "shopblok/ts": ({ dictionary }: { dictionary: Dictionary }) => renderTs(modelOf(dictionary)),
     },
     model: (): Model | undefined => model,
   };

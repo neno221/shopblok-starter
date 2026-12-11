@@ -105,4 +105,16 @@ describe("Select", () => {
     const option = await screen.findByRole("option", { name: strings.placeholder });
     expect(option.innerHTML).not.toContain("whitespace-nowrap");
   });
+
+  it("layers its positioner and popup on the --z-popover token above modals (LOG-21)", async () => {
+    const user = userEvent.setup();
+    render(<Sizes />);
+    await user.click(screen.getByRole("combobox", { name: "Size" }));
+    await screen.findByRole("listbox");
+    const popup = document.querySelector<HTMLElement>("[data-slot=select-content]");
+    expect(popup?.className).toContain("z-(--z-popover)");
+    expect(popup?.className).not.toMatch(/\bz-50\b/);
+    expect(popup?.parentElement?.className).toContain("z-(--z-popover)");
+    expect(popup?.parentElement?.className).not.toMatch(/\bz-50\b/);
+  });
 });

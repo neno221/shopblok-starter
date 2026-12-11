@@ -1,5 +1,17 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { catalogs, DEFAULT_LOCALE, isLocale, LOCALES } from "./index";
+import * as addressSubpath from "@shopblok/i18n/address";
+import {
+  addressFormat,
+  addressLines,
+  catalogs,
+  DEFAULT_LOCALE,
+  hasAddressFormat,
+  isLocale,
+  LOCALES,
+  postalCodePattern,
+} from "./index";
 
 describe("locales and catalogs", () => {
   it("lists the four store languages, English first", () => {
@@ -32,5 +44,18 @@ describe("locales and catalogs", () => {
     for (const locale of ["el", "de", "fr"] as const) {
       expect("designSystem" in catalogs[locale], locale).toBe(false);
     }
+  });
+
+  it("exports @shopblok/i18n/address without catalogs and marks the package sideEffects-free (ARCH-01)", () => {
+    expect(addressSubpath.addressFormat).toBe(addressFormat);
+    expect(addressSubpath.addressLines).toBe(addressLines);
+    expect(addressSubpath.hasAddressFormat).toBe(hasAddressFormat);
+    expect(addressSubpath.postalCodePattern).toBe(postalCodePattern);
+    expect("catalogs" in addressSubpath).toBe(false);
+    const pkg = JSON.parse(
+      readFileSync(path.join(import.meta.dirname, "..", "package.json"), "utf8"),
+    ) as { sideEffects?: boolean; exports?: Record<string, string> };
+    expect(pkg.sideEffects).toBe(false);
+    expect(pkg.exports?.["./address"]).toBe("./src/address-format.ts");
   });
 });

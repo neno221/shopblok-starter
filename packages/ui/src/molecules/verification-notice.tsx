@@ -19,7 +19,8 @@
 // the envelope beside the words from 20 rem of width (above them below it) and the button at its
 // natural width from 28 rem, across the notice below it. A server component:
 // it only formats; the sending state is the caller's (`useActionState` in M3's wrapper).
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { VerificationRequest } from "@shopblok/registry/contracts";
 import { cn } from "@shopblok/ui/lib/utils";
 import {

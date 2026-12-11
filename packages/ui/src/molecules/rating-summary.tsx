@@ -6,7 +6,7 @@
 // The bars share their columns (a subgrid), so they start and end together whatever the counts'
 // digits. A product with no reviews shows the message alone, never zero stars (SBP
 // `product-reviews.md`). A server component: it holds no state and handles no events.
-import { formatMessage, formatNumber } from "@shopblok/i18n";
+import { formatMessage, formatNumber } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type { RatingSummary as RatingSummaryData } from "@shopblok/registry/contracts";
 import { Rating } from "@shopblok/ui/atoms/rating";

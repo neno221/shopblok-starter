@@ -15,7 +15,8 @@
 // first, the first column from `lg` and above the heading on a phone; `top` puts it in a bar at the
 // top of one column, a native disclosure (`<details>`, so it opens without scripts) with the total
 // on it. `one-page` draws its three steps itself (`stepper` and `section` off).
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { CheckoutSteps as CheckoutStepsContent } from "@shopblok/registry/contracts";
 import { Price } from "@shopblok/ui/atoms/price";
 import { cn } from "@shopblok/ui/lib/utils";

@@ -273,6 +273,20 @@ export const keptOut: readonly KeptOut[] = [
     marker: "shopblok:wishlist-button-live",
     label: "the header wishlist badge (T126)",
   },
+  // T136 (M9 D168): MarketSwitcher's Popover/Drawer overlay, loaded lazily on hover/focus/click
+  // so Base UI's Drawer and Popover stay out of every shop route's first load.
+  {
+    module: "../../packages/ui/src/molecules/market-switcher-overlay.tsx",
+    marker: "shopblok:market-switcher-overlay",
+    label: "the market switcher's overlay (T136)",
+  },
+  // T136 (M9 D168): CookieConsent banner + dialog (and Switch), loaded lazily only when a visitor
+  // has not consented yet or clicks "Cookie settings", keeping it out of every route's first load.
+  {
+    module: "../../packages/ui/src/organisms/cookie-consent.tsx",
+    marker: "shopblok:cookie-consent",
+    label: "the cookie consent banner and dialog (T136)",
+  },
 ];
 
 export type StatsRow = {

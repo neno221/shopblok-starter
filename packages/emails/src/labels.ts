@@ -1,10 +1,11 @@
 import type { EmailTotalKind } from "./types";
 
 /**
- * The words of an order's summary and of a form's answers (D122), in the four languages the seed
- * writes the copy in; any other language reads English, as its copy does when Payload has none.
- * They are the layout's own, not copy an editor changes: the copy (subject, heading, body, button)
- * is Payload's `email-templates`, and these only name the columns and the sums under it.
+ * The words of an order's summary and of a form's answers (D122), in the seeded store languages
+ * (`en`, `el`, `de`, `fr`) plus the RTL languages shipped in `@shopblok/i18n` (`ar`, `fa`); any
+ * other language reads English, as its copy does when Payload has none. They are the layout's own,
+ * not copy an editor changes: the copy (subject, heading, body, button) is Payload's
+ * `email-templates`, and these only name the columns and the sums under it.
  */
 export type EmailLabels = {
   order: string;
@@ -81,11 +82,43 @@ const LABELS: Readonly<Record<string, EmailLabels>> = {
     tracking: "Suivi",
     answers: "Réponses",
   },
+  ar: {
+    order: "الطلب",
+    placed: "التاريخ",
+    quantity: "الكمية",
+    totals: {
+      subtotal: "المجموع الفرعي",
+      discount: "الخصم",
+      shipping: "الشحن",
+      tax: "الضرائب",
+      total: "الإجمالي",
+      refunded: "المبلغ المسترد",
+    },
+    shipTo: "الشحن إلى",
+    tracking: "التتبع",
+    answers: "الإجابات",
+  },
+  fa: {
+    order: "سفارش",
+    placed: "تاریخ",
+    quantity: "تعداد",
+    totals: {
+      subtotal: "جمع جزء",
+      discount: "تخفیف",
+      shipping: "ارسال",
+      tax: "مالیات",
+      total: "مجموع",
+      refunded: "بازپرداخت‌شده",
+    },
+    shipTo: "ارسال به",
+    tracking: "رهگیری",
+    answers: "پاسخ‌ها",
+  },
 };
 
 /** The labels in `language` (`el`, `de-CH` reads `de`), or English. */
 export function labelsFor(language: string): EmailLabels {
-  const base = language.toLowerCase().split("-")[0] ?? "";
+  const base = language.toLowerCase().split(/[-_]/)[0] ?? "";
   return Object.hasOwn(LABELS, base) ? LABELS[base]! : LABELS["en"]!;
 }
 

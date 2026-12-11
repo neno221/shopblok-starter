@@ -6,7 +6,7 @@
 // the links hears the ranking too; the large number is drawn for the eye and hidden from it, which
 // would otherwise read it twice. The whole row is the link's target (the card's `after:` overlay).
 // A server component.
-import { formatMessage } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
 import {
   CardMedia,

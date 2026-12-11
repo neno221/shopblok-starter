@@ -49,6 +49,15 @@ describe("the rich text (D121)", () => {
     expect(html).toMatch(/<ol[^>]*><li[^>]*>one<\/li><li[^>]*><ul/);
     expect(html).toMatch(/<blockquote[^>]*>/);
     expect(html.match(/<p /g)?.length).toBe(1);
+    expect(html).not.toMatch(/padding-inline-start|border-inline-start/i);
+    expect(html).toContain("padding-left:24px");
+    expect(html).toContain("border-left:4px solid");
+
+    const rtlHtml = renderToStaticMarkup(<RichText document={sample} dir="rtl" />);
+    expect(rtlHtml).not.toMatch(/padding-inline-start|border-inline-start/i);
+    expect(rtlHtml).toContain("padding-right:24px");
+    expect(rtlHtml).toContain("padding-right:16px");
+    expect(rtlHtml).toContain("border-right:4px solid");
   });
 
   it("reads as plain text the way T70's lexicalToText did", () => {

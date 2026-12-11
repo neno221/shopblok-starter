@@ -4,7 +4,8 @@
 // it formats the button's name from the copy (an ICU message with the code in it) and hands every
 // string to CopyCodeControl, the small client part that holds the clipboard and the state. Before it
 // hydrates the code is plain text a reader can select and the button does nothing.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { DiscountCode } from "@shopblok/registry/contracts";
 import type { CopyStatus } from "@shopblok/ui/molecules/copy-code-control";
 import { CopyCodeControl } from "@shopblok/ui/molecules/copy-code-control-island";

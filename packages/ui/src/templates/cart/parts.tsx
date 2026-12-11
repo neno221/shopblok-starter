@@ -4,7 +4,8 @@
 // the lines as CartLineItems, the summary (PromoCodeField, the rows in one `<dl>`, the note, the way
 // to the checkout and "Continue shopping") and the checkout link. Every form posts to the caller's
 // actions, so each member works before any script runs. Server components.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { CartPage } from "@shopblok/registry/contracts";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
 import { cn } from "@shopblok/ui/lib/utils";
@@ -168,7 +169,11 @@ function CartFrame({
 function CartFreeShipping({ props }: { props: CartTemplateProps }) {
   const { cart, copy, locale } = props;
   return cart.freeShipping === undefined ? null : (
-    <FreeShippingProgress freeShipping={cart.freeShipping} copy={copy.freeShipping} locale={locale} />
+    <FreeShippingProgress
+      freeShipping={cart.freeShipping}
+      copy={copy.freeShipping}
+      locale={locale}
+    />
   );
 }
 
@@ -305,13 +310,5 @@ function CartSummary({
   );
 }
 
-export {
-  CartCheckoutLink,
-  CartFrame,
-  CartFreeShipping,
-  CartLines,
-  CartSummary,
-  cartCopy,
-  cartIds,
-};
+export { CartCheckoutLink, CartFrame, CartFreeShipping, CartLines, CartSummary, cartCopy, cartIds };
 export type { CartCopy, CartError, CartTemplateProps };

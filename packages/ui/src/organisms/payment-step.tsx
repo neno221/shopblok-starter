@@ -12,7 +12,8 @@
 // a polite status region that is always in the form, tied to the fieldset ("Choose how you would like
 // to pay."); `status="pending"` holds the submit (`aria-disabled`, `type="button"`, a hidden disabled
 // submit first, as AddressForm does). A server component: the choice is the browser's radio state.
-import { formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type {
   PaymentMethod,
   PaymentStep as PaymentStepContent,

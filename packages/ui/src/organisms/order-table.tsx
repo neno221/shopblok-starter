@@ -10,7 +10,8 @@
 // written as it is (no grouping: "#1042", not "#1,042"), the date in the market's locale in UTC and
 // the total with `formatMoney`. With no orders it is EmptyState with a link to the shop. A server
 // component: it only formats.
-import { formatDate, formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatDate, formatMessage } from "@shopblok/i18n/format";
 import type { OrderListItem, OrderTable as OrderTableContent } from "@shopblok/registry/contracts";
 import { Badge } from "@shopblok/ui/atoms/badge";
 import { buttonVariants } from "@shopblok/ui/atoms/button";

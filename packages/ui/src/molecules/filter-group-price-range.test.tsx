@@ -97,12 +97,12 @@ describe("PriceRange", () => {
       expect(slider.parentElement?.className).toContain("px-4");
     });
 
-    it("makes the hidden range inputs as big as the thumb's 44 px hit area", () => {
+    it("makes the hidden range inputs as big as the thumb's 44 px hit area, centered identically in LTR and RTL (LOG-21)", () => {
       setup();
       const classes = document.querySelector("[data-slot=slider]")?.className ?? "";
       expect(classes).toContain("[&_[data-slot=slider-thumb]>input]:size-11!");
-      expect(classes).toContain("[&_[data-slot=slider-thumb]>input]:-translate-x-[15px]!");
-      expect(classes).toContain("[&_[data-slot=slider-thumb]>input]:-translate-y-[15px]!");
+      expect(classes).toContain("[&_[data-slot=slider-thumb]>input]:-inset-[15px]!");
+      expect(classes).not.toContain("-translate-x-");
     });
 
     it("speaks a thumb's value as money in the market's language", () => {
@@ -156,6 +156,40 @@ describe("PriceRange", () => {
       setup({ selected: { min: 20, max: 150 } });
       expect(lowField().value).toBe("20");
       expect(highField().value).toBe("");
+    });
+
+    it("syncs fields and thumbs when selected or bounds props change, while preserving user edits on equal rerenders (LOG-19)", async () => {
+      const { rerender } = setup({ selected: { min: 20, max: 100 } });
+      await typeInto(lowField(), "35", false);
+      expect(lowField().value).toBe("35");
+
+      // Re-rendering with a fresh object holding the same props preserves in-progress typing.
+      rerender(
+        <form>
+          <PriceRange {...base} selected={{ min: 20, max: 100 }} />
+        </form>,
+      );
+      expect(lowField().value).toBe("35");
+
+      // Clearing filters (selected -> undefined) resets fields and thumbs to the full range.
+      rerender(
+        <form>
+          <PriceRange {...base} selected={undefined} />
+        </form>,
+      );
+      expect(lowField().value).toBe("");
+      expect(highField().value).toBe("");
+      expect(values()).toEqual(["0", "150"]);
+
+      // Navigating to a new selected range or updated bounds syncs immediately.
+      rerender(
+        <form>
+          <PriceRange {...base} min={10} max={200} selected={{ min: 40, max: 160 }} />
+        </form>,
+      );
+      expect(lowField().value).toBe("40");
+      expect(highField().value).toBe("160");
+      expect(values()).toEqual(["40", "160"]);
     });
   });
 

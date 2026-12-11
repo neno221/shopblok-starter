@@ -21,7 +21,8 @@
 // their values from the server, so a navigation that brings new values starts them again from
 // those. A container query lays the two fields on one row when the form is wide, wherever it sits.
 // A server component: it only formats.
-import { countryName, formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { countryName, formatMessage } from "@shopblok/i18n/format";
 import type { ShippingEstimate, ShippingOption } from "@shopblok/registry/contracts";
 import { Button } from "@shopblok/ui/atoms/button";
 import { Input } from "@shopblok/ui/atoms/input";

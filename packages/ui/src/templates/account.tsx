@@ -19,7 +19,8 @@
 // - **Profile:** the name and the phone; the e-mail is shown, not changed (it is the sign-in).
 // Every form is plain and posts without scripts; an action's failure comes back as `errors`. A
 // server component.
-import { formatDate, formatMessage, type Messages } from "@shopblok/i18n";
+import type { Messages } from "@shopblok/i18n";
+import { formatDate, formatMessage } from "@shopblok/i18n/format";
 import { VARIANTS, type AccountPage } from "@shopblok/registry/contracts";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
 import { Button } from "@shopblok/ui/atoms/button";

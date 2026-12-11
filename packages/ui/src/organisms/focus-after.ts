@@ -13,10 +13,31 @@
 /** What can take focus with a key, before the checks below drop the ones that cannot. */
 const CANDIDATES = "a[href], button, input, select, textarea, summary, [tabindex]";
 
+const DISABLEABLE = new Set(["BUTTON", "INPUT", "SELECT", "TEXTAREA"]);
+
+/**
+ * Whether `element` is disabled directly, via `:disabled`, or as a form control inside a disabled
+ * `<fieldset>` (outside that fieldset's first `<legend>` child, per HTML spec).
+ */
+function isDisabledControl(element: HTMLElement): boolean {
+  if ((element as HTMLButtonElement).disabled === true) return true;
+  if (element.matches(":disabled")) return true;
+  if (!DISABLEABLE.has(element.tagName)) return false;
+  let ancestor: Element | null = element.parentElement;
+  while (ancestor !== null) {
+    if (ancestor.tagName === "FIELDSET" && (ancestor as HTMLFieldSetElement).disabled) {
+      const firstLegend = Array.from(ancestor.children).find((child) => child.tagName === "LEGEND");
+      if (firstLegend === undefined || !firstLegend.contains(element)) return true;
+    }
+    ancestor = ancestor.parentElement;
+  }
+  return false;
+}
+
 /** Whether Tab would stop on this element: not disabled, not inert or hidden, and drawn. */
 function isTabbable(element: HTMLElement): boolean {
   if (element.tabIndex < 0) return false;
-  if ((element as HTMLButtonElement).disabled === true) return false;
+  if (isDisabledControl(element)) return false;
   if ((element as HTMLInputElement).type === "hidden") return false;
   if (element.closest("[inert], [hidden]") !== null) return false;
   // `checkVisibility` is in every current browser; where it is missing, a box means it is drawn.

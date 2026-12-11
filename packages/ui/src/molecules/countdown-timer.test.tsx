@@ -7,7 +7,7 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLIPPING_CLASSES } from "../test-support/long-labels";
-import { createClock, secondsLeft } from "./countdown-clock";
+import { CountdownClock, createClock, secondsLeft } from "./countdown-clock";
 import { CountdownTimer, type CountdownTimerProps } from "./countdown-timer";
 
 const htmlLang = { en: "en-US", el: "el-CY", de: "de-DE", fr: "fr-CH" } as const;
@@ -540,5 +540,65 @@ describe("the clock", () => {
     clock.subscribe(() => {});
     expect(clock.getSnapshot()).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("returns 0 for non-finite timestamps and never schedules a spinning timer (LOG-07)", () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(secondsLeft(bad, 0)).toBe(0);
+      expect(secondsLeft(10_000, bad)).toBe(0);
+      expect(secondsLeft(bad, bad)).toBe(0);
+
+      const clock = createClock(bad);
+      const listener = vi.fn();
+      const unsubscribe = clock.subscribe(listener);
+      expect(clock.getSnapshot()).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(10 * SECOND);
+      expect(listener).not.toHaveBeenCalled();
+      expect(clock.getSnapshot()).toBe(0);
+      unsubscribe();
+    }
+  });
+
+  it("treats unparseable ISO strings as ended without NaN digits or spinning timers (LOG-07)", () => {
+    for (const bad of ["not-a-date", ""]) {
+      const html = renderToString(element("en", { endsAt: bad, now: fixtureNow }));
+      expect(html).toContain('data-state="ended"');
+      expect(html).toContain("This offer has ended");
+      expect(html).not.toContain("NaN");
+      expect(html).not.toContain('role="timer"');
+
+      const { unmount } = render(
+        <CountdownClock
+          endsAt={bad}
+          now={fixtureNow}
+          locale="en-US"
+          label="Offer ends"
+          endedText="This offer has ended"
+        />,
+      );
+      expect(ended()).toBe("This offer has ended");
+      expect(screen.queryByRole("timer")).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+      act(() => void vi.advanceTimersByTime(10 * SECOND));
+      expect(vi.getTimerCount()).toBe(0);
+      unmount();
+    }
+
+    // Invalid `now` in frozen mode also resolves cleanly as ended.
+    const { unmount } = render(
+      <CountdownClock
+        endsAt={fixtures("en").countdown.days.endsAt}
+        now="not-a-date"
+        locale="en-US"
+        label="Offer ends"
+        endedText="This offer has ended"
+        frozen
+      />,
+    );
+    expect(ended()).toBe("This offer has ended");
+    expect(screen.queryByRole("timer")).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+    unmount();
   });
 });
