@@ -13,7 +13,7 @@ import {
   QuickViewDefault,
   QuickViewDrawer,
 } from "@shopblok/ui/organisms/quick-view/members-island";
-import { Suspense, type ComponentType } from "react";
+import type { ComponentType } from "react";
 import type { QuickViewDialogProps as MemberProps } from "./quick-view/parts";
 
 type QuickViewDialogProps = MemberProps & {
@@ -28,9 +28,7 @@ const MEMBERS: Members<"quick-view", ComponentType<MemberProps>> = {
 };
 
 function QuickViewDialog({ variant, ...props }: QuickViewDialogProps) {
-  return (
-    <Suspense fallback={null}>{renderVariant("quick-view", MEMBERS, variant, props)}</Suspense>
-  );
+  return renderVariant("quick-view", MEMBERS, variant, props);
 }
 
 export { QuickViewDialog };

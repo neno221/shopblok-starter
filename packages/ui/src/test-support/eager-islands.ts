@@ -54,5 +54,10 @@ vi.mock("@shopblok/ui/organisms/quick-view/members-island", async () => {
     import("@shopblok/ui/organisms/quick-view/drawer"),
     import("@shopblok/ui/organisms/quick-view/compact"),
   ]);
-  return { QuickViewDefault, QuickViewDrawer, QuickViewCompact };
+  return {
+    preloadQuickViewMember: async () => undefined,
+    QuickViewDefault,
+    QuickViewDrawer,
+    QuickViewCompact,
+  };
 });

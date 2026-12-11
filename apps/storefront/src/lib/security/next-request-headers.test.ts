@@ -8,8 +8,14 @@ function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return walk(full);
-    return /\.(?:ts|tsx|mts|js|mjs)$/.test(entry.name) ? [full] : [];
+    if (!/\.(?:ts|tsx|mts|js|mjs|cjs)$/.test(entry.name)) return [];
+    if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(entry.name)) return [];
+    return [full];
   });
+}
+
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/[^\n]*/g, "$1");
 }
 
 afterEach(() => {
@@ -59,10 +65,9 @@ describe("readCurrentRequestHeaders (DEP-06)", () => {
   it("is the sole non-test file in apps/storefront/src importing from next/dist/", () => {
     const srcDir = path.resolve(import.meta.dirname, "..", "..");
     const offenders = walk(srcDir)
-      .filter((file) => !/\.test\.[cm]?[jt]sx?$/.test(file))
       .filter((file) => {
-        const content = readFileSync(file, "utf8");
-        return /(?:from|import\s*\()\s*["']next\/dist\//.test(content);
+        const content = stripComments(readFileSync(file, "utf8"));
+        return /(?:from|import(?:\s*\()?|require\s*\()\s*["']next\/dist\//.test(content);
       })
       .map((file) => path.relative(srcDir, file).split(path.sep).join("/"));
     expect(offenders).toEqual(["lib/security/next-request-headers.ts"]);

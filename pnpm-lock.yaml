@@ -282,6 +282,9 @@ importers:
       '@shopblok/fixtures':
         specifier: workspace:*
         version: link:../../packages/fixtures
+      '@shopblok/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@shopblok/registry':
         specifier: workspace:*
         version: link:../../packages/registry

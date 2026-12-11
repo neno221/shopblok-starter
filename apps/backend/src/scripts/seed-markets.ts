@@ -23,9 +23,10 @@
  * in the region's currency, with a free "Return" option beside it, and the
  * store's return reasons (T53). The currencies, regions and locales come from
  * `src/config/markets.ts`, which explains how to open another market. Last, it fills the markets
- * plugin's module from the fixtures' market map (open countries, languages, time zones, primary
- * country, fallback market), only while the module has no row, and sets the store's default region
- * through the plugin's `saveMarketSettingsWorkflow`.
+ * plugin's module from `@shopblok/i18n/markets.json` (via `@shopblok/medusa-markets/lib/default-markets`:
+ * open countries, languages, time zones, primary country, fallback market), only while the module
+ * has no row, and sets the store's default region through the plugin's
+ * `saveMarketSettingsWorkflow`.
  */
 import type { ExecArgs, MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
@@ -45,8 +46,8 @@ import {
   updateStoresWorkflow,
 } from "@medusajs/medusa/core-flows";
 
+import type { MarketMap } from "@shopblok/i18n/markets" with { "resolution-mode": "import" };
 import { DEFAULT_MARKET_MAP } from "@shopblok/medusa-markets/lib/default-markets";
-import type { MarketMap } from "@shopblok/medusa-markets/lib/types";
 import { saveMarketSettingsWorkflow } from "@shopblok/medusa-markets/workflows";
 
 import {
@@ -513,14 +514,14 @@ type MarketsModule = {
 };
 
 /**
- * Fills the `markets` module from `@shopblok/fixtures`' map (read as JSON: the package exports
- * raw TypeScript) while the module has no row at all, so a second run, and an admin's edits, are
- * left alone. The countries' and languages' `rank` is their place in the fixtures, which keeps the
- * map's order (the switcher and hreflang). Called last: the countries are in the regions by now, and the
- * store has the locales the languages map to. The languages and countries are written through the
- * service, not the save workflows, because the checks would refuse a first save that names the
- * primary country before the countries are open; the settings go through
- * `saveMarketSettingsWorkflow`, once they are.
+ * Fills the `markets` module from `@shopblok/i18n/markets.json` (via
+ * `@shopblok/medusa-markets/lib/default-markets`) while the module has no row at all, so a second
+ * run, and an admin's edits, are left alone. The countries' and languages' `rank` is their place
+ * in that default map, which keeps the map's order (the switcher and hreflang). Called last: the
+ * countries are in the regions by now, and the store has the locales the languages map to. The
+ * languages and countries are written through the service, not the save workflows, because the
+ * checks would refuse a first save that names the primary country before the countries are open;
+ * the settings go through `saveMarketSettingsWorkflow`, once they are.
  */
 async function seedMarketsModule(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);

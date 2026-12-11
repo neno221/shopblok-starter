@@ -27,6 +27,13 @@ export default [
                 'Import variant lists from "@shopblok/registry/variants" or form limits from "@shopblok/registry/form-limits" instead of value-importing "@shopblok/registry/contracts" (type-only imports remain allowed).',
             },
           ],
+          patterns: [
+            {
+              group: ["@shopblok/fixtures", "@shopblok/fixtures/*"],
+              message:
+                'Do not import "@shopblok/fixtures" in production UI components; fixtures are dev/test-only (ARCH-02).',
+            },
+          ],
         },
       ],
     },

@@ -23,7 +23,7 @@
  * A country in a region is a closed market until it is switched on, with its languages, in the
  * Markets panel on the region's page in Medusa Admin (M4b; `@shopblok/medusa-markets`). This file
  * only seeds the regions, the currencies and the locales; the markets module is seeded once from
- * `@shopblok/fixtures/markets.json`.
+ * `@shopblok/i18n/markets.json` (via `@shopblok/medusa-markets/lib/default-markets`).
  *
  * The demo catalog prices itself in every supported currency when it creates its products
  * (`lib/demo-catalog.ts`); products that exist already keep the prices they have, so on a

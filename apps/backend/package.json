@@ -53,6 +53,7 @@
     "@medusajs/eslint-plugin": "2.23.2",
     "@medusajs/test-utils": "2.23.2",
     "@shopblok/fixtures": "workspace:*",
+    "@shopblok/i18n": "workspace:*",
     "@shopblok/registry": "workspace:*",
     "@swc/core": "1.16.13",
     "@swc/jest": "0.2.39",
