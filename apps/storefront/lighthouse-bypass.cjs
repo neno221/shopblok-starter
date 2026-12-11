@@ -25,9 +25,8 @@ const FOREIGN_HOSTS = ["example.com", "evil.vercel.app", "sub.evil.vercel.app", 
 function compileBypassPattern(raw) {
   const pattern = (raw ?? "").trim();
   if (pattern === "" || pattern.length > MAX_PATTERN_LENGTH) return null;
-  // Reject nested quantifiers (e.g. `(a+)+`, `(a*)*`) and unescaped dot quantifiers (`.*`, `.+`).
-  if (/\([^)]*[*+{][^)]*\)[*+{]/.test(pattern)) return null;
   let inClass = false;
+  const groupHasQuantifier = [];
   for (let i = 0; i < pattern.length; i += 1) {
     const ch = pattern[i];
     if (ch === "\\") {
@@ -48,7 +47,26 @@ function compileBypassPattern(raw) {
     ) {
       return null;
     }
+    if (ch === "(") {
+      groupHasQuantifier.push(false);
+      continue;
+    }
+    if (ch === ")") {
+      if (groupHasQuantifier.length === 0) return null;
+      const innerHadQuantifier = groupHasQuantifier.pop();
+      const next = pattern[i + 1];
+      const quantified = next === "*" || next === "+" || next === "{";
+      if (quantified && innerHadQuantifier) return null;
+      if ((quantified || innerHadQuantifier) && groupHasQuantifier.length > 0) {
+        groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+      }
+      continue;
+    }
+    if ((ch === "*" || ch === "+" || ch === "{") && groupHasQuantifier.length > 0) {
+      groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+    }
   }
+  if (inClass || groupHasQuantifier.length !== 0) return null;
   let regex;
   try {
     regex = new RegExp(`^(?:${pattern})$`, "i");
@@ -74,14 +92,14 @@ function trusted(hostname, env = process.env) {
 /** Whether `cookies` includes a non-empty `_vercel_jwt` protection bypass cookie scoped to `hostname`. */
 function hasBypassCookie(cookies, hostname) {
   const host = `.${hostname.toLowerCase()}`;
-  return cookies.some(
-    (cookie) =>
-      cookie.name === "_vercel_jwt" &&
-      typeof cookie.value === "string" &&
-      cookie.value.trim() !== "" &&
-      typeof cookie.domain === "string" &&
-      host.endsWith(`.${cookie.domain.replace(/^\./, "").toLowerCase()}`),
-  );
+  return cookies.some((cookie) => {
+    if (cookie.name !== "_vercel_jwt") return false;
+    if (typeof cookie.value !== "string" || cookie.value.trim() === "") return false;
+    if (typeof cookie.domain !== "string") return false;
+    const dom = cookie.domain.replace(/^\./, "").trim().toLowerCase();
+    if (!dom) return false;
+    return host.endsWith(`.${dom}`);
+  });
 }
 
 /** @param {import('puppeteer-core').Browser} browser @param {{ url: string }} context */

@@ -81,8 +81,8 @@ const FOREIGN = [
  * Multi-tenant hosting suffixes where an unscoped wildcard (`shopblok-[a-z0-9-]+\.vercel\.app` or
  * `shopblok.*\.vercel\.app`) lets unrelated tenants register matching hostnames (M9 T140 / SEC-22).
  */
-const MULTI_TENANT_HOST =
-  /(?:\\?\.vercel\\?\.app|\\?\.up\\?\.railway\\?\.app|\\?\.pages\\?\.dev|\\?\.netlify\\?\.app|\\?\.fly\\?\.dev|\\?\.onrender\\?\.com)\$$/i;
+const MULTI_TENANT_HOST_SUFFIX =
+  /(?:\\?\.vercel\\?\.app|\\?\.up\\?\.railway\\?\.app|\\?\.pages\\?\.dev|\\?\.netlify\\?\.app|\\?\.fly\\?\.dev|\\?\.onrender\\?\.com)$/i;
 
 /** Whether `source` uses an unescaped `.` quantifier (`.*`, `.+`, `.{`) outside a character class. */
 function hasUnescapedDotQuantifier(source: string): boolean {
@@ -109,73 +109,120 @@ function hasUnescapedDotQuantifier(source: string): boolean {
   return false;
 }
 
+/** Splits `expr` on top-level `|` characters outside character classes and parentheses. */
+function splitTopLevelAlternation(expr: string): string[] {
+  const branches: string[] = [];
+  let depth = 0;
+  let inClass = false;
+  let start = 0;
+  for (let i = 0; i < expr.length; i += 1) {
+    const ch = expr[i];
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (inClass) {
+      if (ch === "]") inClass = false;
+      continue;
+    }
+    if (ch === "[") inClass = true;
+    else if (ch === "(") depth += 1;
+    else if (ch === ")") depth -= 1;
+    else if (ch === "|" && depth === 0) {
+      branches.push(expr.slice(start, i));
+      start = i + 1;
+    }
+  }
+  branches.push(expr.slice(start));
+  return branches;
+}
+
+/** If `expr` is wrapped in a single matching outer `(...)` or `(?:...)`, returns its inner text. */
+function unwrapWholeGroup(expr: string): string | null {
+  if (!expr.startsWith("(") || !expr.endsWith(")")) return null;
+  let depth = 0;
+  let inClass = false;
+  for (let i = 0; i < expr.length; i += 1) {
+    const ch = expr[i];
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (inClass) {
+      if (ch === "]") inClass = false;
+      continue;
+    }
+    if (ch === "[") inClass = true;
+    else if (ch === "(") depth += 1;
+    else if (ch === ")") {
+      depth -= 1;
+      if (depth === 0) {
+        return i === expr.length - 1 ? expr.slice(1, -1).replace(/^\?:/, "") : null;
+      }
+    }
+  }
+  return null;
+}
+
+/** Extracts the inner text of a trailing matching `(...)` / `(?:...)` group, or `null`. */
+function trailingGroupInner(expr: string): string | null {
+  if (!expr.endsWith(")")) return null;
+  let depth = 0;
+  let inClass = false;
+  for (let i = expr.length - 1; i >= 0; i -= 1) {
+    const ch = expr[i];
+    if (i > 0 && expr[i - 1] === "\\") {
+      i -= 1;
+      continue;
+    }
+    if (inClass) {
+      if (ch === "[") inClass = false;
+      continue;
+    }
+    if (ch === "]") {
+      inClass = true;
+      continue;
+    }
+    if (ch === ")") depth += 1;
+    else if (ch === "(") {
+      depth -= 1;
+      if (depth === 0) return expr.slice(i + 1, -1).replace(/^\?:/, "");
+    }
+  }
+  return null;
+}
+
+function branchHasUnscopedTenantWildcard(raw: string): boolean {
+  const expr = raw.replace(/^\^/, "").replace(/\$$/, "");
+  const branches = splitTopLevelAlternation(expr);
+  if (branches.length > 1) return branches.some(branchHasUnscopedTenantWildcard);
+
+  const unwrapped = unwrapWholeGroup(expr);
+  if (unwrapped !== null) return branchHasUnscopedTenantWildcard(unwrapped);
+
+  const withoutScheme = expr.replace(/^https?:\\\/\\\//i, "");
+  if (withoutScheme !== expr) {
+    const hostUnwrapped = unwrapWholeGroup(withoutScheme);
+    if (hostUnwrapped !== null) return branchHasUnscopedTenantWildcard(hostUnwrapped);
+  }
+
+  const match = MULTI_TENANT_HOST_SUFFIX.exec(withoutScheme);
+  if (match === null) return false;
+  const before = withoutScheme.slice(0, match.index);
+  const inner = trailingGroupInner(before);
+  if (inner !== null) {
+    return splitTopLevelAlternation(inner).some((branch) => /[*+?}\]]$/.test(branch));
+  }
+  return /[*+?}\]]$/.test(before);
+}
+
 /**
  * Checks whether a pattern targeting a shared multi-tenant suffix (`*.vercel.app`, `*.up.railway.app`,
  * etc.) ends its host prefix with an unconstrained quantifier (no fixed team/project suffix before
- * the shared domain), which lets other customers claim matching origins.
+ * the shared domain), including inside outer groups or alternation branches (M9 T140 / SEC-22, Opt-2).
  */
 function hasUnscopedTenantWildcard(source: string): boolean {
-  const match = MULTI_TENANT_HOST.exec(source);
-  if (match === null) return false;
-  const before = source.slice(0, match.index);
-  // Strip outer enclosing group if the suffix follows `)` directly, then check each top-level branch.
-  if (before.endsWith(")")) {
-    let depth = 0;
-    let inClass = false;
-    let openIndex = -1;
-    for (let i = before.length - 1; i >= 0; i -= 1) {
-      const ch = before[i];
-      if (i > 0 && before[i - 1] === "\\") {
-        i -= 1;
-        continue;
-      }
-      if (inClass) {
-        if (ch === "[") inClass = false;
-        continue;
-      }
-      if (ch === "]") {
-        inClass = true;
-        continue;
-      }
-      if (ch === ")") depth += 1;
-      else if (ch === "(") {
-        depth -= 1;
-        if (depth === 0) {
-          openIndex = i;
-          break;
-        }
-      }
-    }
-    if (openIndex !== -1) {
-      const inner = before.slice(openIndex + 1, -1).replace(/^\?:/, "");
-      // Split inner by top-level `|` and test each branch ending.
-      const branches: string[] = [];
-      let d = 0;
-      let cls = false;
-      let start = 0;
-      for (let i = 0; i < inner.length; i += 1) {
-        const ch = inner[i];
-        if (ch === "\\") {
-          i += 1;
-          continue;
-        }
-        if (cls) {
-          if (ch === "]") cls = false;
-          continue;
-        }
-        if (ch === "[") cls = true;
-        else if (ch === "(") d += 1;
-        else if (ch === ")") d -= 1;
-        else if (ch === "|" && d === 0) {
-          branches.push(inner.slice(start, i));
-          start = i + 1;
-        }
-      }
-      branches.push(inner.slice(start));
-      return branches.some((branch) => /[*+?}\]]$/.test(branch));
-    }
-  }
-  return /[*+?}\]]$/.test(before);
+  return branchHasUnscopedTenantWildcard(source);
 }
 
 /**

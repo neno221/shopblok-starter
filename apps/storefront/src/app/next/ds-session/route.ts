@@ -39,20 +39,37 @@ function denied(): Response {
   return Response.json({ ok: false }, { status: 401, headers: NO_STORE_HEADERS });
 }
 
+const MAX_TOKEN_LENGTH = 4096;
+
 export async function GET(request: Request): Promise<Response> {
   await connection();
+
+  // M9 T140 (MF-5): run bounded pure-CPU HMAC verification before consuming shared route-limit
+  // quota so unauthenticated floods get 401 without locking out authenticated staff sessions.
+  const token = readCookie(request.headers.get("cookie"), PAYLOAD_TOKEN_COOKIE);
+  if (
+    token === undefined ||
+    token.length > MAX_TOKEN_LENGTH ||
+    verifyStaffToken(token, env.PAYLOAD_SECRET) === undefined
+  ) {
+    return denied();
+  }
+
   const limited = checkRouteLimit("ds-session", request);
   if (limited !== null) return limited;
 
-  const token = readCookie(request.headers.get("cookie"), PAYLOAD_TOKEN_COOKIE);
-  if (verifyStaffToken(token, env.PAYLOAD_SECRET) === undefined || cmsUnavailable()) {
+  if (cmsUnavailable()) {
     return denied();
   }
 
   try {
     const payload = await getPayloadClient();
+    // Payload 3.94's cookie extractor enforces browser CSRF headers (`Origin`/`Sec-Fetch-Site`),
+    // which internal proxy fetches omit. Pass the HMAC-verified cookie value as a `JWT` header so
+    // Payload runs the full JWT + DB `sid` session strategy without accepting any caller-supplied
+    // `Authorization` header (API keys are never forwarded).
     const { user } = await payload.auth({
-      headers: new Headers({ cookie: `${PAYLOAD_TOKEN_COOKIE}=${token}` }),
+      headers: new Headers({ authorization: `JWT ${token}` }),
     });
     const role = user && "role" in user ? (user as { role?: unknown }).role : undefined;
     if (

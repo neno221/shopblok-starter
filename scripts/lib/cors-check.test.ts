@@ -101,6 +101,21 @@ describe("corsProblems: a deployment's lists", () => {
     expect(
       corsProblems("STORE_CORS", String.raw`/^https:\/\/shopblok-[a-z0-9-]+.vercel.app$/`),
     ).toEqual(expect.arrayContaining([expect.stringContaining("unscoped multi-tenant wildcard")]));
+    expect(
+      corsProblems("STORE_CORS", String.raw`/^https:\/\/(shopblok-[a-z0-9-]+\.vercel\.app)$/`),
+    ).toEqual(expect.arrayContaining([expect.stringContaining("unscoped multi-tenant wildcard")]));
+    expect(
+      corsProblems(
+        "STORE_CORS",
+        String.raw`/^https:\/\/(?:shop\.example|shopblok-[a-z0-9-]+\.vercel\.app)$/`,
+      ),
+    ).toEqual(expect.arrayContaining([expect.stringContaining("unscoped multi-tenant wildcard")]));
+    expect(
+      corsProblems(
+        "STORE_CORS",
+        String.raw`/^(https:\/\/shop\.example|https:\/\/shopblok-[a-z0-9-]+\.vercel\.app)$/`,
+      ),
+    ).toEqual(expect.arrayContaining([expect.stringContaining("unscoped multi-tenant wildcard")]));
   });
 
   it("refuses a pattern whose | splits the anchors, or whose $ is escaped", () => {

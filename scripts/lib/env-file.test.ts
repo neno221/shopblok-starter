@@ -186,9 +186,19 @@ describe("formatEnvValue and generators", () => {
     expect(formatEnvValue("")).toBe("");
   });
 
-  it("refuses a value that cannot be written safely", () => {
+  it("refuses a value with a line break and safely escapes mixed quotes and backslashes (M9 T140, MF-4)", () => {
     expect(() => formatEnvValue("a\nb")).toThrow(/line break/);
-    expect(() => formatEnvValue(`it's "both"`)).toThrow(/quote/);
+    for (const raw of [
+      "abc\\",
+      "foo\\nbar",
+      "path\\end",
+      `say "hi" and 'bye'`,
+      `it's a \\"test\\"`,
+      `it's "both"`,
+    ]) {
+      const merged = mergeEnv("", { K: raw }).text;
+      expect(getEnvValue(merged, "K"), raw).toBe(raw);
+    }
   });
 
   it("generates secrets that are long, random and safe to write bare", () => {

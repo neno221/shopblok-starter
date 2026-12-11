@@ -111,13 +111,13 @@ export function isUnset(text: string, key: string): boolean {
   return (getEnvValue(text, key) ?? "") === "";
 }
 
-/** A value as it is written after the `=`: bare when it can be, else quoted. */
+/** A value as it is written after the `=`: bare when it can be, else quoted without corrupting escapes. */
 export function formatEnvValue(value: string): string {
   if (/[\r\n]/.test(value)) throw new Error("An .env value cannot contain a line break");
   if (/^[A-Za-z0-9_@%+=:,./-]*$/.test(value)) return value;
-  if (!value.includes('"')) return `"${value}"`;
+  if (!value.includes('"') && !value.includes("\\")) return `"${value}"`;
   if (!value.includes("'")) return `'${value}'`;
-  throw new Error("An .env value cannot contain both kinds of quote");
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
 /**

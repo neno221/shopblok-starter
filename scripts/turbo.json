@@ -20,7 +20,8 @@
         "$TURBO_ROOT$/apps/backend/docker/schema-gate.mjs",
         "$TURBO_ROOT$/apps/backend/package.json",
         "$TURBO_ROOT$/apps/storefront/vercel.json",
-        "$TURBO_ROOT$/apps/storefront/scripts/**"
+        "$TURBO_ROOT$/apps/storefront/scripts/**",
+        "$TURBO_ROOT$/apps/storefront/src/lib/fonts.ts"
       ]
     }
   }

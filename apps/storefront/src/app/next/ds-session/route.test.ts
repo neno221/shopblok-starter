@@ -48,7 +48,7 @@ describe("GET /next/ds-session (M9 T140, SEC-22)", () => {
     expect(auth).not.toHaveBeenCalled();
   });
 
-  it("returns 200 for an active staff session and forwards only the payload-token cookie", async () => {
+  it("returns 200 for an active staff session and forwards only a JWT header derived from payload-token", async () => {
     vi.stubEnv("PAYLOAD_SECRET", "ds-session-secret");
     vi.stubEnv("PAYLOAD_DATABASE_URL", "postgres://user:pass@localhost:5432/payload");
     const token = signToken({ id: 7, collection: "users", role: "editor", sid: "sess-1" });
@@ -68,8 +68,8 @@ describe("GET /next/ds-session (M9 T140, SEC-22)", () => {
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(auth).toHaveBeenCalledTimes(1);
     const forwardedHeaders = (auth.mock.calls[0]?.[0] as { headers: Headers }).headers;
-    expect(forwardedHeaders.get("cookie")).toBe(`payload-token=${token}`);
-    expect(forwardedHeaders.get("authorization")).toBeNull();
+    expect(forwardedHeaders.get("authorization")).toBe(`JWT ${token}`);
+    expect(forwardedHeaders.get("cookie")).toBeNull();
   });
 
   it("returns 401 when Payload reports the session revoked, user deleted, or user demoted", async () => {
@@ -114,5 +114,37 @@ describe("GET /next/ds-session (M9 T140, SEC-22)", () => {
       }),
     );
     expect(errored.status).toBe(401);
+  });
+
+  it("does not consume shared rate-limit quota on unauthenticated or oversized cookies (M9 T140, MF-5)", async () => {
+    vi.stubEnv("PAYLOAD_SECRET", "ds-session-secret");
+    vi.stubEnv("PAYLOAD_DATABASE_URL", "postgres://user:pass@localhost:5432/payload");
+
+    const huge = await GET(
+      new Request("http://localhost:8000/next/ds-session", {
+        headers: { cookie: `payload-token=${"a".repeat(5000)}` },
+      }),
+    );
+    expect(huge.status).toBe(401);
+
+    for (let i = 0; i < 650; i += 1) {
+      const flood = await GET(
+        new Request("http://localhost:8000/next/ds-session", {
+          headers: { cookie: "payload-token=forged.jwt.sig" },
+        }),
+      );
+      expect(flood.status).toBe(401);
+    }
+    expect(auth).not.toHaveBeenCalled();
+
+    const token = signToken({ id: 7, collection: "users", role: "admin", sid: "sess-ok" });
+    auth.mockResolvedValueOnce({ user: { id: 7, collection: "users", role: "admin" } });
+    const allowed = await GET(
+      new Request("http://localhost:8000/next/ds-session", {
+        headers: { cookie: `payload-token=${token}` },
+      }),
+    );
+    expect(allowed.status).toBe(200);
+    expect(await allowed.json()).toEqual({ ok: true });
   });
 });

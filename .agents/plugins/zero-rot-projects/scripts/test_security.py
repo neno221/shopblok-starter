@@ -175,6 +175,17 @@ class CommonSecurityTests(unittest.TestCase):
                     [h.proxies for h in proxy_handlers if h.proxies],
                     [],
                 )
+                redirect_handlers = [
+                    h for h in opener.handlers if isinstance(h, urllib.request.HTTPRedirectHandler)
+                ]
+                self.assertTrue(redirect_handlers)
+                req = urllib.request.Request("http://127.0.0.1:4567/test")
+                for handler in redirect_handlers:
+                    self.assertIsNone(
+                        handler.redirect_request(
+                            req, None, 302, "Found", {}, "https://evil.example/steal"
+                        )
+                    )
 
     def test_detect_child_conversation_refuses_non_loopback_without_network(self) -> None:
         with mock.patch.dict(
@@ -285,6 +296,45 @@ class HandoffAndDispatchTests(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(refused.returncode, 2)
+
+        # Dispatch refuses symlinked script files and symlinked subdirectories under scripts/ (MF-3).
+        with tempfile.TemporaryDirectory() as tmp:
+            ext_dir = Path(tmp) / "ext"
+            ext_dir.mkdir()
+            ext_py = ext_dir / "escaped.py"
+            ext_py.write_text("print('ESCAPED')\n", encoding="utf-8")
+            link_file = SCRIPTS_DIR / "_tmp_link_script.py"
+            link_dir = SCRIPTS_DIR / "_tmp_link_dir"
+            try:
+                link_file.symlink_to(ext_py)
+                link_dir.symlink_to(ext_dir)
+
+                sym_file = subprocess.run(
+                    ["node", str(SCRIPTS_DIR / "dispatch.mjs"), f"scripts/{link_file.name}"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(sym_file.returncode, 2)
+                self.assertNotIn("ESCAPED", sym_file.stdout)
+
+                sym_dir = subprocess.run(
+                    [
+                        "node",
+                        str(SCRIPTS_DIR / "dispatch.mjs"),
+                        f"scripts/{link_dir.name}/escaped.py",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(sym_dir.returncode, 2)
+                self.assertNotIn("ESCAPED", sym_dir.stdout)
+            finally:
+                if link_file.is_symlink() or link_file.exists():
+                    link_file.unlink()
+                if link_dir.is_symlink() or link_dir.exists():
+                    link_dir.unlink()
 
         # Dispatch runs a valid hook script cleanly and executes a failing script strictly once.
         ok_proc = subprocess.run(

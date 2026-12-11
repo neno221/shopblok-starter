@@ -3,11 +3,12 @@
 // Resolves one Python 3 runtime (uv -> python3 -> python) and runs the target script once,
 // never re-executing a failing script through a shell `||` chain.
 import { spawnSync } from "node:child_process";
-import { lstatSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 const pluginRoot = path.resolve(import.meta.dirname, "..");
 const scriptsDir = path.join(pluginRoot, "scripts");
+const scriptsDirReal = realpathSync(scriptsDir);
 
 const arg = process.argv[2] ?? "";
 if (!arg || !arg.endsWith(".py") || path.isAbsolute(arg)) {
@@ -15,21 +16,34 @@ if (!arg || !arg.endsWith(".py") || path.isAbsolute(arg)) {
   process.exit(2);
 }
 
+const isDirectChild = (rel) =>
+  rel !== "" &&
+  rel !== ".." &&
+  !rel.startsWith(`..${path.sep}`) &&
+  !path.isAbsolute(rel) &&
+  !rel.includes(path.sep);
+
 const resolved = path.resolve(pluginRoot, arg);
-const rel = path.relative(scriptsDir, resolved);
-if (rel === "" || rel.startsWith("..") || path.isAbsolute(rel)) {
-  process.stderr.write("dispatch: script must reside inside scripts/\n");
+if (!isDirectChild(path.relative(scriptsDir, resolved))) {
+  process.stderr.write("dispatch: script must reside directly inside scripts/\n");
   process.exit(2);
 }
 
+let resolvedReal;
 try {
   const st = lstatSync(resolved);
   if (!st.isFile() || st.isSymbolicLink()) {
     process.stderr.write("dispatch: refusing non-regular or symlinked script\n");
     process.exit(2);
   }
+  resolvedReal = realpathSync(resolved);
 } catch {
   process.stderr.write("dispatch: script not found\n");
+  process.exit(2);
+}
+
+if (!isDirectChild(path.relative(scriptsDirReal, resolvedReal))) {
+  process.stderr.write("dispatch: refusing symlinked parent escaping scripts/\n");
   process.exit(2);
 }
 
@@ -48,7 +62,7 @@ const candidates = [
       ],
     ],
     cmd: "uv",
-    args: ["run", "--no-project", "--offline", "--quiet", "python", "-B", resolved],
+    args: ["run", "--no-project", "--offline", "--quiet", "python", "-B", resolvedReal],
   },
   {
     probe: [
@@ -56,7 +70,7 @@ const candidates = [
       ["-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)"],
     ],
     cmd: "python3",
-    args: ["-B", resolved],
+    args: ["-B", resolvedReal],
   },
   {
     probe: [
@@ -64,7 +78,7 @@ const candidates = [
       ["-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)"],
     ],
     cmd: "python",
-    args: ["-B", resolved],
+    args: ["-B", resolvedReal],
   },
 ];
 

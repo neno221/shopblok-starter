@@ -82,6 +82,16 @@ ENV NODE_ENV=production \
     PORT=9000 \
     SHOPBLOK_IMAGE=backend \
     DOCTOR_MEDUSA_DIR=/app/.medusa/server
+# M9 T140 (DEP-01 / MF-1): strip unused package-manager CLIs (npm/corepack/yarn) and apply Debian
+# security updates so Trivy reports 0 fixed HIGH/CRITICAL CVEs in the runtime image.
+RUN --mount=type=secret,id=proxy_ca,required=false \
+    if [ -s /run/secrets/proxy_ca ]; then export SSL_CERT_FILE=/run/secrets/proxy_ca; fi; \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+           /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+ && apt-get update -qq \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /out/app /app
 COPY --from=build /repo/apps/backend/.medusa/server /app/.medusa/server
@@ -98,6 +108,6 @@ RUN mkdir -p /app/.medusa/server/static \
 USER node
 EXPOSE 9000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD ["node", "-e", "if (process.env.MEDUSA_WORKER_MODE === 'worker') process.exit(0); fetch('http://127.0.0.1:' + (process.env.PORT || 9000) + '/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 9000) + '/health', { signal: AbortSignal.timeout(4000) }).then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 ENTRYPOINT ["/usr/local/bin/shopblok"]
 CMD ["start"]

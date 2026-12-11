@@ -62,9 +62,14 @@ def validate_loopback_address(addr: str) -> str | None:
     return f"{ip.compressed}:{port}"
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def build_direct_opener() -> urllib.request.OpenerDirector:
-    """Build a urllib opener that bypasses all HTTP/HTTPS environment proxies."""
-    return urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    """Build a urllib opener that bypasses all environment proxies and refuses HTTP redirects."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
 
 
 def configure_stdio() -> None:

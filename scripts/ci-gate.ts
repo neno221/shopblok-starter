@@ -59,7 +59,7 @@ function pullRequestFiles(repo: string, pull: string): { files: string[]; trunca
     [
       "api",
       "--paginate",
-      `repos/${repo}/pulls/${pull}/files`,
+      `repos/${repo}/pulls/${pull}/files?per_page=100`,
       "--jq",
       '.[] | [.filename, (.previous_filename // "")] | @tsv',
     ],

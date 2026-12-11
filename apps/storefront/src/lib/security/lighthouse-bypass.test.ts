@@ -18,11 +18,18 @@ describe("lighthouse-bypass.cjs hardening (M9 T140, SEC-22)", () => {
     expect(valid?.test("shopblok-git-main-acme.vercel.app")).toBe(true);
     expect(valid?.test("evil.vercel.app")).toBe(false);
 
+    const plus = String.fromCharCode(43);
+    const nestedShallow = ["(a", `${plus})`, plus, String.raw`\.vercel\.app`].join("");
+    const nestedDeep = ["((a)", `${plus})`, plus, String.raw`\.vercel\.app`].join("");
+    const nestedOuter = ["((a", `${plus}))`, plus, String.raw`\.vercel\.app`].join("");
+
     for (const bad of [
       "",
       "   ",
       "(unclosed",
-      "(a+)+\\.vercel\\.app",
+      nestedShallow,
+      nestedDeep,
+      nestedOuter,
       "shopblok-.*\\.vercel\\.app",
       "shopblok-.+\\.vercel\\.app",
       "[a-z0-9-]+\\.vercel\\.app",
@@ -67,6 +74,15 @@ describe("lighthouse-bypass.cjs hardening (M9 T140, SEC-22)", () => {
         "shopblok.vercel.app",
       ),
     ).toBe(false);
+    for (const emptyDomain of ["", ".", "   "]) {
+      expect(
+        bypass.hasBypassCookie(
+          [{ name: "_vercel_jwt", value: "tok", domain: emptyDomain }],
+          "shopblok.vercel.app.",
+        ),
+        JSON.stringify(emptyDomain),
+      ).toBe(false);
+    }
     expect(
       bypass.hasBypassCookie(
         [{ name: "_vercel_jwt", value: "tok", domain: ".shopblok.vercel.app" }],

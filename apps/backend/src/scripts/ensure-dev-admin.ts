@@ -59,20 +59,30 @@ export default async function ensureDevAdmin({ container }: ExecArgs): Promise<v
     );
   }
 
-  const { authIdentity, error } = await authService.register("emailpass", {
-    body: { email, password },
-  });
-  if (error || !authIdentity?.id) {
-    throw new MedusaError(
-      MedusaError.Types.UNEXPECTED_STATE,
-      error ?? "authService.register did not return an auth identity.",
-    );
-  }
+  try {
+    const { authIdentity, error } = await authService.register("emailpass", {
+      body: { email, password },
+    });
+    if (error || !authIdentity?.id) {
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        error ?? "authService.register did not return an auth identity.",
+      );
+    }
 
-  await authService.updateAuthIdentities({
-    id: authIdentity.id,
-    app_metadata: { user_id: createdUser.id },
-  });
+    await authService.updateAuthIdentities({
+      id: authIdentity.id,
+      app_metadata: { user_id: createdUser.id },
+    });
+  } catch (err) {
+    // M9 T140 (Opt-6): avoid leaving an orphaned credential-less admin user if auth linking fails.
+    try {
+      await userService.deleteUsers([createdUser.id]);
+    } catch {
+      // Best-effort rollback; preserve the original registration error.
+    }
+    throw err;
+  }
 
   console.log(JSON.stringify({ ensureDevAdmin: { status: "created" } }));
 }
