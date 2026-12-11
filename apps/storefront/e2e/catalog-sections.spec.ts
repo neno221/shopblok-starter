@@ -161,8 +161,28 @@ test("a sync of the product from Medusa, and the reconcile, keep its sections", 
     await expect
       .poll(async () => (await stored("products", productId)).syncedAt, { timeout: 10_000 })
       .not.toBe(syncedAt);
-    // And every document at once (Settings → Payload's "Sync now").
-    await medusaApi("POST", "/admin/payload/sync");
+    // And every document at once (Settings → Payload's "Sync now", async 202 + status poll).
+    const accepted = await medusaApi<{
+      accepted: boolean;
+      run_id: string;
+      status: string;
+    }>("POST", "/admin/payload/sync");
+    expect(accepted.accepted).toBe(true);
+    expect(accepted.run_id).toBeTruthy();
+    await expect
+      .poll(
+        async () => {
+          const status = await medusaApi<{
+            status: string;
+            last_run: { kind: string; runId?: string } | null;
+          }>("GET", "/admin/payload/sync");
+          return status.status === "idle" && status.last_run?.runId === accepted.run_id
+            ? status.last_run
+            : null;
+        },
+        { timeout: 30_000, message: "bulk Payload sync finishes" },
+      )
+      .toMatchObject({ kind: "bulk", runId: accepted.run_id });
   } finally {
     await medusaApi("POST", `/admin/products/${product.id}`, { subtitle: product.subtitle });
   }

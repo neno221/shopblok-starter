@@ -337,6 +337,7 @@ describe("buildModules", () => {
         entry({ ...PAYLOAD_ENV, PAYLOAD_USER_COLLECTION: "machines" }, PAYLOAD).options
           .userCollection,
       ).toBe("machines");
+      expect(entry({ ...PAYLOAD_ENV, REDIS_URL }, PAYLOAD).options.redisUrl).toBe(REDIS_URL);
     });
   });
 

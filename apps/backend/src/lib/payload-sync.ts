@@ -1,6 +1,8 @@
-import type { MedusaContainer } from "@medusajs/framework/types";
+import { randomUUID } from "node:crypto";
+
+import type { ILockingModule, MedusaContainer } from "@medusajs/framework/types";
 import type { SyncExport } from "@shopblok/fixtures/sync" with { "resolution-mode": "import" };
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 
 import { PAYLOAD_MODULE } from "../modules/payload";
 import {
@@ -14,19 +16,24 @@ import {
   type SyncDocument,
 } from "../modules/payload/mapping";
 import type PayloadModuleService from "../modules/payload/service";
-import type { Listed, RunCounts, SyncRun } from "../modules/payload/service";
+import type { BulkSyncState, Listed, RunCounts, SyncRun } from "../modules/payload/service";
 import {
   markPayloadDeletedWorkflow,
   syncPayloadDocumentWorkflow,
 } from "../workflows/sync-to-payload";
 
 /**
- * The Medusa side of the Medusa → Payload sync (D75; the market map left it with M4b, D95, so it
- * carries products, categories and collections only): what to read from Medusa, and when to
- * write. The subscriber syncs what an event names; the reconcile job and the bulk route compare
- * everything (`reconcile`); `export-for-payload.ts` writes the same documents to a file for
- * bootstrap. The writes themselves are the workflows in `src/workflows/sync-to-payload.ts`.
+ * The Medusa → Payload sync (D75; the market map left it with M4b, D95, so it carries products,
+ * categories and collections only): what to read from Medusa, and when to write. The subscriber
+ * syncs what an event names; the reconcile job and the async bulk subscriber compare everything
+ * in bounded streams (`reconcile`); `export-for-payload.ts` writes the same documents to a file
+ * for bootstrap. The writes themselves are the workflows in `src/workflows/sync-to-payload.ts`.
  */
+
+/** Event emitted by `POST /admin/payload/sync` so the worker runs bulk reconciliation asynchronously (`ARCH-06`). */
+export const PAYLOAD_BULK_SYNC_EVENT = "shopblok.payload.bulk_sync";
+const BULK_SYNC_LOCK_KEY = "payload-sync:bulk";
+const BULK_ENQUEUE_LOCK_KEY = "payload-sync:bulk:enqueue";
 
 type Query = { graph: (input: Record<string, unknown>) => Promise<{ data: unknown[] }> };
 
@@ -35,6 +42,18 @@ const queryOf = (container: MedusaContainer): Query =>
 
 const loggerOf = (container: MedusaContainer) =>
   container.resolve(ContainerRegistrationKeys.LOGGER);
+
+function resolveLocking(container: MedusaContainer): ILockingModule | undefined {
+  if (
+    typeof container.hasRegistration === "function" &&
+    !container.hasRegistration(Modules.LOCKING)
+  ) {
+    return undefined;
+  }
+  const locking = container.resolve(Modules.LOCKING, { allowUnregistered: true }) as
+    Partial<ILockingModule> | undefined;
+  return typeof locking?.execute === "function" ? (locking as ILockingModule) : undefined;
+}
 
 let warnedOff = false;
 
@@ -154,7 +173,11 @@ export async function syncRecords(
 const sameTime = (a: string | null, b: unknown): boolean =>
   a !== null && typeof b === "string" && new Date(a).getTime() === new Date(b).getTime();
 
-/** Why a stored document needs a write, or null when it matches Medusa's record. */
+/**
+ * Why a stored document needs a write, or null when every synced field and reference matches
+ * Medusa's record (`LOG-06`: compares `title`, `handle`, `thumbnail`, `rank`, `deletedInMedusa`,
+ * `medusaUpdatedAt`, and `parent`).
+ */
 export function needsWrite(
   document: SyncDocument,
   stored: Listed | undefined,
@@ -163,6 +186,13 @@ export function needsWrite(
   if (stored === undefined) return "create";
   if (stored.deletedInMedusa !== document.fields.deletedInMedusa) return "update";
   if (!sameTime(stored.medusaUpdatedAt, document.fields.medusaUpdatedAt)) return "update";
+  for (const [field, value] of Object.entries(document.fields)) {
+    if (field === "medusaId" || field === "deletedInMedusa" || field === "medusaUpdatedAt") {
+      continue;
+    }
+    const current = (stored as Record<string, unknown>)[field] ?? null;
+    if (current !== (value ?? null)) return "update";
+  }
   if ("parent" in document.references) {
     const parent =
       stored.parent === null ? null : (medusaIdOfPayloadId.get(String(stored.parent)) ?? null);
@@ -177,129 +207,346 @@ const emptyCounts = (): RunCounts => ({
   deleted: 0,
   unchanged: 0,
   failed: 0,
+  relinkFailed: 0,
 });
 
+const emptyCollections = (): Record<SyncCollection, RunCounts> =>
+  Object.fromEntries(SYNC_COLLECTIONS.map((collection) => [collection, emptyCounts()])) as Record<
+    SyncCollection,
+    RunCounts
+  >;
+
+/** Throttle interval for refreshing Redis bulk sync status TTL during long runs (`O2`). */
+export const STATUS_HEARTBEAT_MS = 60_000;
+
+export type EnqueuedBulkSync = {
+  accepted: true;
+  alreadyRunning: boolean;
+  status: BulkSyncState;
+  runId: string;
+  startedAt: string;
+};
+
+// Local single-flight queue fallback when Modules.LOCKING is absent (e.g. minimal unit tests).
+let enqueueTail: Promise<void> = Promise.resolve();
+
+async function withEnqueueLock<T>(container: MedusaContainer, run: () => Promise<T>): Promise<T> {
+  const locking = resolveLocking(container);
+  if (locking !== undefined) {
+    return locking.execute(BULK_ENQUEUE_LOCK_KEY, run, { timeout: 10, expire: 30 });
+  }
+  const previous = enqueueTail;
+  let release!: () => void;
+  enqueueTail = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous;
+  try {
+    return await run();
+  } finally {
+    release();
+  }
+}
+
 /**
- * Compares every synced document both ways (D75): Medusa's records against Payload's documents by
- * id and `updated_at`, and Payload's documents against Medusa's ids, so a record changed or
- * deleted while Payload was down, or a change that emits no event, is caught. `force` (the bulk
- * route) writes every record. Never throws; the run's counts are kept for Settings → Payload.
+ * Enqueues an asynchronous bulk sync on Medusa's Event Bus (`ARCH-06`), guarded by a single-flight
+ * lock so concurrent admin triggers join the in-flight run instead of piling up.
+ */
+export async function enqueueBulkSync(
+  container: MedusaContainer,
+): Promise<EnqueuedBulkSync | undefined> {
+  const payload = payloadModule(container);
+  if (payload === undefined) return undefined;
+
+  return withEnqueueLock(container, async () => {
+    const current = await payload.syncStatus();
+    if (
+      (current.state === "queued" || current.state === "running") &&
+      current.runId !== null &&
+      current.startedAt !== null
+    ) {
+      return {
+        accepted: true,
+        alreadyRunning: true,
+        status: current.state,
+        runId: current.runId,
+        startedAt: current.startedAt,
+      };
+    }
+
+    const runId = randomUUID();
+    const startedAt = new Date().toISOString();
+    await payload.setSyncStatus({ state: "queued", runId, startedAt });
+    const bus = container.resolve(Modules.EVENT_BUS);
+    try {
+      await bus.emit({
+        name: PAYLOAD_BULK_SYNC_EVENT,
+        data: { runId, startedAt },
+      });
+    } catch (error) {
+      await payload.clearSyncStatus(runId).catch(() => undefined);
+      throw error;
+    }
+    return {
+      accepted: true,
+      alreadyRunning: false,
+      status: "queued",
+      runId,
+      startedAt,
+    };
+  });
+}
+
+/**
+ * Compares every synced document both ways (D75, M9 LOG-06 & ARCH-06): streams Medusa's records in
+ * keyset pages of 200, fetches only each page's matching Payload docs in bounded batches to diff
+ * all `SYNCED_FIELDS`, then streams Payload's documents page-by-page to soft-delete records absent
+ * from Medusa (verifying candidates against live Medusa rows so records created mid-run are never
+ * falsely marked deleted). `force` (the bulk sync) writes every record. Never throws; the run's
+ * counts are persisted for Settings → Payload.
  */
 export async function reconcile(
   container: MedusaContainer,
-  { kind, force = false }: { kind: SyncRun["kind"]; force?: boolean },
+  { kind, force = false, runId }: { kind: SyncRun["kind"]; force?: boolean; runId?: string },
 ): Promise<SyncRun | undefined> {
   const payload = payloadModule(container);
   if (payload === undefined) return undefined;
-  const query = queryOf(container);
-  const startedAt = new Date().toISOString();
-  const errors: string[] = [];
-  const collections = {} as Record<SyncCollection, RunCounts>;
+  const logger = loggerOf(container);
+  const runStartedAt = new Date().toISOString();
+  let entered = false;
+  let recorded = false;
 
-  for (const collection of SYNC_COLLECTIONS) {
-    const counts = emptyCounts();
-    collections[collection] = counts;
-    let stored: Listed[];
-    try {
-      // Payload first, then Medusa, one after the other (PR 91 review, item 1): a record created
-      // in between is then in Medusa's read, never only in Payload's list, where the loop below
-      // would mark it deleted; one deleted in between is missing from Medusa's read, as it should be.
-      stored = await payload.listDocuments(collection);
-    } catch (error) {
-      counts.failed++;
-      errors.push(`${collection}: ${message(error)}`);
-      continue;
+  const recordBulkFailure = async (errorMessage: string): Promise<SyncRun | undefined> => {
+    if (kind !== "bulk" || runId === undefined || recorded) return undefined;
+    const failedRun: SyncRun = {
+      kind: "bulk",
+      runId,
+      startedAt: runStartedAt,
+      finishedAt: new Date().toISOString(),
+      collections: emptyCollections(),
+      errors: [errorMessage],
+    };
+    recorded = true;
+    await payload.recordRun(failedRun).catch(() => undefined);
+    return failedRun;
+  };
+
+  const executeRun = async (): Promise<SyncRun> => {
+    entered = true;
+    const query = queryOf(container);
+    const startedAt = new Date().toISOString();
+    let lastHeartbeatAt = Date.now();
+    if (runId !== undefined) {
+      await payload.setSyncStatus({ state: "running", runId, startedAt });
     }
-    const byMedusaId = new Map(stored.map((document) => [document.medusaId, document]));
-    const medusaIdOfPayloadId = new Map(
-      stored.map((document) => [String(document.id), document.medusaId]),
-    );
-    // Only the ids are kept across pages (D149): the documents of a page are written and dropped.
-    const inMedusa = new Set<string>();
-    // A category whose parent is on a later page is written first without it; it is written again
-    // after the last page, once every parent exists (one more write, never a missing link).
-    const again: { document: SyncDocument; need: "create" | "update" }[] = [];
-    /** Writes one document; true when a reference's target was not in Payload yet. */
-    const write = async (document: SyncDocument, need: "create" | "update"): Promise<boolean> => {
-      try {
-        const { result } = await syncPayloadDocumentWorkflow(container).run({
-          input: { collection, document },
-        });
-        counts[need === "create" ? "created" : "updated"]++;
-        return result.missing.length > 0;
-      } catch (error) {
-        counts.failed++;
-        errors.push(`${collection} ${document.fields.medusaId}: ${message(error)}`);
-        return false;
-      }
+    const refreshStatusIfDue = async () => {
+      if (runId === undefined) return;
+      const now = Date.now();
+      if (now - lastHeartbeatAt < STATUS_HEARTBEAT_MS) return;
+      lastHeartbeatAt = now;
+      await payload.setSyncStatus({ state: "running", runId, startedAt }).catch(() => undefined);
     };
 
-    /**
-     * The second write of each document whose parent was not in Payload yet. It was counted once,
-     * as created or updated; a failed relink moves that count to `failed`, so the counts still add
-     * up to the records read (PR 150 review, item 3).
-     */
-    const relink = async () => {
-      for (const { document, need } of again) {
+    const errors: string[] = [];
+    const collections = {} as Record<SyncCollection, RunCounts>;
+
+    for (const collection of SYNC_COLLECTIONS) {
+      const counts = emptyCounts();
+      collections[collection] = counts;
+      // Only the ids are kept across pages (D149): each page's documents are diffed and dropped.
+      const inMedusa = new Set<string>();
+      const medusaIdOfPayloadId = new Map<string, string>();
+      // A category whose parent is on a later page is written first without it; it is written again
+      // after the last page, once every parent exists (one more write, never a missing link).
+      const again: SyncDocument[] = [];
+
+      /** Writes one document; true when a reference's target was not in Payload yet. */
+      const write = async (document: SyncDocument, need: "create" | "update"): Promise<boolean> => {
         try {
-          await syncPayloadDocumentWorkflow(container).run({ input: { collection, document } });
+          const { result } = await syncPayloadDocumentWorkflow(container).run({
+            input: { collection, document },
+          });
+          if (result.skipped) {
+            counts.unchanged++;
+            return false;
+          }
+          counts[need === "create" ? "created" : "updated"]++;
+          return result.missing.length > 0;
         } catch (error) {
-          counts[need === "create" ? "created" : "updated"]--;
           counts.failed++;
           errors.push(`${collection} ${document.fields.medusaId}: ${message(error)}`);
+          return false;
         }
-      }
-    };
+      };
 
-    try {
-      for await (const page of readDocumentPages(query, collection)) {
-        for (const document of parentsFirst(page)) {
-          inMedusa.add(document.fields.medusaId);
-          const need = force
-            ? byMedusaId.has(document.fields.medusaId)
-              ? "update"
-              : "create"
-            : needsWrite(document, byMedusaId.get(document.fields.medusaId), medusaIdOfPayloadId);
-          if (need === null) {
-            counts.unchanged++;
-            continue;
+      /**
+       * The second write of each document whose parent was not in Payload yet. Failures and
+       * unresolved references are tracked in `relinkFailed` without decrementing
+       * `created`/`updated` (`LOG-06`, `O3`), since the document itself was written on pass 1.
+       */
+      const relink = async () => {
+        for (const document of again) {
+          try {
+            const { result } = await syncPayloadDocumentWorkflow(container).run({
+              input: { collection, document },
+            });
+            if (result.missing.length > 0) {
+              counts.relinkFailed++;
+              errors.push(
+                `${collection} ${document.fields.medusaId}: missing reference(s) ${result.missing.join(", ")}`,
+              );
+            }
+          } catch (error) {
+            counts.relinkFailed++;
+            errors.push(`${collection} ${document.fields.medusaId}: ${message(error)}`);
           }
-          if (await write(document, need)) again.push({ document, need });
         }
-      }
-    } catch (error) {
-      // A page that could not be read leaves Medusa's ids incomplete: nothing is marked deleted.
-      // The pages already written still get their parents' links (PR 150 review, item 2).
-      counts.failed++;
-      errors.push(`${collection}: ${message(error)}`);
-      await relink();
-      continue;
-    }
-    await relink();
+      };
 
-    for (const document of stored) {
-      if (document.deletedInMedusa || inMedusa.has(document.medusaId)) continue;
+      let readComplete = false;
       try {
-        await markPayloadDeletedWorkflow(container).run({
-          input: { collection, medusaId: document.medusaId },
-        });
-        counts.deleted++;
+        for await (const page of readDocumentPages(query, collection)) {
+          await refreshStatusIfDue();
+          const ordered = parentsFirst(page);
+          const pageIds = ordered.map((document) => document.fields.medusaId);
+          for (const id of pageIds) inMedusa.add(id);
+
+          const storedByMedusaId = await payload.findDocumentsByMedusaIds(collection, pageIds);
+          if (collection === "categories") {
+            const unknownParents: (number | string)[] = [];
+            for (const stored of storedByMedusaId.values()) {
+              medusaIdOfPayloadId.set(String(stored.id), stored.medusaId);
+              if (stored.parent !== null && !medusaIdOfPayloadId.has(String(stored.parent))) {
+                unknownParents.push(stored.parent);
+              }
+            }
+            if (unknownParents.length > 0) {
+              const resolvedParents = await payload.findMedusaIdsByPayloadIds(
+                "categories",
+                unknownParents,
+              );
+              for (const [payloadId, medusaId] of resolvedParents) {
+                medusaIdOfPayloadId.set(payloadId, medusaId);
+              }
+            }
+          }
+
+          for (const document of ordered) {
+            const stored = storedByMedusaId.get(document.fields.medusaId);
+            const need = force
+              ? stored !== undefined
+                ? "update"
+                : "create"
+              : needsWrite(document, stored, medusaIdOfPayloadId);
+            if (need === null) {
+              counts.unchanged++;
+              continue;
+            }
+            if (await write(document, need)) again.push(document);
+          }
+        }
+        readComplete = true;
+      } catch (error) {
+        // A page that could not be read leaves Medusa's ids incomplete: nothing is marked deleted.
+        // The pages already written still get their parents' links (PR 150 review, item 2).
+        counts.failed++;
+        errors.push(`${collection}: ${message(error)}`);
+      }
+      await relink();
+      if (!readComplete) continue;
+
+      try {
+        for await (const storedPage of payload.listDocumentPages(collection)) {
+          await refreshStatusIfDue();
+          const candidates = storedPage.filter(
+            (document) => !document.deletedInMedusa && !inMedusa.has(document.medusaId),
+          );
+          if (candidates.length === 0) continue;
+
+          // Verify candidates against live Medusa records so a record created after Pass 1 passed
+          // its id (and already written to Payload by the subscriber) is never marked deleted.
+          // Capture `verifiedAt` right before the live query so deletes beat earlier updates
+          // without clobbering records recreated strictly after verification (`O4`).
+          const verifiedAt = new Date().toISOString();
+          const { data: liveRows } = await query.graph({
+            entity: ENTITY[collection],
+            fields: ["id"],
+            filters: { id: candidates.map((document) => document.medusaId) },
+          });
+          const alive = new Set(
+            liveRows
+              .map((row) => (row as { id?: unknown } | null)?.id)
+              .filter((id): id is string => typeof id === "string"),
+          );
+
+          for (const document of candidates) {
+            if (alive.has(document.medusaId)) continue;
+            try {
+              const { result } = await markPayloadDeletedWorkflow(container).run({
+                input: {
+                  collection,
+                  medusaId: document.medusaId,
+                  medusaUpdatedAt: verifiedAt,
+                },
+              });
+              if (result.found && !result.skipped) {
+                counts.deleted++;
+              }
+            } catch (error) {
+              counts.failed++;
+              errors.push(`${collection} ${document.medusaId}: ${message(error)}`);
+            }
+          }
+        }
       } catch (error) {
         counts.failed++;
-        errors.push(`${collection} ${document.medusaId}: ${message(error)}`);
+        errors.push(`${collection}: ${message(error)}`);
       }
     }
-  }
 
-  const run: SyncRun = {
-    kind,
-    startedAt,
-    finishedAt: new Date().toISOString(),
-    collections,
-    errors: errors.slice(0, 20),
+    const run: SyncRun = {
+      kind,
+      ...(runId !== undefined ? { runId } : {}),
+      startedAt,
+      finishedAt: new Date().toISOString(),
+      collections,
+      errors: errors.slice(0, 20),
+    };
+    await payload.recordRun(run);
+    recorded = true;
+    return run;
   };
-  payload.recordRun(run);
-  return run;
+
+  const locking = resolveLocking(container);
+  if (locking === undefined) {
+    try {
+      return await executeRun();
+    } catch (error) {
+      const reason = message(error);
+      logger.warn(`payload-sync: ${kind} failed: ${reason}`);
+      return recordBulkFailure(`bulk sync failed: ${reason}`);
+    }
+  }
+  try {
+    return await locking.execute(BULK_SYNC_LOCK_KEY, executeRun, {
+      timeout: kind === "bulk" ? 60 : 1,
+      expire: 60,
+    });
+  } catch (error) {
+    const reason = message(error);
+    if (!entered) {
+      if (kind === "reconcile") {
+        logger.info(
+          `payload-sync: skipping scheduled reconcile, another sync holds the lock (${reason})`,
+        );
+        return undefined;
+      }
+      logger.warn(`payload-sync: bulk sync could not acquire lock: ${reason}`);
+      return recordBulkFailure(`bulk sync could not acquire lock: ${reason}`);
+    }
+    logger.warn(`payload-sync: ${kind} failed: ${reason}`);
+    return recordBulkFailure(`bulk sync failed: ${reason}`);
+  }
 }
 
 /** Everything bootstrap's import needs, from Medusa alone (`export-for-payload.ts`). */

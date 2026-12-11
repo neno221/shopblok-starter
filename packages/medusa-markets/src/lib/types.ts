@@ -76,6 +76,10 @@ export type SettingsSaveInput = {
 export type Snapshot = {
   countries: Record<string, CountryRow | null>;
   languages: Record<string, LanguageRow | null>;
-  /** `null`: the save leaves the settings alone. `row: null`: there was no settings row. */
-  settings: { row: SettingsRow | null } | null;
+  /**
+   * `null`: the save leaves the settings alone. `row: null`: there was no settings row before the
+   * save, and `createdId` names only the row this save created so `restore` never clobbers other
+   * rows (`LOG-14`).
+   */
+  settings: { row: SettingsRow | null; createdId?: string | null } | null;
 };
