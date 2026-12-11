@@ -107,8 +107,9 @@ export function parsePgConnectionEnv(url: string): {
     throw new Error("Database URL must specify a database name.");
   }
 
+  const host = parsed.hostname.replace(/^\[(.*)\]$/, "$1");
   const pgEnv: Record<string, string> = {
-    PGHOST: parsed.hostname,
+    PGHOST: host,
     PGPORT: parsed.port || "5432",
     PGDATABASE: database,
   };
@@ -119,7 +120,7 @@ export function parsePgConnectionEnv(url: string): {
   const sslrootcert = parsed.searchParams.get("sslrootcert")?.trim();
   if (sslrootcert) pgEnv.PGSSLROOTCERT = sslrootcert;
 
-  return { pgEnv, database, host: parsed.hostname };
+  return { pgEnv, database, host };
 }
 
 /** Validates a 256-bit hex encryption key (64 hex chars). Never echoes the key on error. */
@@ -227,19 +228,34 @@ export async function encryptFile(
   if (iv.length !== IV_BYTES) throw new Error("AES-256-GCM requires a 12-byte IV.");
 
   const cipher = createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(ENVELOPE_MAGIC);
   const hash = createHash("sha256");
   const out = createWriteStream(outputPath, { mode: 0o600 });
+  let streamError: unknown;
+  out.on("error", (err) => {
+    streamError = err;
+  });
   let bytes = 0;
 
   const writeChunk = async (buf: Buffer) => {
+    if (streamError !== undefined) throw streamError;
     hash.update(buf);
     bytes += buf.length;
     if (!out.write(buf)) {
       await new Promise<void>((resolve, reject) => {
-        out.once("drain", resolve);
-        out.once("error", reject);
+        const onDrain = () => {
+          out.off("error", onError);
+          resolve();
+        };
+        const onError = (err: Error) => {
+          out.off("drain", onDrain);
+          reject(err);
+        };
+        out.once("drain", onDrain);
+        out.once("error", onError);
       });
     }
+    if (streamError !== undefined) throw streamError;
   };
 
   try {
@@ -254,8 +270,21 @@ export async function encryptFile(
     const tag = cipher.getAuthTag();
     await writeChunk(tag);
     await new Promise<void>((resolve, reject) => {
-      out.end(() => resolve());
-      out.once("error", reject);
+      if (streamError !== undefined) {
+        reject(streamError);
+        return;
+      }
+      const onFinish = () => {
+        out.off("error", onError);
+        resolve();
+      };
+      const onError = (err: Error) => {
+        out.off("finish", onFinish);
+        reject(err);
+      };
+      out.once("finish", onFinish);
+      out.once("error", onError);
+      out.end();
     });
     return { sha256: hash.digest("hex"), bytes };
   } catch (error) {
@@ -298,6 +327,7 @@ export async function decryptFile(
   }
 
   const decipher = createDecipheriv("aes-256-gcm", key, iv);
+  decipher.setAAD(ENVELOPE_MAGIC);
   decipher.setAuthTag(tag);
 
   const ciphertextEnd = totalBytes - TAG_BYTES - 1;
@@ -392,7 +422,9 @@ export function defaultSpawnCommand(input: {
   });
 }
 
-async function listBucketPrefix(input: {
+const MAX_LIST_PAGES = 100;
+
+export async function listBucketPrefix(input: {
   fetch: Fetch;
   keys: S3Keys;
   bucket: string;
@@ -400,8 +432,10 @@ async function listBucketPrefix(input: {
   now: Date;
 }): Promise<BackupObject[]> {
   const objects: BackupObject[] = [];
+  const seenTokens = new Set<string>();
   let token: string | undefined;
-  for (let page = 0; page < 100; page++) {
+  let completed = false;
+  for (let page = 0; page < MAX_LIST_PAGES; page++) {
     const query: Record<string, string> = { "list-type": "2", prefix: input.prefix };
     if (token !== undefined) query["continuation-token"] = token;
     const url = s3Url(input.keys.endpoint, input.bucket, "", query);
@@ -413,10 +447,47 @@ async function listBucketPrefix(input: {
     }
     const parsed = parseListObjectsXml(xml);
     objects.push(...parsed.objects);
-    if (!parsed.isTruncated || !parsed.nextContinuationToken) break;
-    token = parsed.nextContinuationToken;
+    if (!parsed.isTruncated) {
+      completed = true;
+      break;
+    }
+    const nextToken = parsed.nextContinuationToken;
+    if (!nextToken) {
+      throw new Error("R2 ListObjectsV2 returned IsTruncated=true without NextContinuationToken.");
+    }
+    if (seenTokens.has(nextToken)) {
+      throw new Error("R2 ListObjectsV2 repeated a continuation token before reaching the end.");
+    }
+    seenTokens.add(nextToken);
+    token = nextToken;
+  }
+  if (!completed) {
+    throw new Error(
+      `R2 ListObjectsV2 pagination exceeded ${MAX_LIST_PAGES} pages; refusing truncated results.`,
+    );
   }
   return objects;
+}
+
+export function validateBackupObjectKey(key: string): string {
+  const trimmed = key.trim();
+  if (trimmed === "") throw new Error("--key requires a non-empty R2 object key.");
+  if (trimmed.startsWith("/") || trimmed.startsWith("\\") || trimmed.includes("\0")) {
+    throw new Error(`Invalid backup object key "${trimmed}".`);
+  }
+  const segments = trimmed.split(/[\\/]/);
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
+    throw new Error(`Invalid backup object key "${trimmed}" (traversal or empty path segment).`);
+  }
+  return trimmed;
+}
+
+export function parseSha256Sidecar(content: string, label: string): string {
+  const match = /^([0-9a-f]{64})(?:\s|$)/i.exec(content.trim());
+  if (!match) {
+    throw new Error(`Malformed SHA-256 sidecar for ${label}.`);
+  }
+  return match[1]!.toLowerCase();
 }
 
 export type BackupArgs = {
@@ -461,9 +532,18 @@ export function parseRestoreArgs(
   for (const arg of argv) {
     if (arg === "--latest") parsed.latest = true;
     else if (arg === "--verify-only") parsed.verifyOnly = true;
-    else if (arg.startsWith("--file=")) parsed.file = arg.slice("--file=".length).trim();
-    else if (arg.startsWith("--key=")) parsed.key = arg.slice("--key=".length).trim();
-    else if (arg.startsWith("--confirm-target="))
+    else if (arg.startsWith("--file=")) {
+      const file = arg.slice("--file=".length).trim();
+      if (file === "") return { error: "--file requires a file path." };
+      parsed.file = file;
+    } else if (arg.startsWith("--key=")) {
+      const rawKey = arg.slice("--key=".length).trim();
+      try {
+        parsed.key = validateBackupObjectKey(rawKey);
+      } catch (err) {
+        return { error: err instanceof Error ? err.message : String(err) };
+      }
+    } else if (arg.startsWith("--confirm-target="))
       parsed.confirmTarget = arg.slice("--confirm-target=".length).trim();
     else if (arg === "-h" || arg === "--help") return "help";
     else return { error: `Unknown option ${arg}` };
@@ -516,6 +596,7 @@ export async function runPostgresBackup(input: {
     const dbUrl = value(input.env, "DATABASE_URL");
     if (!dbUrl) throw new Error("DATABASE_URL is not set.");
     const conn = parsePgConnectionEnv(dbUrl);
+    if (conn.pgEnv.PGPASSWORD) masked.push(conn.pgEnv.PGPASSWORD);
     const encKey = parseEncryptionKey(input.env.BACKUP_ENCRYPTION_KEY);
     const isProd = (value(input.env, "DEPLOY_ENV") ?? "").toLowerCase() === "production";
     if (isProd && encKey === undefined && !parsed.allowUnencrypted && !parsed.outDir) {
@@ -704,6 +785,12 @@ export async function runPostgresRestore(input: {
         throw new Error("TARGET_DATABASE_URL (or DATABASE_URL) is not set.");
       }
       conn = parsePgConnectionEnv(targetUrl);
+      if (conn.pgEnv.PGPASSWORD) masked.push(conn.pgEnv.PGPASSWORD);
+      if (parsed.confirmTarget !== undefined && parsed.confirmTarget !== conn.database) {
+        throw new Error(
+          `--confirm-target="${parsed.confirmTarget}" does not match target database "${conn.database}".`,
+        );
+      }
       const isProd = (value(input.env, "DEPLOY_ENV") ?? "").toLowerCase() === "production";
       if (isProd && parsed.confirmTarget !== conn.database) {
         throw new Error(
@@ -722,11 +809,10 @@ export async function runPostgresRestore(input: {
         throw new Error(`Backup file not found: ${parsed.file}`);
       }
       sourceLabel = parsed.file;
-      downloadedPath = parsed.file;
+      downloadedPath = path.resolve(parsed.file);
       const sidecarPath = `${parsed.file}.sha256`;
       if (existsSync(sidecarPath)) {
-        const match = /^([0-9a-f]{64})\b/i.exec(readFileSync(sidecarPath, "utf8").trim());
-        if (match) expectedSha256 = match[1]!.toLowerCase();
+        expectedSha256 = parseSha256Sidecar(readFileSync(sidecarPath, "utf8"), sidecarPath);
       }
     } else {
       const r2 = resolveBackupR2(input.env);
@@ -749,17 +835,26 @@ export async function runPostgresRestore(input: {
         if (archives.length === 0) {
           throw new Error(`No backups found under ${prefix} in bucket "${r2.bucket}".`);
         }
-        objectKey = archives[0]!.key;
+        objectKey = validateBackupObjectKey(archives[0]!.key);
       }
-      sourceLabel = `r2://${r2.bucket}/${objectKey!}`;
-      const getUrl = s3Url(r2.keys.endpoint, r2.bucket, objectKey!);
+      const safeKey = validateBackupObjectKey(objectKey!);
+      sourceLabel = `r2://${r2.bucket}/${safeKey}`;
+      const getUrl = s3Url(r2.keys.endpoint, r2.bucket, safeKey);
       const getHeaders = signS3({ method: "GET", url: getUrl, keys: r2.keys, now });
       const res = await input.fetch(getUrl, { method: "GET", headers: getHeaders });
       if (!res.ok) {
-        throw new Error(`R2 download of ${objectKey} answered ${res.status}.`);
+        throw new Error(`R2 download of ${safeKey} answered ${res.status}.`);
       }
-      expectedSha256 = res.headers.get("x-amz-meta-sha256")?.trim().toLowerCase() || undefined;
-      downloadedPath = path.join(workdir, path.basename(objectKey!));
+
+      const rawMetaSha = res.headers.get("x-amz-meta-sha256")?.trim().toLowerCase() || undefined;
+      if (rawMetaSha !== undefined && !/^[0-9a-f]{64}$/.test(rawMetaSha)) {
+        throw new Error(`Malformed x-amz-meta-sha256 metadata header on ${sourceLabel}.`);
+      }
+
+      downloadedPath = path.join(
+        workdir,
+        safeKey.endsWith(".enc") ? "downloaded.dump.enc" : "downloaded.dump",
+      );
       if (res.body !== null) {
         await pipeline(
           Readable.fromWeb(res.body as Parameters<typeof Readable.fromWeb>[0]),
@@ -767,6 +862,30 @@ export async function runPostgresRestore(input: {
         );
       } else {
         writeFileSync(downloadedPath, Buffer.from(await res.arrayBuffer()), { mode: 0o600 });
+      }
+
+      // Fetch and verify `.sha256` sidecar alongside `x-amz-meta-sha256` (fail closed if missing or mismatched).
+      const sidecarKey = `${safeKey}.sha256`;
+      const sidecarUrl = s3Url(r2.keys.endpoint, r2.bucket, sidecarKey);
+      const sidecarHeaders = signS3({ method: "GET", url: sidecarUrl, keys: r2.keys, now });
+      const sidecarRes = await input.fetch(sidecarUrl, { method: "GET", headers: sidecarHeaders });
+      let sidecarSha: string | undefined;
+      if (sidecarRes.ok) {
+        sidecarSha = parseSha256Sidecar(await sidecarRes.text(), `r2://${r2.bucket}/${sidecarKey}`);
+      } else if (sidecarRes.status !== 404) {
+        throw new Error(`R2 download of ${sidecarKey} answered ${sidecarRes.status}.`);
+      }
+
+      if (rawMetaSha !== undefined && sidecarSha !== undefined && rawMetaSha !== sidecarSha) {
+        throw new Error(
+          `SHA-256 mismatch between x-amz-meta-sha256 and ${sidecarKey} on ${sourceLabel}.`,
+        );
+      }
+      expectedSha256 = sidecarSha ?? rawMetaSha;
+      if (expectedSha256 === undefined) {
+        throw new Error(
+          `Missing SHA-256 digest on ${sourceLabel} (neither x-amz-meta-sha256 nor .sha256 sidecar found).`,
+        );
       }
     }
 
@@ -790,11 +909,12 @@ export async function runPostgresRestore(input: {
       await decryptFile(downloadedPath, dumpPath, encKey);
       say("restore-postgres: decrypted AES-256-GCM envelope cleanly.");
     }
+    const resolvedDumpPath = path.resolve(dumpPath);
 
     if (parsed.verifyOnly) {
       const toc = await spawnCmd({
         command: pgRestoreBin,
-        args: ["--list", dumpPath],
+        args: ["--list", resolvedDumpPath],
         env: { PATH: input.env.PATH, HOME: input.env.HOME, TMPDIR: workdir },
       });
       const entryCount = toc.stdout
@@ -814,7 +934,7 @@ export async function runPostgresRestore(input: {
         "--exit-on-error",
         "--dbname",
         conn!.database,
-        dumpPath,
+        resolvedDumpPath,
       ],
       env: {
         PATH: input.env.PATH,

@@ -278,12 +278,55 @@ describe("locked-migrate.mjs (M9 T141, ARCH-03)", () => {
       expect(mod.clientConfig("postgresql://u:p@ep-1.aws.neon.tech/neondb", {}).ssl).toEqual({
         rejectUnauthorized: true,
       });
+
+      // Case-insensitive SSLMODE / SSLROOTCERT and fail-closed on duplicates, conflicts, and ?host=.
+      expect(
+        mod.clientConfig("postgresql://u:p@ep-1.neon.example/neondb?SSLMODE=VERIFY-FULL", {}).ssl,
+      ).toEqual({ rejectUnauthorized: true });
+      expect(() =>
+        mod.clientConfig(
+          "postgresql://u:p@ep-1.neon.example/neondb?sslmode=verify-full&SSLMODE=disable",
+          {},
+        ),
+      ).toThrow(/duplicate sslmode/i);
+      expect(() =>
+        mod.clientConfig(
+          "postgresql://u:p@ep-1.neon.example/neondb?sslmode=verify-full&SSL=false",
+          {},
+        ),
+      ).toThrow(/Conflicting ssl=false/);
+      expect(() =>
+        mod.clientConfig("postgresql://u:p@ep-1.neon.example/neondb?sslmode=disable&ssl=1", {}),
+      ).toThrow(/Conflicting ssl=1/);
+      expect(() =>
+        mod.clientConfig(
+          "postgresql://u:p@ep-1.neon.example/neondb?HOST=localhost&sslmode=verify-full",
+          {},
+        ),
+      ).toThrow(/override host/i);
+    });
+
+    it("rejects invalid timeoutSeconds passed directly to withMigrationLock (MF-7)", async () => {
+      const broker = createAdvisoryLockBroker();
+      for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY, 3601, ""]) {
+        await expect(
+          mod.withMigrationLock(
+            {
+              url: "postgresql://u:p@ep-1.neon.example/neondb?sslmode=verify-full",
+              timeoutSeconds: bad as unknown as number,
+              createClient: () => broker.createClient(),
+              log: () => {},
+            },
+            async () => "never",
+          ),
+        ).rejects.toThrow(/MIGRATE_LOCK_TIMEOUT_SECONDS/);
+      }
     });
   });
 
   describe("concurrency serialization, cleanup, and fail-fast timeout", () => {
     const directUrl =
-      "postgresql://u:secret-pw@ep-1.eu-central-1.aws.neon.tech/neondb?sslmode=verify-full";
+      "postgresql://u:secret-pw@ep-1.eu-central-1.neon.example/neondb?sslmode=verify-full";
 
     it("serializes two simultaneous runLockedMigrate invocations so they never overlap, and passes direct URL to child env without logging secrets", async () => {
       const broker = createAdvisoryLockBroker();
@@ -298,7 +341,7 @@ describe("locked-migrate.mjs (M9 T141, ARCH-03)", () => {
           env: {
             PAYLOAD_DATABASE_URL_DIRECT: directUrl,
             PAYLOAD_DATABASE_URL:
-              "postgresql://u:secret-pw@ep-1-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=verify-full",
+              "postgresql://u:secret-pw@ep-1-pooler.eu-central-1.neon.example/neondb?sslmode=verify-full",
             MIGRATE_LOCK_TIMEOUT_SECONDS: "5",
           },
           createClient: () => broker.createClient(),

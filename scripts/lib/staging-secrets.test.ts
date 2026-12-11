@@ -905,7 +905,11 @@ describe("pnpm staging:secrets (D134, D172)", () => {
       expect(
         prod.state.vercel.envs.find((e) => e.key === "NEXT_PUBLIC_STRIPE_KEY"),
       ).toBeUndefined();
-      expect(prod.state.seen.filter((each) => each.includes("api.stripe.com"))).toEqual([]);
+      expect(
+        prod.state.seen.filter(
+          (each) => new URL(each.split(" ", 2)[1]!).hostname === "api.stripe.com",
+        ),
+      ).toEqual([]);
       expect(output).not.toContain("prod-pg-secret-9999");
       expectNoValue(output, prod.state);
 
@@ -1097,7 +1101,20 @@ describe("pnpm staging:secrets (D134, D172)", () => {
       );
       expectNoValue(rotated.output, world.state);
 
-      // Retire deletes STRIPE_WEBHOOK_SECRET_PREVIOUS + old Stripe endpoint (keeping newest).
+      // Refuses staging --retire=STRIPE_WEBHOOK_SECRET without STRIPE_API_KEY unless --force (Opt-2).
+      const { STRIPE_API_KEY: _dropStripe, ...withoutStripe } = session;
+      world.state.writes = [];
+      const noStripeRefusal = await run(
+        world.fetch,
+        ["--retire=STRIPE_WEBHOOK_SECRET"],
+        withoutStripe,
+      );
+      expect(noStripeRefusal.code).toBe(1);
+      expect(noStripeRefusal.output).toMatch(/requires STRIPE_API_KEY/);
+      expect(world.state.writes).toEqual([]);
+      expect(world.state.stripe.endpoints).toHaveLength(2);
+
+      // Retire with STRIPE_API_KEY deletes STRIPE_WEBHOOK_SECRET_PREVIOUS + old Stripe endpoint (keeping newest).
       const retired = await run(world.fetch, ["--retire=STRIPE_WEBHOOK_SECRET"]);
       expect(retired.code, retired.output).toBe(0);
       expect(world.state.stripe.endpoints.map((e) => e.id)).toEqual([newEndpoint.id]);
@@ -1111,6 +1128,20 @@ describe("pnpm staging:secrets (D134, D172)", () => {
         String(world.state.railway.variables.get("medusa")!.SHOPBLOK_SECRET_FINGERPRINTS),
       ) as Map<string, string>;
       expect(afterPrints.has("STRIPE_WEBHOOK_SECRET_PREVIOUS")).toBe(false);
+
+      // With --force, --retire=STRIPE_WEBHOOK_SECRET works without STRIPE_API_KEY (leaving Stripe untouched).
+      await run(world.fetch, ["--rotate=STRIPE_WEBHOOK_SECRET"]);
+      expect(world.state.stripe.endpoints).toHaveLength(2);
+      const forceRetire = await run(
+        world.fetch,
+        ["--retire=STRIPE_WEBHOOK_SECRET", "--force"],
+        withoutStripe,
+      );
+      expect(forceRetire.code, forceRetire.output).toBe(0);
+      expect(
+        world.state.railway.variables.get("medusa")!.STRIPE_WEBHOOK_SECRET_PREVIOUS,
+      ).toBeUndefined();
+      expect(world.state.stripe.endpoints).toHaveLength(2);
     });
   });
 });
@@ -1138,6 +1169,10 @@ describe("parseArgs", () => {
     });
     expect(parseArgs(["--retire=STRIPE_WEBHOOK_SECRET"])).toMatchObject({
       retire: "STRIPE_WEBHOOK_SECRET",
+    });
+    expect(parseArgs(["--retire=STRIPE_WEBHOOK_SECRET", "--force"])).toMatchObject({
+      retire: "STRIPE_WEBHOOK_SECRET",
+      force: true,
     });
     expect(parseArgs(["--retire=CRON_SECRET"])).toHaveProperty("error");
     expect(parseArgs(["--rotate=REVALIDATE_SECRET", "--retire=REVALIDATE_SECRET"])).toHaveProperty(

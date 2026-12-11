@@ -68,6 +68,15 @@ export const KEY_KINDS: readonly KeyKind[] = [
     ),
   },
   {
+    // M9 T141 (GAP-01, Opt-5): 256-bit hex encryption key for Postgres R2 backups.
+    id: "backup-encryption-key",
+    name: "Backup AES-256-GCM encryption key",
+    pattern: new RegExp(
+      `(?<=${word}BACKUP_ENCRYPTION_KEY[ \\t]*[=:][ \\t]*["']?)[0-9a-fA-F]{64}(?![0-9a-fA-F])`,
+      "g",
+    ),
+  },
+  {
     // M9 T133 (SEC-20): credentialed Postgres or Redis URI pointing at a non-local host. The
     // lookbehind keeps scheme/user intact and masks only the password segment.
     id: "db-uri",

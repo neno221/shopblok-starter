@@ -73,7 +73,7 @@ T114 read Railway's and Vercel's docs (2026-11-26) before building. Where they d
 `.railway/railway.ts` describes both `staging` and `production` Railway environments, applied from a session or your PC with the Railway CLI linked to the target environment:
 
 ```bash
-railway link            # the project, then staging (or production)
+railway link            # the target project (staging or separate production project) and environment
 railway config plan     # reads only: what would change
 railway config apply    # after reading the plan
 ```
@@ -266,8 +266,8 @@ Three high-traffic secrets support secondary `<NAME>_PREVIOUS` verifiers so neit
 
 | Secret                      | Secondary verifier(s)                                                                | Redeploy order before `--retire`                                                                                                                                      |
 | --------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `REVALIDATE_SECRET`         | Vercel (`REVALIDATE_SECRET_PREVIOUS`)                                                | Vercel's Production first, then Medusa's server and worker                                                                                                            |
-| `STOREFRONT_SIGNING_SECRET` | Railway `medusa` + `medusa-worker` and Vercel (`STOREFRONT_SIGNING_SECRET_PREVIOUS`) | Medusa's server and worker and Vercel's Production (either order)                                                                                                     |
+| `REVALIDATE_SECRET`         | Vercel (`REVALIDATE_SECRET_PREVIOUS`)                                                | Vercel's Production first (verifier), then Medusa's server and worker (sender)                                                                                        |
+| `STOREFRONT_SIGNING_SECRET` | Railway `medusa` + `medusa-worker` and Vercel (`STOREFRONT_SIGNING_SECRET_PREVIOUS`) | Medusa's server and worker first (verifier), then Vercel's Production (signer)                                                                                        |
 | `STRIPE_WEBHOOK_SECRET`     | Railway `medusa` + `medusa-worker` (`STRIPE_WEBHOOK_SECRET_PREVIOUS`)                | Medusa's server and worker (staging: `--rotate=STRIPE_WEBHOOK_SECRET` keeps the old endpoint alive until `--retire`; production: dashboard procedure in `GO-LIVE.md`) |
 
 1. **Stage rotation:** run `pnpm staging:secrets [--env=production] --rotate=<NAME>`. If `<NAME>` is sealed on Railway (`null` in GraphQL), pass the currently active value via `PREVIOUS_<NAME>` in the shell (never a file) so the script verifies its active fingerprint and writes `<NAME>_PREVIOUS` cleanly; pass `--force` only if you explicitly want an in-place cutover without `<NAME>_PREVIOUS`.
@@ -310,4 +310,4 @@ On Vercel Pro (§0, 3a), Vercel Firewall's rules go in front of the shop's route
 
 ## What changes at go-live
 
-Production gets its own Railway `production` environment (with `medusa-backup`), a separate Neon production project, its own Vercel Pro project, live keys entered directly by you, and your custom domains. `pnpm staging:secrets --env=production` handles production's generated secrets and Neon URI while copying **zero** integration keys and refusing any collision with staging IDs or URLs. [`GO-LIVE.md`](GO-LIVE.md) walks through every step, the first production admin, DR drills, and token renewals.
+Production gets a separate Railway project (with a `production` environment and `medusa-backup`), a separate Neon production project, its own Vercel Pro project, live keys entered directly by you, and your custom domains. `pnpm staging:secrets --env=production` handles production's generated secrets and Neon URI while copying **zero** integration keys and refusing any collision with staging IDs or URLs. [`GO-LIVE.md`](GO-LIVE.md) walks through every step, the first production admin, DR drills, and token renewals.

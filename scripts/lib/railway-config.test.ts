@@ -98,6 +98,11 @@ describe(".railway/railway.ts", () => {
       output: "DATABASE_URL",
     });
     expect(backup.variables?.BACKUP_ENCRYPTION_KEY).toEqual({ type: "preserve" });
+    expect(backup.variables?.BACKUP_S3_ENDPOINT).toEqual({ type: "preserve" });
+    expect(backup.variables?.BACKUP_S3_REGION).toEqual({ type: "preserve" });
+    expect(backup.variables?.BACKUP_S3_BUCKET).toEqual({ type: "preserve" });
+    expect(backup.variables?.BACKUP_S3_ACCESS_KEY_ID).toEqual({ type: "preserve" });
+    expect(backup.variables?.BACKUP_S3_SECRET_ACCESS_KEY).toEqual({ type: "preserve" });
     expect(backup.variables?.S3_PRIVATE_BUCKET).toEqual({ type: "preserve" });
     expect(Object.keys(backup.deploy?.multiRegionConfig ?? {})).toEqual([REGION]);
   });

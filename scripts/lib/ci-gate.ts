@@ -101,6 +101,7 @@ const designSystemUnaffected: readonly (string | RegExp)[] = [
   "apps/storefront/src/payload-types.ts",
   "apps/storefront/src/migrations/",
   "apps/storefront/src/scripts/",
+  "apps/storefront/scripts/locked-migrate.mjs",
   // The other suites' specs (including nested `e2e/integrations/*.spec.ts`, M9 T140 / LOG-09);
   // the DS's own specs are in `designSystemOnly` and run `design-system` before this list is checked.
   /^apps\/storefront\/e2e\/.+\.spec\.ts$/,
@@ -158,6 +159,7 @@ const deployConfigInputs: readonly (string | RegExp)[] = [
   "apps/storefront/vercel.json",
   "apps/storefront/scripts/vercel-build.sh",
   "apps/storefront/scripts/vercel-ignore.sh",
+  "apps/storefront/scripts/locked-migrate.mjs",
   ".github/workflows/ci.yml",
   ".github/workflows/lighthouse.yml",
   ".github/actions/",

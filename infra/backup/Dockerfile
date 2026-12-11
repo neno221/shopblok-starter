@@ -21,7 +21,9 @@ COPY --chmod=0444 scripts/lib/postgres-backup.ts /app/scripts/lib/postgres-backu
 COPY --chmod=0444 scripts/lib/s3.ts /app/scripts/lib/s3.ts
 COPY --chmod=0444 scripts/lib/no-keys.ts /app/scripts/lib/no-keys.ts
 
-RUN chmod 0555 /app /app/scripts /app/scripts/lib
+RUN printf '{"type":"module"}\n' > /app/package.json \
+ && chmod 0444 /app/package.json \
+ && chmod 0555 /app /app/scripts /app/scripts/lib
 
 USER backup
 ENTRYPOINT ["node", "/app/scripts/backup-postgres.ts"]

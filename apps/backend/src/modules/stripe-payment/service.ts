@@ -71,9 +71,18 @@ export function webhookSecretsFrom(options: {
   return [...unique];
 }
 
+function isStripeSignatureError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return (
+    error.name === "StripeSignatureVerificationError" ||
+    (error as { type?: unknown }).type === "StripeSignatureVerificationError"
+  );
+}
+
 /**
  * Pure dual-secret webhook event verifier (GAP-02): verifies against `webhookSecret` first and
- * falls back to `webhookSecretPrevious` when configured during a zero-downtime rotation window.
+ * falls back to `webhookSecretPrevious` strictly on `StripeSignatureVerificationError` during a
+ * zero-downtime rotation window.
  */
 export function constructWebhookEventWithFallback(
   constructEvent: StripeConstructEventFn,
@@ -99,6 +108,7 @@ export function constructWebhookEventWithFallback(
       );
     } catch (error) {
       lastError = error;
+      if (!isStripeSignatureError(error)) break;
     }
   }
   throw buildError(

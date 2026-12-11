@@ -83,9 +83,43 @@ export function clientConfig(url, env = process.env) {
     throw new Error("Database URL must be a postgres:// or postgresql:// URL with a host");
   }
   const local = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(parsed.hostname.toLowerCase());
-  const sslmode = (parsed.searchParams.get("sslmode") ?? env.PGSSLMODE ?? "").trim().toLowerCase();
-  const sslParam = (parsed.searchParams.get("ssl") ?? "").trim().toLowerCase();
-  const rootCertPath = (parsed.searchParams.get("sslrootcert") ?? env.PGSSLROOTCERT ?? "").trim();
+
+  const sslModes = [];
+  const sslParams = [];
+  const rootCerts = [];
+  for (const [rawKey, rawVal] of parsed.searchParams.entries()) {
+    const key = rawKey.toLowerCase();
+    const val = rawVal.trim();
+    if (key === "host") {
+      throw new Error("Database URL must not override host in query parameters");
+    }
+    if (key === "sslmode") sslModes.push(val.toLowerCase());
+    else if (key === "ssl") sslParams.push(val.toLowerCase());
+    else if (key === "sslrootcert") rootCerts.push(val);
+  }
+  if (sslModes.length > 1) {
+    throw new Error("Database URL has duplicate sslmode query parameters");
+  }
+  if (sslParams.length > 1) {
+    throw new Error("Database URL has duplicate ssl query parameters");
+  }
+  if (rootCerts.length > 1) {
+    throw new Error("Database URL has duplicate sslrootcert query parameters");
+  }
+
+  const sslmode = sslModes[0] || (env.PGSSLMODE ?? "").trim().toLowerCase();
+  const sslParam = sslParams[0] ?? "";
+  const rootCertPath = rootCerts[0] || (env.PGSSLROOTCERT ?? "").trim();
+
+  if (sslParam !== "" && !["true", "false", "1", "0"].includes(sslParam)) {
+    throw new Error(`Unsupported ssl query parameter "${sslParam}"`);
+  }
+  if (sslmode !== "" && sslmode !== "disable" && (sslParam === "false" || sslParam === "0")) {
+    throw new Error(`Conflicting ssl=${sslParam} and sslmode=${sslmode} in database URL`);
+  }
+  if (sslmode === "disable" && (sslParam === "true" || sslParam === "1")) {
+    throw new Error(`Conflicting ssl=${sslParam} and sslmode=disable in database URL`);
+  }
 
   // Strip libpq TLS query params so pg-connection-string does not override the explicit `ssl` object.
   for (const key of [...new Set(parsed.searchParams.keys())]) {
@@ -152,12 +186,22 @@ export async function withMigrationLock(options, fn) {
   const {
     url,
     env = process.env,
-    timeoutSeconds = parseLockTimeoutSeconds(env.MIGRATE_LOCK_TIMEOUT_SECONDS),
+    timeoutSeconds: rawTimeoutSeconds,
     lockKey1 = LOCK_KEY_1,
     lockKey2 = LOCK_KEY_2,
     createClient,
     log = (line) => console.log(line),
   } = options;
+
+  if (rawTimeoutSeconds !== undefined && String(rawTimeoutSeconds).trim() === "") {
+    throw new Error(
+      `MIGRATE_LOCK_TIMEOUT_SECONDS must be a finite number between 0 and ${MAX_LOCK_TIMEOUT_SECONDS} (got ${JSON.stringify(rawTimeoutSeconds)})`,
+    );
+  }
+  const timeoutSeconds =
+    rawTimeoutSeconds === undefined
+      ? parseLockTimeoutSeconds(env.MIGRATE_LOCK_TIMEOUT_SECONDS)
+      : parseLockTimeoutSeconds(rawTimeoutSeconds);
 
   const config = clientConfig(url, env);
   const client = createClient ? createClient(config) : new (loadPg().Client)(config);

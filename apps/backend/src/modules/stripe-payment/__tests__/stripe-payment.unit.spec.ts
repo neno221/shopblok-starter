@@ -98,4 +98,20 @@ describe("DualSecretStripeProviderService (M9 T141, GAP-02)", () => {
       ),
     ).toThrow(/not configured/);
   });
+
+  it("does not fall back to webhookSecretPrevious on non-signature errors such as SyntaxError (Opt-1)", () => {
+    const constructEvent = jest.fn(() => {
+      throw new SyntaxError("Unexpected token in JSON");
+    });
+    expect(() =>
+      constructWebhookEventWithFallback(
+        constructEvent,
+        { data: {}, rawData: "{bad json", headers: { "stripe-signature": "t=1,v1=abc" } },
+        { webhookSecret: PRIMARY, webhookSecretPrevious: PREVIOUS },
+        (msg, err) => new Error(`${msg}: ${err.message}`),
+      ),
+    ).toThrow(/Unexpected token in JSON/);
+    expect(constructEvent).toHaveBeenCalledTimes(1);
+    expect(constructEvent).toHaveBeenCalledWith("{bad json", "t=1,v1=abc", PRIMARY);
+  });
 });

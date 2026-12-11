@@ -146,8 +146,8 @@ export function parseArgs(argv: readonly string[]): Options | "help" | { error: 
         error: `--retire takes a dual-key secret: ${RETIRABLE_NAMES.join(", ")}.`,
       };
   }
-  if (options.force && options.rotate === undefined)
-    return { error: "--force goes with --rotate only." };
+  if (options.force && options.rotate === undefined && options.retire !== WEBHOOK_RECORD)
+    return { error: `--force goes with --rotate or --retire=${WEBHOOK_RECORD} only.` };
   return options;
 }
 
@@ -914,8 +914,19 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
         : [];
       const hadPrint = parsedPrints.has(dual.previousName);
 
-      // For Stripe webhooks on staging, also find older duplicate endpoints at Medusa's webhook URL.
+      // For Stripe webhooks on staging, refuse retiring without STRIPE_API_KEY (unless --force) so
+      // old Stripe webhook endpoints are not silently left dangling.
       const stripeKey = targetEnv === "staging" ? value(env, "STRIPE_API_KEY") : undefined;
+      if (
+        dual.stripeWebhook &&
+        targetEnv === "staging" &&
+        stripeKey === undefined &&
+        !options.force
+      ) {
+        throw new Refusal(
+          `--retire=${WEBHOOK_RECORD} on staging requires STRIPE_API_KEY so old Stripe webhook endpoints are deleted cleanly (pass --force to retire ${dual.previousName} without touching Stripe).`,
+        );
+      }
       let oldStripeEndpoints: string[] = [];
       let stripeApi: StripeApi | undefined;
       if (dual.stripeWebhook && stripeKey !== undefined) {

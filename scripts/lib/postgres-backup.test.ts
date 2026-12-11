@@ -1,16 +1,18 @@
 // Unit tests for `scripts/lib/postgres-backup.ts` (M9 T141, GAP-01):
 // PG* env-only credential handling, AES-256-GCM streaming encryption/decryption & tamper checks,
 // private-bucket enforcement, retention pruning with min-keep floor, and verified restore.
-import { createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   BACKUP_MIN_KEEP,
+  ENVELOPE_MAGIC,
   decryptFile,
   encryptFile,
   hashFile,
+  listBucketPrefix,
   parseBackupArgs,
   parseEncryptionKey,
   parsePgConnectionEnv,
@@ -55,7 +57,7 @@ const BASE_R2_ENV = {
 };
 
 describe("postgres-backup helpers (M9 T141, GAP-01)", () => {
-  it("parses DATABASE_URL into PG* env vars without exposing credentials in argv", () => {
+  it("parses DATABASE_URL into PG* env vars, strips IPv6 brackets, and never exposes credentials in argv", () => {
     const parsed = parsePgConnectionEnv(DB_URL);
     expect(parsed).toEqual({
       database: "medusa",
@@ -69,6 +71,11 @@ describe("postgres-backup helpers (M9 T141, GAP-01)", () => {
         PGSSLMODE: "require",
       },
     });
+
+    // IPv6 host brackets stripped for libpq PGHOST (MF-6).
+    const ipv6 = parsePgConnectionEnv("postgresql://medusa:pw123456@[::1]:15432/medusa");
+    expect(ipv6.host).toBe("::1");
+    expect(ipv6.pgEnv.PGHOST).toBe("::1");
 
     expect(() => parsePgConnectionEnv("https://example.com/db")).toThrow(/postgres/);
     expect(() => parsePgConnectionEnv("postgresql://u:p@host:5432/")).toThrow(/database name/);
@@ -104,7 +111,7 @@ describe("postgres-backup helpers (M9 T141, GAP-01)", () => {
     ).toThrow(/public S3_BUCKET/);
   });
 
-  it("encrypts and decrypts streams with AES-256-GCM and rejects wrong keys or tampered bytes", async () => {
+  it("encrypts and decrypts streams with AES-256-GCM + AAD and rejects wrong keys, tampered bytes, or missing AAD", async () => {
     const dir = makeTemp();
     const plain = path.join(dir, "plain.dump");
     const enc = path.join(dir, "plain.dump.enc");
@@ -134,6 +141,24 @@ describe("postgres-backup helpers (M9 T141, GAP-01)", () => {
     const tamperedPath = path.join(dir, "tampered.dump.enc");
     writeFileSync(tamperedPath, tampered);
     await expect(decryptFile(tamperedPath, decBad, key)).rejects.toThrow(/Failed to decrypt/);
+
+    // Tampered magic header fails header validation (Opt-4).
+    const badHeader = readFileSync(enc);
+    badHeader[0] = badHeader[0]! ^ 0xff;
+    const badHeaderPath = path.join(dir, "bad-header.dump.enc");
+    writeFileSync(badHeaderPath, badHeader);
+    await expect(decryptFile(badHeaderPath, decBad, key)).rejects.toThrow(/SBLKPG1/);
+
+    // Envelope encrypted WITHOUT ENVELOPE_MAGIC as GCM AAD fails authentication (Opt-4).
+    const iv = randomBytes(12);
+    const noAadCipher = createCipheriv("aes-256-gcm", key, iv);
+    const noAadBody = Buffer.concat([noAadCipher.update(payload), noAadCipher.final()]);
+    const noAadPath = path.join(dir, "no-aad.dump.enc");
+    writeFileSync(
+      noAadPath,
+      Buffer.concat([ENVELOPE_MAGIC, iv, noAadBody, noAadCipher.getAuthTag()]),
+    );
+    await expect(decryptFile(noAadPath, decBad, key)).rejects.toThrow(/Failed to decrypt/);
   });
 
   it("prunes only backups older than retention while always retaining BACKUP_MIN_KEEP newest archives", () => {
@@ -160,7 +185,7 @@ describe("postgres-backup helpers (M9 T141, GAP-01)", () => {
     ]);
   });
 
-  it("parses backup and restore CLI flags cleanly", () => {
+  it("parses backup and restore CLI flags cleanly and rejects invalid --key paths (MF-6)", () => {
     expect(parseBackupArgs(["--dry-run", "--out=/tmp/b"])).toEqual({
       dryRun: true,
       outDir: "/tmp/b",
@@ -176,6 +201,46 @@ describe("postgres-backup helpers (M9 T141, GAP-01)", () => {
     });
     expect(parseRestoreArgs([])).toHaveProperty("error");
     expect(parseRestoreArgs(["--latest", "--file=x.dump"])).toHaveProperty("error");
+    expect(parseRestoreArgs(["--file="])).toHaveProperty("error");
+    for (const badKey of ["", "/abs/key.dump", "../escape.dump", "a/../b.dump", "a//b.dump"]) {
+      expect(parseRestoreArgs([`--key=${badKey}`]), badKey).toHaveProperty("error");
+    }
+  });
+
+  it("listBucketPrefix fails closed on repeated continuation tokens or >100 pages (Opt-3)", async () => {
+    const r2 = resolveBackupR2(BASE_R2_ENV);
+    const repeatFetch: Fetch = async () =>
+      new Response(
+        `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>same-tok</NextContinuationToken></ListBucketResult>`,
+        { status: 200 },
+      );
+    await expect(
+      listBucketPrefix({
+        fetch: repeatFetch,
+        keys: r2.keys,
+        bucket: r2.bucket,
+        prefix: "backups/",
+        now: new Date("2026-12-10T03:00:00Z"),
+      }),
+    ).rejects.toThrow(/repeated a continuation token/);
+
+    let page = 0;
+    const overflowFetch: Fetch = async () => {
+      page += 1;
+      return new Response(
+        `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>tok-${page}</NextContinuationToken></ListBucketResult>`,
+        { status: 200 },
+      );
+    };
+    await expect(
+      listBucketPrefix({
+        fetch: overflowFetch,
+        keys: r2.keys,
+        bucket: r2.bucket,
+        prefix: "backups/",
+        now: new Date("2026-12-10T03:00:00Z"),
+      }),
+    ).rejects.toThrow(/exceeded 100 pages/);
   });
 });
 
@@ -295,7 +360,21 @@ describe("runPostgresBackup + runPostgresRestore end-to-end against mock R2", ()
     expect(refusedCode).toBe(1);
     expect(refusedLogs.join("\n")).toContain("--confirm-target=medusa");
 
-    // --verify-only downloads, verifies SHA-256, decrypts, and runs `pg_restore --list`.
+    // Off-production restore still refuses mismatched --confirm-target (MF-6).
+    const mismatchLogs: string[] = [];
+    const mismatchCode = await runPostgresRestore({
+      argv: ["--latest", "--confirm-target=other_db"],
+      env: { ...BASE_R2_ENV, DEPLOY_ENV: "staging" },
+      fetch: r2.fetch,
+      log: (l) => mismatchLogs.push(l),
+      spawnCommand: async () => {
+        throw new Error("should not spawn pg_restore");
+      },
+    });
+    expect(mismatchCode).toBe(1);
+    expect(mismatchLogs.join("\n")).toContain('does not match target database "medusa"');
+
+    // --verify-only downloads, verifies SHA-256 (metadata + sidecar), decrypts, and runs `pg_restore --list`.
     const verifyLogs: string[] = [];
     const verifyCode = await runPostgresRestore({
       argv: ["--latest", "--verify-only"],
@@ -305,6 +384,7 @@ describe("runPostgresBackup + runPostgresRestore end-to-end against mock R2", ()
       spawnCommand: async ({ command, args }) => {
         expect(command).toBe("pg_restore");
         expect(args[0]).toBe("--list");
+        expect(path.isAbsolute(args[1]!)).toBe(true);
         expect(readFileSync(args[1]!).equals(dumpBytes)).toBe(true);
         return { stdout: "; Archive\n1; 1234 TABLE public product\n", stderr: "" };
       },
@@ -323,12 +403,90 @@ describe("runPostgresBackup + runPostgresRestore end-to-end against mock R2", ()
         expect(command).toBe("pg_restore");
         for (const arg of args) expect(arg).not.toContain("pg-password-1234");
         expect(env.PGPASSWORD).toBe("pg-password-1234");
+        expect(path.isAbsolute(args.at(-1)!)).toBe(true);
         expect(readFileSync(args.at(-1)!).equals(dumpBytes)).toBe(true);
         return { stdout: "", stderr: "" };
       },
     });
     expect(restoreCode, restoreLogs.join("\n")).toBe(0);
     expect(restoreLogs.join("\n")).toContain('restored "medusa"');
+  });
+
+  it("verifies R2 .sha256 sidecar, rejects mismatched/malformed/missing digests, resolves dash-prefixed local files, and masks decoded PGPASSWORD (MF-6)", async () => {
+    const r2 = mockR2();
+    const dumpBytes = Buffer.from("PGDMP-sidecar-check-payload");
+    const dumpSha = createHash("sha256").update(dumpBytes).digest("hex");
+    const key = "backups/medusa-postgres/production/medusa-20261210T030000Z.dump";
+
+    // 1. Missing both x-amz-meta-sha256 and .sha256 sidecar -> fails closed.
+    r2.store.set(key, { body: dumpBytes, headers: {}, lastModified: "2026-12-10T03:00:00.000Z" });
+    const missingLogs: string[] = [];
+    const missingCode = await runPostgresRestore({
+      argv: [`--key=${key}`, "--verify-only"],
+      env: BASE_R2_ENV,
+      fetch: r2.fetch,
+      log: (l) => missingLogs.push(l),
+    });
+    expect(missingCode).toBe(1);
+    expect(missingLogs.join("\n")).toContain("Missing SHA-256 digest");
+
+    // 2. Malformed R2 .sha256 sidecar -> fails closed.
+    r2.store.set(`${key}.sha256`, {
+      body: Buffer.from("not-a-sha256\n"),
+      headers: {},
+      lastModified: "2026-12-10T03:00:00.000Z",
+    });
+    const badSidecarLogs: string[] = [];
+    const badSidecarCode = await runPostgresRestore({
+      argv: [`--key=${key}`, "--verify-only"],
+      env: BASE_R2_ENV,
+      fetch: r2.fetch,
+      log: (l) => badSidecarLogs.push(l),
+    });
+    expect(badSidecarCode).toBe(1);
+    expect(badSidecarLogs.join("\n")).toContain("Malformed SHA-256 sidecar");
+
+    // 3. Metadata vs sidecar SHA-256 mismatch -> fails closed.
+    r2.store.set(key, {
+      body: dumpBytes,
+      headers: { "x-amz-meta-sha256": "a".repeat(64) },
+      lastModified: "2026-12-10T03:00:00.000Z",
+    });
+    r2.store.set(`${key}.sha256`, {
+      body: Buffer.from(`${dumpSha}  medusa.dump\n`),
+      headers: {},
+      lastModified: "2026-12-10T03:00:00.000Z",
+    });
+    const mismatchLogs: string[] = [];
+    const mismatchCode = await runPostgresRestore({
+      argv: [`--key=${key}`, "--verify-only"],
+      env: BASE_R2_ENV,
+      fetch: r2.fetch,
+      log: (l) => mismatchLogs.push(l),
+    });
+    expect(mismatchCode).toBe(1);
+    expect(mismatchLogs.join("\n")).toContain("mismatch between x-amz-meta-sha256");
+
+    // 4. Local dash-prefixed filename is resolved to an absolute path before pg_restore, and URL-decoded PGPASSWORD is masked.
+    const dir = makeTemp();
+    const dashFile = path.join(dir, "-evil.dump");
+    writeFileSync(dashFile, dumpBytes);
+    writeFileSync(`${dashFile}.sha256`, `${dumpSha}  -evil.dump\n`);
+    const decodedLogs: string[] = [];
+    const encodedPwUrl = "postgresql://medusa:dec%40ded-secret-pw@127.0.0.1:15432/medusa";
+    const failRestore = await runPostgresRestore({
+      argv: [`--file=${path.relative(process.cwd(), dashFile)}`],
+      env: { ...BASE_R2_ENV, DEPLOY_ENV: "staging", TARGET_DATABASE_URL: encodedPwUrl },
+      fetch: r2.fetch,
+      log: (l) => decodedLogs.push(l),
+      spawnCommand: async ({ args }) => {
+        expect(path.isAbsolute(args.at(-1)!)).toBe(true);
+        expect(args.at(-1)!).not.toMatch(/^-/);
+        throw new Error("pg_restore failed with dec@ded-secret-pw");
+      },
+    });
+    expect(failRestore).toBe(1);
+    expect(decodedLogs.join("\n")).not.toContain("dec@ded-secret-pw");
   });
 
   it("refuses production R2 backup when BACKUP_ENCRYPTION_KEY is missing unless --allow-unencrypted is set", async () => {
