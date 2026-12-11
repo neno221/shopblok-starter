@@ -42,7 +42,7 @@ export function s3Url(
 
 const hmac = (key: Buffer | string, data: string) =>
   createHmac("sha256", key).update(data).digest();
-const sha256Hex = (data: string) => createHash("sha256").update(data).digest("hex");
+const sha256Hex = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
 
 /** `20130524T000000Z`. */
 export const amzDate = (now: Date) => now.toISOString().replace(/[:-]|\.\d{3}/g, "");
@@ -58,13 +58,16 @@ export function signS3(input: {
   keys: S3Keys;
   now: Date;
   headers?: Readonly<Record<string, string>>;
-  body?: string;
+  body?: string | Uint8Array;
+  /** Precomputed SHA-256 hex digest when streaming a large body from disk. */
+  payloadHash?: string;
 }): Record<string, string> {
   const url = new URL(input.url);
   const stamp = amzDate(input.now);
   const day = stamp.slice(0, 8);
   const region = input.keys.region.trim() || "auto";
-  const payloadHash = input.body === undefined ? EMPTY_SHA256 : sha256Hex(input.body);
+  const payloadHash =
+    input.payloadHash ?? (input.body === undefined ? EMPTY_SHA256 : sha256Hex(input.body));
   const headers: Record<string, string> = {
     ...Object.fromEntries(
       Object.entries(input.headers ?? {}).map(([name, value]) => [
@@ -149,6 +152,30 @@ export function parseCorsRules(xml: string): CorsRule[] {
       ...(age === undefined || !/^\d+$/.test(age) ? {} : { maxAgeSeconds: Number(age) }),
     };
   });
+}
+
+/** Parsed entries from an S3/R2 `ListObjectsV2` XML response (M9 T141, GAP-01). */
+export function parseListObjectsXml(xml: string): {
+  objects: { key: string; lastModified: string; size: number }[];
+  isTruncated: boolean;
+  nextContinuationToken?: string;
+} {
+  const blocks = [...xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].map((m) => m[1]!);
+  const objects = blocks.flatMap((block) => {
+    const key = all(block, "Key")[0];
+    if (!key) return [];
+    const lastModified = all(block, "LastModified")[0] ?? "";
+    const rawSize = all(block, "Size")[0] ?? "0";
+    const size = /^\d+$/.test(rawSize) ? Number(rawSize) : 0;
+    return [{ key, lastModified, size }];
+  });
+  const isTruncated = (all(xml, "IsTruncated")[0] ?? "").toLowerCase() === "true";
+  const nextContinuationToken = all(xml, "NextContinuationToken")[0] || undefined;
+  return {
+    objects,
+    isTruncated,
+    ...(nextContinuationToken === undefined ? {} : { nextContinuationToken }),
+  };
 }
 
 /** `PutBucketCors`' body for these rules. */

@@ -245,7 +245,10 @@ export function canReadOrder(
   } catch {
     deployed = true;
   }
-  const signingRequired = deployed || (process.env.STOREFRONT_SIGNING_SECRET ?? "").trim() !== "";
+  const signingRequired =
+    deployed ||
+    (process.env.STOREFRONT_SIGNING_SECRET ?? "").trim() !== "" ||
+    (process.env.STOREFRONT_SIGNING_SECRET_PREVIOUS ?? "").trim() !== "";
   return !signingRequired || clientOf(req).signed;
 }
 

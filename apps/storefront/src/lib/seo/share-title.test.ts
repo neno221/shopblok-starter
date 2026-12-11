@@ -114,4 +114,20 @@ describe("shareImageQuery (PR 155's review)", () => {
     expect(shareImageQuery("en-gb", signed, SECRET)).toBe("redirect");
     expect(shareImageQuery("en-us", signed, undefined)).toBe("redirect");
   });
+
+  it("verifies titles signed with either primary or previous secret during rotation (M9 T141, GAP-02)", () => {
+    const PREVIOUS = "previous-signing-secret-of-thirty-two-chars";
+    const signedCurrent = params(shareTitleQuery("en-us", "Current Title", SECRET));
+    const signedPrevious = params(shareTitleQuery("en-us", "Previous Title", PREVIOUS));
+    const signedOther = params(shareTitleQuery("en-us", "Other Title", "unrelated-secret-key"));
+
+    expect(verifiedShareTitle("en-us", signedCurrent, [SECRET, PREVIOUS])).toBe("Current Title");
+    expect(verifiedShareTitle("en-us", signedPrevious, [SECRET, PREVIOUS])).toBe("Previous Title");
+    expect(verifiedShareTitle("en-us", signedOther, [SECRET, PREVIOUS])).toBeUndefined();
+    expect(shareImageQuery("en-us", signedPrevious, [SECRET, PREVIOUS])).toEqual({
+      title: "Previous Title",
+    });
+    // Once retired/blank, previous signatures redirect cleanly.
+    expect(shareImageQuery("en-us", signedPrevious, [SECRET, "  "])).toBe("redirect");
+  });
 });

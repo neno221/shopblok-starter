@@ -3,6 +3,7 @@ import {
   emailFilter,
   inviteAction,
   resultLine,
+  shouldSeedDemo,
   stagingSeedRefusal,
 } from "../staging-seed";
 
@@ -16,18 +17,40 @@ const staging = {
   RESEND_API_KEY: "re_test",
   RESEND_FROM_EMAIL: "onboarding@resend.dev",
 };
+const production = {
+  DEPLOY_ENV: "production",
+  NODE_ENV: "production",
+  SEED_ADMIN_EMAIL: "Owner@Example.com",
+  RESEND_API_KEY: "re_live_standin",
+  RESEND_FROM_EMAIL: "Shop <shop@example.com>",
+};
 
-describe("stagingSeedRefusal (M7 D148, 5)", () => {
-  it("runs on staging with an address", () => {
+describe("stagingSeedRefusal (M7 D148, 5; M9 T141, GO-LIVE step 0)", () => {
+  it("runs on staging and production (without SEED_DEMO) with a verified sender and address", () => {
     expect(stagingSeedRefusal(staging)).toBeUndefined();
+    expect(stagingSeedRefusal({ ...staging, SEED_DEMO: "true" })).toBeUndefined();
+    expect(stagingSeedRefusal(production)).toBeUndefined();
+    expect(stagingSeedRefusal({ ...production, SEED_DEMO: "false" })).toBeUndefined();
   });
 
-  it("refuses production, development and a missing address", () => {
-    expect(stagingSeedRefusal({ ...staging, DEPLOY_ENV: "production" })).toMatch(/GO-LIVE/);
-    expect(stagingSeedRefusal({ NODE_ENV: "development" })).toMatch(/staging only/);
+  it("refuses SEED_DEMO and resend.dev test sender in production, development, bad DEPLOY_ENV, and missing address", () => {
+    expect(stagingSeedRefusal({ ...production, SEED_DEMO: "true" })).toMatch(/SEED_DEMO/);
+    expect(stagingSeedRefusal({ ...production, SEED_DEMO: "1" })).toMatch(/SEED_DEMO/);
+    expect(
+      stagingSeedRefusal({ ...production, RESEND_FROM_EMAIL: "Shop <onboarding@resend.dev>" }),
+    ).toMatch(/resend\.dev/);
+    expect(stagingSeedRefusal({ NODE_ENV: "development" })).toMatch(/deployment only/);
+    expect(stagingSeedRefusal({ ...staging, DEPLOY_ENV: "Staging" })).toMatch(/DEPLOY_ENV/);
     expect(stagingSeedRefusal({ ...staging, SEED_ADMIN_EMAIL: "not-an-address" })).toMatch(
       /SEED_ADMIN_EMAIL/,
     );
+  });
+
+  it("only enables demo seeding on staging with SEED_DEMO=true, never in production", () => {
+    expect(shouldSeedDemo({ ...staging, SEED_DEMO: "true" })).toBe(true);
+    expect(shouldSeedDemo(staging)).toBe(false);
+    expect(shouldSeedDemo({ ...production, SEED_DEMO: "true" })).toBe(false);
+    expect(shouldSeedDemo(production)).toBe(false);
   });
 
   it("refuses without Resend, which would print the invite's token in the log", () => {

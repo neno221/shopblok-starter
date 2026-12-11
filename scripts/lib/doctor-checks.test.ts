@@ -296,31 +296,126 @@ describe("configChecks: the test-only routes (M0's F6, M7 D133)", () => {
   });
 });
 
-describe("configChecks: CSP_MODE (M7 D140, T106)", () => {
-  const storefront = (env: Record<string, string>) =>
+describe("configChecks: CSP_MODE and CSP_REPORT_ONLY_UNTIL (M7 D140, T106; M9 T141, ARCH-03)", () => {
+  const FIXED_NOW = new Date("2026-12-10T12:00:00Z");
+  const storefront = (env: Record<string, string>, now: Date = FIXED_NOW) =>
     find(
-      run({ backend: bootstrapped.backend, storefront: { ...bootstrapped.storefront, ...env } }),
+      run(
+        { backend: bootstrapped.backend, storefront: { ...bootstrapped.storefront, ...env } },
+        { ...dev, now },
+      ),
       "csp-mode",
     );
 
-  it("says nothing when blank or enforce", () => {
+  it("says nothing when blank or enforce without CSP_REPORT_ONLY_UNTIL", () => {
     expect(storefront({})).toBeUndefined();
     expect(storefront({ CSP_MODE: "enforce" })).toBeUndefined();
   });
 
-  it("is an error for any other value", () => {
+  it("emits a cleanup note if CSP_REPORT_ONLY_UNTIL is left over while CSP is enforced", () => {
+    const check = storefront({ CSP_REPORT_ONLY_UNTIL: "2026-12-17" });
+    expect(check?.level).toBe("note");
+    expect(check?.message).toContain("no longer used");
+  });
+
+  it("is an error for any other CSP_MODE value", () => {
     const check = storefront({ CSP_MODE: "off" });
     expect(check?.level).toBe("error");
     expect(check?.details).toEqual(["apps/storefront: CSP_MODE=off"]);
   });
 
-  it("is an accepted note for report-only on staging, and a warning elsewhere", () => {
+  it("is an accepted note for report-only on staging without date, and a warning on production without date", () => {
     expect(storefront({ CSP_MODE: "report-only", DEPLOY_ENV: "staging" })?.level).toBe("note");
     expect(storefront({ CSP_MODE: "report-only", VERCEL_ENV: "preview" })?.level).toBe("note");
     const production = storefront({ CSP_MODE: "report-only", DEPLOY_ENV: "production" });
     expect(production?.level).toBe("warn");
+    expect(production?.byHand).toBeUndefined();
     expect(production?.message).toContain("on production");
+    expect(production?.fix).toContain("CSP_REPORT_ONLY_UNTIL");
     expect(storefront({ CSP_MODE: "report-only" })?.level).toBe("warn");
+  });
+
+  it("accepts production report-only as a note while CSP_REPORT_ONLY_UNTIL is valid and within 30 days (including the expiry UTC date)", () => {
+    const weekOut = storefront({
+      CSP_MODE: "report-only",
+      DEPLOY_ENV: "production",
+      CSP_REPORT_ONLY_UNTIL: "2026-12-17",
+    });
+    expect(weekOut?.level).toBe("note");
+    expect(weekOut?.message).toContain("until 2026-12-17");
+
+    // Inclusive until 23:59:59.999Z on the named date.
+    const sameDay = storefront(
+      {
+        CSP_MODE: "report-only",
+        DEPLOY_ENV: "production",
+        CSP_REPORT_ONLY_UNTIL: "2026-12-10",
+      },
+      new Date("2026-12-10T23:59:59.000Z"),
+    );
+    expect(sameDay?.level).toBe("note");
+  });
+
+  it("warns (failing --strict) once CSP_REPORT_ONLY_UNTIL has expired on production or staging", () => {
+    const expiredProd = storefront(
+      {
+        CSP_MODE: "report-only",
+        DEPLOY_ENV: "production",
+        CSP_REPORT_ONLY_UNTIL: "2026-12-09",
+      },
+      FIXED_NOW,
+    );
+    expect(expiredProd?.level).toBe("warn");
+    expect(expiredProd?.byHand).toBeUndefined();
+    expect(expiredProd?.message).toContain("expired");
+    expect(expiredProd?.message).toContain("on production");
+
+    // First millisecond of the day after expiry triggers the warning.
+    const justExpired = storefront(
+      {
+        CSP_MODE: "report-only",
+        DEPLOY_ENV: "production",
+        CSP_REPORT_ONLY_UNTIL: "2026-12-10",
+      },
+      new Date("2026-12-11T00:00:00.000Z"),
+    );
+    expect(justExpired?.level).toBe("warn");
+    expect(justExpired?.message).toContain("expired");
+
+    const expiredStaging = storefront(
+      {
+        CSP_MODE: "report-only",
+        DEPLOY_ENV: "staging",
+        CSP_REPORT_ONLY_UNTIL: "2026-12-01",
+      },
+      FIXED_NOW,
+    );
+    expect(expiredStaging?.level).toBe("warn");
+    expect(expiredStaging?.message).toContain("expired");
+  });
+
+  it("warns (failing --strict) when production CSP_REPORT_ONLY_UNTIL is more than 30 days away, and errors on malformed dates", () => {
+    const tooFar = storefront(
+      {
+        CSP_MODE: "report-only",
+        DEPLOY_ENV: "production",
+        CSP_REPORT_ONLY_UNTIL: "2027-02-01",
+      },
+      FIXED_NOW,
+    );
+    expect(tooFar?.level).toBe("warn");
+    expect(tooFar?.byHand).toBeUndefined();
+    expect(tooFar?.message).toContain("more than 30 days");
+
+    for (const bad of ["2026-02-30", "2026-13-01", "next-week", "2026/12/17"]) {
+      const check = storefront({
+        CSP_MODE: "report-only",
+        DEPLOY_ENV: "production",
+        CSP_REPORT_ONLY_UNTIL: bad,
+      });
+      expect(check?.level, bad).toBe("error");
+      expect(check?.message).toContain("YYYY-MM-DD");
+    }
   });
 });
 

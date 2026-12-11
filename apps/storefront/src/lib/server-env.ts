@@ -84,6 +84,9 @@ export const env: RawEnv = {
   get REVALIDATE_SECRET() {
     return taintSecret("REVALIDATE_SECRET", process.env.REVALIDATE_SECRET);
   },
+  get REVALIDATE_SECRET_PREVIOUS() {
+    return taintSecret("REVALIDATE_SECRET_PREVIOUS", process.env.REVALIDATE_SECRET_PREVIOUS);
+  },
   get PAYLOAD_SECRET() {
     return taintSecret("PAYLOAD_SECRET", process.env.PAYLOAD_SECRET);
   },
@@ -104,6 +107,12 @@ export const env: RawEnv = {
   },
   get STOREFRONT_SIGNING_SECRET() {
     return taintSecret("STOREFRONT_SIGNING_SECRET", process.env.STOREFRONT_SIGNING_SECRET);
+  },
+  get STOREFRONT_SIGNING_SECRET_PREVIOUS() {
+    return taintSecret(
+      "STOREFRONT_SIGNING_SECRET_PREVIOUS",
+      process.env.STOREFRONT_SIGNING_SECRET_PREVIOUS,
+    );
   },
   get SHOPBLOK_SECRET_FINGERPRINTS() {
     return process.env.SHOPBLOK_SECRET_FINGERPRINTS;

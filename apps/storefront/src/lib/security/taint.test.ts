@@ -35,11 +35,21 @@ describe("taint (T109, SPEC §11.1)", () => {
   it("taints each server secret's value once, for the process, naming the secret and not its value", () => {
     expect(SERVER_SECRETS).toContain("PAYLOAD_API_KEY");
     expect(SERVER_SECRETS).toContain("E2E_ROUTES_SECRET");
+    expect(SERVER_SECRETS).toContain("STOREFRONT_SIGNING_SECRET_PREVIOUS");
+    expect(SERVER_SECRETS).toContain("REVALIDATE_SECRET_PREVIOUS");
+    expect(SERVER_SECRETS).toContain("STRIPE_WEBHOOK_SECRET_PREVIOUS");
+    expect(SERVER_SECRETS).toContain("PAYLOAD_DATABASE_URL_DIRECT");
+    expect(SERVER_SECRETS).toContain("DATABASE_URL_UNPOOLED");
     const env = {
       PAYLOAD_SECRET: "p".repeat(32),
       PAYLOAD_API_KEY: "a".repeat(32),
       STOREFRONT_SIGNING_SECRET: "s".repeat(32),
+      STOREFRONT_SIGNING_SECRET_PREVIOUS: "z".repeat(32),
       REVALIDATE_SECRET: "r".repeat(32),
+      REVALIDATE_SECRET_PREVIOUS: "q".repeat(32),
+      STRIPE_WEBHOOK_SECRET_PREVIOUS: "w".repeat(32),
+      PAYLOAD_DATABASE_URL_DIRECT: "postgres://u:secret-direct@db.invalid/app",
+      DATABASE_URL_UNPOOLED: "postgres://u:secret-unpooled@db.invalid/app",
       CRON_SECRET: "c".repeat(32),
       PREVIEW_SECRET: "v".repeat(32),
       E2E_ROUTES_SECRET: "e".repeat(32),
@@ -69,6 +79,12 @@ describe("taint (T109, SPEC §11.1)", () => {
     expect(calls.values.find((call) => call.value === env.E2E_ROUTES_SECRET)?.message).toContain(
       "E2E_ROUTES_SECRET",
     );
+    expect(
+      calls.values.find((call) => call.value === env.STOREFRONT_SIGNING_SECRET_PREVIOUS)?.message,
+    ).toContain("STOREFRONT_SIGNING_SECRET_PREVIOUS");
+    expect(
+      calls.values.find((call) => call.value === env.REVALIDATE_SECRET_PREVIOUS)?.message,
+    ).toContain("REVALIDATE_SECRET_PREVIOUS");
   });
 
   it("leaves blank and short values alone, and returns every value unchanged", () => {

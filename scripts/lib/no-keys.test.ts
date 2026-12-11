@@ -27,6 +27,10 @@ describe("findKeys", () => {
     expect(kinds(`R2_ADMIN_SECRET_ACCESS_KEY=${hex(64)}`)).toEqual(["s3-key"]);
     expect(kinds(`STAGING_S3_ACCESS_KEY_ID=${hex(32)}`)).toEqual(["s3-key"]);
     expect(kinds(`STAGING_S3_SECRET_ACCESS_KEY=${hex(64)}`)).toEqual(["s3-key"]);
+    expect(kinds(`PRODUCTION_S3_ACCESS_KEY_ID=${hex(32)}`)).toEqual(["s3-key"]);
+    expect(kinds(`PRODUCTION_S3_SECRET_ACCESS_KEY=${hex(64)}`)).toEqual(["s3-key"]);
+    expect(kinds(`BACKUP_S3_ACCESS_KEY_ID=${hex(32)}`)).toEqual(["s3-key"]);
+    expect(kinds(`BACKUP_S3_SECRET_ACCESS_KEY=${hex(64)}`)).toEqual(["s3-key"]);
     expect(kinds(`PAYLOAD_API_KEY=${fill(24)}`)).toEqual(["payload-api-key"]);
     expect(
       kinds(

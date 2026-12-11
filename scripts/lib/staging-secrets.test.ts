@@ -22,31 +22,44 @@ const NEON_PAYLOAD_URL =
 
 type VercelEnv = { id: string; key: string; type: string; target: string[]; value: string };
 
+const PROD_RAILWAY_PROJECT = "rw-project-prod";
+const PROD_VERCEL_PROJECT = "prj_production";
+
 /** The three platforms' state, and every request that changed it. */
-function platforms(opts?: { vercelPageSize?: number; stripePageSize?: number }) {
+function platforms(opts?: {
+  vercelPageSize?: number;
+  stripePageSize?: number;
+  railwayProjectId?: string;
+  vercelProjectId?: string;
+  environmentName?: string;
+  domain?: string;
+}) {
+  const railwayProject = opts?.railwayProjectId ?? RAILWAY_PROJECT;
+  const vercelProject = opts?.vercelProjectId ?? VERCEL_PROJECT;
   const state = {
     railway: {
-      projectId: RAILWAY_PROJECT,
-      environmentName: "staging",
+      projectId: railwayProject,
+      environmentName: opts?.environmentName ?? "staging",
       variables: new Map<string, Record<string, string | null>>(
         SERVICES.map((name): [string, Record<string, string | null>] => [name, {}]),
       ),
-      domain: "medusa-staging.up.railway.app" as string | undefined,
+      domain: (opts?.domain ?? "medusa-staging.up.railway.app") as string | undefined,
     },
     vercel: {
       teams: ["team_1"],
       project: {
-        id: VERCEL_PROJECT,
+        id: vercelProject,
         link: { org: "neno221", repo: "shopblok-starter" },
         rootDirectory: "apps/storefront",
       },
       envs: [] as VercelEnv[],
     },
-    stripe: { endpoints: [] as { id: string; url: string; secret: string }[] },
+    stripe: { endpoints: [] as { id: string; url: string; secret: string; created: number }[] },
     writes: [] as string[],
     seen: [] as string[],
   };
   let ids = 0;
+  let createdClock = 1_760_000_000;
 
   const reply = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -98,7 +111,7 @@ function platforms(opts?: { vercelPageSize?: number; stripePageSize?: number }) 
           variables: Record<string, string>;
           skipDeploys: boolean;
         };
-        expect(input.projectId).toBe(RAILWAY_PROJECT);
+        expect(input.projectId).toBe(railwayProject);
         expect(input.skipDeploys).toBe(true);
         const name = serviceName(input.serviceId);
         state.railway.variables.set(name, {
@@ -108,6 +121,21 @@ function platforms(opts?: { vercelPageSize?: number; stripePageSize?: number }) 
         state.writes.push(`railway ${name}`);
         return reply({ data: { variableCollectionUpsert: true } });
       }
+      if (query.includes("variableDelete")) {
+        const input = variables.input as {
+          projectId: string;
+          environmentId: string;
+          serviceId: string;
+          name: string;
+        };
+        expect(input.projectId).toBe(railwayProject);
+        const svc = serviceName(input.serviceId);
+        const nextVars = { ...state.railway.variables.get(svc) };
+        delete nextVars[input.name];
+        state.railway.variables.set(svc, nextVars);
+        state.writes.push(`railway delete ${svc}:${input.name}`);
+        return reply({ data: { variableDelete: true } });
+      }
       return reply({ errors: [{ message: `unknown query ${query}` }] });
     }
     if (url.startsWith(VERCEL_API)) {
@@ -115,9 +143,16 @@ function platforms(opts?: { vercelPageSize?: number; stripePageSize?: number }) 
       const path = parsed.pathname;
       if (path === "/v2/teams") return reply({ teams: state.vercel.teams.map((id) => ({ id })) });
       expect(parsed.searchParams.get("teamId")).toBe("team_1");
-      if (path === `/v9/projects/${VERCEL_PROJECT}`) return reply(state.vercel.project);
+      if (path === `/v9/projects/${vercelProject}` && method === "GET")
+        return reply(state.vercel.project);
+      const delEnv = new RegExp(`^/v9/projects/${vercelProject}/env/(.+)$`).exec(path);
+      if (delEnv && method === "DELETE") {
+        state.vercel.envs = state.vercel.envs.filter((each) => each.id !== delEnv[1]);
+        state.writes.push(`vercel delete ${delEnv[1]}`);
+        return reply({ deleted: true });
+      }
       if (path.startsWith("/v9/projects/")) return reply({ error: "not found" }, 404);
-      if (path === `/v10/projects/${VERCEL_PROJECT}/env` && method === "GET") {
+      if (path === `/v10/projects/${vercelProject}/env` && method === "GET") {
         const all = state.vercel.envs.map(({ value: _value, ...rest }) => rest);
         const pageSize = opts?.vercelPageSize;
         if (!pageSize) return reply({ envs: all });
@@ -126,13 +161,13 @@ function platforms(opts?: { vercelPageSize?: number; stripePageSize?: number }) 
         const next = offset + pageSize < all.length ? offset + pageSize : null;
         return reply({ envs: slice, pagination: { next } });
       }
-      const single = /^\/v1\/projects\/prj_staging\/env\/(.+)$/.exec(path);
+      const single = new RegExp(`^/v1/projects/${vercelProject}/env/(.+)$`).exec(path);
       if (single) {
         const entry = state.vercel.envs.find((each) => each.id === single[1]);
         // Vercel never returns a sensitive value.
         return reply(entry?.type === "sensitive" ? { ...entry, value: "" } : entry);
       }
-      if (path === `/v10/projects/${VERCEL_PROJECT}/env` && method === "POST") {
+      if (path === `/v10/projects/${vercelProject}/env` && method === "POST") {
         expect(parsed.searchParams.get("upsert")).toBe("true");
         for (const entry of JSON.parse(body) as Omit<VercelEnv, "id">[]) {
           state.vercel.envs = state.vercel.envs.filter((each) => each.key !== entry.key);
@@ -147,7 +182,7 @@ function platforms(opts?: { vercelPageSize?: number; stripePageSize?: number }) 
       const parsed = new URL(url);
       const path = parsed.pathname;
       if (path === "/v1/webhook_endpoints" && method === "GET") {
-        const all = state.stripe.endpoints.map(({ id, url }) => ({ id, url }));
+        const all = state.stripe.endpoints.map(({ id, url, created }) => ({ id, url, created }));
         const pageSize = opts?.stripePageSize;
         if (!pageSize) return reply({ data: all, has_more: false });
         const startingAfter = parsed.searchParams.get("starting_after");
@@ -162,6 +197,7 @@ function platforms(opts?: { vercelPageSize?: number; stripePageSize?: number }) 
           id: `we_${++ids}`,
           url: form.get("url")!,
           secret: `whsec_${"s".repeat(20)}${ids}`,
+          created: ++createdClock,
         };
         expect(form.getAll("enabled_events[]")).toContain("payment_intent.succeeded");
         state.stripe.endpoints.push(endpoint);
@@ -321,16 +357,16 @@ describe("pnpm staging:secrets (D134, D172)", () => {
     expectNoValue(output, world.state);
   });
 
-  it("rotates one secret by its rule, in both apps, and changes only its fingerprint", async () => {
+  it("rotates one non-dual secret by its rule, in both apps, and changes only its fingerprint", async () => {
     await run(world.fetch);
     const old = world.state.railway.variables.get("medusa")!;
-    const { code, output } = await run(world.fetch, ["--rotate=REVALIDATE_SECRET"]);
+    const { code, output } = await run(world.fetch, ["--rotate=CRON_SECRET"]);
     expect(code, output).toBe(0);
     const now = world.state.railway.variables.get("medusa")!;
-    expect(now.REVALIDATE_SECRET).not.toBe(old.REVALIDATE_SECRET);
+    expect(now.CRON_SECRET).not.toBe(old.CRON_SECRET);
     expect(now.JWT_SECRET).toBe(old.JWT_SECRET);
-    expect(world.state.vercel.envs.find((each) => each.key === "REVALIDATE_SECRET")?.value).toBe(
-      now.REVALIDATE_SECRET,
+    expect(world.state.vercel.envs.find((each) => each.key === "CRON_SECRET")?.value).toBe(
+      now.CRON_SECRET,
     );
     const before = parseFingerprints(old.SHOPBLOK_SECRET_FINGERPRINTS as string) as Map<
       string,
@@ -341,7 +377,7 @@ describe("pnpm staging:secrets (D134, D172)", () => {
       string
     >;
     for (const [name, print] of after)
-      if (name === "REVALIDATE_SECRET") expect(print).not.toBe(before.get(name));
+      if (name === "CRON_SECRET") expect(print).not.toBe(before.get(name));
       else expect(print).toBe(before.get(name));
     expect(output).toMatch(/redeploy Medusa's server and worker, then Vercel's Production/);
     expectNoValue(output, world.state);
@@ -352,6 +388,7 @@ describe("pnpm staging:secrets (D134, D172)", () => {
       id: "we_old",
       url: `https://medusa-staging.up.railway.app${STRIPE_WEBHOOK_PATH}`,
       secret: "whsec_lost_lost_lost_lost",
+      created: 1_750_000_001,
     });
     const { code, output } = await run(world.fetch);
     expect(code, output).toBe(0);
@@ -371,6 +408,7 @@ describe("pnpm staging:secrets (D134, D172)", () => {
       id: "we_old",
       url: `https://medusa-staging.up.railway.app${STRIPE_WEBHOOK_PATH}`,
       secret: "whsec_lost_lost_lost_lost",
+      created: 1_750_000_002,
     });
     const failing: Fetch = async (url, init) => {
       if (String(url).startsWith(VERCEL_API) && init?.method === "POST")
@@ -458,6 +496,7 @@ describe("pnpm staging:secrets (D134, D172)", () => {
       id: "we_old",
       url: `https://medusa-staging.up.railway.app${STRIPE_WEBHOOK_PATH}`,
       secret: "whsec_lost_lost_lost_lost",
+      created: 1_750_000_003,
     });
     const failingOldDelete: Fetch = async (url, init) => {
       if (String(url).includes("/v1/webhook_endpoints/we_old") && init?.method === "DELETE") {
@@ -621,16 +660,19 @@ describe("pnpm staging:secrets (D134, D172)", () => {
         id: "we_other_1",
         url: "https://other1.example.com/hook",
         secret: "whsec_other_1111111111",
+        created: 1_750_000_010,
       },
       {
         id: "we_other_2",
         url: "https://other2.example.com/hook",
         secret: "whsec_other_2222222222",
+        created: 1_750_000_011,
       },
       {
         id: "we_other_3",
         url: "https://other3.example.com/hook",
         secret: "whsec_other_3333333333",
+        created: 1_750_000_012,
       },
     );
     const first = await run(paged.fetch);
@@ -786,16 +828,322 @@ describe("pnpm staging:secrets (D134, D172)", () => {
       expect(await refused(rest)).toMatch(/VERCEL_TOKEN/);
     });
   });
+
+  describe("--env=production (M9 T141, ARCH-03)", () => {
+    const prodDbPw = ["prod", "pg", "secret", "9999"].join("-");
+    const prodDb =
+      "postgresql://neondb_owner:" +
+      prodDbPw +
+      "@ep-prod-eu-pooler.eu-central-1.aws.neon.tech/neondb";
+    const prodDirectDb =
+      "postgresql://neondb_owner:" + prodDbPw + "@ep-prod-eu.eu-central-1.aws.neon.tech/neondb";
+    const prodSession = {
+      VERCEL_TOKEN: "vercel-prod-token-abcdefgh",
+      RAILWAY_TOKEN: "railway-prod-token-abcdefgh",
+      PRODUCTION_VERCEL_PROJECT_ID: PROD_VERCEL_PROJECT,
+      PRODUCTION_RAILWAY_PROJECT_ID: PROD_RAILWAY_PROJECT,
+      PRODUCTION_PAYLOAD_DATABASE_URL: prodDb,
+      PRODUCTION_PAYLOAD_DATABASE_URL_DIRECT: prodDirectDb,
+      // Even if staging/integration keys happen to be in the shell, production must copy ZERO of them.
+      STRIPE_API_KEY: `sk_live_${"z".repeat(24)}`,
+      NEXT_PUBLIC_STRIPE_KEY: `pk_live_${"y".repeat(24)}`,
+      RESEND_API_KEY: `re_${"r".repeat(24)}`,
+      STAGING_S3_ACCESS_KEY_ID: "r2-staging-key-1234",
+      S3_ACCESS_KEY_ID: "r2-direct-key-1234",
+    };
+
+    it("generates secrets, sets Vercel production target only, writes Neon URLs, and copies ZERO integration keys or webhooks", async () => {
+      const prod = platforms({
+        railwayProjectId: PROD_RAILWAY_PROJECT,
+        vercelProjectId: PROD_VERCEL_PROJECT,
+        environmentName: "production",
+        domain: "api.shop.example",
+      });
+      const { code, output } = await run(prod.fetch, ["--env=production"], prodSession);
+      expect(code, output).toBe(0);
+      expect(output).toContain("Integrations' keys: skipped on production");
+      const medusa = prod.state.railway.variables.get("medusa")!;
+      const worker = prod.state.railway.variables.get("medusa-worker")!;
+      for (const spec of SECRETS) {
+        for (const home of spec.homes) {
+          const held =
+            home.app === "storefront"
+              ? prod.state.vercel.envs.find((each) => each.key === home.variable)?.value
+              : prod.state.railway.variables.get(
+                  home.app === "meilisearch" ? "meilisearch" : "medusa",
+                )![home.variable];
+          expect(held, `${spec.name} in ${home.app}`).toMatch(/^generated-secret-/);
+          if (home.app === "backend") expect(worker[home.variable]).toBe(held);
+        }
+      }
+      // Every Vercel env targets ONLY ["production"] (no preview).
+      for (const entry of prod.state.vercel.envs) {
+        expect(entry.target).toEqual(["production"]);
+      }
+      // Both pooled and direct Neon URLs written with sslmode=verify-full.
+      const pooled = prod.state.vercel.envs.find((e) => e.key === "PAYLOAD_DATABASE_URL")?.value;
+      const direct = prod.state.vercel.envs.find(
+        (e) => e.key === "PAYLOAD_DATABASE_URL_DIRECT",
+      )?.value;
+      expect(postgresTls(pooled)).toEqual({
+        tls: true,
+        mode: "verify-full",
+        libpq: false,
+        rootCert: false,
+      });
+      expect(postgresTls(direct)).toEqual({
+        tls: true,
+        mode: "verify-full",
+        libpq: false,
+        rootCert: false,
+      });
+      // Zero integration keys copied and zero Stripe API calls made.
+      expect(medusa.STRIPE_API_KEY).toBeUndefined();
+      expect(medusa.RESEND_API_KEY).toBeUndefined();
+      expect(medusa.S3_ACCESS_KEY_ID).toBeUndefined();
+      expect(medusa.STRIPE_WEBHOOK_SECRET).toBeUndefined();
+      expect(
+        prod.state.vercel.envs.find((e) => e.key === "NEXT_PUBLIC_STRIPE_KEY"),
+      ).toBeUndefined();
+      expect(prod.state.seen.filter((each) => each.includes("api.stripe.com"))).toEqual([]);
+      expect(output).not.toContain("prod-pg-secret-9999");
+      expectNoValue(output, prod.state);
+
+      // Second run is idempotent with no fingerprint rewrite.
+      prod.state.writes = [];
+      const second = await run(prod.fetch, ["--env=production"], prodSession);
+      expect(second.code, second.output).toBe(0);
+      for (const spec of SECRETS) expect(second.output).toContain(`kept     ${spec.name}`);
+      expect(second.output).not.toContain("SHOPBLOK_SECRET_FINGERPRINTS committed");
+    });
+
+    it("refuses staging/production project ID or Neon DB URL collisions before writing", async () => {
+      const prod = platforms({
+        railwayProjectId: PROD_RAILWAY_PROJECT,
+        vercelProjectId: PROD_VERCEL_PROJECT,
+        environmentName: "production",
+      });
+      const sameVercel = await run(prod.fetch, ["--env=production"], {
+        ...prodSession,
+        STAGING_VERCEL_PROJECT_ID: PROD_VERCEL_PROJECT,
+      });
+      expect(sameVercel.code).toBe(1);
+      expect(sameVercel.output).toMatch(
+        /PRODUCTION_VERCEL_PROJECT_ID matches STAGING_VERCEL_PROJECT_ID/,
+      );
+      expect(prod.state.writes).toEqual([]);
+
+      const sameRailway = await run(prod.fetch, ["--env=production"], {
+        ...prodSession,
+        STAGING_RAILWAY_PROJECT_ID: PROD_RAILWAY_PROJECT,
+      });
+      expect(sameRailway.code).toBe(1);
+      expect(sameRailway.output).toMatch(
+        /PRODUCTION_RAILWAY_PROJECT_ID matches STAGING_RAILWAY_PROJECT_ID/,
+      );
+      expect(prod.state.writes).toEqual([]);
+
+      const sameDb = await run(prod.fetch, ["--env=production"], {
+        ...prodSession,
+        STAGING_PAYLOAD_DATABASE_URL: prodDb,
+      });
+      expect(sameDb.code).toBe(1);
+      expect(sameDb.output).toMatch(
+        /PRODUCTION_PAYLOAD_DATABASE_URL matches STAGING_PAYLOAD_DATABASE_URL/,
+      );
+      expect(prod.state.writes).toEqual([]);
+    });
+  });
+
+  describe("zero-downtime dual-key rotation (--rotate & --retire, M9 T141, GAP-02)", () => {
+    it("rotates REVALIDATE_SECRET staging REVALIDATE_SECRET_PREVIOUS on Vercel and retires it cleanly", async () => {
+      await run(world.fetch);
+      const oldMedusa = { ...world.state.railway.variables.get("medusa")! };
+      const oldRevalidate = String(oldMedusa.REVALIDATE_SECRET);
+
+      const rotated = await run(world.fetch, ["--rotate=REVALIDATE_SECRET"]);
+      expect(rotated.code, rotated.output).toBe(0);
+      const medusa = world.state.railway.variables.get("medusa")!;
+      const vercelVal = (key: string) =>
+        world.state.vercel.envs.find((each) => each.key === key)?.value;
+
+      expect(medusa.REVALIDATE_SECRET).not.toBe(oldRevalidate);
+      expect(vercelVal("REVALIDATE_SECRET")).toBe(medusa.REVALIDATE_SECRET);
+      expect(vercelVal("REVALIDATE_SECRET_PREVIOUS")).toBe(oldRevalidate);
+      // Backend does not verify REVALIDATE_SECRET, so *_PREVIOUS is only on Vercel.
+      expect(medusa.REVALIDATE_SECRET_PREVIOUS).toBeUndefined();
+      const prints = parseFingerprints(String(medusa.SHOPBLOK_SECRET_FINGERPRINTS)) as Map<
+        string,
+        string
+      >;
+      expect(prints.get("REVALIDATE_SECRET")).toBe(
+        fingerprint("REVALIDATE_SECRET", String(medusa.REVALIDATE_SECRET)),
+      );
+      expect(prints.get("REVALIDATE_SECRET_PREVIOUS")).toBe(
+        fingerprint("REVALIDATE_SECRET_PREVIOUS", oldRevalidate),
+      );
+      expect(rotated.output).toContain("--retire=REVALIDATE_SECRET");
+      expectNoValue(rotated.output, world.state);
+
+      // --retire --dry-run changes nothing.
+      world.state.writes = [];
+      const dryRetire = await run(world.fetch, ["--retire=REVALIDATE_SECRET", "--dry-run"]);
+      expect(dryRetire.code, dryRetire.output).toBe(0);
+      expect(world.state.writes).toEqual([]);
+      expect(vercelVal("REVALIDATE_SECRET_PREVIOUS")).toBe(oldRevalidate);
+
+      // --retire removes REVALIDATE_SECRET_PREVIOUS from Vercel and drops its fingerprint.
+      const retired = await run(world.fetch, ["--retire=REVALIDATE_SECRET"]);
+      expect(retired.code, retired.output).toBe(0);
+      expect(vercelVal("REVALIDATE_SECRET_PREVIOUS")).toBeUndefined();
+      const afterPrints = parseFingerprints(
+        String(world.state.railway.variables.get("medusa")!.SHOPBLOK_SECRET_FINGERPRINTS),
+      ) as Map<string, string>;
+      expect(afterPrints.has("REVALIDATE_SECRET_PREVIOUS")).toBe(false);
+      expect(afterPrints.get("REVALIDATE_SECRET")).toBe(prints.get("REVALIDATE_SECRET"));
+      expectNoValue(retired.output, world.state);
+
+      // Second --retire is an idempotent noop.
+      world.state.writes = [];
+      const noop = await run(world.fetch, ["--retire=REVALIDATE_SECRET"]);
+      expect(noop.code, noop.output).toBe(0);
+      expect(noop.output).toContain("already retired");
+      expect(world.state.writes).toEqual([]);
+    });
+
+    it("rotates STOREFRONT_SIGNING_SECRET across both verifiers, refuses sealed without PREVIOUS_* or mismatch, and retires both", async () => {
+      await run(world.fetch);
+      const oldSigning = String(
+        world.state.railway.variables.get("medusa")!.STOREFRONT_SIGNING_SECRET,
+      );
+
+      // Seal STOREFRONT_SIGNING_SECRET on Railway -> refuses without PREVIOUS_* or --force.
+      world.state.railway.variables.get("medusa")!.STOREFRONT_SIGNING_SECRET = null;
+      world.state.railway.variables.get("medusa-worker")!.STOREFRONT_SIGNING_SECRET = null;
+      world.state.writes = [];
+      const sealedRefused = await run(world.fetch, ["--rotate=STOREFRONT_SIGNING_SECRET"]);
+      expect(sealedRefused.code).toBe(1);
+      expect(sealedRefused.output).toMatch(/PREVIOUS_STOREFRONT_SIGNING_SECRET/);
+      expect(world.state.writes).toEqual([]);
+
+      // Wrong PREVIOUS_STOREFRONT_SIGNING_SECRET -> fingerprint mismatch refused before write.
+      const badPrev = await run(world.fetch, ["--rotate=STOREFRONT_SIGNING_SECRET"], {
+        ...session,
+        PREVIOUS_STOREFRONT_SIGNING_SECRET: "wrong-previous-secret-value-1234",
+      });
+      expect(badPrev.code).toBe(1);
+      expect(badPrev.output).toMatch(/does not match its active fingerprint/);
+      expect(world.state.writes).toEqual([]);
+
+      // Correct PREVIOUS_STOREFRONT_SIGNING_SECRET -> stages *_PREVIOUS on Railway + Vercel.
+      const rotated = await run(world.fetch, ["--rotate=STOREFRONT_SIGNING_SECRET"], {
+        ...session,
+        PREVIOUS_STOREFRONT_SIGNING_SECRET: oldSigning,
+      });
+      expect(rotated.code, rotated.output).toBe(0);
+      expect(world.state.railway.variables.get("medusa")!.STOREFRONT_SIGNING_SECRET_PREVIOUS).toBe(
+        oldSigning,
+      );
+      expect(
+        world.state.railway.variables.get("medusa-worker")!.STOREFRONT_SIGNING_SECRET_PREVIOUS,
+      ).toBe(oldSigning);
+      expect(
+        world.state.vercel.envs.find((e) => e.key === "STOREFRONT_SIGNING_SECRET_PREVIOUS")?.value,
+      ).toBe(oldSigning);
+      expectNoValue(rotated.output, world.state);
+
+      // Retire deletes from medusa, medusa-worker, and Vercel.
+      const retired = await run(world.fetch, ["--retire=STOREFRONT_SIGNING_SECRET"]);
+      expect(retired.code, retired.output).toBe(0);
+      expect(
+        world.state.railway.variables.get("medusa")!.STOREFRONT_SIGNING_SECRET_PREVIOUS,
+      ).toBeUndefined();
+      expect(
+        world.state.railway.variables.get("medusa-worker")!.STOREFRONT_SIGNING_SECRET_PREVIOUS,
+      ).toBeUndefined();
+      expect(
+        world.state.vercel.envs.find((e) => e.key === "STOREFRONT_SIGNING_SECRET_PREVIOUS"),
+      ).toBeUndefined();
+
+      // Sealed + --force rotates in place without staging *_PREVIOUS.
+      world.state.railway.variables.get("medusa")!.STOREFRONT_SIGNING_SECRET = null;
+      const forced = await run(world.fetch, ["--rotate=STOREFRONT_SIGNING_SECRET", "--force"]);
+      expect(forced.code, forced.output).toBe(0);
+      expect(
+        world.state.railway.variables.get("medusa")!.STOREFRONT_SIGNING_SECRET_PREVIOUS,
+      ).toBeUndefined();
+    });
+
+    it("rotates STRIPE_WEBHOOK_SECRET keeping the old endpoint alive until --retire=STRIPE_WEBHOOK_SECRET", async () => {
+      await run(world.fetch);
+      const oldEndpoint = world.state.stripe.endpoints[0]!;
+      expect(world.state.stripe.endpoints).toHaveLength(1);
+
+      const rotated = await run(world.fetch, ["--rotate=STRIPE_WEBHOOK_SECRET"]);
+      expect(rotated.code, rotated.output).toBe(0);
+      expect(world.state.stripe.endpoints).toHaveLength(2);
+      const newEndpoint = world.state.stripe.endpoints.find((e) => e.id !== oldEndpoint.id)!;
+      const medusa = world.state.railway.variables.get("medusa")!;
+      const worker = world.state.railway.variables.get("medusa-worker")!;
+      expect(medusa.STRIPE_WEBHOOK_SECRET).toBe(newEndpoint.secret);
+      expect(medusa.STRIPE_WEBHOOK_SECRET_PREVIOUS).toBe(oldEndpoint.secret);
+      expect(worker.STRIPE_WEBHOOK_SECRET_PREVIOUS).toBe(oldEndpoint.secret);
+      const prints = parseFingerprints(String(medusa.SHOPBLOK_SECRET_FINGERPRINTS)) as Map<
+        string,
+        string
+      >;
+      expect(prints.get("STRIPE_WEBHOOK_SECRET_PREVIOUS")).toBe(
+        fingerprint("STRIPE_WEBHOOK_SECRET_PREVIOUS", oldEndpoint.secret),
+      );
+      expectNoValue(rotated.output, world.state);
+
+      // Retire deletes STRIPE_WEBHOOK_SECRET_PREVIOUS + old Stripe endpoint (keeping newest).
+      const retired = await run(world.fetch, ["--retire=STRIPE_WEBHOOK_SECRET"]);
+      expect(retired.code, retired.output).toBe(0);
+      expect(world.state.stripe.endpoints.map((e) => e.id)).toEqual([newEndpoint.id]);
+      expect(
+        world.state.railway.variables.get("medusa")!.STRIPE_WEBHOOK_SECRET_PREVIOUS,
+      ).toBeUndefined();
+      expect(
+        world.state.railway.variables.get("medusa-worker")!.STRIPE_WEBHOOK_SECRET_PREVIOUS,
+      ).toBeUndefined();
+      const afterPrints = parseFingerprints(
+        String(world.state.railway.variables.get("medusa")!.SHOPBLOK_SECRET_FINGERPRINTS),
+      ) as Map<string, string>;
+      expect(afterPrints.has("STRIPE_WEBHOOK_SECRET_PREVIOUS")).toBe(false);
+    });
+  });
 });
 
 describe("parseArgs", () => {
-  it("takes the table's names for --rotate, and the lock-out one only with --force", () => {
+  it("takes --env, --rotate, --retire, and rejects invalid combinations", () => {
+    expect(parseArgs([])).toMatchObject({ env: "staging", dryRun: false });
+    expect(parseArgs(["--env=production"])).toMatchObject({ env: "production" });
+    expect(parseArgs(["--env=preview"])).toHaveProperty("error");
     expect(parseArgs(["--rotate=CRON_SECRET"])).toMatchObject({ rotate: "CRON_SECRET" });
+    expect(parseArgs(["--rotate=STRIPE_WEBHOOK_SECRET"])).toMatchObject({
+      env: "staging",
+      rotate: "STRIPE_WEBHOOK_SECRET",
+    });
+    expect(parseArgs(["--env=production", "--rotate=STRIPE_WEBHOOK_SECRET"])).toHaveProperty(
+      "error",
+    );
     expect(parseArgs(["--rotate=NOPE"])).toHaveProperty("error");
     expect(parseArgs(["--rotate=AUTH_MFA_ENCRYPTION_KEY"])).toHaveProperty("error");
     expect(parseArgs(["--rotate=AUTH_MFA_ENCRYPTION_KEY", "--force"])).toMatchObject({
       force: true,
     });
+    expect(parseArgs(["--retire=REVALIDATE_SECRET"])).toMatchObject({
+      retire: "REVALIDATE_SECRET",
+    });
+    expect(parseArgs(["--retire=STRIPE_WEBHOOK_SECRET"])).toMatchObject({
+      retire: "STRIPE_WEBHOOK_SECRET",
+    });
+    expect(parseArgs(["--retire=CRON_SECRET"])).toHaveProperty("error");
+    expect(parseArgs(["--rotate=REVALIDATE_SECRET", "--retire=REVALIDATE_SECRET"])).toHaveProperty(
+      "error",
+    );
+    expect(parseArgs(["--retire=REVALIDATE_SECRET", "--force"])).toHaveProperty("error");
     expect(parseArgs(["--force"])).toHaveProperty("error");
   });
 });

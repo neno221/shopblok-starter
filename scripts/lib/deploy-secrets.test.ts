@@ -142,6 +142,78 @@ describe("secretFingerprintCheck (doctor --app)", () => {
     ]);
     expect(secretFingerprintCheck(unlisted, "backend", false)?.level).toBe("ok");
   });
+
+  it("verifies fingerprinted *_PREVIOUS rotation secrets on verifier apps and allows manual Stripe webhook previous secret (M9 T141, GAP-02)", () => {
+    const prevSigning = `prev-signing-${SHARED}`;
+    const prevReval = `prev-reval-${SHARED}`;
+    const { backend, storefront } = deployed();
+    const prints = parseFingerprints(backend[FINGERPRINTS_VARIABLE]) as Map<string, string>;
+    prints.set(
+      "STOREFRONT_SIGNING_SECRET_PREVIOUS",
+      fingerprint("STOREFRONT_SIGNING_SECRET_PREVIOUS", prevSigning),
+    );
+    prints.set("REVALIDATE_SECRET_PREVIOUS", fingerprint("REVALIDATE_SECRET_PREVIOUS", prevReval));
+    const formatted = formatFingerprints(prints);
+    expect(formatted).toContain(
+      `REVALIDATE_SECRET:${prints.get("REVALIDATE_SECRET")},REVALIDATE_SECRET_PREVIOUS:${prints.get("REVALIDATE_SECRET_PREVIOUS")}`,
+    );
+
+    // Valid active rotation passes on both apps (backend does not hold REVALIDATE_SECRET_PREVIOUS).
+    expect(
+      secretFingerprintCheck(
+        {
+          ...backend,
+          [FINGERPRINTS_VARIABLE]: formatted,
+          STOREFRONT_SIGNING_SECRET_PREVIOUS: prevSigning,
+          // Manual production Stripe webhook rotation without fingerprint is allowed.
+          STRIPE_WEBHOOK_SECRET_PREVIOUS: "manual-prev-hook-secret",
+        },
+        "backend",
+        true,
+      )?.level,
+    ).toBe("ok");
+    expect(
+      secretFingerprintCheck(
+        {
+          ...storefront,
+          [FINGERPRINTS_VARIABLE]: formatted,
+          STOREFRONT_SIGNING_SECRET_PREVIOUS: prevSigning,
+          REVALIDATE_SECRET_PREVIOUS: prevReval,
+        },
+        "storefront",
+        true,
+      )?.level,
+    ).toBe("ok");
+
+    // Mismatched *_PREVIOUS fails immediately without leaking the secret.
+    const bad = secretFingerprintCheck(
+      {
+        ...storefront,
+        [FINGERPRINTS_VARIABLE]: formatted,
+        STOREFRONT_SIGNING_SECRET_PREVIOUS: prevSigning,
+        REVALIDATE_SECRET_PREVIOUS: "tampered-value",
+      },
+      "storefront",
+      true,
+    );
+    expect(bad?.level).toBe("error");
+    expect(bad?.details).toEqual(["REVALIDATE_SECRET_PREVIOUS: does not match its fingerprint"]);
+    expect(JSON.stringify(bad)).not.toContain("tampered-value");
+
+    // Missing fingerprinted *_PREVIOUS fails.
+    const missing = secretFingerprintCheck(
+      {
+        ...backend,
+        [FINGERPRINTS_VARIABLE]: formatted,
+      },
+      "backend",
+      true,
+    );
+    expect(missing?.level).toBe("error");
+    expect(missing?.details).toEqual([
+      "STOREFRONT_SIGNING_SECRET_PREVIOUS: not set, but fingerprinted",
+    ]);
+  });
 });
 
 describe("Payload's database over TLS (D136, D172)", () => {

@@ -53,7 +53,7 @@ export const KEY_KINDS: readonly KeyKind[] = [
     id: "s3-key",
     name: "S3/R2 access key",
     pattern: new RegExp(
-      `(?<=${word}(?:(?:STAGING_)?S3|R2_ADMIN)_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY)[ \\t]*[=:][ \\t]*["']?)[A-Za-z0-9/+]{20,}`,
+      `(?<=${word}(?:(?:STAGING_|PRODUCTION_|BACKUP_)?S3|R2_ADMIN)_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY)[ \\t]*[=:][ \\t]*["']?)[A-Za-z0-9/+]{20,}`,
       "g",
     ),
   },

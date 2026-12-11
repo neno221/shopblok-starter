@@ -1,22 +1,25 @@
-// `pnpm staging:secrets` (M7 D134, T114; M9 D172, T131): generates staging's secrets and writes
-// them, with the integrations' test keys and Neon Payload Postgres' URI, straight into Railway's
-// `staging` environment and Vercel's Production and Preview environments, through their APIs. The
-// runner is here, with every platform call behind `fetch`, so its test drives it against stand-ins
-// for Vercel, Railway and Stripe; `scripts/staging-secrets.ts` is the command.
+// `pnpm staging:secrets [--env=staging|production]` (M7 D134, T114; M9 D172, T131, T141):
+// generates deployment secrets and writes them — plus Neon Payload Postgres' URI (and, on staging
+// only, the integrations' test keys and Stripe's test webhook) — straight into Railway's `staging`
+// or `production` environment and Vercel's project through their APIs. Also supports zero-downtime
+// dual-key rotation (`--rotate=<NAME>` and `--retire=<NAME>`, GAP-02). The runner is here, with
+// every platform call behind `fetch`, so its test drives it against stand-ins for Vercel, Railway
+// and Stripe; `scripts/staging-secrets.ts` is the command.
 //
 // What it promises:
-// - it acts only on the projects in STAGING_VERCEL_PROJECT_ID and STAGING_RAILWAY_PROJECT_ID, on
-//   Railway's `staging` environment, and checks both before its first write;
-// - it prints names and outcomes only: every line goes through `maskKeys` (scripts/mask-keys.ts's
-//   masking) with every value it has generated, copied or been given;
-// - it never reads a secret back: whether a secret is set already is told by the fingerprints
-//   (SHOPBLOK_SECRET_FINGERPRINTS, a plain variable on Vercel and Railway), Vercel's target
-//   coverage (`production` and `preview`), and Railway's variable keys across `medusa`,
-//   `medusa-worker`, and `meilisearch` (sealed values return `null`, which still counts as set).
+// - it acts only on the named environment's projects (`STAGING_*` or `PRODUCTION_*`), and refuses
+//   any mismatch or staging/production collision before its first write;
+// - on `--env=production`, it copies ZERO integration keys and never touches Stripe webhooks
+//   (live keys are entered directly by the owner in platform dashboards, GO-LIVE.md step 4);
+// - it prints names and outcomes only: every line goes through `maskKeys` with every value it has
+//   generated, copied or been given;
+// - it never reads a secret back from Vercel (write-only) or sealed Railway variables (`null`).
 import { hostOf, isLocalHost } from "./checks.ts";
 import {
+  DUAL_KEY_SECRETS,
   FINGERPRINTS_VARIABLE,
   SECRETS,
+  dualKeySpec,
   fingerprint,
   formatFingerprints,
   generateValue,
@@ -24,7 +27,7 @@ import {
   postgresTls,
   type SecretSpec,
 } from "./deploy-secrets.ts";
-import { deployVariables } from "./deploy-variables.ts";
+import { deployVariables, type DeployTargetEnv } from "./deploy-variables.ts";
 import { maskKeys } from "./no-keys.ts";
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -35,19 +38,24 @@ export const RAILWAY_API = "https://backboard.railway.com/graphql/v2";
 export const STRIPE_API = "https://api.stripe.com";
 const MAX_PAGES = 100;
 
-/** The Railway environment this script writes to; any other is refused (D134). */
-export const RAILWAY_ENVIRONMENT = "staging";
+/** Default Railway environment when `--env` is omitted (backwards-compatible). */
+export const RAILWAY_ENVIRONMENT: DeployTargetEnv = "staging";
 /** Railway's services, as `.railway/railway.ts` names them. */
 export const RAILWAY_SERVICES = {
   backend: ["medusa", "medusa-worker"],
   meilisearch: ["meilisearch"],
   server: "medusa",
 } as const;
-/** What staging's Vercel project builds (G11): this repository's storefront. */
+/** What the storefront Vercel project builds (G11 / GO-LIVE.md): this repository's storefront. */
 export const STOREFRONT_REPOSITORY = "neno221/shopblok-starter";
 export const STOREFRONT_ROOT = "apps/storefront";
-/** Vercel's environments a staging variable is written to (D132: Production is staging). */
+/** Default Vercel targets for staging (D132: Production is staging, previews share it). */
 export const VERCEL_TARGETS = ["production", "preview"] as const;
+/** Vercel target environments per deployment stage (production writes to Production only). */
+export const VERCEL_TARGETS_BY_ENV: Readonly<Record<DeployTargetEnv, readonly string[]>> = {
+  staging: ["production", "preview"],
+  production: ["production"],
+};
 
 /** Where Medusa's Stripe provider takes its webhooks, and the events it handles. */
 export const STRIPE_WEBHOOK_PATH = "/hooks/payment/stripe_stripe";
@@ -60,39 +68,82 @@ export const STRIPE_EVENTS = [
 /** The fingerprints' record that the webhook's secret is stored (it is no table secret). */
 export const WEBHOOK_RECORD = "STRIPE_WEBHOOK_SECRET";
 
-export const HELP = `pnpm staging:secrets [--dry-run] [--rotate=<NAME> [--force]]
+export const HELP = `pnpm staging:secrets [--env=staging|production] [--dry-run] [--rotate=<NAME> [--force]] [--retire=<NAME>]
 
-Generates staging's secrets and sets them, the integrations' test keys and Neon's Payload database
-URI (STAGING_PAYLOAD_DATABASE_URL / DATABASE_URI) in Railway's staging environment and Vercel's
-Production and Preview (D134, D172). Prints names only. Needs VERCEL_TOKEN, RAILWAY_TOKEN (the
-staging environment's project token), STAGING_VERCEL_PROJECT_ID and STAGING_RAILWAY_PROJECT_ID, and
-acts on those two projects only.
+Generates deployment secrets and sets them plus Neon's Payload database URI in Railway and Vercel
+(D134, D172, M9 T141). Prints names only.
 
-  --dry-run        say what it would do; writes nothing
-  --rotate=<NAME>  a new value for one secret of the table, by its rotation rule
-                   (AUTH_MFA_ENCRYPTION_KEY locks out enrolled admins: only with --force)
-  -h, --help       this text`;
+  --env=staging|production  target environment (default: staging).
+                            - staging: requires STAGING_{VERCEL,RAILWAY}_PROJECT_ID; copies test
+                              integration keys, STAGING_PAYLOAD_DATABASE_URL (or DATABASE_URI),
+                              and Stripe test webhook to Railway staging & Vercel production+preview.
+                            - production: requires PRODUCTION_{VERCEL,RAILWAY}_PROJECT_ID; copies
+                              PRODUCTION_PAYLOAD_DATABASE_URL and ZERO integration keys (live keys
+                              belong in platform dashboards, GO-LIVE.md step 4) to Railway
+                              production & Vercel production only.
+  --dry-run                 say what it would do; writes nothing
+  --rotate=<NAME>           rotate one secret (table secret, or STRIPE_WEBHOOK_SECRET on staging).
+                            Dual-key secrets (REVALIDATE_SECRET, STOREFRONT_SIGNING_SECRET,
+                            STRIPE_WEBHOOK_SECRET) stage <NAME>_PREVIOUS for zero-downtime rollout
+                            (pass PREVIOUS_<NAME> when sealed on Railway, or --force for in-place).
+                            AUTH_MFA_ENCRYPTION_KEY locks out enrolled admins: only with --force.
+  --retire=<NAME>           remove <NAME>_PREVIOUS and its fingerprint after a dual-key rollout
+                            (${DUAL_KEY_SECRETS.map((each) => each.name).join(", ")})
+  -h, --help                this text`;
 
-export type Options = { dryRun: boolean; rotate: string | undefined; force: boolean };
+export type Options = {
+  env: DeployTargetEnv;
+  dryRun: boolean;
+  rotate: string | undefined;
+  retire: string | undefined;
+  force: boolean;
+};
+
+const ROTATABLE_NAMES = [...SECRETS.map((each) => each.name), WEBHOOK_RECORD];
+const RETIRABLE_NAMES = DUAL_KEY_SECRETS.map((each) => each.name);
 
 export function parseArgs(argv: readonly string[]): Options | "help" | { error: string } {
-  const options: Options = { dryRun: false, rotate: undefined, force: false };
+  const options: Options = {
+    env: "staging",
+    dryRun: false,
+    rotate: undefined,
+    retire: undefined,
+    force: false,
+  };
   for (const arg of argv) {
     if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--force") options.force = true;
-    else if (arg.startsWith("--rotate=")) options.rotate = arg.slice("--rotate=".length).trim();
+    else if (arg.startsWith("--env=")) {
+      const target = arg.slice("--env=".length).trim();
+      if (target !== "staging" && target !== "production")
+        return { error: `--env must be "staging" or "production", not "${target}".` };
+      options.env = target;
+    } else if (arg.startsWith("--rotate=")) options.rotate = arg.slice("--rotate=".length).trim();
+    else if (arg.startsWith("--retire=")) options.retire = arg.slice("--retire=".length).trim();
     else if (arg === "-h" || arg === "--help") return "help";
     else return { error: `Unknown option ${arg}` };
   }
+  if (options.rotate !== undefined && options.retire !== undefined)
+    return { error: "--rotate and --retire cannot be combined in one run." };
   if (options.rotate !== undefined) {
-    const spec = SECRETS.find((each) => each.name === options.rotate);
-    if (spec === undefined)
+    if (!ROTATABLE_NAMES.includes(options.rotate))
       return {
-        error: `--rotate takes one of the table's names: ${SECRETS.map((each) => each.name).join(", ")}.`,
+        error: `--rotate takes one of: ${ROTATABLE_NAMES.join(", ")}.`,
       };
-    if (spec.rotation === "lock-out" && !options.force)
+    if (options.rotate === WEBHOOK_RECORD && options.env === "production")
+      return {
+        error: `${WEBHOOK_RECORD} cannot be rotated via --env=production (live Stripe keys are never in a session); rotate it in Stripe and Railway dashboards (GO-LIVE.md, "Rotating a secret").`,
+      };
+    const spec = SECRETS.find((each) => each.name === options.rotate);
+    if (spec?.rotation === "lock-out" && !options.force)
       return {
         error: `${spec.name}: ${spec.effect}. Run it again with --force if that is what you want.`,
+      };
+  }
+  if (options.retire !== undefined) {
+    if (!RETIRABLE_NAMES.includes(options.retire))
+      return {
+        error: `--retire takes a dual-key secret: ${RETIRABLE_NAMES.join(", ")}.`,
       };
   }
   if (options.force && options.rotate === undefined)
@@ -132,22 +183,25 @@ export type SecretDecision = { spec: SecretSpec; action: "kept" | "set" | "rotat
 
 /**
  * Which secrets get a new value: one with no fingerprint, whose Vercel copy does not cover every
- * `VERCEL_TARGETS` (`production` and `preview`), or whose Railway copy is missing on any target
- * service (`medusa`, `medusa-worker`, `meilisearch`) is set; `--rotate` sets it again. Railway
- * sealed variables appear in GraphQL with value `null`, which still counts as set.
+ * target for the active environment (`production`+`preview` on staging, `production` on
+ * production), or whose Railway copy is missing on any target service (`medusa`, `medusa-worker`,
+ * `meilisearch`) is set; `--rotate` sets it again. Railway sealed variables appear in GraphQL with
+ * value `null`, which still counts as set.
  */
 export function decideSecrets(input: {
   prints: ReadonlyMap<string, string>;
   vercelTargets: ReadonlyMap<string, ReadonlySet<string>>;
   railwayVars: ReadonlyMap<string, ReadonlyMap<string, string | null>>;
   rotate: string | undefined;
+  expectedVercelTargets?: readonly string[];
 }): SecretDecision[] {
+  const wantTargets = input.expectedVercelTargets ?? VERCEL_TARGETS;
   return SECRETS.map((spec) => {
     if (input.rotate === spec.name) return { spec, action: "rotate" };
     const hasTargets = spec.homes.every((home) => {
       if (home.app === "storefront") {
         const targets = input.vercelTargets.get(home.variable);
-        return VERCEL_TARGETS.every((target) => targets?.has(target) ?? false);
+        return wantTargets.every((target) => targets?.has(target) ?? false);
       }
       const services =
         home.app === "backend" ? RAILWAY_SERVICES.backend : RAILWAY_SERVICES.meilisearch;
@@ -182,21 +236,31 @@ export function secretWrites(
 }
 
 /**
- * The integrations' keys the session holds, under each app's names (`deployVariables()`'s
+ * The integrations' keys the session holds for staging (`deployVariables("staging")`'s
  * `integration` rows): R2's from `STAGING_S3_*`, every other from the same name. A key the session
- * lacks is `missing` (that integration stays on its fallback). Stripe's webhook secret and
- * Payload's database address have their own steps.
+ * lacks is `missing` (that integration stays on its fallback). Stripe's webhook secret, its
+ * rotation previous variable, and Payload's database addresses have their own steps.
+ * Never called on `--env=production` (live keys are entered directly by the owner).
  */
-export function integrationWrites(env: Env): {
+export function integrationWrites(
+  env: Env,
+  targetEnv: DeployTargetEnv = "staging",
+): {
   writes: Write[];
   missing: string[];
   optionalMissing: string[];
 } {
-  const rows = deployVariables().filter(
-    (each) =>
-      each.source === "integration" &&
-      each.name !== WEBHOOK_RECORD &&
-      each.name !== "PAYLOAD_DATABASE_URL",
+  if (targetEnv === "production") {
+    return { writes: [], missing: [], optionalMissing: [] };
+  }
+  const excluded = new Set([
+    WEBHOOK_RECORD,
+    "STRIPE_WEBHOOK_SECRET_PREVIOUS",
+    "PAYLOAD_DATABASE_URL",
+    "PAYLOAD_DATABASE_URL_DIRECT",
+  ]);
+  const rows = deployVariables("staging").filter(
+    (each) => each.source === "integration" && !excluded.has(each.name),
   );
   const byName = new Map<string, { targets: Target[]; optional: boolean }>();
   for (const row of rows) {
@@ -270,6 +334,36 @@ export function withTls(url: string): string {
     throw new Refusal("Payload's database address must enforce sslmode=verify-full.");
   }
   return result;
+}
+
+function validateRemotePayloadUrl(
+  payloadKey: string,
+  payloadUrl: string,
+  targetEnv: DeployTargetEnv,
+): string {
+  let rawParsed: URL | undefined;
+  try {
+    rawParsed = new URL(payloadUrl);
+  } catch {
+    rawParsed = undefined;
+  }
+  if (rawParsed !== undefined && /^postgres(?:ql)?:$/.test(rawParsed.protocol)) {
+    const rawHost = hostOf(payloadUrl) ?? "";
+    if (rawHost === "" || isLocalHost(rawHost))
+      throw new Refusal(
+        `${payloadKey} points to a local or empty host; ${targetEnv} requires Neon Postgres (aws-eu-central-1).`,
+      );
+    for (const [k, v] of rawParsed.searchParams.entries()) {
+      if (k.toLowerCase() === "host") {
+        const qHost = v.trim().replace(/^\[(.*)\]$/, "$1");
+        if (qHost === "" || isLocalHost(qHost))
+          throw new Refusal(
+            `${payloadKey} uses a local or empty host query parameter; ${targetEnv} requires Neon Postgres (aws-eu-central-1).`,
+          );
+      }
+    }
+  }
+  return withTls(payloadUrl);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -403,6 +497,17 @@ export class RailwayApi {
       { input: { ...scope, serviceId, variables, replace: false, skipDeploys: true } },
     );
   }
+
+  /** Removes a single variable (used by `--retire` to drop `*_PREVIOUS`). */
+  async removeVariable(
+    scope: { projectId: string; environmentId: string },
+    serviceId: string,
+    name: string,
+  ): Promise<void> {
+    await this.query("mutation ($input: VariableDeleteInput!) { variableDelete(input: $input) }", {
+      input: { ...scope, serviceId, name },
+    });
+  }
 }
 
 export type VercelEnvEntry = { id: string; key: string; type: string; target: string[] };
@@ -437,7 +542,7 @@ export class VercelApi {
     const list = Array.isArray(teams) ? teams.map((each) => String(record(each).id)) : [];
     if (list.length > 1)
       throw new Refusal(
-        "VERCEL_TOKEN reaches more than one team: scope it to the staging project's team (CLOUD.md).",
+        "VERCEL_TOKEN reaches more than one team: scope it to the project's team (CLOUD.md).",
       );
     this.teamId = list[0];
   }
@@ -511,6 +616,7 @@ export class VercelApi {
   async upsert(
     projectId: string,
     entries: { key: string; value: string; sensitive: boolean }[],
+    targets: readonly string[] = VERCEL_TARGETS,
   ): Promise<void> {
     await this.call(
       `/v10/projects/${encodeURIComponent(projectId)}/env`,
@@ -523,14 +629,23 @@ export class VercelApi {
             // Vercel's Secret (write-only, never returned) or Config (readable: the fingerprints).
             type: entry.sensitive ? "sensitive" : "encrypted",
             visibility: entry.sensitive ? "secret" : "config",
-            target: [...VERCEL_TARGETS],
+            target: [...targets],
           })),
         ),
       },
       { upsert: "true" },
     );
   }
+
+  async removeEnv(projectId: string, entryId: string): Promise<void> {
+    await this.call(
+      `/v9/projects/${encodeURIComponent(projectId)}/env/${encodeURIComponent(entryId)}`,
+      { method: "DELETE" },
+    );
+  }
 }
+
+export type StripeEndpointMeta = { id: string; created: number };
 
 export class StripeApi {
   private readonly fetch: Fetch;
@@ -552,9 +667,8 @@ export class StripeApi {
     return record(await json(response, "Stripe"));
   }
 
-  /** Every endpoint at `url` (an earlier roll that failed half-way can leave two). */
-  async findEndpoints(url: string): Promise<string[]> {
-    const matches: string[] = [];
+  async findEndpointsWithMeta(url: string): Promise<StripeEndpointMeta[]> {
+    const matches: StripeEndpointMeta[] = [];
     const seenCursors = new Set<string>();
     let startingAfter: string | undefined;
     let completed = false;
@@ -566,7 +680,12 @@ export class StripeApi {
       const pageBody = await this.call(path);
       const list = Array.isArray(pageBody.data) ? pageBody.data.map(record) : [];
       for (const each of list) {
-        if (each.url === url) matches.push(String(each.id));
+        if (each.url === url) {
+          matches.push({
+            id: String(each.id),
+            created: typeof each.created === "number" ? each.created : 0,
+          });
+        }
       }
       if (pageBody.has_more !== true || list.length === 0) {
         completed = true;
@@ -585,6 +704,11 @@ export class StripeApi {
       );
     }
     return matches;
+  }
+
+  /** Every endpoint at `url` (an earlier roll or dual-key rotation can leave two). */
+  async findEndpoints(url: string): Promise<string[]> {
+    return (await this.findEndpointsWithMeta(url)).map((each) => each.id);
   }
 
   /** A new endpoint; Stripe returns its signing secret this once. */
@@ -616,13 +740,40 @@ export type RunInput = {
 };
 
 /** The names a set of writes lands on, for one line of output. */
-function where(targets: readonly Target[]): string {
+function where(targets: readonly Target[], vercelTargets: readonly string[]): string {
   const services = targets.flatMap((each) => (each.platform === "railway" ? [each.service] : []));
   const onVercel = targets.some((each) => each.platform === "vercel");
   return [
     ...(services.length > 0 ? [`Railway ${services.join(", ")}`] : []),
-    ...(onVercel ? [`Vercel ${VERCEL_TARGETS.join(", ")}`] : []),
+    ...(onVercel ? [`Vercel ${vercelTargets.join(", ")}`] : []),
   ].join("; ");
+}
+
+/**
+ * Resolves the currently active secret value to copy into `<NAME>_PREVIOUS` during dual-key
+ * rotation: explicit `PREVIOUS_<NAME>` in session env, else `<NAME>` in session env, else an
+ * unsealed value from Railway's `medusa` service. Validates against the active fingerprint when one
+ * exists so a mismatched manual value is refused before any write.
+ */
+function resolveCurrentForDualRotate(input: {
+  name: string;
+  env: Env;
+  railwayVars: ReadonlyMap<string, ReadonlyMap<string, string | null>>;
+  prints: ReadonlyMap<string, string>;
+}): string | undefined {
+  const explicitPrev = value(input.env, `PREVIOUS_${input.name}`);
+  const explicitCurr = value(input.env, input.name);
+  const rwRaw = input.railwayVars.get(RAILWAY_SERVICES.server)?.get(input.name);
+  const railwayCurr = typeof rwRaw === "string" && rwRaw.trim() !== "" ? rwRaw.trim() : undefined;
+  const candidate = explicitPrev ?? explicitCurr ?? railwayCurr;
+  if (candidate === undefined) return undefined;
+  const expectedPrint = input.prints.get(input.name);
+  if (expectedPrint !== undefined && fingerprint(input.name, candidate) !== expectedPrint) {
+    throw new Refusal(
+      `The current value supplied for ${input.name} does not match its active fingerprint in ${FINGERPRINTS_VARIABLE}; refusing to stage a mismatched ${input.name}_PREVIOUS.`,
+    );
+  }
+  return candidate;
 }
 
 export async function runStagingSecrets(input: RunInput): Promise<number> {
@@ -642,37 +793,60 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
     return 2;
   }
   const options = parsed;
+  const targetEnv = options.env;
+  const vercelTargets = VERCEL_TARGETS_BY_ENV[targetEnv];
+  const envFlag = targetEnv === "staging" ? "" : ` --env=${targetEnv}`;
   const env = input.env;
   // Everything the session holds that could be a value goes into the mask first.
   for (const [name, each] of Object.entries(env))
-    if (/TOKEN|KEY|SECRET|PASSWORD|DSN|EMAIL|_URL$|_URI$|^STAGING_S3_/.test(name)) remember(each);
+    if (
+      /TOKEN|KEY|SECRET|PASSWORD|DSN|EMAIL|_URL$|_URI$|^STAGING_|^PRODUCTION_|^PREVIOUS_/.test(name)
+    )
+      remember(each);
+
+  const vercelProjectVar =
+    targetEnv === "staging" ? "STAGING_VERCEL_PROJECT_ID" : "PRODUCTION_VERCEL_PROJECT_ID";
+  const railwayProjectVar =
+    targetEnv === "staging" ? "STAGING_RAILWAY_PROJECT_ID" : "PRODUCTION_RAILWAY_PROJECT_ID";
 
   try {
-    const required = [
-      "VERCEL_TOKEN",
-      "RAILWAY_TOKEN",
-      "STAGING_VERCEL_PROJECT_ID",
-      "STAGING_RAILWAY_PROJECT_ID",
-    ];
+    const required = ["VERCEL_TOKEN", "RAILWAY_TOKEN", vercelProjectVar, railwayProjectVar];
     const absent = required.filter((name) => value(env, name) === undefined);
     if (absent.length > 0)
-      throw new Refusal(`${absent.join(", ")} not set in this session (CLOUD.md, G11).`);
-    const live = liveKeyRefusal(env);
-    if (live !== undefined) throw new Refusal(live);
+      throw new Refusal(
+        `${absent.join(", ")} not set in this session (CLOUD.md, G11 / GO-LIVE.md).`,
+      );
+
+    if (targetEnv === "staging") {
+      const live = liveKeyRefusal(env);
+      if (live !== undefined) throw new Refusal(live);
+    } else {
+      // Production isolation guard: refuse if production IDs collide with staging IDs in env.
+      const stagingVercel = value(env, "STAGING_VERCEL_PROJECT_ID");
+      const stagingRailway = value(env, "STAGING_RAILWAY_PROJECT_ID");
+      if (stagingVercel !== undefined && stagingVercel === value(env, vercelProjectVar))
+        throw new Refusal(
+          "PRODUCTION_VERCEL_PROJECT_ID matches STAGING_VERCEL_PROJECT_ID: production must use its own Vercel project (GO-LIVE.md step 1).",
+        );
+      if (stagingRailway !== undefined && stagingRailway === value(env, railwayProjectVar))
+        throw new Refusal(
+          "PRODUCTION_RAILWAY_PROJECT_ID matches STAGING_RAILWAY_PROJECT_ID: verify project isolation before writing.",
+        );
+    }
 
     // 1. Which projects: both checked before anything is written.
     const railwayApi = new RailwayApi(input.fetch, value(env, "RAILWAY_TOKEN")!);
     const vercelApi = new VercelApi(input.fetch, value(env, "VERCEL_TOKEN")!);
-    const wantRailway = value(env, "STAGING_RAILWAY_PROJECT_ID")!;
-    const wantVercel = value(env, "STAGING_VERCEL_PROJECT_ID")!;
+    const wantRailway = value(env, railwayProjectVar)!;
+    const wantVercel = value(env, vercelProjectVar)!;
     const scope = await railwayApi.scope();
     if (scope.projectId !== wantRailway)
       throw new Refusal(
-        "RAILWAY_TOKEN is for another Railway project than STAGING_RAILWAY_PROJECT_ID: nothing was written.",
+        `RAILWAY_TOKEN is for another Railway project than ${railwayProjectVar}: nothing was written.`,
       );
-    if (scope.environmentName !== RAILWAY_ENVIRONMENT)
+    if (scope.environmentName !== targetEnv)
       throw new Refusal(
-        `RAILWAY_TOKEN is for Railway's "${scope.environmentName}" environment, not "${RAILWAY_ENVIRONMENT}": nothing was written.`,
+        `RAILWAY_TOKEN is for Railway's "${scope.environmentName}" environment, not "${targetEnv}": nothing was written.`,
       );
     await vercelApi.resolveTeam();
     // The token reaches other projects too (CLOUD.md): the id must name one that builds this
@@ -680,15 +854,15 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
     const project = await vercelApi.project(wantVercel);
     if (project.id !== wantVercel)
       throw new Refusal(
-        "Vercel answered for another project than STAGING_VERCEL_PROJECT_ID: nothing was written.",
+        `Vercel answered for another project than ${vercelProjectVar}: nothing was written.`,
       );
     if (project.repository !== STOREFRONT_REPOSITORY || project.rootDirectory !== STOREFRONT_ROOT)
       throw new Refusal(
-        `STAGING_VERCEL_PROJECT_ID names a Vercel project that does not build ${STOREFRONT_REPOSITORY}'s ${STOREFRONT_ROOT}: nothing was written.`,
+        `${vercelProjectVar} names a Vercel project that does not build ${STOREFRONT_REPOSITORY}'s ${STOREFRONT_ROOT}: nothing was written.`,
       );
     const projectScope = { projectId: scope.projectId, environmentId: scope.environmentId };
     say(
-      `staging:secrets: Railway's ${RAILWAY_ENVIRONMENT} environment and Vercel's project, as named in the session.`,
+      `staging:secrets (${targetEnv}): Railway's ${targetEnv} environment and Vercel's project, as named in the session.`,
     );
 
     // 2. What is there, by name and target.
@@ -704,14 +878,14 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
       railwayVars.set(service, await railwayApi.variables(projectScope, services.get(service)!));
     }
     const envs = await vercelApi.envs(wantVercel);
-    const vercelTargets = new Map<string, Set<string>>();
+    const vercelTargetsMap = new Map<string, Set<string>>();
     for (const entry of envs) {
-      const targets = vercelTargets.get(entry.key) ?? new Set<string>();
+      const targets = vercelTargetsMap.get(entry.key) ?? new Set<string>();
       for (const target of entry.target) targets.add(target);
-      vercelTargets.set(entry.key, targets);
+      vercelTargetsMap.set(entry.key, targets);
     }
     const hasAllVercelTargets = (key: string) =>
-      VERCEL_TARGETS.every((target) => vercelTargets.get(key)?.has(target) ?? false);
+      vercelTargets.every((target) => vercelTargetsMap.get(key)?.has(target) ?? false);
     const printEntries = envs.filter((each) => each.key === FINGERPRINTS_VARIABLE);
     const printValues = await Promise.all(
       printEntries.map((each) => vercelApi.plainValue(wantVercel, each)),
@@ -725,116 +899,334 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
         `${FINGERPRINTS_VARIABLE} on Vercel is broken (${parsedPrints}); it is never set by hand.`,
       );
 
+    // 2b. `--retire=<NAME>`: clean up `<NAME>_PREVIOUS` after a dual-key rollout completes.
+    if (options.retire !== undefined) {
+      const dual = dualKeySpec(options.retire)!;
+      const railwayServicesToClear = dual.previousHomes.flatMap((home) =>
+        home.app === "backend"
+          ? RAILWAY_SERVICES.backend.filter(
+              (svc) => railwayVars.get(svc)?.has(dual.previousName) ?? false,
+            )
+          : [],
+      );
+      const vercelEntriesToClear = dual.previousHomes.some((home) => home.app === "storefront")
+        ? envs.filter((entry) => entry.key === dual.previousName)
+        : [];
+      const hadPrint = parsedPrints.has(dual.previousName);
+
+      // For Stripe webhooks on staging, also find older duplicate endpoints at Medusa's webhook URL.
+      const stripeKey = targetEnv === "staging" ? value(env, "STRIPE_API_KEY") : undefined;
+      let oldStripeEndpoints: string[] = [];
+      let stripeApi: StripeApi | undefined;
+      if (dual.stripeWebhook && stripeKey !== undefined) {
+        const domain = await railwayApi.publicDomain(
+          projectScope,
+          services.get(RAILWAY_SERVICES.server)!,
+        );
+        if (domain !== undefined) {
+          stripeApi = new StripeApi(input.fetch, stripeKey);
+          const found = await stripeApi.findEndpointsWithMeta(
+            `https://${domain}${STRIPE_WEBHOOK_PATH}`,
+          );
+          if (found.length > 1) {
+            const hasTimestamps = found.every((each) => each.created > 0);
+            const newestId = hasTimestamps
+              ? [...found].sort((a, b) => b.created - a.created)[0]!.id
+              : found[found.length - 1]!.id;
+            oldStripeEndpoints = found
+              .filter((each) => each.id !== newestId)
+              .map((each) => each.id);
+          }
+        }
+      }
+
+      say(options.dryRun ? "\nWould retire (--dry-run, nothing changed):" : "\nRetiring:");
+      if (
+        railwayServicesToClear.length === 0 &&
+        vercelEntriesToClear.length === 0 &&
+        !hadPrint &&
+        oldStripeEndpoints.length === 0
+      ) {
+        say(`  noop     ${dual.previousName} is already retired.`);
+        return 0;
+      }
+      for (const svc of railwayServicesToClear)
+        say(`  delete   ${dual.previousName}  (Railway ${svc})`);
+      if (vercelEntriesToClear.length > 0)
+        say(`  delete   ${dual.previousName}  (Vercel ${vercelTargets.join(", ")})`);
+      if (hadPrint) say(`  update   ${FINGERPRINTS_VARIABLE} (drop ${dual.previousName})`);
+      for (const id of oldStripeEndpoints) say(`  delete   old Stripe webhook endpoint ${id}`);
+
+      if (options.dryRun) {
+        say("\nstaging:secrets --dry-run: nothing written.");
+        return 0;
+      }
+
+      for (const svc of railwayServicesToClear) {
+        await railwayApi.removeVariable(projectScope, services.get(svc)!, dual.previousName);
+        say(`Railway ${svc}: ${dual.previousName} deleted (no redeploy).`);
+      }
+      for (const entry of vercelEntriesToClear) {
+        await vercelApi.removeEnv(wantVercel, entry.id);
+      }
+      if (vercelEntriesToClear.length > 0) {
+        say(`Vercel: ${dual.previousName} deleted.`);
+      }
+      if (hadPrint) {
+        const nextPrints = new Map(parsedPrints);
+        nextPrints.delete(dual.previousName);
+        const printsValue = formatFingerprints(nextPrints);
+        for (const svc of RAILWAY_SERVICES.backend) {
+          await railwayApi.upsert(projectScope, services.get(svc)!, {
+            [FINGERPRINTS_VARIABLE]: printsValue,
+          });
+          say(`Railway ${svc}: ${FINGERPRINTS_VARIABLE} committed (no redeploy).`);
+        }
+        await vercelApi.upsert(
+          wantVercel,
+          [{ key: FINGERPRINTS_VARIABLE, value: printsValue, sensitive: false }],
+          vercelTargets,
+        );
+        say(`Vercel: ${FINGERPRINTS_VARIABLE} committed (${vercelTargets.join(", ")}).`);
+      }
+      if (stripeApi !== undefined && oldStripeEndpoints.length > 0) {
+        for (const id of oldStripeEndpoints) await stripeApi.remove(id);
+        say(`Stripe: removed ${oldStripeEndpoints.length} retired webhook endpoint(s).`);
+      }
+      say(
+        `\nRetired ${dual.previousName}: redeploy ${dual.redeployOrder} to stop accepting the old secret.`,
+      );
+      return 0;
+    }
+
     // 3. The plan.
     const decisions = decideSecrets({
       prints: parsedPrints,
-      vercelTargets,
+      vercelTargets: vercelTargetsMap,
       railwayVars,
       rotate: options.rotate,
+      expectedVercelTargets: vercelTargets,
     });
     const secrets = secretWrites(decisions, parsedPrints, input.generate);
     for (const write of secrets.writes) remember(write.value);
-    const integrations = integrationWrites(env);
+
+    // Dual-key staging for table secrets (`REVALIDATE_SECRET`, `STOREFRONT_SIGNING_SECRET`).
+    const dualRotate = options.rotate !== undefined ? dualKeySpec(options.rotate) : undefined;
+    const previousWrites: Write[] = [];
+    let stagedPreviousFor: string | undefined;
+    if (
+      dualRotate !== undefined &&
+      !dualRotate.stripeWebhook &&
+      parsedPrints.has(dualRotate.name)
+    ) {
+      const currentVal = resolveCurrentForDualRotate({
+        name: dualRotate.name,
+        env,
+        railwayVars,
+        prints: parsedPrints,
+      });
+      if (currentVal !== undefined) {
+        remember(currentVal);
+        secrets.prints.set(
+          dualRotate.previousName,
+          fingerprint(dualRotate.previousName, currentVal),
+        );
+        for (const home of dualRotate.previousHomes) {
+          previousWrites.push({
+            variable: home.variable,
+            value: currentVal,
+            targets: targetsOf(home),
+          });
+        }
+        stagedPreviousFor = dualRotate.name;
+      } else if (!options.force) {
+        throw new Refusal(
+          `${dualRotate.name} is sealed on Railway so its current value cannot be copied to ${dualRotate.previousName} automatically. Pass the current value in PREVIOUS_${dualRotate.name} for zero-downtime rotation, or re-run with --force to rotate in place.`,
+        );
+      }
+    }
+
+    const integrations = integrationWrites(env, targetEnv);
     for (const write of integrations.writes) remember(write.value);
 
     say(options.dryRun ? "\nWould do (--dry-run, nothing written):" : "\nSecrets:");
     for (const { spec, action } of decisions) {
-      const homes = where(spec.homes.flatMap(targetsOf));
+      const homes = where(spec.homes.flatMap(targetsOf), vercelTargets);
       if (action === "kept") say(`  kept     ${spec.name}`);
       else if (action === "rotate") say(`  rotate   ${spec.name} (${homes}): ${spec.effect}`);
       else say(`  set      ${spec.name} (${homes})`);
     }
-    say("Integrations' keys (from the session):");
-    for (const write of integrations.writes)
-      say(`  set      ${write.variable}  → ${where(write.targets)}`);
-    for (const name of integrations.missing)
-      say(`  missing  ${name} (that integration stays on its fallback)`);
-    for (const name of integrations.optionalMissing)
-      say(`  optional ${name} (not set; using integration default)`);
+    for (const prev of previousWrites) {
+      say(
+        `  stage    ${prev.variable} (previous active value)  → ${where(prev.targets, vercelTargets)}`,
+      );
+    }
 
-    // Payload's database URI from Neon (D172): read from staging input, validated for remote host
-    // and sslmode=verify-full before any platform mutation.
-    const payloadInputs = [
-      ["STAGING_PAYLOAD_DATABASE_URL", value(env, "STAGING_PAYLOAD_DATABASE_URL")],
-      ["DATABASE_URI", value(env, "DATABASE_URI")],
-    ] as const;
+    if (targetEnv === "production") {
+      say(
+        "Integrations' keys: skipped on production (enter live keys directly in Railway and Vercel dashboards; GO-LIVE.md step 4).",
+      );
+    } else {
+      say("Integrations' keys (from the session):");
+      for (const write of integrations.writes)
+        say(`  set      ${write.variable}  → ${where(write.targets, vercelTargets)}`);
+      for (const name of integrations.missing)
+        say(`  missing  ${name} (that integration stays on its fallback)`);
+      for (const name of integrations.optionalMissing)
+        say(`  optional ${name} (not set; using integration default)`);
+    }
+
+    // Payload's database URI(s) from Neon (D172): pooled (`PAYLOAD_DATABASE_URL`) and optional
+    // direct/unpooled (`PAYLOAD_DATABASE_URL_DIRECT`) validated for remote host and verify-full.
+    const databaseWrites: Write[] = [];
+    const payloadInputs =
+      targetEnv === "staging"
+        ? ([
+            ["STAGING_PAYLOAD_DATABASE_URL", value(env, "STAGING_PAYLOAD_DATABASE_URL")],
+            ["DATABASE_URI", value(env, "DATABASE_URI")],
+          ] as const)
+        : ([
+            ["PRODUCTION_PAYLOAD_DATABASE_URL", value(env, "PRODUCTION_PAYLOAD_DATABASE_URL")],
+          ] as const);
     const payloadInput = payloadInputs.find(([, each]) => each !== undefined);
     const payloadKey = payloadInput?.[0];
     const payloadUrl = payloadInput?.[1];
     remember(payloadUrl);
-    const databaseWrites: Write[] = [];
     if (payloadUrl === undefined) {
+      const expectedVar =
+        targetEnv === "staging"
+          ? "STAGING_PAYLOAD_DATABASE_URL (or DATABASE_URI)"
+          : "PRODUCTION_PAYLOAD_DATABASE_URL";
       if (hasAllVercelTargets("PAYLOAD_DATABASE_URL"))
-        say(
-          "  kept     PAYLOAD_DATABASE_URL (already on Vercel; pass STAGING_PAYLOAD_DATABASE_URL to update)",
-        );
+        say(`  kept     PAYLOAD_DATABASE_URL (already on Vercel; pass ${expectedVar} to update)`);
       else
         say(
-          "  missing  PAYLOAD_DATABASE_URL: set STAGING_PAYLOAD_DATABASE_URL (or DATABASE_URI) to Neon's pooled aws-eu-central-1 URI (G11)",
+          `  missing  PAYLOAD_DATABASE_URL: set ${expectedVar} to Neon's pooled aws-eu-central-1 URI (${targetEnv === "staging" ? "G11" : "GO-LIVE.md step 1"})`,
         );
     } else {
-      let rawParsed: URL | undefined;
-      try {
-        rawParsed = new URL(payloadUrl);
-      } catch {
-        rawParsed = undefined;
+      if (
+        targetEnv === "production" &&
+        value(env, "STAGING_PAYLOAD_DATABASE_URL") !== undefined &&
+        payloadUrl === value(env, "STAGING_PAYLOAD_DATABASE_URL")
+      ) {
+        throw new Refusal(
+          "PRODUCTION_PAYLOAD_DATABASE_URL matches STAGING_PAYLOAD_DATABASE_URL: production must use its own Neon project (GO-LIVE.md step 1).",
+        );
       }
-      if (rawParsed !== undefined && /^postgres(?:ql)?:$/.test(rawParsed.protocol)) {
-        const rawHost = hostOf(payloadUrl) ?? "";
-        if (rawHost === "" || isLocalHost(rawHost))
-          throw new Refusal(
-            `${payloadKey} points to a local or empty host; staging requires Neon Postgres (aws-eu-central-1).`,
-          );
-        for (const [k, v] of rawParsed.searchParams.entries()) {
-          if (k.toLowerCase() === "host") {
-            const qHost = v.trim().replace(/^\[(.*)\]$/, "$1");
-            if (qHost === "" || isLocalHost(qHost))
-              throw new Refusal(
-                `${payloadKey} uses a local or empty host query parameter; staging requires Neon Postgres (aws-eu-central-1).`,
-              );
-          }
-        }
-      }
-      const copied = withTls(payloadUrl);
+      const copied = validateRemotePayloadUrl(payloadKey!, payloadUrl, targetEnv);
       remember(copied);
       databaseWrites.push({ variable: "PAYLOAD_DATABASE_URL", value: copied, targets: vercel() });
       say(
-        `  set      PAYLOAD_DATABASE_URL (Neon Postgres, sslmode=verify-full)  → ${where(vercel())}`,
+        `  set      PAYLOAD_DATABASE_URL (Neon Postgres, sslmode=verify-full)  → ${where(vercel(), vercelTargets)}`,
       );
     }
 
-    // Stripe's webhook, found by its URL.
-    const stripeKey = value(env, "STRIPE_API_KEY");
-    const domain = await railwayApi.publicDomain(
-      projectScope,
-      services.get(RAILWAY_SERVICES.server)!,
-    );
-    let webhook:
-      { url: string; endpoints: string[]; action: "kept" | "create" | "roll" } | undefined;
-    if (stripeKey === undefined)
-      say("  missing  STRIPE_WEBHOOK_SECRET: no STRIPE_API_KEY in the session");
-    else if (domain === undefined)
-      say("  missing  STRIPE_WEBHOOK_SECRET: Medusa's server has no public domain yet (G11)");
-    else {
-      const url = `https://${domain}${STRIPE_WEBHOOK_PATH}`;
-      const endpoints = await new StripeApi(input.fetch, stripeKey).findEndpoints(url);
-      const webhookOnRailway = RAILWAY_SERVICES.backend.every(
-        (service) => railwayVars.get(service)?.has(WEBHOOK_RECORD) ?? false,
-      );
-      const action =
-        endpoints.length === 0
-          ? "create"
-          : parsedPrints.has(WEBHOOK_RECORD) && webhookOnRailway
-            ? "kept"
-            : "roll";
-      webhook = { url, endpoints, action };
+    const directKey =
+      targetEnv === "staging"
+        ? "STAGING_PAYLOAD_DATABASE_URL_DIRECT"
+        : "PRODUCTION_PAYLOAD_DATABASE_URL_DIRECT";
+    const directUrl = value(env, directKey);
+    remember(directUrl);
+    if (directUrl !== undefined) {
+      if (
+        targetEnv === "production" &&
+        (directUrl === value(env, "STAGING_PAYLOAD_DATABASE_URL_DIRECT") ||
+          directUrl === value(env, "STAGING_PAYLOAD_DATABASE_URL"))
+      ) {
+        throw new Refusal(
+          `${directKey} matches a staging Neon URL: production must use its own Neon project.`,
+        );
+      }
+      const copiedDirect = validateRemotePayloadUrl(directKey, directUrl, targetEnv);
+      remember(copiedDirect);
+      databaseWrites.push({
+        variable: "PAYLOAD_DATABASE_URL_DIRECT",
+        value: copiedDirect,
+        targets: vercel(),
+      });
       say(
-        action === "kept"
-          ? `  kept     ${WEBHOOK_RECORD} (Stripe's endpoint for Medusa's server exists, its secret is stored)`
-          : action === "create"
-            ? `  create   Stripe's webhook endpoint for Medusa's server, and ${WEBHOOK_RECORD}`
-            : `  roll     Stripe's webhook endpoint for Medusa's server (its stored secret is gone): a new endpoint and ${WEBHOOK_RECORD}`,
+        `  set      PAYLOAD_DATABASE_URL_DIRECT (Neon direct URI, sslmode=verify-full)  → ${where(vercel(), vercelTargets)}`,
       );
+    }
+
+    // Stripe's webhook (staging only — live webhooks are created by the owner in Stripe Dashboard).
+    const stripeKey = targetEnv === "staging" ? value(env, "STRIPE_API_KEY") : undefined;
+    let webhook:
+      | {
+          url: string;
+          endpoints: string[];
+          action: "kept" | "create" | "roll" | "rotate-dual";
+          previousSecret?: string;
+        }
+      | undefined;
+    if (targetEnv === "staging") {
+      const domain = await railwayApi.publicDomain(
+        projectScope,
+        services.get(RAILWAY_SERVICES.server)!,
+      );
+      const rotateWebhook = options.rotate === WEBHOOK_RECORD;
+      if (stripeKey === undefined) {
+        if (rotateWebhook)
+          throw new Refusal(`--rotate=${WEBHOOK_RECORD} requires STRIPE_API_KEY in the session.`);
+        say("  missing  STRIPE_WEBHOOK_SECRET: no STRIPE_API_KEY in the session");
+      } else if (domain === undefined) {
+        if (rotateWebhook)
+          throw new Refusal(
+            `--rotate=${WEBHOOK_RECORD} requires Medusa's public domain on Railway (G11).`,
+          );
+        say("  missing  STRIPE_WEBHOOK_SECRET: Medusa's server has no public domain yet (G11)");
+      } else {
+        const url = `https://${domain}${STRIPE_WEBHOOK_PATH}`;
+        const endpoints = await new StripeApi(input.fetch, stripeKey).findEndpoints(url);
+        const webhookOnRailway = RAILWAY_SERVICES.backend.every(
+          (service) => railwayVars.get(service)?.has(WEBHOOK_RECORD) ?? false,
+        );
+        if (rotateWebhook) {
+          const currentHook = resolveCurrentForDualRotate({
+            name: WEBHOOK_RECORD,
+            env,
+            railwayVars,
+            prints: parsedPrints,
+          });
+          if (currentHook !== undefined) {
+            remember(currentHook);
+            webhook = { url, endpoints, action: "rotate-dual", previousSecret: currentHook };
+            stagedPreviousFor = WEBHOOK_RECORD;
+            say(
+              `  rotate   ${WEBHOOK_RECORD} (zero-downtime: new endpoint + stage STRIPE_WEBHOOK_SECRET_PREVIOUS; keep old endpoint until --retire=${WEBHOOK_RECORD})`,
+            );
+          } else if (endpoints.length === 0 || !parsedPrints.has(WEBHOOK_RECORD)) {
+            webhook = { url, endpoints, action: endpoints.length === 0 ? "create" : "roll" };
+            say(
+              `  ${webhook.action.padEnd(8)} Stripe's webhook endpoint for Medusa's server, and ${WEBHOOK_RECORD}`,
+            );
+          } else if (options.force) {
+            webhook = { url, endpoints, action: "roll" };
+            say(
+              `  roll     ${WEBHOOK_RECORD} (--force in-place cutover: new endpoint, removing old endpoint)`,
+            );
+          } else {
+            throw new Refusal(
+              `${WEBHOOK_RECORD} is sealed on Railway so its current value cannot be copied to STRIPE_WEBHOOK_SECRET_PREVIOUS automatically. Pass the current value in PREVIOUS_${WEBHOOK_RECORD} for zero-downtime rotation, or re-run with --force to rotate in place.`,
+            );
+          }
+        } else {
+          const action =
+            endpoints.length === 0
+              ? "create"
+              : parsedPrints.has(WEBHOOK_RECORD) && webhookOnRailway
+                ? "kept"
+                : "roll";
+          webhook = { url, endpoints, action };
+          say(
+            action === "kept"
+              ? `  kept     ${WEBHOOK_RECORD} (Stripe's endpoint for Medusa's server exists, its secret is stored)`
+              : action === "create"
+                ? `  create   Stripe's webhook endpoint for Medusa's server, and ${WEBHOOK_RECORD}`
+                : `  roll     Stripe's webhook endpoint for Medusa's server (its stored secret is gone): a new endpoint and ${WEBHOOK_RECORD}`,
+          );
+        }
+      }
     }
 
     if (options.dryRun) {
@@ -846,7 +1238,12 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
     // failure before fingerprints commit, best-effort delete that newly created endpoint. Write
     // SHOPBLOK_SECRET_FINGERPRINTS only as a separate final commit step after all Railway and
     // Vercel secret/integration mutations succeed; old rolled endpoints go last outside rollback.
-    const writes = [...secrets.writes, ...integrations.writes, ...databaseWrites];
+    const writes = [
+      ...secrets.writes,
+      ...previousWrites,
+      ...integrations.writes,
+      ...databaseWrites,
+    ];
     const prints = secrets.prints;
     const stripe = stripeKey === undefined ? undefined : new StripeApi(input.fetch, stripeKey);
     let createdWebhookId: string | undefined;
@@ -863,6 +1260,17 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
           targets: railway(RAILWAY_SERVICES.backend),
         });
         prints.set(WEBHOOK_RECORD, fingerprint(WEBHOOK_RECORD, created.secret));
+        if (webhook.action === "rotate-dual" && webhook.previousSecret !== undefined) {
+          writes.push({
+            variable: "STRIPE_WEBHOOK_SECRET_PREVIOUS",
+            value: webhook.previousSecret,
+            targets: railway(RAILWAY_SERVICES.backend),
+          });
+          prints.set(
+            "STRIPE_WEBHOOK_SECRET_PREVIOUS",
+            fingerprint("STRIPE_WEBHOOK_SECRET_PREVIOUS", webhook.previousSecret),
+          );
+        }
       }
 
       const byService = new Map<string, Record<string, string>>();
@@ -882,8 +1290,8 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
         say(`Railway ${service}: ${Object.keys(variables).length} variables set (no redeploy).`);
       }
       if (toVercel.length > 0) {
-        await vercelApi.upsert(wantVercel, toVercel);
-        say(`Vercel: ${toVercel.length} variables set (${VERCEL_TARGETS.join(", ")}).`);
+        await vercelApi.upsert(wantVercel, toVercel, vercelTargets);
+        say(`Vercel: ${toVercel.length} variables set (${vercelTargets.join(", ")}).`);
       }
 
       const printsValue = formatFingerprints(prints);
@@ -904,10 +1312,12 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
           say(`Railway ${service}: ${FINGERPRINTS_VARIABLE} committed (no redeploy).`);
         }
         if (!vercelHasAllPrints) {
-          await vercelApi.upsert(wantVercel, [
-            { key: FINGERPRINTS_VARIABLE, value: printsValue, sensitive: false },
-          ]);
-          say(`Vercel: ${FINGERPRINTS_VARIABLE} committed (${VERCEL_TARGETS.join(", ")}).`);
+          await vercelApi.upsert(
+            wantVercel,
+            [{ key: FINGERPRINTS_VARIABLE, value: printsValue, sensitive: false }],
+            vercelTargets,
+          );
+          say(`Vercel: ${FINGERPRINTS_VARIABLE} committed (${vercelTargets.join(", ")}).`);
         }
       }
       // Disarm webhook rollback once secrets and fingerprints have committed cleanly.
@@ -929,6 +1339,13 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
       say(
         `Stripe: the old webhook endpoint removed. Redeploy Medusa's server now: until it runs with the new ${WEBHOOK_RECORD}, its signature check refuses Stripe's events, which Stripe retries (for up to three days).`,
       );
+    }
+
+    if (stagedPreviousFor !== undefined && dualRotate !== undefined) {
+      say(
+        `\nRotated ${dualRotate.name} (zero-downtime): redeploy ${dualRotate.redeployOrder}, then run \`pnpm staging:secrets${envFlag} --retire=${dualRotate.name}\`.`,
+      );
+      return 0;
     }
 
     const rotated = decisions.find((each) => each.action === "rotate");

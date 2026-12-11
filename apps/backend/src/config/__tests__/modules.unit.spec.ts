@@ -250,14 +250,30 @@ describe("buildModules", () => {
       }
     });
 
-    it("takes the trimmed keys, manual capture and automatic payment methods", () => {
+    it("takes the trimmed keys, manual capture, automatic payment methods, and optional previous webhook secret", () => {
       expect(entry(STRIPE, PAYMENT).options.providers).toEqual([
         {
-          resolve: "@medusajs/medusa/payment-stripe",
+          resolve: "./src/modules/stripe-payment",
           id: "stripe",
           options: {
             apiKey: "sk_test_fake",
             webhookSecret: "stand-in",
+            capture: false,
+            automaticPaymentMethods: true,
+          },
+        },
+      ]);
+      expect(
+        entry({ ...STRIPE, STRIPE_WEBHOOK_SECRET_PREVIOUS: " old-stand-in " }, PAYMENT).options
+          .providers,
+      ).toEqual([
+        {
+          resolve: "./src/modules/stripe-payment",
+          id: "stripe",
+          options: {
+            apiKey: "sk_test_fake",
+            webhookSecret: "stand-in",
+            webhookSecretPrevious: "old-stand-in",
             capture: false,
             automaticPaymentMethods: true,
           },

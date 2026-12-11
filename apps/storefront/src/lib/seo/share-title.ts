@@ -38,21 +38,37 @@ export function shareTitleQuery(
   return `?${query.toString()}`;
 }
 
+function normalizeSecrets(secret: string | readonly (string | undefined)[] | undefined): string[] {
+  const raw = Array.isArray(secret) ? secret : [secret];
+  const unique = new Set<string>();
+  for (const item of raw) {
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (trimmed !== "") unique.add(trimmed);
+    }
+  }
+  return [...unique];
+}
+
 /** The title an address names for the market's picture, if its signature is this shop's. */
 export function verifiedShareTitle(
   market: string,
   params: URLSearchParams,
-  secret: string | undefined,
+  secret: string | readonly (string | undefined)[] | undefined,
 ): string | undefined {
-  const key = secret?.trim() ?? "";
+  const keys = normalizeSecrets(secret);
   const title = params.get("title");
   const given = params.get("sig");
-  if (key === "" || title === null || given === null || title === "") return undefined;
-  const expected = Buffer.from(signature(market, title, key));
+  if (keys.length === 0 || title === null || given === null || title === "") return undefined;
   const received = Buffer.from(given);
-  return expected.length === received.length && timingSafeEqual(expected, received)
-    ? title
-    : undefined;
+  let matched = false;
+  for (const key of keys) {
+    const expected = Buffer.from(signature(market, title, key));
+    if (expected.length === received.length && timingSafeEqual(expected, received)) {
+      matched = true;
+    }
+  }
+  return matched ? title : undefined;
 }
 
 /**
@@ -66,7 +82,7 @@ export function verifiedShareTitle(
 export function shareImageQuery(
   market: string,
   params: URLSearchParams,
-  secret: string | undefined,
+  secret: string | readonly (string | undefined)[] | undefined,
 ): { title: string | undefined } | "redirect" {
   const names = [...params.keys()];
   if (names.length === 0) return { title: undefined };

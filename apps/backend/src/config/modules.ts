@@ -214,11 +214,14 @@ export function buildModules(env: Env): InputConfigModules {
       options: {
         providers: [
           {
-            resolve: "@medusajs/medusa/payment-stripe",
+            resolve: "./src/modules/stripe-payment",
             id: "stripe",
             options: {
               apiKey: env.STRIPE_API_KEY?.trim(),
               webhookSecret: env.STRIPE_WEBHOOK_SECRET?.trim(),
+              ...(has(env, "STRIPE_WEBHOOK_SECRET_PREVIOUS")
+                ? { webhookSecretPrevious: env.STRIPE_WEBHOOK_SECRET_PREVIOUS?.trim() }
+                : {}),
               capture: false,
               automaticPaymentMethods: true,
             },

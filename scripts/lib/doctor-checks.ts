@@ -55,6 +55,8 @@ export type Context = {
    * secret is an error whatever `NODE_ENV` says, and the fingerprints and Payload's TLS are checked.
    */
   deployed?: boolean;
+  /** Override current UTC time for deterministic date-bounded checks (`CSP_REPORT_ONLY_UNTIL`). */
+  now?: Date;
 };
 
 const statusOf = (statuses: readonly IntegrationStatus[], id: IntegrationStatus["id"]) =>
@@ -622,17 +624,58 @@ function stripeLiveKeys(envs: AppEnvs, only?: AppName): Check[] {
   ];
 }
 
+/** Maximum days ahead `CSP_REPORT_ONLY_UNTIL` may be set in production (GO-LIVE.md step 10). */
+export const MAX_CSP_REPORT_ONLY_DAYS = 30;
+
+/** Parses a strict `YYYY-MM-DD` calendar date in UTC, or `undefined` if malformed/impossible. */
+export function parseIsoUtcDate(
+  raw: string,
+): { iso: string; startOfDayUtcMs: number; endOfDayUtcMs: number } | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (match === null) return undefined;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return undefined;
+  }
+  return {
+    iso: raw,
+    startOfDayUtcMs: Date.UTC(year, month - 1, day, 0, 0, 0, 0),
+    endOfDayUtcMs: Date.UTC(year, month - 1, day, 23, 59, 59, 999),
+  };
+}
+
 /**
- * `CSP_MODE` (M7 D140, T106): the storefront's policy is enforced when blank. Any other value than
- * `enforce` or `report-only` is an error (the build refuses it: `lib/security/csp.ts`'s `cspMode`).
- * `report-only` is staging's first week (T115), so there it is an accepted note; anywhere else a
- * warning, since the policy then blocks nothing. Read when `next build` runs, so a change needs a
- * new build.
+ * `CSP_MODE` and `CSP_REPORT_ONLY_UNTIL` (M7 D140, T106; M9 T141, ARCH-03, GO-LIVE.md step 0):
+ * the storefront's policy is enforced when blank. Any other value than `enforce` or `report-only`
+ * is an error (the build refuses it: `lib/security/csp.ts`'s `cspMode`). `report-only` is accepted
+ * as a note on staging (until its optional `CSP_REPORT_ONLY_UNTIL` date) and on production only
+ * while a valid, bounded (`<= 30` days ahead) `CSP_REPORT_ONLY_UNTIL=YYYY-MM-DD` date has not
+ * expired; once expired (or unset on production), it is a warning that fails `doctor --strict`.
  */
-function cspModeCheck(envs: AppEnvs): Check[] {
+function cspModeCheck(envs: AppEnvs, now: Date = new Date()): Check[] {
   const env = envs.storefront;
   const mode = trimmed(env.CSP_MODE);
-  if (mode === "" || mode === "enforce") return [];
+  const untilRaw = trimmed(env.CSP_REPORT_ONLY_UNTIL);
+  if (mode === "" || mode === "enforce") {
+    if (untilRaw === "") return [];
+    return [
+      {
+        id: "csp-mode",
+        title: "Content Security Policy",
+        level: "note",
+        message: `CSP is enforced, so CSP_REPORT_ONLY_UNTIL (${untilRaw}) is no longer used.`,
+        details: [`apps/storefront: CSP_REPORT_ONLY_UNTIL=${untilRaw}`],
+        fix: "Remove CSP_REPORT_ONLY_UNTIL from the storefront environment.",
+      },
+    ];
+  }
   if (mode !== "report-only")
     return [
       {
@@ -644,7 +687,74 @@ function cspModeCheck(envs: AppEnvs): Check[] {
         fix: 'Leave CSP_MODE blank (enforce), or set it to report-only for a deployment\'s first week (SETUP.md, "Headers and the static CSP (T106)").',
       },
     ];
+
   const stage = productionStage(env).stage;
+  if (untilRaw !== "") {
+    const until = parseIsoUtcDate(untilRaw);
+    if (until === undefined)
+      return [
+        {
+          id: "csp-mode",
+          title: "Content Security Policy",
+          level: "error",
+          message: `CSP_REPORT_ONLY_UNTIL is "${untilRaw}", which is not a valid YYYY-MM-DD calendar date.`,
+          details: [
+            "apps/storefront: CSP_MODE=report-only",
+            `apps/storefront: CSP_REPORT_ONLY_UNTIL=${untilRaw}`,
+          ],
+          fix: "Set CSP_REPORT_ONLY_UNTIL to a valid UTC date (YYYY-MM-DD) within 30 days, or remove CSP_MODE to enforce CSP.",
+        },
+      ];
+
+    const nowMs = now.getTime();
+    if (nowMs > until.endOfDayUtcMs)
+      return [
+        {
+          id: "csp-mode",
+          title: "Content Security Policy",
+          level: "warn",
+          message: `CSP_MODE is report-only${stage === "production" ? " on production" : ""}, and CSP_REPORT_ONLY_UNTIL (${until.iso}) has expired: the policy reports to /next/csp-report and blocks nothing.`,
+          details: [
+            "apps/storefront: CSP_MODE=report-only",
+            `apps/storefront: CSP_REPORT_ONLY_UNTIL=${until.iso} (expired)`,
+          ],
+          fix: "Review CSP reports in Sentry, remove CSP_MODE and CSP_REPORT_ONLY_UNTIL to enforce CSP, and rebuild (GO-LIVE.md step 10).",
+        },
+      ];
+
+    const todayStartUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const daysAhead = Math.floor((until.startOfDayUtcMs - todayStartUtcMs) / 86_400_000);
+    if (stage === "production" && daysAhead > MAX_CSP_REPORT_ONLY_DAYS)
+      return [
+        {
+          id: "csp-mode",
+          title: "Content Security Policy",
+          level: "warn",
+          message: `CSP_MODE is report-only on production with CSP_REPORT_ONLY_UNTIL (${until.iso}) more than ${MAX_CSP_REPORT_ONLY_DAYS} days away: keep the report-only window bounded.`,
+          details: [
+            "apps/storefront: CSP_MODE=report-only",
+            `apps/storefront: CSP_REPORT_ONLY_UNTIL=${until.iso} (${daysAhead} days ahead)`,
+          ],
+          fix: `Set CSP_REPORT_ONLY_UNTIL within ${MAX_CSP_REPORT_ONLY_DAYS} days (typically 7 days for GO-LIVE.md step 10), or remove CSP_MODE to enforce CSP.`,
+        },
+      ];
+
+    if (stage === "staging" || stage === "production")
+      return [
+        {
+          id: "csp-mode",
+          title: "Content Security Policy",
+          level: "note",
+          message: `CSP_MODE is report-only on ${stage} until ${until.iso}: the policy reports to /next/csp-report and blocks nothing (D140, GO-LIVE.md step 10).`,
+          details: [
+            "apps/storefront: CSP_MODE=report-only",
+            `apps/storefront: CSP_REPORT_ONLY_UNTIL=${until.iso}`,
+          ],
+          fix: `Before ${until.iso} passes, review reports and remove CSP_MODE and CSP_REPORT_ONLY_UNTIL to enforce CSP.`,
+        },
+      ];
+  }
+
   return [
     {
       id: "csp-mode",
@@ -655,7 +765,10 @@ function cspModeCheck(envs: AppEnvs): Check[] {
           ? "CSP_MODE is report-only: the policy reports to /next/csp-report and blocks nothing. Accepted on staging for its first week (D140)."
           : `CSP_MODE is report-only${stage === "production" ? " on production" : ""}: the policy reports to /next/csp-report and blocks nothing.`,
       details: ["apps/storefront: CSP_MODE=report-only"],
-      fix: "Once a week of reports is clean, remove CSP_MODE (enforce) and build again.",
+      fix:
+        stage === "production"
+          ? "Set CSP_REPORT_ONLY_UNTIL=YYYY-MM-DD (within 30 days) for production's first report-only week (GO-LIVE.md step 10), or remove CSP_MODE (enforce) and build again."
+          : "Once a week of reports is clean, remove CSP_MODE (enforce) and build again.",
     },
   ];
 }
@@ -680,7 +793,7 @@ export function configChecks(
     ...deployEnvCheck(envs, app),
     ...stripeLiveKeys(envs, app),
     ...(storefront ? e2eRoutesCheck(envs) : []),
-    ...(storefront ? cspModeCheck(envs) : []),
+    ...(storefront ? cspModeCheck(envs, context.now) : []),
     secrets(envs, context),
     signingSecretCheck(
       envs,

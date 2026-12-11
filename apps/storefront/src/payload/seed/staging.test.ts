@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   seedAdminEmail,
+  shouldSeedPayloadDemoContent,
   stagingPayloadSeedRefusal,
   stagingResultLine,
   unusablePassword,
@@ -17,17 +18,46 @@ const staging = {
   RESEND_FROM_EMAIL: "onboarding@resend.dev",
 };
 
-describe("stagingPayloadSeedRefusal (M7 D148, 5)", () => {
-  it("runs in staging's Production build", () => {
+const production = {
+  VERCEL_ENV: "production",
+  DEPLOY_ENV: "production",
+  NODE_ENV: "production",
+  SEED_ADMIN_EMAIL: " Owner@Example.com ",
+  PAYLOAD_API_KEY: "payload-key",
+  RESEND_API_KEY: "re_live_standin",
+  RESEND_FROM_EMAIL: "Shop <shop@example.com>",
+};
+
+describe("stagingPayloadSeedRefusal (M7 D148, 5; M9 T141, GO-LIVE step 0)", () => {
+  it("runs in staging's and production's Production builds (without SEED_DEMO in production)", () => {
     expect(stagingPayloadSeedRefusal(staging)).toBeUndefined();
+    expect(stagingPayloadSeedRefusal(production)).toBeUndefined();
+    expect(stagingPayloadSeedRefusal({ ...production, SEED_DEMO: "false" })).toBeUndefined();
+    expect(stagingPayloadSeedRefusal({ ...production, DEPLOY_ENV: "" })).toBeUndefined();
   });
 
-  it("refuses production, development, a preview and a bad DEPLOY_ENV", () => {
-    expect(stagingPayloadSeedRefusal({ ...staging, DEPLOY_ENV: "production" })).toMatch(/GO-LIVE/);
-    expect(stagingPayloadSeedRefusal({ ...staging, DEPLOY_ENV: "" })).toMatch(/GO-LIVE/);
-    expect(stagingPayloadSeedRefusal({ NODE_ENV: "development" })).toMatch(/staging only/);
+  it("refuses SEED_DEMO, local SMTP, and resend.dev in production, plus development, previews, and bad DEPLOY_ENV", () => {
+    expect(stagingPayloadSeedRefusal({ ...production, SEED_DEMO: "true" })).toMatch(/SEED_DEMO/);
+    expect(
+      stagingPayloadSeedRefusal({
+        ...production,
+        RESEND_API_KEY: "",
+        SMTP_HOST: "localhost",
+      }),
+    ).toMatch(/Resend/);
+    expect(
+      stagingPayloadSeedRefusal({ ...production, RESEND_FROM_EMAIL: "onboarding@resend.dev" }),
+    ).toMatch(/resend\.dev/);
+    expect(stagingPayloadSeedRefusal({ NODE_ENV: "development" })).toMatch(/deployment only/);
     expect(stagingPayloadSeedRefusal({ ...staging, VERCEL_ENV: "preview" })).toMatch(/preview/);
+    expect(stagingPayloadSeedRefusal({ ...production, VERCEL_ENV: "preview" })).toMatch(/preview/);
     expect(stagingPayloadSeedRefusal({ ...staging, DEPLOY_ENV: "Staging" })).toMatch(/DEPLOY_ENV/);
+  });
+
+  it("seeds Payload demo content on staging only, never in production", () => {
+    expect(shouldSeedPayloadDemoContent(staging)).toBe(true);
+    expect(shouldSeedPayloadDemoContent(production)).toBe(false);
+    expect(shouldSeedPayloadDemoContent({ NODE_ENV: "development" })).toBe(false);
   });
 
   it("refuses without an address or the integrations key", () => {
@@ -41,7 +71,7 @@ describe("stagingPayloadSeedRefusal (M7 D148, 5)", () => {
 
   it("refuses without an e-mail adapter, which would print the reset token in the log", () => {
     expect(stagingPayloadSeedRefusal({ ...staging, RESEND_API_KEY: "" })).toMatch(/token/);
-    // Mailpit is an adapter: a local check of the seed sends its e-mail there.
+    // Mailpit is an adapter: a local check of the staging seed sends its e-mail there.
     expect(
       stagingPayloadSeedRefusal({ ...staging, RESEND_API_KEY: "", SMTP_HOST: "localhost" }),
     ).toBeUndefined();
@@ -59,7 +89,7 @@ describe("the seed's secrets", () => {
     expect(unusablePassword()).not.toBe(first);
   });
 
-  it("prints the outcomes only", () => {
+  it("prints the outcomes only, including content: 'skipped' in production", () => {
     const line = stagingResultLine({
       admin: "created",
       integration: "created",
@@ -73,5 +103,18 @@ describe("the seed's secrets", () => {
       },
     });
     expect(line).not.toMatch(/@|payload-key|re_test/);
+
+    const prodLine = stagingResultLine({
+      admin: "created",
+      integration: "created",
+      content: "skipped",
+    });
+    expect(JSON.parse(prodLine)).toEqual({
+      seedStagingPayload: {
+        admin: "created",
+        integration: "created",
+        content: "skipped",
+      },
+    });
   });
 });
