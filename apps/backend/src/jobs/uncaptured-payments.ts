@@ -44,7 +44,11 @@ export default async function uncapturedPayments(
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
   const query = container.resolve(ContainerRegistrationKeys.QUERY);
   const now = options?.now ?? new Date();
-  const pageSize = options?.pageSize ?? UNCAPTURED_PAGE_SIZE;
+  const rawPageSize = options?.pageSize;
+  const pageSize =
+    rawPageSize !== undefined && Number.isFinite(rawPageSize) && rawPageSize >= 1
+      ? Math.floor(rawPageSize)
+      : UNCAPTURED_PAGE_SIZE;
   const cutoff = new Date(now.getTime() - UNCAPTURED_AFTER_MS).toISOString();
 
   let after: string | undefined;

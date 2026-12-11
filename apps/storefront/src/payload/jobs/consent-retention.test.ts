@@ -107,5 +107,55 @@ describe("consent-retention job (M7 D145, M9 T138 / ARCH-04)", () => {
       output: { deleted: 2 },
     });
     expect(queue).not.toHaveBeenCalled();
+
+    // Skips re-queueing when another pending runnable consent-retention job already exists (Opt-2).
+    queue.mockClear();
+    const count = vi.fn().mockResolvedValueOnce({ totalDocs: 1 }).mockResolvedValueOnce({
+      totalDocs: 0,
+    });
+    const dedupPayload = {
+      find: vi.fn().mockResolvedValue({ docs: docsOver }),
+      delete: vi.fn().mockResolvedValue({ docs: docsOver.slice(0, CONSENT_RETENTION_BATCH_SIZE) }),
+      count,
+      jobs: { queue },
+      logger: { info },
+    };
+    const dedupReq = { payload: dedupPayload };
+    await expect(handler({ req: dedupReq })).resolves.toEqual({
+      output: { deleted: CONSENT_RETENTION_BATCH_SIZE },
+    });
+    expect(count).toHaveBeenCalledWith({
+      collection: "payload-jobs",
+      where: {
+        taskSlug: { equals: "consent-retention" },
+        queue: { equals: CONSENT_RETENTION_QUEUE },
+        processing: { equals: false },
+        hasError: { not_equals: true },
+        completedAt: { exists: false },
+      },
+      overrideAccess: true,
+      req: dedupReq,
+    });
+    expect(queue).not.toHaveBeenCalled();
+
+    // When count reports 0 pending runnable jobs, re-queues normally.
+    await expect(handler({ req: dedupReq })).resolves.toEqual({
+      output: { deleted: CONSENT_RETENTION_BATCH_SIZE },
+    });
+    expect(queue).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to CONSENT_RETENTION_BATCH_SIZE for non-finite or < 1 batchSize and floors fractions (Opt-5)", async () => {
+    const now = new Date("2026-12-04T03:00:00.000Z");
+    for (const invalid of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const find = vi.fn().mockResolvedValue({ docs: [] });
+      await deleteExpiredConsentRecords({ find, delete: vi.fn() } as never, now, invalid);
+      expect(find, String(invalid)).toHaveBeenCalledWith(
+        expect.objectContaining({ limit: CONSENT_RETENTION_BATCH_SIZE + 1 }),
+      );
+    }
+    const fractionalFind = vi.fn().mockResolvedValue({ docs: [] });
+    await deleteExpiredConsentRecords({ find: fractionalFind, delete: vi.fn() } as never, now, 2.9);
+    expect(fractionalFind).toHaveBeenCalledWith(expect.objectContaining({ limit: 3 }));
   });
 });

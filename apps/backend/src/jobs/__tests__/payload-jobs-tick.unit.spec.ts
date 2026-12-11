@@ -20,7 +20,7 @@ import {
 // which the first test catches.
 
 const SECRET = "cron-stand-in";
-const MAINTENANCE_PATH = `${PAYLOAD_JOBS_PATH}?queue=${MAINTENANCE_PAYLOAD_QUEUE}`;
+const MAINTENANCE_PATH = `${PAYLOAD_JOBS_PATH}?queue=${MAINTENANCE_PAYLOAD_QUEUE}&limit=1`;
 
 let server: Server;
 let base = "";
@@ -162,7 +162,7 @@ describe("payload-jobs-tick (M7 D148, 1)", () => {
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("redirect refused"));
   });
 
-  it("separates default and maintenance queues with ?queue=maintenance and rejects bad queue names (M9 T138, ARCH-04)", async () => {
+  it("separates default and maintenance queues with ?queue=maintenance&limit=1 and rejects bad queue names (M9 T138, ARCH-04)", async () => {
     expect(DEFAULT_PAYLOAD_QUEUE).toBe("default");
     expect(MAINTENANCE_PAYLOAD_QUEUE).toBe("maintenance");
     expect(MAINTENANCE_TICK_TIMEOUT_MS).toBe(55_000);
@@ -172,6 +172,7 @@ describe("payload-jobs-tick (M7 D148, 1)", () => {
     });
     expect(tickSettings(env(), DEFAULT_PAYLOAD_QUEUE)?.url).toBe(`${base}${PAYLOAD_JOBS_PATH}`);
     expect(tickSettings(env(), MAINTENANCE_PAYLOAD_QUEUE)?.url).toBe(`${base}${MAINTENANCE_PATH}`);
+    expect(tickSettings(env(), "other")?.url).toBe(`${base}${PAYLOAD_JOBS_PATH}?queue=other`);
     expect(tickSettings(env(), "bad queue!")).toBeUndefined();
 
     process.env.PAYLOAD_SERVER_URL = base;

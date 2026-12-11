@@ -45,13 +45,17 @@ export const NOT_AN_ADDRESS =
   "Addresses only, separated by commas. A form's answers ({{field}}) cannot choose who the e-mail goes to.";
 export const NOT_A_REPLY_TO = "One address, or one field of the form, such as {{email}}.";
 
-const recipients: TextFieldSingleValidation = (value) =>
-  value === null || value === undefined || value.trim() === "" || isAddressList(value.trim())
-    ? true
-    : NOT_AN_ADDRESS;
+const recipients: TextFieldSingleValidation = (value) => {
+  if (value === null || value === undefined) return true;
+  if (hasControlChar(value)) return NOT_AN_ADDRESS;
+  const trimmed = value.trim();
+  return trimmed === "" || isAddressList(trimmed) ? true : NOT_AN_ADDRESS;
+};
 
 const replyTo: TextFieldSingleValidation = (value) => {
-  const trimmed = value?.trim() ?? "";
+  if (value === null || value === undefined) return true;
+  if (hasControlChar(value)) return NOT_A_REPLY_TO;
+  const trimmed = value.trim();
   return trimmed === "" || FIELD.test(trimmed) || isSingleAddress(trimmed) ? true : NOT_A_REPLY_TO;
 };
 
@@ -150,10 +154,12 @@ export function replyToOf(
   written: string | null | undefined,
   answers: EmailForm["answers"],
 ): string | undefined {
+  if (written !== null && written !== undefined && hasControlChar(written)) return undefined;
   const value = written?.trim() ?? "";
   const field = FIELD.exec(value)?.[1];
   const address = field === undefined ? value : answers.find((each) => each.name === field)?.value;
-  return address !== undefined && isSingleAddress(address.trim()) ? address.trim() : undefined;
+  if (address === undefined || hasControlChar(address)) return undefined;
+  return isSingleAddress(address.trim()) ? address.trim() : undefined;
 }
 
 /** The admin's page of the submission, on the site's own origin. */
@@ -203,10 +209,12 @@ export const formMessages: BeforeEmail = async (emails, params) => {
 
   const rebuilt = await Promise.all(
     (form.emails ?? []).slice(0, emails.length).map(async (written, index) => {
+      const rawFields = [written.emailTo, written.cc, written.bcc];
       const to = written.emailTo?.trim() || payload.email.defaultFromAddress;
       const cc = written.cc?.trim() || undefined;
       const bcc = written.bcc?.trim() || undefined;
       if (
+        rawFields.some((raw) => raw !== null && raw !== undefined && hasControlChar(raw)) ||
         ![to, cc, bcc].every((list) => list === undefined || isAddressList(list)) ||
         url === undefined
       ) {

@@ -6,6 +6,7 @@ import type { MarketMap } from "../../../../lib/types";
 import { MARKETS_UPDATED_EVENT } from "../../../../workflows/save-market-country";
 import {
   GET,
+  invalidateMarketsCache,
   MARKETS_CACHE_INVALIDATION_EVENTS,
   readCachedMap,
   STORE_MARKETS_CACHE_KEY,
@@ -127,6 +128,84 @@ describe("GET /store/markets cache (M9 T138, ARCH-09)", () => {
       expect(midFlightLoad).toHaveBeenCalledTimes(2);
     },
   );
+
+  it("synchronously invalidates both in-memory slots and Modules.CACHING via invalidateMarketsCache without waiting for event delivery (MF-1)", async () => {
+    // 1. In-memory path: invalidates cached entry AND bumps generation for in-flight reads before any event fires.
+    const bus = fakeEventBus();
+    const memScope = fakeScope({ [Modules.EVENT_BUS]: bus });
+    const memLoad = jest.fn().mockResolvedValueOnce(mapA).mockResolvedValueOnce(mapB);
+
+    await expect(readCachedMap(memScope, { load: memLoad })).resolves.toEqual(mapA);
+    await invalidateMarketsCache(memScope);
+    await expect(readCachedMap(memScope, { load: memLoad })).resolves.toEqual(mapB);
+    expect(memLoad).toHaveBeenCalledTimes(2);
+
+    // Mid-flight read started before synchronous invalidation must not repopulate the cache.
+    let finishStale!: (value: MarketMap) => void;
+    const midLoad = jest
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<MarketMap>((resolve) => {
+            finishStale = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(mapB);
+    await invalidateMarketsCache(memScope);
+    const stalePromise = readCachedMap(memScope, { load: midLoad });
+    await invalidateMarketsCache(memScope);
+    finishStale(mapA);
+    await expect(stalePromise).resolves.toEqual(mapA);
+    await expect(readCachedMap(memScope, { load: midLoad })).resolves.toEqual(mapB);
+    expect(midLoad).toHaveBeenCalledTimes(2);
+
+    // 2. Distributed caching path: clears STORE_MARKETS_CACHE_TAG even before any read attached a slot,
+    //    and fails open if caching.clear rejects.
+    const store = new Map<string, unknown>();
+    const caching = {
+      get: jest.fn(async ({ key }: { key: string }) => store.get(key)),
+      set: jest.fn(async ({ key, data }: { key: string; data: unknown }) => {
+        store.set(key, data);
+      }),
+      clear: jest.fn(async () => {
+        store.clear();
+      }),
+    };
+    const redisScope = fakeScope({ [Modules.CACHING]: caching });
+    const redisLoad = jest.fn().mockResolvedValueOnce(mapA).mockResolvedValueOnce(mapB);
+
+    await expect(readCachedMap(redisScope, { load: redisLoad })).resolves.toEqual(mapA);
+    await invalidateMarketsCache(redisScope);
+    expect(caching.clear).toHaveBeenCalledWith({
+      tags: [STORE_MARKETS_CACHE_TAG],
+      options: { autoInvalidate: true },
+    });
+    await expect(readCachedMap(redisScope, { load: redisLoad })).resolves.toEqual(mapB);
+    expect(redisLoad).toHaveBeenCalledTimes(2);
+
+    // Failing caching.clear must fail open (never reject a committed write/compensation).
+    const brokenCaching = {
+      clear: jest.fn().mockRejectedValue(new Error("redis unavailable")),
+    };
+    await expect(
+      invalidateMarketsCache(fakeScope({ [Modules.CACHING]: brokenCaching })),
+    ).resolves.toBeUndefined();
+  });
+
+  it("bypasses in-memory caching when any eventBus.subscribe call fails and Modules.CACHING is unregistered (Opt-1)", async () => {
+    const partialBus = {
+      subscribe: jest.fn((event: string) => {
+        if (event === "region.deleted") throw new Error("subscribe unsupported");
+      }),
+    };
+    const scope = fakeScope({ [Modules.EVENT_BUS]: partialBus });
+    const load = jest.fn().mockResolvedValueOnce(mapA).mockResolvedValueOnce(mapB);
+
+    await expect(readCachedMap(scope, { load })).resolves.toEqual(mapA);
+    await expect(readCachedMap(scope, { load })).resolves.toEqual(mapB);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(partialBus.subscribe).toHaveBeenCalledTimes(MARKETS_CACHE_INVALIDATION_EVENTS.length);
+  });
 
   it("uses Modules.CACHING directly with tags and awaits pending clears without stale local caching", async () => {
     const store = new Map<string, unknown>();

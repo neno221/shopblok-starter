@@ -152,6 +152,9 @@ describe("the e-mails' fields (T99, D122)", () => {
       "Shop\x00 <shop@example.com>",
       "Shop\t <shop@example.com>",
       "Shop\x7f <shop@example.com>",
+      "shop@example.com\r\n",
+      "\nshop@example.com",
+      "shop@example.com\t",
     ];
     for (const value of injected) {
       expect(isAddressList(value), value).toBe(false);
@@ -162,6 +165,10 @@ describe("the e-mails' fields (T99, D122)", () => {
         value,
       ).toBeUndefined();
     }
+    expect(field("replyTo").validate("{{email}}\r\n")).toBe(NOT_A_REPLY_TO);
+    expect(field("replyTo").validate("\t{{email}}")).toBe(NOT_A_REPLY_TO);
+    expect(field("emailTo").validate("  shop@example.com  ")).toBe(true);
+    expect(field("replyTo").validate("  {{email}}  ")).toBe(true);
     expect(field("message").editor).toBe(emailEditor);
   });
 

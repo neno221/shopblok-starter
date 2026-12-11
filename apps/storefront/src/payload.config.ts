@@ -142,7 +142,8 @@ export default buildConfig({
   // deployment, M7 D148; `instrumentation.ts`'s timer in development) or an admin may run or queue jobs; no
   // `autoRun`, which would publish outside a Next request where `revalidateTag` cannot work. The
   // jobs collection stays Payload's: hidden, every operation denied.
-  // M7 D145 (T109): the consent records' retention runs on the same queue, once a day.
+  // M7 D145 (T109), M9 T138 (ARCH-04): the consent records' retention runs on the isolated
+  // "maintenance" queue (ticked by Medusa's `payload-maintenance-tick` on `*/5 * * * *`), once a day.
   jobs: {
     access: { run: cronOrAdmin(), queue: cronOrAdmin(), cancel: cronOrAdmin() },
     deleteJobOnComplete: true,

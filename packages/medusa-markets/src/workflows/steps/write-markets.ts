@@ -1,5 +1,6 @@
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk";
 
+import { invalidateMarketsCache } from "../../lib/cache";
 import { planCountrySave, planSettingsSave } from "../../lib/checks";
 import { MarketsRefused } from "../../lib/refusal";
 import { loadState, marketsService } from "../../lib/state";
@@ -23,7 +24,8 @@ export type MarketsWrite = {
  * Atomically validates, snapshots, and writes one country's market settings while the workflow
  * holds `MARKETS_LOCK_KEY` (`LOG-14`, `M3`), with `pg_advisory_xact_lock` inside
  * `saveMarkets`/`restoreMarkets`. Its compensation restores the pre-write snapshot while the
- * workflow lock is still held.
+ * workflow lock is still held. Both paths synchronously invalidate the `GET /store/markets` cache
+ * (M9 T138, MF-1) so immediate reads never observe pre-write state before async events fire.
  */
 export const saveMarketCountryStep = createStep(
   "save-market-country",
@@ -36,11 +38,13 @@ export const saveMarketCountryStep = createStep(
       languages: plan.newLanguages,
     };
     const before = await write(marketsService(container), rows);
+    await invalidateMarketsCache(container);
     return new StepResponse(rows, before);
   },
   async (before: Snapshot | undefined, { container }) => {
     if (!before) return;
     await restore(marketsService(container), before);
+    await invalidateMarketsCache(container);
   },
 );
 
@@ -48,7 +52,8 @@ export const saveMarketCountryStep = createStep(
  * Atomically validates, snapshots, and writes the shop-wide market settings while the workflow
  * holds `MARKETS_LOCK_KEY` (`LOG-14`, `M3`), with `pg_advisory_xact_lock` inside
  * `saveMarkets`/`restoreMarkets`. Its compensation restores the pre-write snapshot (deleting only
- * a newly created settings row) while the workflow lock is still held.
+ * a newly created settings row) while the workflow lock is still held. Both paths synchronously
+ * invalidate the `GET /store/markets` cache (M9 T138, MF-1).
  */
 export const saveMarketSettingsStep = createStep(
   "save-market-settings",
@@ -61,10 +66,12 @@ export const saveMarketSettingsStep = createStep(
       languages: plan.languages,
     };
     const before = await write(marketsService(container), rows);
+    await invalidateMarketsCache(container);
     return new StepResponse({ rows, defaultRegionId: plan.defaultRegionId }, before);
   },
   async (before: Snapshot | undefined, { container }) => {
     if (!before) return;
     await restore(marketsService(container), before);
+    await invalidateMarketsCache(container);
   },
 );

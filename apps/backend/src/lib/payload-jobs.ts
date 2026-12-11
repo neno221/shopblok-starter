@@ -40,7 +40,9 @@ export type TickSettings = { url: string; secret: string; queue: string };
 /**
  * Where and with what to call for `queue` (default: `"default"`), or `undefined` (the tick is off)
  * without either variable or with an invalid origin/queue name. The default queue omits `?queue=`
- * because Payload defaults omitted `queue` to `"default"`; other queues pass `?queue=<name>`.
+ * because Payload defaults omitted `queue` to `"default"`; the `"maintenance"` queue passes
+ * `?queue=maintenance&limit=1` so each 5-minute tick runs at most one bounded batch inside the
+ * 55 s / 60 s timeout (M9 T138, Opt-2); other queues pass `?queue=<name>`.
  */
 export function tickSettings(
   env: Env,
@@ -66,7 +68,11 @@ export function tickSettings(
     return undefined;
   }
   const suffix =
-    trimmedQueue === DEFAULT_PAYLOAD_QUEUE ? "" : `?queue=${encodeURIComponent(trimmedQueue)}`;
+    trimmedQueue === DEFAULT_PAYLOAD_QUEUE
+      ? ""
+      : trimmedQueue === MAINTENANCE_PAYLOAD_QUEUE
+        ? `?queue=${encodeURIComponent(trimmedQueue)}&limit=1`
+        : `?queue=${encodeURIComponent(trimmedQueue)}`;
   return { url: `${server}${PAYLOAD_JOBS_PATH}${suffix}`, secret, queue: trimmedQueue };
 }
 

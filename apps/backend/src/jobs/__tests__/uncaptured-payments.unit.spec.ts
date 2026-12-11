@@ -105,4 +105,32 @@ describe("uncapturedPayments (M6 D118, M9 T138 / ARCH-09)", () => {
 
     expect(graph).toHaveBeenCalledTimes(2);
   });
+
+  it("falls back to UNCAPTURED_PAGE_SIZE for non-finite or < 1 pageSize and floors fractions (Opt-5)", async () => {
+    for (const invalid of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const graph = jest.fn().mockResolvedValueOnce({ data: [] });
+      const container = {
+        resolve: (key: string) =>
+          key === ContainerRegistrationKeys.LOGGER ? { warn: jest.fn() } : { graph },
+      };
+      await uncapturedPayments(container as never, { now: NOW, pageSize: invalid });
+      expect(graph).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pagination: { take: UNCAPTURED_PAGE_SIZE, order: { id: "ASC" } },
+        }),
+      );
+    }
+
+    const fractionalGraph = jest.fn().mockResolvedValueOnce({ data: [] });
+    const fractionalContainer = {
+      resolve: (key: string) =>
+        key === ContainerRegistrationKeys.LOGGER ? { warn: jest.fn() } : { graph: fractionalGraph },
+    };
+    await uncapturedPayments(fractionalContainer as never, { now: NOW, pageSize: 2.9 });
+    expect(fractionalGraph).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pagination: { take: 2, order: { id: "ASC" } },
+      }),
+    );
+  });
 });

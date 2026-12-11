@@ -28,7 +28,10 @@ export async function deleteExpiredConsentRecords(
   now = new Date(),
   batchSize = CONSENT_RETENTION_BATCH_SIZE,
 ): Promise<ConsentRetentionResult> {
-  const limit = Math.max(1, Math.floor(batchSize));
+  const limit =
+    Number.isFinite(batchSize) && batchSize >= 1
+      ? Math.floor(batchSize)
+      : CONSENT_RETENTION_BATCH_SIZE;
   const { docs } = await payload.find({
     collection: "consent-records",
     where: { createdAt: { less_than: retentionCutoff(now).toISOString() } },
@@ -54,9 +57,10 @@ export async function deleteExpiredConsentRecords(
 /**
  * M7 D145 (T109), M9 T138 (ARCH-04): the consent records' retention, a task on Payload's
  * `"maintenance"` queue so large cleanups never starve scheduled publishing on `"default"`.
- * Scheduled once a day (03:17 UTC); Medusa's worker runs the maintenance queue on its own tick
- * (`GET /api/payload-jobs/run?queue=maintenance`). Each invocation deletes at most 500 rows and
- * re-queues itself on `"maintenance"` while expired rows remain.
+ * Scheduled once a day (03:17 UTC); Medusa's worker runs one maintenance job per 5-minute tick
+ * (`GET /api/payload-jobs/run?queue=maintenance&limit=1`). Each invocation deletes at most 500
+ * rows and re-queues itself on `"maintenance"` while expired rows remain (unless another pending
+ * runnable `consent-retention` job is already queued on `"maintenance"`).
  */
 export const consentRetentionTask: TaskConfig<"consent-retention"> = {
   slug: "consent-retention",
@@ -66,12 +70,30 @@ export const consentRetentionTask: TaskConfig<"consent-retention"> = {
   handler: async ({ req }) => {
     const { deleted, hasMore } = await deleteExpiredConsentRecords(req.payload);
     if (hasMore) {
-      await req.payload.jobs.queue({
-        task: "consent-retention",
-        queue: CONSENT_RETENTION_QUEUE,
-        input: {},
-        req,
-      });
+      let alreadyQueued = false;
+      if (typeof req.payload.count === "function") {
+        const { totalDocs } = await req.payload.count({
+          collection: "payload-jobs",
+          where: {
+            taskSlug: { equals: "consent-retention" },
+            queue: { equals: CONSENT_RETENTION_QUEUE },
+            processing: { equals: false },
+            hasError: { not_equals: true },
+            completedAt: { exists: false },
+          },
+          overrideAccess: true,
+          req,
+        });
+        alreadyQueued = totalDocs > 0;
+      }
+      if (!alreadyQueued) {
+        await req.payload.jobs.queue({
+          task: "consent-retention",
+          queue: CONSENT_RETENTION_QUEUE,
+          input: {},
+          req,
+        });
+      }
     }
     return { output: { deleted } };
   },

@@ -141,6 +141,7 @@ async function changesPublished(
 
 function canonical(value: unknown): unknown {
   if (value === null || value === undefined) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
   if (Array.isArray(value)) return value.map(canonical);
   if (typeof value === "object") {
     const entries = Object.entries(value as Record<string, unknown>)

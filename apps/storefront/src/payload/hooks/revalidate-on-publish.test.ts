@@ -516,4 +516,76 @@ describe("revalidateOnPublish: document-scoped tags + listFields (M9 T138, ARCH-
     } as unknown as DeleteArgs);
     expect(revalidated()).toEqual(["cms:page:7", ...EVERY_PAGE_TAG].sort());
   });
+
+  it("emits listTags when a Date-typed listField such as publishedAt changes (MF-2)", async () => {
+    const postHooks = revalidateOnPublish({
+      tags: (_locale, doc) => (doc["id"] !== undefined ? [`cms:post:${String(doc["id"])}`] : []),
+      listTags: (locale) => [`posts:${locale}`],
+      listFields: ["slug", "publishedAt"],
+    });
+    const postReq = request();
+    const postsCollection: Entity = { slug: "posts", versions: { drafts: { autosave: true } } };
+
+    // Unchanged Date value -> doc tag only.
+    findOne.mockResolvedValueOnce({
+      id: 9,
+      _status: "published",
+      slug: { en: "launch" },
+      publishedAt: new Date("2026-12-01T10:00:00.000Z"),
+    });
+    findOne.mockResolvedValueOnce({
+      id: 9,
+      _status: "published",
+      slug: { en: "launch" },
+      publishedAt: new Date("2026-12-01T10:00:00.000Z"),
+    });
+    await postHooks.beforeChange[0]?.({
+      collection: postsCollection,
+      data: { id: 9, _status: "published" },
+      operation: "update",
+      originalDoc: { id: 9 },
+      req: postReq,
+    } as unknown as BeforeArgs);
+    await postHooks.afterChange[0]?.({
+      collection: postsCollection,
+      doc: { id: 9, _status: "published" },
+      operation: "update",
+      previousDoc: {},
+      req: postReq,
+    } as unknown as AfterArgs);
+    expect(revalidated()).toEqual(["cms:post:9"]);
+
+    // Changed Date value -> doc tag + listTags.
+    revalidateTag.mockReset();
+    const changedReq = request();
+    findOne.mockResolvedValueOnce({
+      id: 9,
+      _status: "published",
+      slug: { en: "launch" },
+      publishedAt: new Date("2026-12-01T10:00:00.000Z"),
+    });
+    findOne.mockResolvedValueOnce({
+      id: 9,
+      _status: "published",
+      slug: { en: "launch" },
+      publishedAt: new Date("2026-12-05T10:00:00.000Z"),
+    });
+    await postHooks.beforeChange[0]?.({
+      collection: postsCollection,
+      data: { id: 9, _status: "published" },
+      operation: "update",
+      originalDoc: { id: 9 },
+      req: changedReq,
+    } as unknown as BeforeArgs);
+    await postHooks.afterChange[0]?.({
+      collection: postsCollection,
+      doc: { id: 9, _status: "published" },
+      operation: "update",
+      previousDoc: {},
+      req: changedReq,
+    } as unknown as AfterArgs);
+    expect(revalidated()).toEqual(
+      ["cms:post:9", ...LANGUAGES.map((locale) => `posts:${locale}`)].sort(),
+    );
+  });
 });
