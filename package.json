@@ -1,6 +1,7 @@
 {
   "name": "shopblok-starter",
   "private": true,
+  "license": "MIT",
   "packageManager": "pnpm@12.10.1",
   "engines": {
     "node": ">=22.23.5 <23 || >=24.22.3 <25",

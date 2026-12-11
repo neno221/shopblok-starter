@@ -255,6 +255,43 @@ describe("PriceRange", () => {
       expect(values()).toEqual(["0", "100"]);
       expect(sent()).toEqual(["price.min=", "price.max=100"]);
     });
+
+    it("handles non-finite selected bounds, invalid numeric input on blur, and empty-peer clamping cleanly (GAP-05)", async () => {
+      const { unmount } = setup({
+        selected: { min: Number.NaN, max: Number.POSITIVE_INFINITY },
+      });
+      expect(lowField().value).toBe("");
+      expect(highField().value).toBe("");
+      expect(values()).toEqual(["0", "150"]);
+      unmount();
+
+      setup({ selected: undefined });
+      // Typing past max into low with high empty clamps low to max on blur.
+      await typeInto(lowField(), "500");
+      expect(lowField().value).toBe("150");
+      expect(values()).toEqual(["150", "150"]);
+
+      // Non-numeric raw value resets cleanly to empty on blur.
+      fireEvent.change(highField(), { target: { value: "not-a-number" } });
+      fireEvent.blur(highField());
+      expect(highField().value).toBe("");
+
+      // Typing below min into high with low empty clamps high to min on blur.
+      await typeInto(lowField(), "");
+      await typeInto(highField(), "-10");
+      expect(highField().value).toBe("0");
+      expect(values()).toEqual(["0", "0"]);
+    });
+
+    it("settles fields cleanly to no limit when min equals max and no slider is rendered (GAP-05)", async () => {
+      setup({ min: 50, max: 50, selected: undefined });
+      expect(screen.queryAllByRole("slider", { hidden: true })).toHaveLength(0);
+      await typeInto(lowField(), "30");
+      expect(lowField().value).toBe("");
+      await typeInto(highField(), "80");
+      expect(highField().value).toBe("");
+      expect(sent()).toEqual(["price.min=", "price.max="]);
+    });
   });
 
   describe("moving a thumb", () => {

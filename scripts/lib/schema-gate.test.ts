@@ -54,17 +54,55 @@ describe("schema-gate.mjs", () => {
     });
 
     it("CLI wait command exits immediately with code 1 when SCHEMA_WAIT_SECONDS is invalid", () => {
-      const result = spawnSync("node", [schemaGatePath, "wait"], {
-        env: {
-          ...process.env,
-          DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:15432/medusa",
-          SHOPBLOK_REVISION: "rev-test",
-          SCHEMA_WAIT_SECONDS: "abc",
-        },
+      for (const bad of ["abc", "Infinity", "-1", "3601", "NaN"]) {
+        const result = spawnSync("node", [schemaGatePath, "wait"], {
+          env: {
+            ...process.env,
+            DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:15432/medusa",
+            SHOPBLOK_REVISION: "rev-test",
+            SCHEMA_WAIT_SECONDS: bad,
+          },
+          encoding: "utf8",
+          timeout: 5_000,
+        });
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("SCHEMA_WAIT_SECONDS");
+      }
+    });
+
+    it("CLI handles unknown subcommands, unset revision no-op, and missing DATABASE_URL cleanly (GAP-05)", () => {
+      const unknown = spawnSync("node", [schemaGatePath, "bogus"], {
+        env: { ...process.env, SHOPBLOK_REVISION: "rev-test" },
         encoding: "utf8",
+        timeout: 5_000,
       });
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain("SCHEMA_WAIT_SECONDS");
+      expect(unknown.status).toBe(2);
+      expect(unknown.stderr).toContain("mark or wait");
+
+      const envNoRev = { ...process.env };
+      delete envNoRev.RAILWAY_GIT_COMMIT_SHA;
+      delete envNoRev.SHOPBLOK_REVISION;
+      const noRev = spawnSync("node", [schemaGatePath, "wait"], {
+        env: envNoRev,
+        encoding: "utf8",
+        timeout: 5_000,
+      });
+      expect(noRev.status).toBe(0);
+      expect(noRev.stdout).toContain("no revision");
+
+      const envNoDb: NodeJS.ProcessEnv = {
+        ...envNoRev,
+        SHOPBLOK_REVISION: "rev-test",
+        SCHEMA_WAIT_SECONDS: "0",
+      };
+      delete envNoDb.DATABASE_URL;
+      const noDb = spawnSync("node", [schemaGatePath, "wait"], {
+        env: envNoDb,
+        encoding: "utf8",
+        timeout: 5_000,
+      });
+      expect(noDb.status).toBe(1);
+      expect(noDb.stderr).toContain("DATABASE_URL is not set");
     });
   });
 

@@ -231,6 +231,76 @@ describe("QuickCartDropdown: the polite region", () => {
     });
     await waitFor(() => expect(popup()).not.toBeNull());
     expect(status().textContent).toBe("Added to your cart: Socks");
+
+    // Closing via the close button clears the announcement and returns focus to the trigger.
+    const user = userEvent.setup();
+    await user.click(slot("quick-cart-close") as HTMLElement);
+    await waitFor(() => expect(popup()).toBeNull());
+    expect(status().textContent).toBe("");
+    expect(document.activeElement).toBe(trigger());
+
+    // Opening next via the cart button stays silent (byButton suppresses announce).
+    await user.click(trigger());
+    await waitFor(() => expect(popup()).not.toBeNull());
+    expect(status().textContent).toBe("");
+
+    // Closing and opening programmatically again re-announces (byButton reset on close).
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(popup()).toBeNull());
+    await act(async () => {
+      screen.getByRole("button", { name: "Add" }).click();
+    });
+    await waitFor(() => expect(popup()).not.toBeNull());
+    expect(status().textContent).toBe("Added to your cart: Socks");
+  });
+
+  it("omits badge when undefined, closes on checkout click, and ignores modified/non-primary link clicks (GAP-05)", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <QuickCartDropdownClient
+        onOpenChange={onOpenChange}
+        copy={{
+          open: "Cart",
+          items: "0 items",
+          title: "Added to your cart",
+          close: "Close",
+          viewCart: "View cart",
+          checkout: "Checkout",
+          announce: "Added to your cart: Socks",
+        }}
+        line={<p>Socks</p>}
+        subtotal={<p>Subtotal</p>}
+        cartHref="/cart"
+        checkoutHref="/checkout"
+      />,
+    );
+    expect(slot("quick-cart-badge")).toBeNull();
+
+    const user = userEvent.setup();
+    await user.click(trigger());
+    await waitFor(() => expect(popup()).not.toBeNull());
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+
+    const checkout = slot("quick-cart-checkout") as HTMLElement;
+    // Shift/Alt/Meta modified clicks and middle-button clicks leave the popover open.
+    await user.keyboard("{Shift>}");
+    await user.click(checkout);
+    await user.keyboard("{/Shift}");
+    expect(popup()).not.toBeNull();
+
+    await user.keyboard("{Alt>}");
+    await user.click(checkout);
+    await user.keyboard("{/Alt}");
+    expect(popup()).not.toBeNull();
+
+    await user.pointer({ keys: "[MouseMiddle]", target: checkout });
+    expect(popup()).not.toBeNull();
+
+    // Plain primary click follows checkoutHref and closes the popover.
+    await user.click(checkout);
+    expect(followed).toContain("/checkout");
+    await waitFor(() => expect(popup()).toBeNull());
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
   });
 });
 

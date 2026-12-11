@@ -2,6 +2,7 @@
   "name": "@shopblok/storefront",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Next 16.4 storefront with Payload 3.92 embedded (D6).",
   "type": "module",
   "scripts": {

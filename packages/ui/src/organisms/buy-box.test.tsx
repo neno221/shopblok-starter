@@ -624,10 +624,40 @@ describe("BuyBox: the quantity", () => {
     expect(quantityInput().value).toBe("2");
   });
 
-  it("follows the quantity prop when it changes", () => {
-    const { rerender } = render(element("en", "ready", { quantity: 1 }));
-    rerender(element("en", "ready", { quantity: 5 }));
-    expect(quantityInput().value).toBe("5");
+  it("follows the quantity prop when it changes, and notifies when a new quantity prop exceeds maxQuantity (GAP-05)", () => {
+    const onQuantityChange = vi.fn();
+    const { rerender } = render(
+      element("en", "ready", { quantity: 1, maxQuantity: 4, onQuantityChange }),
+    );
+    expect(onQuantityChange).not.toHaveBeenCalled();
+
+    rerender(element("en", "ready", { quantity: 3, maxQuantity: 4, onQuantityChange }));
+    expect(quantityInput().value).toBe("3");
+    expect(onQuantityChange).not.toHaveBeenCalled();
+
+    rerender(element("en", "ready", { quantity: 9, maxQuantity: 4, onQuantityChange }));
+    expect(quantityInput().value).toBe("4");
+    expect(onQuantityChange).toHaveBeenCalledTimes(1);
+    expect(onQuantityChange).toHaveBeenLastCalledWith(4);
+  });
+
+  it("cancels direct submit while quantity is empty and restores starting quantity on blur before Add click (GAP-05)", async () => {
+    const action = vi.fn();
+    const onQuantityChange = vi.fn();
+    render(element("en", "ready", { quantity: 2, action, onQuantityChange }));
+    const user = userEvent.setup();
+    await user.clear(quantityInput());
+    expect(quantityInput().value).toBe("");
+    expect(fireEvent.submit(form())).toBe(false);
+    expect(action).not.toHaveBeenCalled();
+    expect(focused()).toBe(quantityInput());
+
+    // Clicking Add blurs the empty input, restoring the starting quantity (2) and submitting it.
+    await user.click(addButton());
+    expect(quantityInput().value).toBe("2");
+    expect(onQuantityChange).toHaveBeenLastCalledWith(2);
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(sent(action.mock.calls[0]?.[0] as FormData).quantity).toBe("2");
   });
 });
 
@@ -672,6 +702,31 @@ describe("BuyBox: the status region", () => {
     rerender(element("en", "ready", { status: "adding" }));
     rerender(element("en", "ready", { status: "error" }));
     expect(region.textContent).toBe("Could not add to cart. Please try again.");
+  });
+
+  it("clears the status banner when quantity or product changes without resurrecting it on step-back (GAP-05)", async () => {
+    const box = fixture("en", "ready");
+    const { rerender } = render(element("en", "ready", { status: "added" }));
+    const region = screen.getByRole("status");
+    expect(region.textContent).toBe("Added to cart");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Increase quantity" }));
+    expect(region.textContent).toBe("");
+    await user.click(screen.getByRole("button", { name: "Decrease quantity" }));
+    expect(region.textContent).toBe("");
+
+    // Switching to another product clears a fresh added banner too.
+    rerender(element("en", "ready", { status: "adding" }));
+    rerender(element("en", "ready", { status: "added" }));
+    expect(region.textContent).toBe("Added to cart");
+    rerender(
+      element("en", "ready", {
+        status: "added",
+        product: { ...box.product, id: "prod_other" },
+      }),
+    );
+    expect(region.textContent).toBe("");
   });
 
   it("keeps the stock line in the page, and it is the same element when it has words", async () => {

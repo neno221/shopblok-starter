@@ -2,6 +2,7 @@
   "name": "@shopblok/ui",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Presentational components, from tokens up to templates: the atoms (shadcn, ReUI and ours) in src/atoms. Exports TypeScript source: no build step (D3).",
   "type": "module",
   "sideEffects": [

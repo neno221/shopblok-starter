@@ -12,6 +12,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import { Modules } from "@medusajs/framework/utils";
 import { createApiKeysWorkflow } from "@medusajs/medusa/core-flows";
 
+import { clientHeader } from "../../src/lib/rate-limit/signature";
 import { until } from "./search-locale.fixtures";
 
 jest.setTimeout(120_000);
@@ -106,6 +107,7 @@ medusaIntegrationTestRunner({
 
       it("e-mails the order's address a link that moves the order to the customer who claimed it", async () => {
         const token = await signUp("ada@example.com");
+        const bystander = await signUp("bystander@example.com");
         const order = await placeOrder("Guest.Ada@Example.com");
 
         // The number and the e-mail, typed in another case: the claim goes out.
@@ -165,25 +167,150 @@ medusaIntegrationTestRunner({
         const mine = await api.get("/store/orders", asCustomer(token));
 
         expect(mine.data.orders.map((each: { id: string }) => each.id)).toEqual([order.id]);
+
+        // SEC-03 / GAP-05: once claimed by a registered customer, only that owning customer may
+        // read the order or its payment preview; unsigned callers, other customers, and even a
+        // storefront-signed call without the owner's JWT receive 404.
+        const previousSecret = process.env.STOREFRONT_SIGNING_SECRET;
+        const secret = "order-claims-test-signing-secret-0123456789";
+        process.env.STOREFRONT_SIGNING_SECRET = secret;
+        try {
+          const readPath = `/store/orders/${order.id}`;
+          const previewPath = `/store/orders/${order.id}/payment-preview`;
+          const signedRead = {
+            ...storeHeaders,
+            "x-shopblok-client": clientHeader(secret, {
+              address: "203.0.113.42",
+              time: Math.floor(Date.now() / 1000),
+              method: "GET",
+              path: readPath,
+            }),
+          };
+          const signedPreview = {
+            ...storeHeaders,
+            "x-shopblok-client": clientHeader(secret, {
+              address: "203.0.113.42",
+              time: Math.floor(Date.now() / 1000),
+              method: "GET",
+              path: previewPath,
+            }),
+          };
+
+          expect((await api.get(readPath, asCustomer(token))).status).toBe(200);
+          expect((await api.get(previewPath, asCustomer(token))).status).toBe(200);
+
+          expect((await api.get(readPath, asCustomer(bystander))).status).toBe(404);
+          expect((await api.get(previewPath, asCustomer(bystander))).status).toBe(404);
+
+          expect((await api.get(readPath, { headers: storeHeaders, ...anyStatus })).status).toBe(
+            404,
+          );
+          expect((await api.get(previewPath, { headers: storeHeaders, ...anyStatus })).status).toBe(
+            404,
+          );
+
+          expect((await api.get(readPath, { headers: signedRead, ...anyStatus })).status).toBe(404);
+          expect(
+            (await api.get(previewPath, { headers: signedPreview, ...anyStatus })).status,
+          ).toBe(404);
+        } finally {
+          if (previousSecret === undefined) delete process.env.STOREFRONT_SIGNING_SECRET;
+          else process.env.STOREFRONT_SIGNING_SECRET = previousSecret;
+        }
       });
 
-      it("closes Medusa's open POST /store/orders/:id/transfer/request route (SEC-02)", async () => {
-        const order = await placeOrder("guest.sec02@example.com");
-        const token = await signUp("attacker@example.com");
+      it("keeps POST /store/orders/:id/transfer/decline open so a recipient can cancel a claim (SEC-02, GAP-05)", async () => {
+        const token = await signUp("decliner.claimer@example.com");
+        const order = await placeOrder("guest.decline@example.com");
 
-        const open = await api.post(
-          `/store/orders/${order.id}/transfer/request`,
-          { description: "stolen" },
-          asCustomer(token),
+        const claimed = await claim(token, {
+          display_id: order.display_id,
+          email: "guest.decline@example.com",
+          market: "/us",
+        });
+        expect(claimed.status).toBe(200);
+
+        const mail = await mailTo("guest.decline@example.com", "order-transfer-request");
+        const transferToken = new URL(mail.data.url as string).pathname.split("/")[5];
+
+        expect(
+          (
+            await api.post(
+              `/store/orders/${order.id}/transfer/preview`,
+              { token: transferToken },
+              { headers: storeHeaders, ...anyStatus },
+            )
+          ).status,
+        ).toBe(200);
+
+        const declined = await api.post(
+          `/store/orders/${order.id}/transfer/decline`,
+          { token: transferToken },
+          { headers: storeHeaders, ...anyStatus },
         );
+        expect(declined.status).toBe(200);
 
-        expect(open.status).toBe(400);
-        expect(open.data.message).toMatch(/customers\/me\/order-transfers/);
+        // Once declined, the token no longer previews or transfers the order.
+        expect(
+          (
+            await api.post(
+              `/store/orders/${order.id}/transfer/preview`,
+              { token: transferToken },
+              { headers: storeHeaders, ...anyStatus },
+            )
+          ).status,
+        ).toBe(404);
+        const mine = await api.get("/store/orders", asCustomer(token));
+        expect(mine.data.orders).toEqual([]);
+      });
+
+      it("closes Medusa's open POST /store/orders/:id/transfer/request route for guest, registered, and unauthenticated calls (SEC-02, GAP-05)", async () => {
+        const guestOrder = await placeOrder("guest.sec02@example.com");
+        const ownerToken = await signUp("owner.sec02@example.com");
+        const ownerId = (await api.get("/store/customers/me", asCustomer(ownerToken))).data.customer
+          .id as string;
+        const registeredOrder = await placeOrder("owner.sec02@example.com", ownerId);
+        const attackerToken = await signUp("attacker@example.com");
+
+        const authenticatedAttempts = [
+          await api.post(
+            `/store/orders/${guestOrder.id}/transfer/request`,
+            { description: "stolen" },
+            asCustomer(attackerToken),
+          ),
+          await api.post(
+            `/store/orders/${registeredOrder.id}/transfer/request`,
+            { description: "stolen-registered" },
+            asCustomer(attackerToken),
+          ),
+        ];
+
+        for (const response of authenticatedAttempts) {
+          expect(response.status).toBe(400);
+          expect(response.data.message).toMatch(/customers\/me\/order-transfers/);
+        }
+
+        const unauthenticatedAttempt = await api.post(
+          `/store/orders/${guestOrder.id}/transfer/request`,
+          { description: "unauthenticated" },
+          { headers: storeHeaders, ...anyStatus },
+        );
+        expect(unauthenticatedAttempt.status).toBe(401);
+
+        const orders = getContainer().resolve(Modules.ORDER);
+        expect(await orders.listOrderChanges({ order_id: guestOrder.id })).toEqual([]);
+        expect(await orders.listOrderChanges({ order_id: registeredOrder.id })).toEqual([]);
 
         const notifications = getContainer().resolve(Modules.NOTIFICATION);
         expect(
           await notifications.listNotifications({
             to: "guest.sec02@example.com",
+            template: "order-transfer-request",
+          }),
+        ).toEqual([]);
+        expect(
+          await notifications.listNotifications({
+            to: "owner.sec02@example.com",
             template: "order-transfer-request",
           }),
         ).toEqual([]);

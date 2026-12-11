@@ -600,6 +600,55 @@ medusaIntegrationTestRunner({
             fallback_market: "en-us",
           });
         });
+
+        it("serializes concurrent country and settings saves without breaking primary/fallback invariants (LOG-14, GAP-05)", async () => {
+          const container = getContainer();
+          await seedStore(container);
+          const before = await get();
+          const regionOf = new Map<string, string>(
+            before.countries
+              .filter((c: { code: string; region: { id: string } | null }) => c.region !== null)
+              .map((c: { code: string; region: { id: string } }) => [c.code, c.region.id]),
+          );
+          const opts = { ...(await auth()), ...anyStatus };
+
+          // Race closing Cyprus (currently primary) against promoting the US to primary.
+          // Whichever runs first: either CY closes after US becomes primary (both 200) or CY
+          // fails cleanly with primary_country_closed (400) while US succeeds (200) — never a 500
+          // and never a closed primary country.
+          const [closeCy, movePrimary] = await Promise.all([
+            api.post("/admin/markets/countries/cy", { enabled: false }, opts),
+            api.post("/admin/markets/settings", { primary_country: "us" }, opts),
+          ]);
+          expect(movePrimary.status).toBe(200);
+          expect([200, 400]).toContain(closeCy.status);
+          if (closeCy.status === 400) {
+            expect(closeCy.data.problems?.[0]?.code).toBe("primary_country_closed");
+          }
+
+          const after = await get();
+          expect(after.problems).toEqual([]);
+          const primaryRow = (await markets(container).readCountries()).find(
+            (row) => row.code === after.settings.primary_country,
+          );
+          expect(primaryRow?.enabled).toBe(true);
+          expect(await storeDefaultRegion(container)).toBe(
+            regionOf.get(after.settings.primary_country),
+          );
+
+          // Closing or stripping the language of the fallback_market country (`en-us`) is refused.
+          const closeFallback = await saveCountry("us", { enabled: false });
+          expect(closeFallback.status).toBe(400);
+          expect(closeFallback.data.problems.map((p: { code: string }) => p.code)).toContain(
+            "fallback_country_closed",
+          );
+
+          const stripFallbackLang = await saveCountry("us", { enabled: true, languages: ["de"] });
+          expect(stripFallbackLang.status).toBe(400);
+          expect(stripFallbackLang.data.problems.map((p: { code: string }) => p.code)).toContain(
+            "fallback_language_removed",
+          );
+        });
       });
 
       describe("who may call", () => {

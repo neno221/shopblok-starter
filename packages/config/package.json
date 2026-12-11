@@ -2,6 +2,7 @@
   "name": "@shopblok/config",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Shared TypeScript, ESLint and Prettier presets. Exports config files only: no build step (D3).",
   "type": "module",
   "exports": {
