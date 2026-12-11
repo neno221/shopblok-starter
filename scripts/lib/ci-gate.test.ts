@@ -447,6 +447,7 @@ describe("deploy-config (M7 T114)", () => {
     "scripts/lib/doctor-checks.ts",
     "apps/storefront/vercel.json",
     "apps/storefront/scripts/vercel-build.sh",
+    "apps/storefront/scripts/locked-migrate.mjs",
     "apps/storefront/package.json",
     "pnpm-lock.yaml",
     ".github/workflows/ci.yml",
@@ -476,8 +477,13 @@ describe("deploy-config (M7 T114)", () => {
 });
 
 describe("M9 T140 (LOG-09) CI gate hardening", () => {
-  it("skips design-system for nested storefront e2e specs, and runs DS-only for variants-ds.spec.ts", () => {
+  it("skips design-system for nested storefront e2e specs and locked-migrate.mjs, and runs DS-only for variants-ds.spec.ts", () => {
     expect(jobs(pr(["apps/storefront/e2e/integrations/stripe-checkout.spec.ts"]))).toEqual({
+      e2e: true,
+      designSystem: false,
+      windows: false,
+    });
+    expect(jobs(pr(["apps/storefront/scripts/locked-migrate.mjs"]))).toEqual({
       e2e: true,
       designSystem: false,
       windows: false,

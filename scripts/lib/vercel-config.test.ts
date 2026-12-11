@@ -72,13 +72,13 @@ describe("scripts/vercel-build.sh", () => {
   it("checks first, strictly, and online on Production", () => {
     const doctor = at(/doctor=\(node .*doctor\.ts" --app=storefront --strict\)/);
     expect(lines[doctor + 1]).toBe('[ "$production" = true ] && doctor+=(--online)');
-    expect(doctor).toBeLessThan(at(/payload migrate/));
+    expect(doctor).toBeLessThan(at(/node scripts\/locked-migrate\.mjs/));
   });
 
-  it("builds the packages before the database changes, migrates and seeds on Production only, then builds", () => {
+  it("builds the packages before the database changes, migrates via advisory lock and seeds on Production only, then builds", () => {
     const packages = at(/turbo run build --filter="@shopblok\/storefront\^\.\.\."/);
     const production = at(/^if \[ "\$production" = true \]; then$/);
-    const migrate = at(/pnpm exec payload migrate/);
+    const migrate = at(/node scripts\/locked-migrate\.mjs/);
     const seed = at(/payload run src\/scripts\/seed-staging\.ts/);
     const close = lines.findIndex((line, index) => index > seed && line === "fi");
     expect(packages).toBeLessThan(production);
@@ -87,6 +87,7 @@ describe("scripts/vercel-build.sh", () => {
     expect(lines[seed - 2]).toBe('if [ "$seed" = "payload" ]; then');
     expect(lines.indexOf('(cd "$STOREFRONT" && pnpm exec next build)')).toBeGreaterThan(close);
     expect(lines.at(-1)).toBe('(cd "$STOREFRONT" && pnpm exec next build)');
+    expect(script("locked-migrate.mjs")).toContain("pg_advisory_lock");
   });
 
   it("refuses an unknown SEED_ON_BUILD", () => {

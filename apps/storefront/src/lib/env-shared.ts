@@ -21,6 +21,8 @@ export type RawEnv = {
   E2E_ROUTES_SECRET?: string | undefined;
   DESIGN_SYSTEM_ENABLED?: string | undefined;
   REVALIDATE_SECRET?: string | undefined;
+  /** Previous revalidation secret accepted during zero-downtime rotation (M9 T141, GAP-02). */
+  REVALIDATE_SECRET_PREVIOUS?: string | undefined;
   PAYLOAD_SECRET?: string | undefined;
   PREVIEW_SECRET?: string | undefined;
   CRON_SECRET?: string | undefined;
@@ -29,6 +31,8 @@ export type RawEnv = {
   STOREFRONT_BUILD_WORKERS?: string | undefined;
   /** Signs the calls to Medusa's rate-limit route and the visitor's address (M7 D142, T108). */
   STOREFRONT_SIGNING_SECRET?: string | undefined;
+  /** Previous signing secret accepted by share-image verification during rotation (M9 T141, GAP-02). */
+  STOREFRONT_SIGNING_SECRET_PREVIOUS?: string | undefined;
   /** Written only by `pnpm staging:secrets` (M7 D134, T114): the secrets' fingerprints. */
   SHOPBLOK_SECRET_FINGERPRINTS?: string | undefined;
   /** Staging's first deployment only (M7 D136, T111): the staff account the seed invites. */
@@ -110,6 +114,9 @@ export const rawEnv: RawEnv = {
   get REVALIDATE_SECRET() {
     return process.env.REVALIDATE_SECRET;
   },
+  get REVALIDATE_SECRET_PREVIOUS() {
+    return process.env.REVALIDATE_SECRET_PREVIOUS;
+  },
   get PAYLOAD_SECRET() {
     return process.env.PAYLOAD_SECRET;
   },
@@ -130,6 +137,9 @@ export const rawEnv: RawEnv = {
   },
   get STOREFRONT_SIGNING_SECRET() {
     return process.env.STOREFRONT_SIGNING_SECRET;
+  },
+  get STOREFRONT_SIGNING_SECRET_PREVIOUS() {
+    return process.env.STOREFRONT_SIGNING_SECRET_PREVIOUS;
   },
   get SHOPBLOK_SECRET_FINGERPRINTS() {
     return process.env.SHOPBLOK_SECRET_FINGERPRINTS;

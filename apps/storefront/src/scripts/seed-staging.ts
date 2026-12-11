@@ -28,6 +28,7 @@ import { ensureIntegrationsUser } from "../payload/seed/integrations-user";
 import {
   RESET_LINK_HOURS,
   seedAdminEmail,
+  shouldSeedPayloadDemoContent,
   stagingPayloadSeedRefusal,
   stagingResultLine,
   unusablePassword,
@@ -74,18 +75,23 @@ if (users === 0) {
 // 2. The machine user Medusa's sync signs in as.
 const integration = await ensureIntegrationsUser(payload, apiKey);
 
-// 3. The demo's content.
-const content = await seedAllContent(payload);
+// 3. The demo's content (staging only; production skips demo pages/posts per GO-LIVE.md step 0).
+const content = shouldSeedPayloadDemoContent(process.env)
+  ? await (async () => {
+      const seeded = await seedAllContent(payload);
+      return {
+        created: seeded.created,
+        updated: seeded.updated,
+        unchanged: seeded.unchanged,
+        kept: seeded.kept.length,
+      };
+    })()
+  : ("skipped" as const);
 
 console.log(
   stagingResultLine({
     admin,
     integration,
-    content: {
-      created: content.created,
-      updated: content.updated,
-      unchanged: content.unchanged,
-      kept: content.kept.length,
-    },
+    content,
   }),
 );

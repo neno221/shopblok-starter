@@ -1,7 +1,8 @@
-// The deployments' generated secrets (M7 D134), as one table that `pnpm staging:secrets` writes from
-// and `doctor --app` checks against, and their fingerprints. Nothing here reads a file, the network
-// or the shell: values come in, names and hashes go out. A fingerprint is no secret (a short
-// SHA-256 under the variable's name), so it may be printed, stored in both platforms and compared.
+// The deployments' generated secrets (M7 D134; M9 T141 GAP-02), as one table that
+// `pnpm staging:secrets [--env=staging|production]` writes from and `doctor --app` checks against,
+// and their fingerprints. Nothing here reads a file, the network or the shell: values come in,
+// names and hashes go out. A fingerprint is no secret (a short SHA-256 under the variable's name),
+// so it may be printed, stored in both platforms and compared.
 import { createHash, randomBytes } from "node:crypto";
 import type { AppName, EnvLike } from "@shopblok/integrations";
 import type { Check } from "./report.ts";
@@ -11,7 +12,8 @@ import type { Check } from "./report.ts";
  *
  * - `alone`: nothing else changes (`PREVIEW_SECRET`; `CRON_SECRET`, which both apps hold, is set in
  *   both at once and needs no sign-out);
- * - `both-apps`: both apps take the new value and both are redeployed before either works again;
+ * - `both-apps`: both apps take the new value (`REVALIDATE_SECRET` and `STOREFRONT_SIGNING_SECRET`
+ *   support zero-downtime dual-key rotation via `*_PREVIOUS` and `--retire`, GAP-02);
  * - `sign-out`: every customer and admin session ends;
  * - `re-key`: the `integrations` user's key is set again (the Payload seed does it on its next run);
  * - `lock-out`: every admin enrolled in two-factor sign-in has to enrol again, so `--force` is needed.
@@ -34,6 +36,20 @@ export type SecretSpec = {
   bytes: number;
   /** What the rotation costs, in one sentence (`--dry-run` and DEPLOY.md say it). */
   effect: string;
+};
+
+/** Metadata for secrets that support zero-downtime dual-key rotation (`*_PREVIOUS`, GAP-02). */
+export type DualKeySpec = {
+  /** Primary secret name (a table secret name or `STRIPE_WEBHOOK_SECRET`). */
+  name: string;
+  /** Secondary verifier variable name (`<NAME>_PREVIOUS`). */
+  previousName: string;
+  /** Verifier homes that accept `<NAME>_PREVIOUS` during the rollout window. */
+  previousHomes: readonly SecretHome[];
+  /** True when the secret comes from Stripe's webhook API rather than local generation. */
+  stripeWebhook?: true;
+  /** Ordered redeploy instruction (verifiers before signers) printed after `--rotate`. */
+  redeployOrder: string;
 };
 
 const backend = (variable: string): SecretHome => ({ app: "backend", variable });
@@ -76,14 +92,16 @@ export const SECRETS: readonly SecretSpec[] = [
     homes: [backend("REVALIDATE_SECRET"), storefront("REVALIDATE_SECRET")],
     rotation: "both-apps",
     bytes: 32,
-    effect: "Medusa's revalidation calls fail until both apps run with the new value",
+    effect:
+      "zero-downtime with REVALIDATE_SECRET_PREVIOUS: redeploy Vercel first, then Medusa, then run --retire=REVALIDATE_SECRET",
   },
   {
     name: "STOREFRONT_SIGNING_SECRET",
     homes: [backend("STOREFRONT_SIGNING_SECRET"), storefront("STOREFRONT_SIGNING_SECRET")],
     rotation: "both-apps",
     bytes: 32,
-    effect: "the storefront's signed calls to Medusa fail until both apps run with the new value",
+    effect:
+      "zero-downtime with STOREFRONT_SIGNING_SECRET_PREVIOUS: redeploy Medusa first, then Vercel, then run --retire=STOREFRONT_SIGNING_SECRET",
   },
   {
     name: "PREVIEW_SECRET",
@@ -115,6 +133,35 @@ export const SECRETS: readonly SecretSpec[] = [
   },
 ];
 
+/** The three cross-service secrets supporting zero-downtime dual-key rotation (`GAP-02`). */
+export const DUAL_KEY_SECRETS: readonly DualKeySpec[] = [
+  {
+    name: "REVALIDATE_SECRET",
+    previousName: "REVALIDATE_SECRET_PREVIOUS",
+    previousHomes: [storefront("REVALIDATE_SECRET_PREVIOUS")],
+    redeployOrder: "Vercel's Production first (verifier), then Medusa's server and worker (sender)",
+  },
+  {
+    name: "STOREFRONT_SIGNING_SECRET",
+    previousName: "STOREFRONT_SIGNING_SECRET_PREVIOUS",
+    previousHomes: [
+      backend("STOREFRONT_SIGNING_SECRET_PREVIOUS"),
+      storefront("STOREFRONT_SIGNING_SECRET_PREVIOUS"),
+    ],
+    redeployOrder: "Medusa's server and worker first (verifier), then Vercel's Production (signer)",
+  },
+  {
+    name: "STRIPE_WEBHOOK_SECRET",
+    previousName: "STRIPE_WEBHOOK_SECRET_PREVIOUS",
+    previousHomes: [backend("STRIPE_WEBHOOK_SECRET_PREVIOUS")],
+    stripeWebhook: true,
+    redeployOrder: "Medusa's server and worker (verifier)",
+  },
+];
+
+export const dualKeySpec = (name: string): DualKeySpec | undefined =>
+  DUAL_KEY_SECRETS.find((spec) => spec.name === name);
+
 /** The variable doctor compares with. Both apps hold it; `pnpm staging:secrets` writes it. */
 export const FINGERPRINTS_VARIABLE = "SHOPBLOK_SECRET_FINGERPRINTS";
 
@@ -132,11 +179,26 @@ export function fingerprint(name: string, value: string): string {
   return createHash("sha256").update(`shopblok:${name}:${value}`).digest("hex").slice(0, 16);
 }
 
-/** `NAME:hex,NAME:hex`, in the table's order. */
+const FINGERPRINT_ORDER: readonly string[] = [
+  ...SECRETS.flatMap((spec) => {
+    const dual = dualKeySpec(spec.name);
+    return dual ? [spec.name, dual.previousName] : [spec.name];
+  }),
+  "STRIPE_WEBHOOK_SECRET",
+  "STRIPE_WEBHOOK_SECRET_PREVIOUS",
+];
+
+/** `NAME:hex,NAME:hex`, in the table's deterministic order (with `*_PREVIOUS` right after its primary). */
 export function formatFingerprints(prints: ReadonlyMap<string, string>): string {
-  const order = SECRETS.map((spec) => spec.name);
+  const rank = (name: string): number => {
+    const idx = FINGERPRINT_ORDER.indexOf(name);
+    return idx === -1 ? Number.MAX_SAFE_INTEGER : idx;
+  };
   return [...prints.entries()]
-    .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
+    .sort(([a], [b]) => {
+      const diff = rank(a) - rank(b);
+      return diff !== 0 ? diff : a.localeCompare(b);
+    })
     .map(([name, print]) => `${name}:${print}`)
     .join(",");
 }
@@ -165,13 +227,23 @@ export function secretsOf(app: AppName): { spec: SecretSpec; variable: string }[
   );
 }
 
+/** The optional `*_PREVIOUS` verifier secrets that `app` accepts during rotation windows (GAP-02). */
+export function previousSecretsOf(app: AppName): { spec: DualKeySpec; variable: string }[] {
+  return DUAL_KEY_SECRETS.flatMap((spec) =>
+    spec.previousHomes
+      .filter((home) => home.app === app)
+      .map((home) => ({ spec, variable: home.variable })),
+  );
+}
+
 /** A secret that more than one place holds: the ones a fingerprint exists for. */
 export const isShared = (spec: SecretSpec): boolean => spec.homes.length > 1;
 
 const FINGERPRINTS = { id: "secret-fingerprints", title: "Shared secrets' fingerprints" } as const;
 
 /**
- * `doctor --app` (D134, D135): does each shared secret this app holds match its fingerprint in
+ * `doctor --app` (D134, D135; M9 T141 GAP-02): does each shared secret this app holds (and any
+ * active `*_PREVIOUS` rotation secret fingerprinted for it) match its fingerprint in
  * `SHOPBLOK_SECRET_FINGERPRINTS`? A mismatch is an error naming the secret (the two platforms hold
  * different values, so the calls between the apps fail); so is a missing or broken variable on a
  * deployment. Outside a deployment, with no fingerprints, there is nothing to say. Never a value.
@@ -188,7 +260,7 @@ export function secretFingerprintCheck(
       ...FINGERPRINTS,
       level: "error",
       message: `${FINGERPRINTS_VARIABLE} is not set, so this deployment cannot tell whether its shared secrets match the other app's.`,
-      fix: "Run `pnpm staging:secrets` (DEPLOY.md, the first deployment's order): it sets the secrets and their fingerprints in both platforms.",
+      fix: "Run `pnpm staging:secrets` (or `--env=production`, GO-LIVE.md step 1): it sets the secrets and their fingerprints in both platforms.",
     };
   }
   const prints = parseFingerprints(raw);
@@ -216,6 +288,21 @@ export function secretFingerprintCheck(
     }
     compared++;
     if (fingerprint(spec.name, value) !== listed) mismatched.push(variable);
+  }
+  for (const { spec, variable } of previousSecretsOf(app)) {
+    const value = (env[variable] ?? "").trim();
+    const listed = prints.get(spec.previousName);
+    if (value === "") {
+      if (listed !== undefined) blank.push(variable);
+      continue;
+    }
+    if (listed === undefined) {
+      // Production Stripe webhooks are entered directly by the owner without touching fingerprints.
+      if (!spec.stripeWebhook && deployed) unlisted.push(variable);
+      continue;
+    }
+    compared++;
+    if (fingerprint(spec.previousName, value) !== listed) mismatched.push(variable);
   }
   if (mismatched.length > 0 || blank.length > 0 || (deployed && unlisted.length > 0))
     return {
@@ -319,7 +406,7 @@ export function payloadDatabaseTlsCheck(env: EnvLike, deployed: boolean): Check 
       ...PAYLOAD_TLS,
       level: "error",
       message: "PAYLOAD_DATABASE_URL is not set on this deployment.",
-      fix: "Set `STAGING_PAYLOAD_DATABASE_URL` to Neon's pooled `aws-eu-central-1` URI and run `pnpm staging:secrets`.",
+      fix: "Set `STAGING_PAYLOAD_DATABASE_URL` (or `PRODUCTION_PAYLOAD_DATABASE_URL`) to Neon's pooled `aws-eu-central-1` URI and run `pnpm staging:secrets`.",
     };
   const tls = postgresTls(url);
   if (tls === "invalid")
@@ -327,7 +414,7 @@ export function payloadDatabaseTlsCheck(env: EnvLike, deployed: boolean): Check 
       ...PAYLOAD_TLS,
       level: "error",
       message: "PAYLOAD_DATABASE_URL is not a postgres:// connection string.",
-      fix: "Set `STAGING_PAYLOAD_DATABASE_URL` to Neon's pooled `aws-eu-central-1` URI and run `pnpm staging:secrets`.",
+      fix: "Set `STAGING_PAYLOAD_DATABASE_URL` (or `PRODUCTION_PAYLOAD_DATABASE_URL`) to Neon's pooled `aws-eu-central-1` URI and run `pnpm staging:secrets`.",
     };
   if (!tls.tls)
     return {

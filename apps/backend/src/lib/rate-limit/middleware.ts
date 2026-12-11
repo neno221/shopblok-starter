@@ -36,7 +36,7 @@ export function clientOf(req: MedusaRequest): Client {
   const verified = verifyClientHeader(
     req.headers[CLIENT_HEADER],
     { method: req.method, path: requestPath(req.originalUrl ?? req.url) },
-    process.env.STOREFRONT_SIGNING_SECRET,
+    [process.env.STOREFRONT_SIGNING_SECRET, process.env.STOREFRONT_SIGNING_SECRET_PREVIOUS],
   );
   const client: Client =
     verified === undefined

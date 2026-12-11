@@ -105,9 +105,7 @@ const resolves = (modules: unknown): string[] =>
 // when `sentryDsn` finds the DSN); with every key but one, and with none, it does not.
 const REGISTERS: Record<IntegrationId, (env: Env) => boolean> = {
   stripe: (env) =>
-    resolves(buildModules(env)).includes(
-      "@medusajs/medusa/payment > @medusajs/medusa/payment-stripe",
-    ),
+    resolves(buildModules(env)).includes("@medusajs/medusa/payment > ./src/modules/stripe-payment"),
   resend: (env) =>
     resolves(buildModules(env)).includes("@medusajs/medusa/notification > ./src/modules/resend"),
   posthog: (env) =>

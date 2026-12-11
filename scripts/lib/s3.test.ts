@@ -8,6 +8,7 @@ import {
   parseCorsArgs,
   parseCorsOrigin,
   parseCorsRules,
+  parseListObjectsXml,
   s3Url,
   signS3,
   uriEncode,
@@ -73,18 +74,77 @@ describe("signS3", () => {
     ).toBe("34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7");
   });
 
-  it("signs a body by its hash, and `auto` for a blank region (R2)", () => {
-    const headers = signS3({
+  it("signs a body by its hash, accepts Uint8Array or precomputed payloadHash, and uses `auto` for blank region", () => {
+    const strHeaders = signS3({
       method: "PUT",
       url: "https://account.r2.cloudflarestorage.com/bucket?cors=",
       keys: { ...AWS, region: " " },
       now: MAY_24,
       body: "<CORSConfiguration/>",
     });
-    expect(headers["x-amz-content-sha256"]).not.toBe(
+    const bytesHeaders = signS3({
+      method: "PUT",
+      url: "https://account.r2.cloudflarestorage.com/bucket?cors=",
+      keys: { ...AWS, region: " " },
+      now: MAY_24,
+      body: new TextEncoder().encode("<CORSConfiguration/>"),
+    });
+    const hashHeaders = signS3({
+      method: "PUT",
+      url: "https://account.r2.cloudflarestorage.com/bucket?cors=",
+      keys: { ...AWS, region: " " },
+      now: MAY_24,
+      payloadHash: strHeaders["x-amz-content-sha256"],
+    });
+    expect(strHeaders["x-amz-content-sha256"]).not.toBe(
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     );
-    expect(headers.authorization).toContain("/20130524/auto/s3/aws4_request");
+    expect(strHeaders.authorization).toContain("/20130524/auto/s3/aws4_request");
+    expect(bytesHeaders).toEqual(strHeaders);
+    expect(hashHeaders).toEqual(strHeaders);
+  });
+});
+
+describe("parseListObjectsXml", () => {
+  it("parses object entries, unescapes XML entities, and extracts NextContinuationToken", () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<ListBucketResult>
+  <IsTruncated>true</IsTruncated>
+  <NextContinuationToken>tok&amp;1</NextContinuationToken>
+  <Contents>
+    <Key>backups/medusa/a&amp;b.dump.enc</Key>
+    <LastModified>2026-12-10T03:00:00.000Z</LastModified>
+    <Size>4096</Size>
+  </Contents>
+  <Contents>
+    <Key>backups/medusa/c.dump.enc.sha256</Key>
+    <LastModified>2026-12-11T03:00:00.000Z</LastModified>
+    <Size>65</Size>
+  </Contents>
+</ListBucketResult>`;
+    expect(parseListObjectsXml(xml)).toEqual({
+      isTruncated: true,
+      nextContinuationToken: "tok&1",
+      objects: [
+        {
+          key: "backups/medusa/a&b.dump.enc",
+          lastModified: "2026-12-10T03:00:00.000Z",
+          size: 4096,
+        },
+        {
+          key: "backups/medusa/c.dump.enc.sha256",
+          lastModified: "2026-12-11T03:00:00.000Z",
+          size: 65,
+        },
+      ],
+    });
+    expect(
+      parseListObjectsXml("<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>"),
+    ).toEqual({
+      isTruncated: false,
+      nextContinuationToken: undefined,
+      objects: [],
+    });
   });
 });
 

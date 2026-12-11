@@ -9,6 +9,7 @@ import {
   emailFilter,
   inviteAction,
   resultLine,
+  shouldSeedDemo,
   stagingSeedRefusal,
 } from "./lib/staging-seed";
 import seedDemoCatalog from "./seed-demo-catalog";
@@ -16,19 +17,19 @@ import seedMarkets from "./seed-markets";
 import syncStripeRegionsScript from "./sync-stripe-regions";
 
 /**
- * The staging seed's Medusa half (M7 D148, 5), a one-off run of Medusa's image inside Railway with
- * the server's variables (`shopblok seed-staging`, or the predeploy while `SEED_ON_DEPLOY=medusa`,
- * DEPLOY.md):
+ * The deployment seed's Medusa half (M7 D148, 5; M9 T141, GO-LIVE.md step 0), a one-off run of
+ * Medusa's image inside Railway with the server's variables (`shopblok seed-staging` /
+ * `shopblok seed-deploy`, or the predeploy while `SEED_ON_DEPLOY=medusa`):
  *
  *   medusa exec ./src/scripts/seed-staging.js
  *
- * 1. the markets (`seed-markets`), 2. Stripe on the regions (`sync-stripe-regions`), 3. with
- * `SEED_DEMO=true`, the demo catalog (`seed-demo-catalog`), and 4. Medusa Admin's invite for
- * `SEED_ADMIN_EMAIL`, whose e-mail (T99's `admin-invite`) carries the only copy of its token.
- * Each step is idempotent, so a second run changes nothing and sends no second e-mail (the e-mail's
- * idempotency key is the token's hash). Staging only. It prints one line, `{"seedStaging":{…}}`,
- * with the store's publishable key (public: the storefront's bundle carries it), and never the
- * token, the address or any other value.
+ * 1. the markets (`seed-markets`), 2. Stripe on the regions (`sync-stripe-regions`), 3. on
+ * staging only with `SEED_DEMO=true`, the demo catalog (`seed-demo-catalog`; refused on
+ * production), and 4. Medusa Admin's invite for `SEED_ADMIN_EMAIL`, whose e-mail (T99's
+ * `admin-invite`) carries the only copy of its token. Each step is idempotent, so a second run
+ * changes nothing and sends no second e-mail (the e-mail's idempotency key is the token's hash).
+ * It prints one line, `{"seedStaging":{…}}`, with the store's publishable key (public: the
+ * storefront's bundle carries it), and never the token, the address or any other value.
  *
  * The invite's e-mail is sent here, not through `invite.created`: a short `medusa exec` with Redis
  * exits before the event bus queues a workflow's events (seed-demo-catalog.ts, "Search").
@@ -41,9 +42,9 @@ export default async function seedStaging({ container, args }: ExecArgs) {
 
   await seedMarkets({ container, args: [] });
   await syncStripeRegionsScript({ container, args: [] });
-  const demo = (process.env.SEED_DEMO ?? "").trim().toLowerCase() === "true";
+  const demo = shouldSeedDemo(process.env);
   if (demo) await seedDemoCatalog({ container, args: args.filter((arg) => arg !== "skip") });
-  else logger.info("seed-staging: demo catalog skipped (SEED_DEMO is not true).");
+  else logger.info("seed-staging: demo catalog skipped (SEED_DEMO is not enabled on staging).");
 
   const users = container.resolve(Modules.USER);
   // The module's filter types list exact values only, but its list methods take MikroORM's

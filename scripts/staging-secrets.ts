@@ -1,10 +1,9 @@
-// `pnpm staging:secrets` (M7 D134, T114): staging's secrets, the integrations' test keys and
-// Payload's database address, written straight into Railway's `staging` environment and Vercel's
-// Production and Preview environments. Run with plain `node scripts/staging-secrets.ts` in the
-// cloud session that holds VERCEL_TOKEN, RAILWAY_TOKEN and the two project ids (CLOUD.md); it
-// prints names only. The runner, and what it promises, is `lib/staging-secrets.ts`.
+// `pnpm staging:secrets` (M7 D134, T114; M9 T141): deployment secrets and Neon Payload Postgres'
+// URI (plus, on staging only, test integration keys and Stripe's test webhook) written straight
+// into Railway (`staging` or `production`) and Vercel through their APIs. Prints names only. The
+// runner, and what it promises, is `lib/staging-secrets.ts`.
 //
-//   pnpm staging:secrets [--dry-run] [--rotate=<NAME> [--force]]
+//   pnpm staging:secrets [--env=staging|production] [--dry-run] [--rotate=<NAME> [--force]] [--retire=<NAME>]
 import { runStagingSecrets } from "./lib/staging-secrets.ts";
 
 process.exitCode = await runStagingSecrets({

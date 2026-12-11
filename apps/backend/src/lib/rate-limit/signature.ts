@@ -39,18 +39,25 @@ export type SignedInput = {
 export function clientSignature(secret: string, input: SignedInput): string {
   return createHmac("sha256", secret)
     .update(
-      [SIGNATURE_VERSION, input.address, String(input.time), input.method.toUpperCase(), input.path].join(
-        "\n",
-      ),
+      [
+        SIGNATURE_VERSION,
+        input.address,
+        String(input.time),
+        input.method.toUpperCase(),
+        input.path,
+      ].join("\n"),
     )
     .digest("hex");
 }
 
 /** The whole header for one call (the tests sign with it, as the storefront does). */
 export function clientHeader(secret: string, input: SignedInput): string {
-  return [SIGNATURE_VERSION, input.address, String(input.time), clientSignature(secret, input)].join(
-    ";",
-  );
+  return [
+    SIGNATURE_VERSION,
+    input.address,
+    String(input.time),
+    clientSignature(secret, input),
+  ].join(";");
 }
 
 /** The path of `originalUrl` (Express keeps the request line's target there), without the query. */
@@ -61,18 +68,32 @@ export function requestPath(originalUrl: string): string {
 
 export type Verified = { address: string } | undefined;
 
+function normalizeSecrets(secret: string | readonly (string | undefined)[] | undefined): string[] {
+  const raw = Array.isArray(secret) ? secret : [secret];
+  const unique = new Set<string>();
+  for (const item of raw) {
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (trimmed !== "") unique.add(trimmed);
+    }
+  }
+  return [...unique];
+}
+
 /**
- * The address a header names, when its signature holds for this call: the right secret, this
- * method and path, a time within `SKEW_SECONDS`. `undefined` otherwise (no secret, no header, any
- * other shape), and the caller keys on the request's own address.
+ * The address a header names, when its signature holds for this call: the right secret (or any
+ * active/previous rotation secret), this method and path, a time within `SKEW_SECONDS`.
+ * `undefined` otherwise (no secret, no header, any other shape), and the caller keys on the
+ * request's own address.
  */
 export function verifyClientHeader(
   header: string | string[] | undefined,
   call: { method: string; path: string },
-  secret: string | undefined,
+  secret: string | readonly (string | undefined)[] | undefined,
   nowSeconds: number = Math.floor(Date.now() / 1000),
 ): Verified {
-  if (secret === undefined || secret.trim() === "" || typeof header !== "string") return undefined;
+  const secrets = normalizeSecrets(secret);
+  if (secrets.length === 0 || typeof header !== "string") return undefined;
   if (header.length > 256) return undefined;
   const parts = header.split(";");
   if (parts.length !== 4) return undefined;
@@ -82,14 +103,19 @@ export function verifyClientHeader(
   if (!/^\d{1,12}$/.test(time) || !/^[0-9a-f]{64}$/.test(signature)) return undefined;
   const seconds = Number(time);
   if (Math.abs(nowSeconds - seconds) > SKEW_SECONDS) return undefined;
-  const expected = clientSignature(secret.trim(), {
-    address,
-    time: seconds,
-    method: call.method,
-    path: call.path,
-  });
   const given = Buffer.from(signature, "utf8");
-  const wanted = Buffer.from(expected, "utf8");
-  if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) return undefined;
-  return { address };
+  let matched = false;
+  for (const candidate of secrets) {
+    const expected = clientSignature(candidate, {
+      address,
+      time: seconds,
+      method: call.method,
+      path: call.path,
+    });
+    const wanted = Buffer.from(expected, "utf8");
+    if (given.length === wanted.length && timingSafeEqual(given, wanted)) {
+      matched = true;
+    }
+  }
+  return matched ? { address } : undefined;
 }

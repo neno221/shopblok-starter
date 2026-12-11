@@ -200,8 +200,43 @@ describe("/api/revalidate", () => {
     // The mutation (D58's Verify): a route comparing with `===` fails here.
     const source = readFileSync(new URL("./revalidate.ts", import.meta.url), "utf8");
     expect(source).toMatch(/import \{[^}]*\btimingSafeEqual\b[^}]*\} from "node:crypto"/);
-    expect(source).toMatch(/timingSafeEqual\(digest\(given\), digest\(secret\)\)/);
+    expect(source).toMatch(/timingSafeEqual\(givenDigest, digest\(secret\)\)/);
     expect(source).not.toMatch(/given\s*===|===\s*secret/);
     expect(hasSecret(post({}), { REVALIDATE_SECRET: SECRET })).toBe(true);
+  });
+
+  it("accepts REVALIDATE_SECRET_PREVIOUS during zero-downtime rotation and refuses once retired (M9 T141, GAP-02)", async () => {
+    const PREVIOUS = "previous-s3cret-9876543210";
+    const dual = { REVALIDATE_SECRET: SECRET, REVALIDATE_SECRET_PREVIOUS: PREVIOUS };
+
+    const revalidate = vi.fn();
+    const okPrimary = await revalidateResponse(
+      post({ tags: ["search"] }, `Bearer ${SECRET}`),
+      revalidate,
+      dual,
+    );
+    expect(okPrimary.status).toBe(200);
+
+    const okPrevious = await revalidateResponse(
+      post({ tags: ["medusa:products"] }, `Bearer ${PREVIOUS}`),
+      revalidate,
+      dual,
+    );
+    expect(okPrevious.status).toBe(200);
+    expect(revalidate).toHaveBeenCalledWith("medusa:products", "max");
+
+    const bad = await revalidateResponse(
+      post({ tags: ["search"] }, "Bearer wrong-secret"),
+      revalidate,
+      dual,
+    );
+    expect(bad.status).toBe(401);
+
+    const retired = await revalidateResponse(
+      post({ tags: ["search"] }, `Bearer ${PREVIOUS}`),
+      revalidate,
+      { REVALIDATE_SECRET: SECRET, REVALIDATE_SECRET_PREVIOUS: "  " },
+    );
+    expect(retired.status).toBe(401);
   });
 });

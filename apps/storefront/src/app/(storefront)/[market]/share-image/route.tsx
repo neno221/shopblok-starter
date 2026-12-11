@@ -44,11 +44,10 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/[mark
   const map = await getRenderMarketMap();
   const market = findMarket(map, key);
   if (market === undefined) return new Response("Not Found", { status: 404 });
-  const query = shareImageQuery(
-    market.key,
-    request.nextUrl.searchParams,
+  const query = shareImageQuery(market.key, request.nextUrl.searchParams, [
     env.STOREFRONT_SIGNING_SECRET,
-  );
+    env.STOREFRONT_SIGNING_SECRET_PREVIOUS,
+  ]);
   if (query === "redirect") {
     // M7 T118: on this host, a path. `next start` gives a route handler `http://localhost:<port>`
     // as its origin whatever host the visitor asked (a proxy in front, 127.0.0.1), so an absolute

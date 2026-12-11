@@ -42,14 +42,14 @@ echo "vercel-build: the workspace packages"
 (cd "$ROOT" && pnpm exec turbo run build --filter="@shopblok/storefront^...")
 
 if [ "$production" = true ]; then
-  echo "vercel-build: payload migrate"
-  (cd "$STOREFRONT" && pnpm exec payload migrate)
+  echo "vercel-build: payload migrate (advisory locked)"
+  (cd "$STOREFRONT" && node scripts/locked-migrate.mjs)
   if [ "$seed" = "payload" ]; then
-    echo "vercel-build: the staging seed's Payload half (SEED_ON_BUILD=payload)"
+    echo "vercel-build: the deployment seed's Payload half (SEED_ON_BUILD=payload)"
     (cd "$STOREFRONT" && pnpm exec payload run src/scripts/seed-staging.ts)
   fi
 elif [ "$seed" = "payload" ]; then
-  echo "vercel-build: SEED_ON_BUILD is for staging's Production build; this ${VERCEL_ENV:-local} build seeds nothing"
+  echo "vercel-build: SEED_ON_BUILD is for a Production build; this ${VERCEL_ENV:-local} build seeds nothing"
 fi
 
 echo "vercel-build: next build"

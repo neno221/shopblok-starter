@@ -60,17 +60,32 @@ export function parseBody(body: unknown): RevalidateBody | { error: string } {
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
+function revalidateSecrets(source: RawEnv): string[] {
+  const unique = new Set<string>();
+  for (const candidate of [source.REVALIDATE_SECRET, source.REVALIDATE_SECRET_PREVIOUS]) {
+    const trimmed = candidate?.trim();
+    if (trimmed) unique.add(trimmed);
+  }
+  return [...unique];
+}
+
 /**
- * Whether the request carries the shared secret. Both sides are hashed first, so the comparison
- * runs on two buffers of one length (`timingSafeEqual` throws on unequal lengths, which would tell
- * a caller the secret's length) and takes the same time wherever they differ.
+ * Whether the request carries the shared secret (current or previous during zero-downtime rotation,
+ * M9 T141 / GAP-02). Both sides are hashed first, so the comparison runs on two buffers of one
+ * length (`timingSafeEqual` throws on unequal lengths, which would tell a caller the secret's
+ * length) and checks every configured candidate without short-circuiting.
  */
 export function hasSecret(request: Request, source: RawEnv = env): boolean {
-  const secret = source.REVALIDATE_SECRET?.trim();
-  if (!secret) return false;
+  const secrets = revalidateSecrets(source);
+  if (secrets.length === 0) return false;
   const header = request.headers.get("authorization") ?? "";
   const given = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
-  return timingSafeEqual(digest(given), digest(secret));
+  const givenDigest = digest(given);
+  let matched = false;
+  for (const secret of secrets) {
+    if (timingSafeEqual(givenDigest, digest(secret))) matched = true;
+  }
+  return matched;
 }
 
 /**
@@ -85,7 +100,7 @@ export async function revalidateResponse(
   source: RawEnv = env,
   expireMarkets: () => void = expireMarketMap,
 ): Promise<Response> {
-  if (!source.REVALIDATE_SECRET?.trim()) {
+  if (revalidateSecrets(source).length === 0) {
     console.error("[revalidate] REVALIDATE_SECRET is not set: every call is refused");
   }
   if (!hasSecret(request, source)) {

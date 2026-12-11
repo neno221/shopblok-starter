@@ -62,7 +62,7 @@ case "$command" in
   doctor)
     exec node "$DOCTOR" --app=backend "$@"
     ;;
-  seed-staging)
+  seed-staging|seed-deploy)
     cd "$SERVER_DIR"
     run_seed
     ;;
@@ -71,7 +71,7 @@ case "$command" in
     exec "$MEDUSA" exec "$@"
     ;;
   *)
-    echo "shopblok: unknown command \"$command\" (start, migrate, predeploy, predeploy-worker, doctor, seed-staging, exec)" >&2
+    echo "shopblok: unknown command \"$command\" (start, migrate, predeploy, predeploy-worker, doctor, seed-staging, seed-deploy, exec)" >&2
     exit 2
     ;;
 esac

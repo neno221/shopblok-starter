@@ -6,20 +6,49 @@ import { deployEnv } from "../../config/deploy-env";
  * database.
  */
 
-/** Why the staging seed must not run here, or `undefined` when it may. */
+function isTestResendSender(raw: string | undefined): boolean {
+  const text = (raw ?? "").trim();
+  const angle = /<\s*([^<>\s]+)\s*>$/.exec(text);
+  const address = (angle ? angle[1] : text)?.trim().toLowerCase() ?? "";
+  return address.endsWith("@resend.dev");
+}
+
+/** Whether `SEED_DEMO` requests demo seeding (allowed on staging only; refused in production). */
+export function shouldSeedDemo(env: Record<string, string | undefined>): boolean {
+  try {
+    return deployEnv(env) === "staging" && (env.SEED_DEMO ?? "").trim().toLowerCase() === "true";
+  } catch {
+    return false;
+  }
+}
+
+/** Why the deployment seed must not run here, or `undefined` when it may. */
 export function stagingSeedRefusal(env: Record<string, string | undefined>): string | undefined {
-  const stage = deployEnv(env);
-  if (stage === "production")
-    return "seed-staging is staging's first deployment only (D148); production's first admin is GO-LIVE.md's (T117).";
-  if (stage !== "staging")
-    return "seed-staging runs on staging only (DEPLOY_ENV=staging); in development, `pnpm bootstrap` seeds and makes the admin.";
+  let stage: ReturnType<typeof deployEnv>;
+  try {
+    stage = deployEnv(env);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  if (stage !== "staging" && stage !== "production")
+    return "seed-staging runs on a deployment only (DEPLOY_ENV=staging or DEPLOY_ENV=production); in development, `pnpm bootstrap` seeds and makes the admin.";
+  if (stage === "production") {
+    const rawDemo = (env.SEED_DEMO ?? "").trim().toLowerCase();
+    if (rawDemo !== "" && rawDemo !== "false")
+      return "SEED_DEMO is forbidden in production (D133, GO-LIVE.md): unset SEED_DEMO before seeding production.";
+  }
   if (adminEmail(env) === undefined)
     return "SEED_ADMIN_EMAIL is not an e-mail address, so there is nobody to invite to Medusa Admin.";
   // Without Resend, notification-local prints the invite's link, token and all, in the log.
   if ((env.RESEND_API_KEY ?? "").trim() === "" || (env.RESEND_FROM_EMAIL ?? "").trim() === "")
     return "seed-staging needs RESEND_API_KEY and RESEND_FROM_EMAIL: without them the invite's link, which carries its token, would be printed in the log instead of e-mailed.";
+  if (stage === "production" && isTestResendSender(env.RESEND_FROM_EMAIL))
+    return "RESEND_FROM_EMAIL uses Resend's test sender (@resend.dev), which is forbidden in production (GO-LIVE.md step 5).";
   return undefined;
 }
+
+/** Alias naming the parameterized staging/production deployment seed guard (M9 T141). */
+export const deploySeedRefusal = stagingSeedRefusal;
 
 /** `SEED_ADMIN_EMAIL`, trimmed and lowercased, when it looks like an address. */
 export function adminEmail(env: Record<string, string | undefined>): string | undefined {

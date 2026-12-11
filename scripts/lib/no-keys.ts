@@ -53,7 +53,7 @@ export const KEY_KINDS: readonly KeyKind[] = [
     id: "s3-key",
     name: "S3/R2 access key",
     pattern: new RegExp(
-      `(?<=${word}(?:(?:STAGING_)?S3|R2_ADMIN)_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY)[ \\t]*[=:][ \\t]*["']?)[A-Za-z0-9/+]{20,}`,
+      `(?<=${word}(?:(?:STAGING_|PRODUCTION_|BACKUP_)?S3|R2_ADMIN)_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY)[ \\t]*[=:][ \\t]*["']?)[A-Za-z0-9/+]{20,}`,
       "g",
     ),
   },
@@ -64,6 +64,15 @@ export const KEY_KINDS: readonly KeyKind[] = [
     name: "Payload API key",
     pattern: new RegExp(
       `(?<=${word}PAYLOAD_API_KEY[ \\t]*[=:][ \\t]*["']?)[A-Za-z0-9_-]{20,}`,
+      "g",
+    ),
+  },
+  {
+    // M9 T141 (GAP-01, Opt-5): 256-bit hex encryption key for Postgres R2 backups.
+    id: "backup-encryption-key",
+    name: "Backup AES-256-GCM encryption key",
+    pattern: new RegExp(
+      `(?<=${word}BACKUP_ENCRYPTION_KEY[ \\t]*[=:][ \\t]*["']?)[0-9a-fA-F]{64}(?![0-9a-fA-F])`,
       "g",
     ),
   },
