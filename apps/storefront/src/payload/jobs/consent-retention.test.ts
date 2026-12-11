@@ -127,15 +127,28 @@ describe("consent-retention job (M7 D145, M9 T138 / ARCH-04)", () => {
     expect(count).toHaveBeenCalledWith({
       collection: "payload-jobs",
       where: {
-        taskSlug: { equals: "consent-retention" },
-        queue: { equals: CONSENT_RETENTION_QUEUE },
-        processing: { equals: false },
-        hasError: { not_equals: true },
-        completedAt: { exists: false },
+        and: [
+          { taskSlug: { equals: "consent-retention" } },
+          { queue: { equals: CONSENT_RETENTION_QUEUE } },
+          { processing: { equals: false } },
+          { hasError: { not_equals: true } },
+          { completedAt: { exists: false } },
+          {
+            or: [
+              { waitUntil: { exists: false } },
+              { waitUntil: { less_than_equal: expect.any(String) } },
+            ],
+          },
+        ],
       },
       overrideAccess: true,
       req: dedupReq,
     });
+    const whereArg = (count.mock.calls[0]?.[0] as { where: { and: unknown[] } }).where;
+    const waitClause = whereArg.and[5] as {
+      or: [{ waitUntil: { exists: false } }, { waitUntil: { less_than_equal: string } }];
+    };
+    expect(Date.parse(waitClause.or[1].waitUntil.less_than_equal)).not.toBeNaN();
     expect(queue).not.toHaveBeenCalled();
 
     // When count reports 0 pending runnable jobs, re-queues normally.

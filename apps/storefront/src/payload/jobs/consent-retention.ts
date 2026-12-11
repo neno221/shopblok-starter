@@ -75,11 +75,19 @@ export const consentRetentionTask: TaskConfig<"consent-retention"> = {
         const { totalDocs } = await req.payload.count({
           collection: "payload-jobs",
           where: {
-            taskSlug: { equals: "consent-retention" },
-            queue: { equals: CONSENT_RETENTION_QUEUE },
-            processing: { equals: false },
-            hasError: { not_equals: true },
-            completedAt: { exists: false },
+            and: [
+              { taskSlug: { equals: "consent-retention" } },
+              { queue: { equals: CONSENT_RETENTION_QUEUE } },
+              { processing: { equals: false } },
+              { hasError: { not_equals: true } },
+              { completedAt: { exists: false } },
+              {
+                or: [
+                  { waitUntil: { exists: false } },
+                  { waitUntil: { less_than_equal: new Date().toISOString() } },
+                ],
+              },
+            ],
           },
           overrideAccess: true,
           req,
