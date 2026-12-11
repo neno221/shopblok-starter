@@ -12,27 +12,35 @@ import { DEFAULT_LOCALE } from "../locales";
  * take one, or it would hide the shop's page (or be hidden by it).
  */
 export const RESERVED_SEGMENTS: readonly string[] = [
-  // Reserved: the admin, the APIs, the design system and Next's own routes.
+  // Reserved: the admin, the APIs, the design system, proxies, test routes and Next's own routes.
   "admin",
   "api",
   "design-system",
+  "e2e-cms",
+  "e2e-taint",
+  "ingest",
+  "monitoring",
   "next",
-  // The shop's routes (SPEC §8.1).
+  // The shop's routes (SPEC §8.1, M8 compare/wishlist, newsletter, share-image).
   "account",
   "cart",
   "categories",
   "checkout",
   "collections",
+  "compare",
   "forgot-password",
   "journal",
   "login",
+  "newsletter",
   "order",
   "products",
   "register",
   "reset-password",
   "search",
+  "share-image",
   "store",
   "verify",
+  "wishlist",
 ];
 
 /**
@@ -160,6 +168,11 @@ export function postSlugTaken(
  * A post's `slug` check: Payload's own first, then `postSlugProblem`, then that no other post
  * reads this slug in a language where this post would (`postSlugTaken`), so `/journal/<slug>`
  * names one post in every market.
+ *
+ * Queries only candidate posts matching `slug = value` across locales via the indexed
+ * `posts_locales.slug` column (M9 T138, ARCH-09) instead of scanning every post; when saving the
+ * default locale and a candidate exists, loads only this post's own slugs by primary key so
+ * fallback-locale collisions are checked identically without reading unrelated posts.
  */
 export const validatePostSlug: TextFieldSingleValidation = async (value, options) => {
   const base = text(value, options);
@@ -168,9 +181,18 @@ export const validatePostSlug: TextFieldSingleValidation = async (value, options
   const problem = postSlugProblem(value);
   if (problem !== null) return problem;
   const { req, id } = options;
-  const { docs } = await keepingRequest(req, () =>
-    req.payload.find({
+  const self = pageIdOf(id);
+  const language = typeof req.locale === "string" ? req.locale : DEFAULT_LOCALE;
+  const slugsOf = (doc: { slug?: unknown }): SlugsByLanguage =>
+    doc.slug !== null && typeof doc.slug === "object" ? (doc.slug as SlugsByLanguage) : {};
+  const candidateWhere: Where =
+    self === null
+      ? { slug: { equals: value } }
+      : { and: [{ slug: { equals: value } }, { id: { not_equals: self } }] };
+  const taken = await keepingRequest(req, async () => {
+    const { docs } = await req.payload.find({
       collection: "posts",
+      where: candidateWhere,
       locale: "all",
       depth: 0,
       select: { slug: true },
@@ -178,17 +200,27 @@ export const validatePostSlug: TextFieldSingleValidation = async (value, options
       pagination: false,
       overrideAccess: true,
       req,
-    }),
-  );
-  const self = pageIdOf(id);
-  const slugsOf = (doc: { slug?: unknown }): SlugsByLanguage =>
-    doc.slug !== null && typeof doc.slug === "object" ? (doc.slug as SlugsByLanguage) : {};
-  const own = docs.find((doc) => doc.id === self);
-  const others = docs.filter((doc) => doc.id !== self).map(slugsOf);
-  const language = typeof req.locale === "string" ? req.locale : DEFAULT_LOCALE;
-  return postSlugTaken(value, language, own === undefined ? {} : slugsOf(own), others)
-    ? "Another post already has this slug."
-    : true;
+    });
+    const others = docs.filter((doc) => doc.id !== self).map(slugsOf);
+    if (others.length === 0) return false;
+    let own: SlugsByLanguage = {};
+    if (language === DEFAULT_LOCALE && self !== null) {
+      const { docs: selfDocs } = await req.payload.find({
+        collection: "posts",
+        where: { id: { equals: self } },
+        locale: "all",
+        depth: 0,
+        select: { slug: true },
+        limit: 1,
+        pagination: false,
+        overrideAccess: true,
+        req,
+      });
+      if (selfDocs[0] !== undefined) own = slugsOf(selfDocs[0]);
+    }
+    return postSlugTaken(value, language, own, others);
+  });
+  return taken ? "Another post already has this slug." : true;
 };
 
 /** A post's `slug` (T66, D80): localized, so a Greek post has a Greek address. */

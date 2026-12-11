@@ -400,3 +400,120 @@ describe("revalidateWhenChanged (PR 94 review, item 2)", () => {
     expect(revalidated()).toEqual(EVERY);
   });
 });
+
+describe("revalidateOnPublish: document-scoped tags + listFields (M9 T138, ARCH-09)", () => {
+  const scoped = revalidateOnPublish({
+    tags: (_locale, doc) => (doc["id"] !== undefined ? [`cms:page:${String(doc["id"])}`] : []),
+    listTags: pageTags,
+    listFields: ["slug", "parent", "title"],
+  });
+
+  async function runScoped(args: {
+    rowBefore?: Record<string, unknown>;
+    rowAfter?: Record<string, unknown>;
+    doc: Record<string, unknown>;
+    operation?: "create" | "update";
+  }) {
+    const req = request();
+    const operation = args.operation ?? (args.rowBefore === undefined ? "create" : "update");
+    if (args.rowBefore !== undefined) findOne.mockResolvedValueOnce(args.rowBefore);
+    if (args.rowAfter !== undefined) findOne.mockResolvedValueOnce(args.rowAfter);
+    await scoped.beforeChange[0]?.({
+      collection: PAGES,
+      data: args.doc,
+      operation,
+      originalDoc: args.rowBefore === undefined ? undefined : { id: args.doc["id"] },
+      req,
+    } as unknown as BeforeArgs);
+    await scoped.afterChange[0]?.({
+      collection: PAGES,
+      doc: args.doc,
+      operation,
+      previousDoc: {},
+      req,
+    } as unknown as AfterArgs);
+  }
+
+  it("emits ONLY document-scoped tag when a published doc's body changes without touching listFields", async () => {
+    const live = {
+      id: 7,
+      _status: "published",
+      slug: { en: "about", el: "sxetika" },
+      parent: null,
+      title: { en: "About", el: "Σχετικά" },
+    };
+    await runScoped({
+      rowBefore: live,
+      rowAfter: live,
+      doc: { id: 7, _status: "published", layout: [{ blockType: "richText" }] },
+    });
+    expect(revalidated()).toEqual(["cms:page:7"]);
+  });
+
+  it("emits both document-scoped tag and listTags when a listField changes", async () => {
+    await runScoped({
+      rowBefore: {
+        id: 7,
+        _status: "published",
+        slug: { en: "about" },
+        parent: null,
+        title: { en: "About" },
+      },
+      rowAfter: {
+        id: 7,
+        _status: "published",
+        slug: { en: "about-us" },
+        parent: null,
+        title: { en: "About" },
+      },
+      doc: { id: 7, _status: "published", slug: "about-us" },
+    });
+    expect(revalidated()).toEqual(["cms:page:7", ...EVERY_PAGE_TAG].sort());
+  });
+
+  it("emits listTags on first publish, unpublish, and delete", async () => {
+    // First publish (draft -> published)
+    await runScoped({
+      rowBefore: {
+        id: 7,
+        _status: "draft",
+        slug: { en: "new" },
+        parent: null,
+        title: { en: "New" },
+      },
+      doc: { id: 7, _status: "published", slug: "new" },
+    });
+    expect(revalidated()).toEqual(["cms:page:7", ...EVERY_PAGE_TAG].sort());
+
+    // Unpublish (published -> draft)
+    revalidateTag.mockReset();
+    await runScoped({
+      rowBefore: {
+        id: 7,
+        _status: "published",
+        slug: { en: "new" },
+        parent: null,
+        title: { en: "New" },
+      },
+      rowAfter: {
+        id: 7,
+        _status: "draft",
+        slug: { en: "new" },
+        parent: null,
+        title: { en: "New" },
+      },
+      doc: { id: 7, _status: "draft" },
+    });
+    expect(revalidated()).toEqual(["cms:page:7", ...EVERY_PAGE_TAG].sort());
+
+    // Delete published
+    revalidateTag.mockReset();
+    scoped.afterDelete[0]?.({
+      collection: PAGES,
+      doc: { id: 7, _status: "published" },
+      id: 7,
+      req: request(),
+    } as unknown as DeleteArgs);
+    expect(revalidated()).toEqual(["cms:page:7", ...EVERY_PAGE_TAG].sort());
+  });
+});

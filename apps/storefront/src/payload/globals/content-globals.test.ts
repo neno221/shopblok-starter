@@ -278,4 +278,11 @@ describe("the site settings' shop features and reviews policy (M8 D160, D167)", 
       required: false,
     });
   });
+
+  it("constrains deliveryAndReturns with a custom Lexical editor (M9 T138, GAP-04)", () => {
+    const delivery = field(SiteSettings, "deliveryAndReturns") as
+      { type?: string; editor?: unknown } | undefined;
+    expect(delivery?.type).toBe("richText");
+    expect(delivery?.editor).toBeDefined();
+  });
 });

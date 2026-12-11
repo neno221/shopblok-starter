@@ -24,6 +24,13 @@ const LEFT_OUT = new Set([
   "link",
 ]);
 
+/**
+ * The default features an e-mail body leaves out beyond `LEFT_OUT` (M9 T138, GAP-04):
+ * `@shopblok/emails`' `RichText` renderer ignores horizontal rules and strikethrough and renders
+ * external links only (`http:`, `https:`, `mailto:`), never internal Payload relationships.
+ */
+const EMAIL_LEFT_OUT = new Set([...LEFT_OUT, "horizontalRule", "strikethrough"]);
+
 type HeadingSize = "h2" | "h3" | "h4";
 
 /**
@@ -49,3 +56,19 @@ export function textEditor(headings: HeadingSize[]) {
     ],
   });
 }
+
+/**
+ * Constrained Lexical editor for e-mail bodies (`email-templates.body`, `forms.emails[].message`,
+ * M9 T138 / GAP-04): paragraphs, `h2`–`h4`, lists, quotes, bold/italic/underline, and external
+ * links only (no internal collection relationships, uploads, rules, or strikethrough).
+ */
+export const emailEditor = lexicalEditor({
+  features: ({ defaultFeatures }) => [
+    ...defaultFeatures.filter(
+      (feature: FeatureProviderServer<unknown, unknown, unknown>) =>
+        !EMAIL_LEFT_OUT.has(feature.key),
+    ),
+    HeadingFeature({ enabledHeadingSizes: ["h2", "h3", "h4"] }),
+    LinkFeature({ enabledCollections: [] }),
+  ],
+});

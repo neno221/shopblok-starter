@@ -1,3 +1,6 @@
+import { readdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { PayloadRequest } from "payload";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -38,7 +41,46 @@ describe("slugProblem", () => {
       expect(slugProblem(slug, { topLevel: true }), slug).toMatch(/shop's own addresses/);
       expect(slugProblem(slug, { topLevel: false }), slug).toBeNull();
     }
-    expect(RESERVED_SEGMENTS).toEqual(expect.arrayContaining(["admin", "api", "next", "checkout"]));
+    expect(RESERVED_SEGMENTS).toEqual(
+      expect.arrayContaining([
+        "admin",
+        "api",
+        "next",
+        "checkout",
+        "compare",
+        "wishlist",
+        "newsletter",
+        "share-image",
+        "e2e-cms",
+        "e2e-taint",
+        "monitoring",
+        "ingest",
+      ]),
+    );
+  });
+
+  it("covers every static top-level and market-scoped route directory under src/app/ (M9 T138, LOG-18)", () => {
+    const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../app");
+    const staticSegments = new Set<string>();
+    const collectFirstSegments = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const name = entry.name;
+        if (name.startsWith("(") && name.endsWith(")")) {
+          // Route group (e.g. `(payload)`, `(storefront)`): transparent in URLs.
+          collectFirstSegments(path.join(dir, name));
+        } else if (name === "[market]") {
+          // Market segment wrapper: static children sit at `{prefix}/{segment}` where top-level CMS pages also live.
+          collectFirstSegments(path.join(dir, name));
+        } else if (!name.startsWith("[") && !name.startsWith("_")) {
+          staticSegments.add(name);
+        }
+      }
+    };
+    collectFirstSegments(appDir);
+    expect(staticSegments.size).toBeGreaterThan(0);
+    const missing = [...staticSegments].filter((segment) => !RESERVED_SEGMENTS.includes(segment));
+    expect(missing).toEqual([]);
   });
 
   it("refuses two letters (a market's segment) at the top level only", () => {
@@ -127,14 +169,42 @@ describe("postSlugTaken (PR 100 review, item 2)", () => {
   });
 });
 
-describe("validatePostSlug (T66)", () => {
-  const options = (docs: { id: number; slug: Record<string, string> }[], id?: number) => {
-    const req = { locale: "el", fallbackLocale: "en", context: {} } as unknown as PayloadRequest;
-    // As Payload does, the read sets the request's locale to its own.
-    const find = vi.fn(async (args: { locale: string }) => {
-      req.locale = args.locale as PayloadRequest["locale"];
-      return { docs };
-    });
+describe("validatePostSlug (T66, M9 T138 / ARCH-09)", () => {
+  const options = (
+    docs: { id: number; slug: Record<string, string> }[],
+    id?: number,
+    locale = "el",
+  ) => {
+    const req = { locale, fallbackLocale: "en", context: {} } as unknown as PayloadRequest;
+    // Simulates Payload's indexed `where` filtering and mutating `req.locale`.
+    const find = vi.fn(
+      async (args: {
+        locale: string;
+        where?: {
+          slug?: { equals?: string };
+          id?: { equals?: number; not_equals?: number };
+          and?: Array<{
+            slug?: { equals?: string };
+            id?: { equals?: number; not_equals?: number };
+          }>;
+        };
+      }) => {
+        req.locale = args.locale as PayloadRequest["locale"];
+        const clauses = args.where?.and ?? (args.where ? [args.where] : []);
+        const filtered = docs.filter((doc) =>
+          clauses.every((clause) => {
+            if (clause.id?.equals !== undefined && doc.id !== clause.id.equals) return false;
+            if (clause.id?.not_equals !== undefined && doc.id === clause.id.not_equals)
+              return false;
+            if (clause.slug?.equals !== undefined) {
+              return Object.values(doc.slug).includes(clause.slug.equals);
+            }
+            return true;
+          }),
+        );
+        return { docs: filtered };
+      },
+    );
     req.payload = { find } as unknown as PayloadRequest["payload"];
     return {
       find,
@@ -143,19 +213,51 @@ describe("validatePostSlug (T66)", () => {
     };
   };
 
-  it("refuses a slug another post reads in the language being saved, and not the post's own", async () => {
+  it("queries only matching candidate slugs via indexed where instead of scanning all posts", async () => {
     const { find, args } = options(
       [
         { id: 3, slug: { en: "welcome" } },
         { id: 4, slug: { en: "kalos", el: "kalos" } },
       ],
       4,
+      "el",
     );
     expect(await validatePostSlug("welcome", args)).toBe("Another post already has this slug.");
+    expect(find).toHaveBeenCalledTimes(1);
     expect(find).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: "posts", locale: "all", overrideAccess: true }),
+      expect.objectContaining({
+        collection: "posts",
+        locale: "all",
+        overrideAccess: true,
+        where: { and: [{ slug: { equals: "welcome" } }, { id: { not_equals: 4 } }] },
+      }),
     );
+
+    find.mockClear();
     expect(await validatePostSlug("kalos", args)).toBe(true);
+    expect(find).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads own slugs by PK only when saving default locale AND another post has the same slug", async () => {
+    const docs = [
+      { id: 3, slug: { en: "hello", el: "welcome" } },
+      { id: 4, slug: { en: "old", el: "kalos" } },
+    ];
+    // Post 4 already has its own Greek slug (`kalos`), so saving English `welcome` does not collide.
+    const { find, args } = options(docs, 4, "en");
+    expect(await validatePostSlug("welcome", args)).toBe(true);
+    expect(find).toHaveBeenCalledTimes(2);
+    expect(find.mock.calls[1]?.[0]).toMatchObject({
+      collection: "posts",
+      where: { id: { equals: 4 } },
+      locale: "all",
+      limit: 1,
+    });
+
+    // When no other post has the slug, skips the second query completely.
+    find.mockClear();
+    expect(await validatePostSlug("brand-new", args)).toBe(true);
+    expect(find).toHaveBeenCalledTimes(1);
   });
 
   it("leaves the save's language as it was (its read is in every language)", async () => {

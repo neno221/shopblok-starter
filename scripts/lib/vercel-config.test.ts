@@ -13,6 +13,7 @@ const config = JSON.parse(readFileSync(path.join(storefront, "vercel.json"), "ut
   installCommand: string;
   buildCommand: string;
   ignoreCommand: string;
+  functions?: Record<string, { maxDuration?: number }>;
 };
 const script = (name: string) => readFileSync(path.join(storefront, "scripts", name), "utf8");
 /** The script's commands, comments and blank lines left out. */
@@ -33,6 +34,11 @@ describe("vercel.json", () => {
     expect(config.installCommand).toMatch(/^pnpm install --frozen-lockfile /);
     expect(config.installCommand).toContain('--filter "@shopblok/storefront..."');
     expect(config.installCommand).toContain('--filter "@shopblok/scripts..."');
+  });
+
+  it("configures bounded maxDuration for Payload API and job runner routes (ARCH-04)", () => {
+    const duration = config.functions?.["src/app/(payload)/api/**/*.ts"]?.maxDuration;
+    expect(duration).toBe(60);
   });
 
   it("builds and ignores through the scripts beside it, which are executable", () => {

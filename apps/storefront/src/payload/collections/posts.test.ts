@@ -42,7 +42,8 @@ describe("Posts revalidation (T66)", () => {
       payload: { logger: { warn: vi.fn() }, db: { findOne } },
     }) as unknown as PayloadRequest;
   const collection = { slug: "posts", versions: Posts.versions };
-  const EVERY_POST_TAG = [...LANGUAGES.map((locale) => `posts:${locale}`), "payload:posts"].sort();
+  const EVERY_POST_LIST_TAG = [...LANGUAGES.map((locale) => `posts:${locale}`), "payload:posts"];
+  const EVERY_POST_TAG = (id: number) => [`cms:post:${id}`, ...EVERY_POST_LIST_TAG].sort();
   const revalidated = () => revalidateTag.mock.calls.map(([tag]) => tag as string).sort();
   const save = async (doc: Record<string, unknown>, req = request()) => {
     for (const hook of Posts.hooks?.afterChange ?? [])
@@ -54,13 +55,40 @@ describe("Posts revalidation (T66)", () => {
     findOne.mockReset();
   });
 
-  it("refreshes every language's posts on a publish, and on a published post's delete", async () => {
+  it("refreshes every language's posts and the post's doc tag on a publish, and on a published post's delete", async () => {
     await save({ id: 3, _status: "published" });
-    expect(revalidated()).toEqual(EVERY_POST_TAG);
+    expect(revalidated()).toEqual(EVERY_POST_TAG(3));
     revalidateTag.mockReset();
     for (const hook of Posts.hooks?.afterDelete ?? [])
       await hook({ collection, doc: { id: 3, _status: "published" }, req: request() } as never);
-    expect(revalidated()).toEqual(EVERY_POST_TAG);
+    expect(revalidated()).toEqual(EVERY_POST_TAG(3));
+  });
+
+  it("refreshes only cms:post:<id> when a published post's body changes without touching list fields (M9 T138, ARCH-09)", async () => {
+    const live = {
+      id: 3,
+      _status: "published",
+      slug: { en: "care" },
+      title: { en: "Care guide" },
+      excerpt: { en: "Tips" },
+      author: "Studio",
+      publishedAt: "2026-10-20T08:00:00.000Z",
+      hero: 12,
+    };
+    findOne.mockResolvedValueOnce(live).mockResolvedValueOnce(live);
+    const req = request();
+    const doc = { id: 3, _status: "published", content: { root: { children: [] } } };
+    for (const hook of Posts.hooks?.beforeChange ?? [])
+      await hook({
+        collection,
+        data: doc,
+        originalDoc: { id: 3 },
+        req,
+        operation: "update",
+      } as never);
+    for (const hook of Posts.hooks?.afterChange ?? [])
+      await hook({ collection, doc, previousDoc: {}, req, operation: "update" } as never);
+    expect(revalidated()).toEqual(["cms:post:3"]);
   });
 
   it("refreshes every language's posts on an unpublish", async () => {
@@ -85,7 +113,7 @@ describe("Posts revalidation (T66)", () => {
         req,
         operation: "update",
       } as never);
-    expect(revalidated()).toEqual(EVERY_POST_TAG);
+    expect(revalidated()).toEqual(EVERY_POST_TAG(3));
   });
 
   it("refreshes nothing for a draft that was never published", async () => {

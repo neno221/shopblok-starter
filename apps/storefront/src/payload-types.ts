@@ -1900,7 +1900,7 @@ export interface Page {
   _status?: ("draft" | "published") | null;
 }
 /**
- * Variables in double braces are filled in when the e-mail is sent. Verify the e-mail address: {{email}}, {{code}}. Password reset: {{email}}. Order transfer to an account: {{email}}, {{orderNumber}}. Order placed: {{email}}, {{orderNumber}}, {{total}}. Order shipped: {{email}}, {{orderNumber}}. Order canceled: {{email}}, {{orderNumber}}. Return requested: {{email}}, {{orderNumber}}. Refund issued: {{email}}, {{orderNumber}}, {{amount}}. Welcome (after the address is verified): {{email}}. Medusa Admin invite (English): {{email}}. Newsletter: confirm the subscription: {{email}}. A form's e-mail to the shop: {{form}}. Anything else in braces stays as it is.
+ * Variables in double braces are filled in when the e-mail is sent; unknown variables are refused on save. Verify the e-mail address: {{email}}, {{code}}. Password reset: {{email}}. Order transfer to an account: {{email}}, {{orderNumber}}. Order placed: {{email}}, {{orderNumber}}, {{total}}. Order shipped: {{email}}, {{orderNumber}}. Order canceled: {{email}}, {{orderNumber}}. Return requested: {{email}}, {{orderNumber}}. Refund issued: {{email}}, {{orderNumber}}, {{amount}}. Welcome (after the address is verified): {{email}}. Medusa Admin invite (English): {{email}}. Newsletter: confirm the subscription: {{email}}. A form's e-mail to the shop: {{form}}.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "email-templates".

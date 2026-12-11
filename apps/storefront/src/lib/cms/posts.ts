@@ -2,13 +2,16 @@ import "server-only";
 import type { Media, Post } from "../../payload-types";
 import type { SeoFields } from "../seo/meta";
 import { metaOf } from "./meta";
+import { POST_POPULATE } from "./populate";
 import { cmsRead, type CmsReader } from "./read";
-import { postTags } from "./tags";
+import { postDocTag, postTags } from "./tags";
 
-// D80's posts (T66): every read of the journal through `cmsRead`, tagged `posts:<locale>`, so a
-// publish refreshes the journal, the posts and every page whose `editorialList` lists them. A
-// language without a post's own texts reads English's (Payload's fallback), so an untranslated post
-// keeps its English address in every market, as an untranslated page does (T65).
+// D80's posts (T66): every read of the journal through `cmsRead`, tagged `posts:<locale>` (plus
+// document-scoped `cms:post:<id>` for single/picked post reads, M9 T138 / ARCH-09), so a publish
+// refreshes the journal, the posts and every page whose `editorialList` lists them while
+// content-only edits invalidate only the edited post. A language without a post's own texts reads
+// English's (Payload's fallback), so an untranslated post keeps its English address in every
+// market, as an untranslated page does (T65).
 
 /** A post as its lists show it: the card's fields, the hero picture populated. */
 export type CmsPostSummary = {
@@ -111,6 +114,7 @@ const readPostPage = cmsRead(
       locale: query.locale as never,
       depth: 1,
       select: SUMMARY_SELECT,
+      populate: POST_POPULATE as never,
       sort: ["-publishedAt", "-id"],
       page,
       limit,
@@ -147,13 +151,17 @@ const readPostsWithIds = cmsRead(
       where: { id: { in: [...ids] } },
       depth: 1,
       select: SUMMARY_SELECT,
+      populate: POST_POPULATE as never,
       limit: ids.length,
       pagination: false,
     });
     const byId = new Map(docs.map((doc) => [doc.id, toSummary(doc as StoredPost)]));
     return ids.flatMap((id) => byId.get(id) ?? []);
   },
-  { name: "cms:posts-by-id", tags: (locale) => postTags(locale) },
+  {
+    name: "cms:posts-by-id",
+    tags: (locale, ids) => [...ids.map(postDocTag), ...postTags(locale)],
+  },
 );
 
 /**
@@ -168,7 +176,11 @@ export async function readPostsByIds(
   return posts === null ? null : withAddresses(reader, posts);
 }
 
-/** One post by its id, in the market's language, with its text (read at depth 1). */
+/**
+ * One post by its id, in the market's language, with its text (depth 1, bounded by
+ * `POST_POPULATE`). Tagged with document-scoped `cms:post:<id>` plus list/embedding tags so
+ * content/meta edits refresh only this post (M9 T138, ARCH-09).
+ */
 export const readPostById = cmsRead(
   async (payload, query, id: number): Promise<CmsPost | null> => {
     const { docs } = await payload.find({
@@ -178,6 +190,7 @@ export const readPostById = cmsRead(
       where: { id: { equals: id } },
       depth: 1,
       select: { ...SUMMARY_SELECT, content: true, meta: true },
+      populate: POST_POPULATE as never,
       limit: 1,
       pagination: false,
     });
@@ -186,7 +199,7 @@ export const readPostById = cmsRead(
       ? null
       : { ...toSummary(post), content: post.content ?? null, meta: metaOf(post.meta) };
   },
-  { name: "cms:post-by-id", tags: (locale) => postTags(locale) },
+  { name: "cms:post-by-id", tags: (locale, id) => [postDocTag(id), ...postTags(locale)] },
 );
 
 /**

@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "@payloadcms/db-postgres";
+import { CONSENT_RETENTION_QUEUE } from "../../payload/jobs/consent-retention";
 import { getPayloadClient } from "../cms/payload";
 import { e2eGate } from "./gate";
 
@@ -36,7 +37,11 @@ export async function consentRecordsTask(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const payload = await getPayloadClient();
   if (params.get("run") === "retention") {
-    const job = await payload.jobs.queue({ task: "consent-retention", input: {} });
+    const job = await payload.jobs.queue({
+      task: "consent-retention",
+      queue: CONSENT_RETENTION_QUEUE,
+      input: {},
+    });
     await payload.jobs.runByID({ id: job.id, overrideAccess: true });
     // Payload deletes a job once it completes; one left behind with an error has failed. Medusa's
     // worker runs the queue at the top of every minute (`payload-jobs-tick`, T111): when that run

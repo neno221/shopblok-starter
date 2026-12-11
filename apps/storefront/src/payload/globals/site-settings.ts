@@ -1,6 +1,7 @@
 import type { TextFieldSingleValidation } from "payload";
 import { text } from "payload/shared";
 import { link } from "../fields/link";
+import { textEditor } from "../fields/section-editor";
 import { contentGlobal } from "./content-global";
 
 /** A title template has one `%s`, where the page's own title goes (`%s | Shopblok`). */
@@ -99,6 +100,7 @@ export const SiteSettings = contentGlobal({
               name: "deliveryAndReturns",
               type: "richText",
               localized: true,
+              editor: textEditor(["h3", "h4"]),
               admin: { description: "The product page's delivery and returns section." },
             },
           ],

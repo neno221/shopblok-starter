@@ -11,6 +11,7 @@ import {
 import type { ProductSourceValue } from "./resolve/products";
 import { blocksOf, type SectionBlocks, type SectionsPage } from "./catalog-sections";
 import { globalTag } from "./globals";
+import { BLOCK_POPULATE } from "./populate";
 import { cmsRead, type CmsQuery } from "./read";
 
 /**
@@ -178,6 +179,7 @@ export const readTemplateSections = cmsRead(
       locale: query.locale as never,
       depth: 1,
       select: { [page]: { sections: true }, updatedAt: true } as never,
+      populate: BLOCK_POPULATE as never,
     })) as unknown as Record<string, { sections?: unknown } | undefined> & { updatedAt?: unknown };
     return doc.updatedAt ? blocksOf(doc[page]?.sections) : [];
   },

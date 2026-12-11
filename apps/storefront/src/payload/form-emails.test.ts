@@ -1,6 +1,7 @@
 import { paragraphs } from "@shopblok/emails";
 import type { FormattedEmail } from "@payloadcms/plugin-form-builder/types";
 import { describe, expect, it, vi } from "vitest";
+import { emailEditor } from "./fields/section-editor";
 import {
   answersOf,
   formEmailsField,
@@ -129,6 +130,7 @@ describe("the e-mails' fields (T99, D122)", () => {
       .flatMap((each) => ("fields" in each ? each.fields : [each]))
       .find((each) => "name" in each && each.name === name) as {
       validate: (value: string) => true | string;
+      editor?: unknown;
     };
 
   it("take addresses only in To, CC and BCC, and an address or one field in Reply to", () => {
@@ -140,6 +142,27 @@ describe("the e-mails' fields (T99, D122)", () => {
     expect(formEmailsField.fields.some((each) => "name" in each && each.name === "emailFrom")).toBe(
       false,
     );
+  });
+
+  it("rejects CR/LF and control characters in display names and constrains the message editor (M9 T138)", () => {
+    const injected = [
+      "Shop\r\nBcc: evil@example.com <shop@example.com>",
+      "Shop\nBcc: evil@example.com <shop@example.com>",
+      "Shop\r <shop@example.com>",
+      "Shop\x00 <shop@example.com>",
+      "Shop\t <shop@example.com>",
+      "Shop\x7f <shop@example.com>",
+    ];
+    for (const value of injected) {
+      expect(isAddressList(value), value).toBe(false);
+      expect(field("emailTo").validate(value), value).toBe(NOT_AN_ADDRESS);
+      expect(field("replyTo").validate(value), value).toBe(NOT_A_REPLY_TO);
+      expect(
+        replyToOf("{{email}}", [{ name: "email", label: "Email", value }]),
+        value,
+      ).toBeUndefined();
+    }
+    expect(field("message").editor).toBe(emailEditor);
   });
 
   it("parse addresses, answers and the reply-to as the hook reads them", () => {

@@ -12,6 +12,7 @@ const findGlobal = vi.fn();
 vi.mock("./payload", () => ({ getPayloadClient: async () => ({ findGlobal }) }));
 
 import type { Template } from "../../payload-types";
+import { BLOCK_POPULATE } from "./populate";
 import {
   comparisonFrom,
   COMPARISON_DEFAULTS,
@@ -19,6 +20,7 @@ import {
   readCartTemplate,
   readComparisonTemplate,
   readTemplates,
+  readTemplateSections,
   TEMPLATE_DEFAULTS,
   templatesFrom,
 } from "./templates";
@@ -186,6 +188,21 @@ describe("readCartTemplate (T85)", () => {
     });
     // The global's tag, which a publish and a change to a referenced catalog document refresh.
     expect(cacheTag.mock.calls).toEqual([["global:templates:de"]]);
+  });
+});
+
+describe("readTemplateSections (M9 T138, ARCH-09)", () => {
+  it("reads default template sections at depth 1 with BLOCK_POPULATE", async () => {
+    findGlobal.mockResolvedValue(saved({ productPage: { sections: [] } as never }));
+    await readTemplateSections({ market: { language: "en" }, draft: false }, "productPage");
+    expect(findGlobal.mock.calls[0]?.[0]).toMatchObject({
+      slug: "templates",
+      locale: "en",
+      depth: 1,
+      select: { productPage: { sections: true }, updatedAt: true },
+      populate: BLOCK_POPULATE,
+    });
+    expect(cacheTag.mock.calls).toEqual([["global:templates:en"]]);
   });
 });
 
