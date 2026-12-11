@@ -1,4 +1,5 @@
 import type { Family, VariantOf } from "@shopblok/registry/contracts";
+import { createElement, type ComponentType, type ReactElement } from "react";
 
 /**
  * A family's members by variant (D99): the components a family's entry file draws, keyed by the
@@ -32,6 +33,19 @@ export function pickVariant<F extends Family, Component>(
     );
   }
   return first;
+}
+
+/**
+ * Renders the static module-scope member selected by `pickVariant` without triggering
+ * `react-hooks/static-components` on dynamic JSX tag lookups.
+ */
+export function renderVariant<F extends Family, P extends object>(
+  family: F,
+  members: Members<F, ComponentType<P>>,
+  variant: string | undefined,
+  props: P,
+): ReactElement {
+  return createElement(pickVariant(family, members, variant), props);
 }
 
 /** Forgets what `pickVariant` logged, for the tests. */

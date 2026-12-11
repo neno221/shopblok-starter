@@ -11,7 +11,9 @@
     "./format": "./src/format.ts",
     "./icu": "./src/icu.ts",
     "./languages": "./src/languages.ts",
-    "./languages.json": "./src/languages.json"
+    "./languages.json": "./src/languages.json",
+    "./markets": "./src/markets.ts",
+    "./markets.json": "./src/markets.json"
   },
   "scripts": {
     "typecheck": "tsc",

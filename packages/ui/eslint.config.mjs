@@ -1,7 +1,7 @@
-import library from "@shopblok/config/eslint/library";
+import reactLibrary from "@shopblok/config/eslint/react-library";
 
 export default [
-  ...library,
+  ...reactLibrary,
   {
     // ARCH-01 (M9 T136): forbid value imports from the root `@shopblok/i18n` barrel in
     // production UI source so full message catalogs cannot leak into client bundles.
@@ -19,6 +19,12 @@ export default [
               allowTypeImports: true,
               message:
                 'Import formatters from "@shopblok/i18n/format" or address helpers from "@shopblok/i18n/address" instead of the root "@shopblok/i18n" barrel (type-only imports remain allowed).',
+            },
+            {
+              name: "@shopblok/registry/contracts",
+              allowTypeImports: true,
+              message:
+                'Import variant lists from "@shopblok/registry/variants" or form limits from "@shopblok/registry/form-limits" instead of value-importing "@shopblok/registry/contracts" (type-only imports remain allowed).',
             },
           ],
         },

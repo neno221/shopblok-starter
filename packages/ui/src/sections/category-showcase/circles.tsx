@@ -44,6 +44,7 @@ function CategoryShowcaseCircles({
         data-slot="category-circles"
         {...namedBy(headingId, heading, copy.categoryShowcase.label)}
         // A scrolling list the keyboard can reach, named (axe's scrollable-region-focusable).
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
         className={cn(
           "-mx-1 flex snap-x gap-4 overflow-x-auto rounded-md px-1 pt-1 pb-2 outline-none focus-visible:ring-3 focus-visible:ring-ring",

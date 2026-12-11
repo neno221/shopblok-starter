@@ -1,4 +1,4 @@
-import { markets as seededMarkets } from "@shopblok/fixtures";
+import { DEFAULT_MARKET_MAP as seededMarkets } from "@shopblok/i18n/markets";
 import "server-only";
 import { env } from "../env";
 import { loadMarketMap } from "./medusa-loader";

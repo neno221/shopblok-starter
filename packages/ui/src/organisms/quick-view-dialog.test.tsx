@@ -571,6 +571,14 @@ describe("QuickViewDialog: the file (D49)", () => {
     expect(text).not.toMatch(/SizeGuide/);
   });
 
+  it("lazy-splits the three variant modules through quick-view/members-island (ARCH-08)", () => {
+    const imported = runtimeImports(source("quick-view-dialog.tsx"));
+    expect(imported).toContain("@shopblok/ui/organisms/quick-view/members-island");
+    expect(imported).not.toContain("./quick-view/default");
+    expect(imported).not.toContain("./quick-view/drawer");
+    expect(imported).not.toContain("./quick-view/compact");
+  });
+
   it("writes no em dash", () => {
     for (const name of [
       "quick-view-dialog.tsx",

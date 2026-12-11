@@ -4,7 +4,7 @@
 // first; T85 adds `table`, `sticky-summary` and `focused`, their shared parts in `parts.tsx`), so a
 // page passes the `variant` it read and nothing else changes. A value the family does not have
 // draws the first (`pickVariant`).
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import {
   CartDefault,
@@ -26,8 +26,7 @@ const MEMBERS: Members<"cart", (props: CartTemplateProps) => React.ReactNode> = 
 };
 
 function CartTemplate(props: CartTemplateProps) {
-  const Member = pickVariant("cart", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("cart", MEMBERS, props.variant, props);
 }
 
 export { CartTemplate, cartCopy, cartIds };

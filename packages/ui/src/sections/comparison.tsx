@@ -3,7 +3,7 @@
 // `variant`, each in its own file in `./comparison/` (`standard.tsx`, M4's, is the first; T82 adds
 // `cards` and `highlight`, M5 plan §1a). A value the family does not have draws the first
 // (`pickVariant`).
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import { ComparisonCards } from "./comparison/cards";
 import { ComparisonHighlight } from "./comparison/highlight";
@@ -16,8 +16,7 @@ const MEMBERS: Members<"comparison", (props: ComparisonSectionProps) => React.Re
 };
 
 function ComparisonSection(props: ComparisonSectionProps) {
-  const Member = pickVariant("comparison", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("comparison", MEMBERS, props.variant, props);
 }
 
 export { ComparisonSection };

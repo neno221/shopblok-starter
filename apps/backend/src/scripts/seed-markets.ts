@@ -45,9 +45,9 @@ import {
   updateStoresWorkflow,
 } from "@medusajs/medusa/core-flows";
 
-import marketsFixture from "@shopblok/fixtures/markets.json";
+import { DEFAULT_MARKET_MAP } from "@shopblok/medusa-markets/lib/default-markets";
+import type { MarketMap } from "@shopblok/medusa-markets/lib/types";
 import { saveMarketSettingsWorkflow } from "@shopblok/medusa-markets/workflows";
-import type { MarketMap } from "@shopblok/fixtures/markets" with { "resolution-mode": "import" };
 
 import {
   DEFAULT_SHIPPING_PROFILE_TYPE,
@@ -531,7 +531,7 @@ async function seedMarketsModule(container: MedusaContainer) {
     return;
   }
 
-  const map = marketsFixture as MarketMap;
+  const map: MarketMap = DEFAULT_MARKET_MAP;
   await markets.createMarketLanguages(
     map.languages.map((language, rank) => ({
       code: language.code,

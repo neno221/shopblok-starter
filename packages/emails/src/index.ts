@@ -27,7 +27,7 @@ export {
 export { buttonLink, safeLink } from "./links";
 export { render } from "./render";
 export { fillRichText, lexicalToText, paragraphs, richTextHasText, RichText } from "./rich-text";
-export { theme } from "./theme";
+export { THEME_TOKENS, theme } from "./theme";
 export {
   EMAIL_TOTAL_KINDS,
   EMAIL_TYPES,

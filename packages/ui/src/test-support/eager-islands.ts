@@ -48,3 +48,11 @@ vi.mock("@shopblok/ui/molecules/market-switcher-overlay-loader", async () => {
     resetMarketSwitcherPopupForTest: () => undefined,
   };
 });
+vi.mock("@shopblok/ui/organisms/quick-view/members-island", async () => {
+  const [{ QuickViewDefault }, { QuickViewDrawer }, { QuickViewCompact }] = await Promise.all([
+    import("@shopblok/ui/organisms/quick-view/default"),
+    import("@shopblok/ui/organisms/quick-view/drawer"),
+    import("@shopblok/ui/organisms/quick-view/compact"),
+  ]);
+  return { QuickViewDefault, QuickViewDrawer, QuickViewCompact };
+});

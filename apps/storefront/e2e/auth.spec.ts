@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { catalogs } from "./support/catalogs";
-import emailCopy from "@shopblok/fixtures/email/templates.json" with { type: "json" };
+import { DEFAULT_EMAIL_TEMPLATES } from "@shopblok/emails/defaults";
 import {
   addToCart,
   checkOut,
@@ -124,7 +124,7 @@ test("register, refused until verified, verify, sign in, address at the checkout
       .poll(() => mailedData(first.email, "customer-verification").at(-1)?.subject, {
         timeout: 30_000,
       })
-      .toBe(emailCopy.templates["verify-email"].en.subject);
+      .toBe(DEFAULT_EMAIL_TEMPLATES["verify-email"].en?.subject);
   });
 
   await test.step("an unverified sign-in is refused: no session, the account asks to sign in", async () => {
@@ -245,9 +245,9 @@ test("a registration under / gets its verification e-mail in Greek (T70, D84)", 
       },
       { timeout: 30_000 },
     )
-    .toBe(emailCopy.templates["verify-email"].el.subject);
+    .toBe(DEFAULT_EMAIL_TEMPLATES["verify-email"].el?.subject);
   expect(mailed).toMatchObject({
-    heading: emailCopy.templates["verify-email"].el.heading,
+    heading: DEFAULT_EMAIL_TEMPLATES["verify-email"].el?.heading,
     language: "el",
   });
   // The link is the primary market's: no prefix.

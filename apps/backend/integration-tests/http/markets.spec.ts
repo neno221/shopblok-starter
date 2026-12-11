@@ -19,7 +19,7 @@ import {
   updateStoresWorkflow,
 } from "@medusajs/medusa/core-flows";
 import type { MedusaContainer } from "@medusajs/framework/types";
-import { markets as fixtureMap } from "@shopblok/fixtures/markets";
+import { DEFAULT_MARKET_MAP as fixtureMap } from "@shopblok/medusa-markets/lib/default-markets";
 import {
   saveMarketCountryWorkflow,
   saveMarketSettingsWorkflow,

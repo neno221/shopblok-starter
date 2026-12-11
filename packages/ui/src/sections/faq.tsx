@@ -3,7 +3,7 @@
 // in its own file in `./faq/` (`standard.tsx`, M4's, is the first). A value the family does not
 // have draws the first (`pickVariant`).
 // T82 adds `side-heading` (M5 plan §1a).
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import { FaqSideHeading } from "./faq/side-heading";
 import { FaqStandard, type FaqSectionProps } from "./faq/standard";
@@ -14,8 +14,7 @@ const MEMBERS: Members<"faq", (props: FaqSectionProps) => React.ReactNode> = {
 };
 
 function FaqSection(props: FaqSectionProps) {
-  const Member = pickVariant("faq", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("faq", MEMBERS, props.variant, props);
 }
 
 export { FaqSection };

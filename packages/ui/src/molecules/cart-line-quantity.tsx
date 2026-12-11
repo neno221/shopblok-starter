@@ -87,6 +87,7 @@ function CartLineQuantity({
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- catches Enter bubbling from the nested QuantityStepper <input>
     <div
       ref={wrapper}
       data-slot="cart-line-quantity"

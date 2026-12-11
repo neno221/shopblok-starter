@@ -4,7 +4,7 @@
 // first; T86 adds `one-page`, `summary-first`, `focused` and `express-rail`, their shared parts in
 // `parts.tsx`), so a page passes the `variant` it read and nothing else changes. A value the family
 // does not have draws the first (`pickVariant`).
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import {
   CheckoutDefault,
@@ -29,8 +29,7 @@ const MEMBERS: Members<"checkout", (props: CheckoutTemplateProps) => React.React
 };
 
 function CheckoutTemplate(props: CheckoutTemplateProps) {
-  const Member = pickVariant("checkout", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("checkout", MEMBERS, props.variant, props);
 }
 
 export { CheckoutTemplate, checkoutCopy, checkoutIds };

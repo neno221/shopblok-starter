@@ -1,9 +1,9 @@
-import emailCopy from "@shopblok/fixtures/email/templates.json";
+import { DEFAULT_EMAIL_TEMPLATES, type DefaultEmailCopy } from "@shopblok/emails/defaults";
 import { EMAIL_TYPES } from "../collections/email-templates";
 import type { SeedDocument, SeedModule } from "./types";
 import type { Seeded } from "./values";
 
-type Copy = { subject: string; preheader: string; heading: string; body: string[]; cta: string };
+type Copy = DefaultEmailCopy;
 
 /** Paragraphs as Lexical's JSON, in the shape Payload's editor stores. */
 export function lexicalParagraphs(paragraphs: readonly string[]) {
@@ -40,15 +40,15 @@ function perLanguage(
 }
 
 /**
- * The copy of M3's three e-mails in the seeded markets' four languages (D84), from
- * `@shopblok/fixtures/email/templates.json`, whose English the backend also keeps as its built-in
- * copy. Under the seed runner's rule, so an editor's change survives `pnpm bootstrap`.
+ * The copy of the e-mails in the seeded markets' four languages (D84), from
+ * `@shopblok/emails/defaults`, whose English the backend also uses as its built-in fallback.
+ * Under the seed runner's rule, so an editor's change survives `pnpm bootstrap`.
  */
 export const emailTemplatesSeed: SeedModule = {
   collection: "email-templates",
   documents: () =>
     EMAIL_TYPES.map((type): SeedDocument => {
-      const copy = emailCopy.templates[type] as Record<string, Copy>;
+      const copy = DEFAULT_EMAIL_TEMPLATES[type];
       return {
         key: `email-${type}`,
         publish: false,

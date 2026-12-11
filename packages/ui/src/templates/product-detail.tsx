@@ -5,7 +5,7 @@
 // `parts.tsx`), so a page passes the `variant` it read and nothing else changes. A value the family
 // does not have draws the first (`pickVariant`). `GALLERY_LAYOUT[variant]` is how the member draws
 // its gallery, which the page's gallery island follows.
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { pickVariant, renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import { ProductDetailCentered } from "./product-detail/centered";
 import { ProductDetailDefault } from "./product-detail/default";
@@ -34,8 +34,7 @@ const MEMBERS: Members<"product-detail", (props: ProductDetailTemplateProps) => 
 };
 
 function ProductDetailTemplate(props: ProductDetailTemplateProps) {
-  const Member = pickVariant("product-detail", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("product-detail", MEMBERS, props.variant, props);
 }
 
 /** How the page's variant draws its gallery; a value the family does not have, the first's. */

@@ -72,8 +72,7 @@ function Carousel({
 }: React.ComponentProps<"div"> & CarouselProps) {
   const contextDirection = useDirection();
   // One direction for embla and the arrow keys: `opts.direction`, else `dir`, else the context's.
-  const direction =
-    opts?.direction ?? (dir === "rtl" || dir === "ltr" ? dir : contextDirection);
+  const direction = opts?.direction ?? (dir === "rtl" || dir === "ltr" ? dir : contextDirection);
   const [carouselRef, api] = useEmblaCarousel(
     {
       ...opts,
@@ -124,6 +123,7 @@ function Carousel({
 
   React.useEffect(() => {
     if (!api) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs initial Embla external-store scroll state on api init
     onSelect(api);
     api.on("reInit", onSelect);
     api.on("select", onSelect);

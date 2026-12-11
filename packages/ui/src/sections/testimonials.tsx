@@ -3,7 +3,7 @@
 // `variant`, each in its own file in `./testimonials/` (`standard.tsx`, M4's, is the first; T82
 // adds the other three of M5 plan §1a). A value the family does not have draws the first
 // (`pickVariant`).
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import { TestimonialsCarousel } from "./testimonials/carousel-island";
 import { TestimonialsSingle } from "./testimonials/single";
@@ -18,8 +18,7 @@ const MEMBERS: Members<"testimonials", (props: TestimonialsSectionProps) => Reac
 };
 
 function TestimonialsSection(props: TestimonialsSectionProps) {
-  const Member = pickVariant("testimonials", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("testimonials", MEMBERS, props.variant, props);
 }
 
 export { TestimonialsSection };

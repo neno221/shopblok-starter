@@ -4,7 +4,7 @@ import type {
   SyncCollection,
   SyncDocument,
   SyncExport,
-} from "@shopblok/fixtures/sync";
+} from "@shopblok/registry/sync";
 import { idOf } from "../id-of";
 
 /**

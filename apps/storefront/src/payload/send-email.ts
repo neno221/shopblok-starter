@@ -6,26 +6,17 @@ import {
   type EmailType,
   type RenderedEmail,
 } from "@shopblok/emails";
-import emailCopy from "@shopblok/fixtures/email/templates.json";
+import { BUILT_IN_EMAIL_COPY } from "@shopblok/emails/defaults";
 import type { Payload } from "payload";
 
 // The e-mails Payload sends itself (T99, D121, D122): the newsletter's confirmation and a form's
 // e-mail to the shop. They are laid out by `@shopblok/emails` like Medusa's, from the same copy
 // (`email-templates`, read here through the Local API in the language asked for, falling back
-// consistently to the seed's English when a required field is missing, as the backend's built-in
-// copy does), and go out through Payload's adapter (`payload/email.ts`: Resend with its key,
-// Mailpit with `SMTP_HOST`, else Payload's log). No `server-only` here: Payload's CLI loads the
-// config, and the form hook with it.
+// consistently to `@shopblok/emails/defaults` English when a required field is missing, as the
+// backend's built-in copy does), and go out through Payload's adapter (`payload/email.ts`: Resend
+// with its key, Mailpit with `SMTP_HOST`, else Payload's log). No `server-only` here: Payload's
+// CLI loads the config, and the form hook with it.
 
-type SeedCopy = {
-  subject: string;
-  preheader: string;
-  heading: string;
-  body: string[];
-  cta: string;
-};
-
-const SEED = emailCopy.templates as Record<EmailType, Record<string, SeedCopy>>;
 const FALLBACK_SHOP_NAME = "Shopblok";
 
 const text = (value: unknown): string | undefined =>
@@ -34,7 +25,7 @@ const text = (value: unknown): string | undefined =>
 /**
  * The copy of `type` in `language`, as written (`{{variables}}` not filled in): Payload's document
  * resolved by `@shopblok/emails`' `copyFromTemplate` (the backend's rule too). Non-English
- * templates missing any required field fall back wholly to the seed's English with `language: "en"`
+ * templates missing any required field fall back wholly to built-in English with `language: "en"`
  * so `<html lang>` and `dir` always match the text.
  */
 export async function copyFor(
@@ -42,7 +33,7 @@ export async function copyFor(
   type: EmailType,
   language: string,
 ): Promise<{ copy: EmailCopy; language: string }> {
-  const english = SEED[type]["en"]!;
+  const english = BUILT_IN_EMAIL_COPY[type];
   let stored: Record<string, unknown> | undefined;
   try {
     const { docs } = await payload.find({

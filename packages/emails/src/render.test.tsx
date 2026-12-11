@@ -1,9 +1,9 @@
-import templates from "@shopblok/fixtures/email/templates.json";
 import { describe, expect, it } from "vitest";
-import { emailFixtures } from "@shopblok/fixtures";
+import { BUILT_IN_EMAIL_COPY, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_VARIABLES } from "./defaults";
 import {
   EMAIL_TYPES,
   EMAIL_VARIABLES,
+  isOrderEmail,
   paragraphs,
   render,
   type EmailInput,
@@ -129,17 +129,42 @@ describe("render (D121)", () => {
     expect(email.text).not.toContain("For o'brien@example.com");
   });
 
-  it("lays out every type with the seed's copy in its four languages", async () => {
-    expect(Object.keys(templates.variables)).toEqual([...EMAIL_TYPES]);
-    expect(Object.keys(templates.templates)).toEqual([...EMAIL_TYPES]);
+  it("lays out every type with the built-in default copy in its four languages", async () => {
+    expect(Object.keys(DEFAULT_EMAIL_VARIABLES)).toEqual([...EMAIL_TYPES]);
+    expect(Object.keys(DEFAULT_EMAIL_TEMPLATES)).toEqual([...EMAIL_TYPES]);
     for (const type of EMAIL_TYPES) {
-      expect(templates.variables[type]).toEqual(EMAIL_VARIABLES[type]);
+      expect(DEFAULT_EMAIL_VARIABLES[type]).toEqual(EMAIL_VARIABLES[type]);
+      expect(BUILT_IN_EMAIL_COPY[type]).toEqual(DEFAULT_EMAIL_TEMPLATES[type]?.["en"]);
       for (const language of ["en", "el", "de", "fr"] as const) {
-        const fixture = emailFixtures[language][type];
-        const email = await render(type, fixture);
+        const stored = DEFAULT_EMAIL_TEMPLATES[type]?.[language];
+        expect(stored, `${type} ${language}`).toBeDefined();
+        const url = `https://shop.example/us/test/${type}`;
+        const email = await render(type, {
+          copy: { ...stored!, body: paragraphs(stored!.body) },
+          variables: {
+            email: "o'brien@example.com",
+            code: "abc123",
+            orderNumber: "1042",
+            total: "€92.00",
+            amount: "€12.50",
+            form: "Contact",
+          },
+          url,
+          language,
+          shop: { name: "Shopblok" },
+          ...(isOrderEmail(type) ? { order } : {}),
+          ...(type === "form-message"
+            ? {
+                form: {
+                  title: "Contact",
+                  answers: [{ name: "name", label: "Name", value: "Ana" }],
+                },
+              }
+            : {}),
+        });
         expect(email.html, `${type} ${language}`).not.toContain("{{");
         expect(email.subject, `${type} ${language}`).not.toContain("{{");
-        expect(email.text).toContain(new URL(fixture.url).href);
+        expect(email.text).toContain(new URL(url).href);
       }
     }
   });

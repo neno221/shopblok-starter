@@ -11,9 +11,7 @@
       "@shopblok/ui/organisms": ["./src/organisms"],
       "@shopblok/ui/organisms/*": ["./src/organisms/*"],
       "@shopblok/ui/lib": ["./src/lib"],
-      "@shopblok/ui/lib/*": ["./src/lib/*"],
-      "@shopblok/ui/hooks": ["./src/hooks"],
-      "@shopblok/ui/hooks/*": ["./src/hooks/*"]
+      "@shopblok/ui/lib/*": ["./src/lib/*"]
     }
   },
   "include": ["src"]

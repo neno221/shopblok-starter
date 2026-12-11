@@ -141,7 +141,10 @@ function Links({
           <Row link={link} prefetch={prefetch} onNavigate={onNavigate} className={rowClassName} />
         </li>
       ))}
-      {extra === undefined ? null : <li onClick={onNavigate}>{extra}</li>}
+      {extra === undefined ? null : (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- closes drawer when interactive controls inside extra are activated
+        <li onClick={onNavigate}>{extra}</li>
+      )}
     </ul>
   );
 }
