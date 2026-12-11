@@ -7,7 +7,7 @@
  * every update, and a product's thumbnail as its URL (the Medusa × Payload guide's two gaps).
  */
 
-import type { SyncCollection, SyncDocument } from "@shopblok/fixtures/sync" with {
+import type { SyncCollection, SyncDocument } from "@shopblok/registry/sync" with {
   "resolution-mode": "import",
 };
 

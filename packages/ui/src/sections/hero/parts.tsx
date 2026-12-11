@@ -10,7 +10,7 @@ import { CountdownTimer } from "@shopblok/ui/molecules/countdown-timer";
 import { ListingCard } from "@shopblok/ui/organisms/listing-card";
 import type { SectionsCopy } from "@shopblok/ui/sections/section-copy";
 import { SectionLinks } from "@shopblok/ui/sections/section-links";
-import type * as React from "react";
+import { createElement, type ComponentProps } from "react";
 
 type HeroSectionProps = HeroSectionData & {
   copy: Pick<
@@ -53,19 +53,18 @@ function HeroHeading({
   className,
   children,
   ...props
-}: React.ComponentProps<"h1"> & { level?: 1 | 2 }) {
-  const Heading = headingTag(level);
-  return (
-    <Heading
-      data-slot="hero-heading"
-      className={cn(
+}: ComponentProps<"h1"> & { level?: 1 | 2 }) {
+  return createElement(
+    headingTag(level),
+    {
+      "data-slot": "hero-heading",
+      className: cn(
         "text-3xl leading-tight font-semibold text-balance wrap-anywhere md:text-5xl",
         className,
-      )}
-      {...props}
-    >
-      {children}
-    </Heading>
+      ),
+      ...props,
+    },
+    children,
   );
 }
 

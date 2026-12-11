@@ -10,6 +10,7 @@ import { cn } from "@shopblok/ui/lib/utils";
 
 function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
+    // eslint-disable-next-line jsx-a11y/label-has-associated-control -- reusable primitive; callers supply htmlFor or wrap the control via props
     <label
       data-slot="label"
       className={cn(

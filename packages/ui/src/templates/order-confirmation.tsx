@@ -5,7 +5,7 @@
 // their shared parts in `parts.tsx`), so a page passes the `variant` it read and nothing else
 // changes. A value the family does not have draws the first (`pickVariant`). The account's order
 // screen draws the same members with `account` (T86), except `default`, which it draws as M3 did.
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import {
   OrderConfirmationDefault,
@@ -30,8 +30,7 @@ const MEMBERS: Members<"receipt", (props: OrderConfirmationTemplateProps) => Rea
 };
 
 function OrderConfirmationTemplate(props: OrderConfirmationTemplateProps) {
-  const Member = pickVariant("receipt", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("receipt", MEMBERS, props.variant, props);
 }
 
 export { OrderConfirmationTemplate, orderConfirmationCopy };

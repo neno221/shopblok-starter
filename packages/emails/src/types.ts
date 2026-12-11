@@ -33,7 +33,7 @@ export const isOrderEmail = (type: EmailType): type is OrderEmailType =>
 
 /**
  * The variables each type's copy may use, as Payload's `email-templates` collection lists them
- * (both match `@shopblok/fixtures/email/templates.json`, which the tests on each side read). Any
+ * (both match `@shopblok/emails/defaults`, which the tests on each side read). Any
  * other `{{name}}` stays as it is written.
  */
 export const EMAIL_VARIABLES: Readonly<Record<EmailType, readonly string[]>> = {

@@ -2,7 +2,7 @@
 // this file is what `@shopblok/ui/sections/category-showcase` reaches, and it draws the member of
 // the block's `variant`, each in its own file in `./category-showcase/` (`standard.tsx`, M4's, is
 // the first). A value the family does not have draws the first (`pickVariant`).
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import { CategoryShowcaseBanner } from "./category-showcase/banner";
 import { CategoryShowcaseBento } from "./category-showcase/bento";
@@ -27,8 +27,7 @@ const MEMBERS: Members<
 };
 
 function CategoryShowcaseSection(props: CategoryShowcaseSectionProps) {
-  const Member = pickVariant("category-showcase", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("category-showcase", MEMBERS, props.variant, props);
 }
 
 export { CategoryShowcaseSection };

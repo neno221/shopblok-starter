@@ -19,12 +19,14 @@ import {
 } from "@shopblok/ui/molecules/market-switcher-overlay-loader";
 import { ChevronDownIcon } from "lucide-react";
 import {
+  createElement,
   useCallback,
   useContext,
   useEffect,
   useId,
   useRef,
   useState,
+  type ComponentProps,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -249,7 +251,8 @@ function MarketSwitcherTrigger({
         <TriggerFace current={current} compact={compact} />
       </Button>
       {Popup === undefined ? null : (
-        <Popup
+        <LoadedMarketSwitcherPopup
+          component={Popup}
           form={form}
           open={open}
           onOpenChange={handleOpenChange}
@@ -268,6 +271,13 @@ function MarketSwitcherTrigger({
       )}
     </>
   );
+}
+
+function LoadedMarketSwitcherPopup({
+  component,
+  ...props
+}: { component: MarketSwitcherPopupComponent } & ComponentProps<MarketSwitcherPopupComponent>) {
+  return createElement(component, props);
 }
 
 function MarketSwitcherOverlay({ form = "auto", ...props }: MarketSwitcherClientProps) {

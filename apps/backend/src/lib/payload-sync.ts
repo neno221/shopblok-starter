@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { ILockingModule, MedusaContainer } from "@medusajs/framework/types";
-import type { SyncExport } from "@shopblok/fixtures/sync" with { "resolution-mode": "import" };
+import type { SyncExport } from "@shopblok/registry/sync" with { "resolution-mode": "import" };
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 
 import { PAYLOAD_MODULE } from "../modules/payload";

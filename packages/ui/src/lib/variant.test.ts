@@ -1,5 +1,7 @@
+import { render, screen } from "@testing-library/react";
+import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pickVariant, resetVariantLog } from "./variant";
+import { pickVariant, renderVariant, resetVariantLog } from "./variant";
 
 // D99: a family's entry file draws the member of the stored `variant`, and the first member for a
 // value the family does not have, saying so once. The spacer has one member, and M5 gives it no
@@ -32,5 +34,26 @@ describe("pickVariant", () => {
   it("takes no inherited key for a member", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(pickVariant("spacer", members, "toString")).toBe("standard member");
+  });
+});
+
+describe("renderVariant", () => {
+  it("renders the picked static member with forwarded props", () => {
+    function SpacerStandard({ label }: { label: string }) {
+      return createElement("div", { "data-testid": "spacer-standard" }, label);
+    }
+
+    render(renderVariant("spacer", { standard: SpacerStandard }, "standard", { label: "gap" }));
+    expect(screen.getByTestId("spacer-standard").textContent).toBe("gap");
+  });
+
+  it("falls back to the first member for unknown variants", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    function SpacerStandard({ label }: { label: string }) {
+      return createElement("div", { "data-testid": "spacer-fallback" }, label);
+    }
+
+    render(renderVariant("spacer", { standard: SpacerStandard }, "unknown", { label: "default" }));
+    expect(screen.getByTestId("spacer-fallback").textContent).toBe("default");
   });
 });

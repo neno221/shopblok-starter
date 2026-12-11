@@ -120,6 +120,7 @@ describe("Breadcrumb", () => {
       <Breadcrumb label="Breadcrumb">
         <BreadcrumbList>
           <BreadcrumbItem>
+            {/* eslint-disable-next-line jsx-a11y/anchor-has-content -- Base UI render prop injects BreadcrumbLink children into the anchor */}
             <BreadcrumbLink render={<a href="/custom" data-custom="yes" />}>Custom</BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator>/</BreadcrumbSeparator>

@@ -6,7 +6,7 @@
 // (`pickVariant`). The listing island, a client component, does not import this file: it loads a
 // layout other than `default` on its branch (D102, `listing-layouts.tsx` in the storefront).
 import type { VariantOf } from "@shopblok/registry/contracts";
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import { ListingResults, type ListingResultsProps } from "./listing-results";
 import { ListingResultsAccordion } from "./listing-layouts/accordion";
@@ -32,8 +32,7 @@ type ListingResultsForProps = ListingResultsProps & {
 };
 
 function ListingResultsFor({ layout, ...props }: ListingResultsForProps) {
-  const Layout = pickVariant("product-listing", LAYOUTS, layout);
-  return <Layout {...props} />;
+  return renderVariant("product-listing", LAYOUTS, layout, props);
 }
 
 export { ListingResultsFor };

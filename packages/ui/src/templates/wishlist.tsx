@@ -1,5 +1,5 @@
 // Ours (M8 T126, D164, D169): The wishlist family's entry file (`grid` and `list`).
-import { pickVariant, type Members } from "@shopblok/ui/lib/variant";
+import { renderVariant, type Members } from "@shopblok/ui/lib/variant";
 import type * as React from "react";
 import {
   WishlistGrid,
@@ -17,8 +17,7 @@ const MEMBERS: Members<"wishlist", (props: WishlistTemplateProps) => React.React
 };
 
 function WishlistTemplate(props: WishlistTemplateProps) {
-  const Member = pickVariant("wishlist", MEMBERS, props.variant);
-  return <Member {...props} />;
+  return renderVariant("wishlist", MEMBERS, props.variant, props);
 }
 
 export { WishlistContent, WishlistTemplate, wishlistCopy };

@@ -4,10 +4,13 @@
   "private": true,
   "description": "The DS registry (D40): every entry as data (id, group, kind, label, component, family and variant, thumbnail, prop contract), and the view models' zod schemas (D41). Exports TypeScript source: no build step (D3).",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./contracts": "./src/contracts/index.ts",
-    "./form-limits": "./src/contracts/form-limits.ts"
+    "./form-limits": "./src/contracts/form-limits.ts",
+    "./sync": "./src/sync.ts",
+    "./variants": "./src/contracts/variants-data.ts"
   },
   "scripts": {
     "typecheck": "tsc",

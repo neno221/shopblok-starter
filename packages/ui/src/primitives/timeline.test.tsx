@@ -135,6 +135,7 @@ describe("Timeline", () => {
     render(
       <Timeline defaultValue={1} render={<ol data-testid="timeline" />}>
         <TimelineItem step={1} render={<li data-testid="item" />}>
+          {/* eslint-disable-next-line jsx-a11y/heading-has-content -- Base UI render prop injects TimelineTitle children into the heading */}
           <TimelineTitle render={<h2 />}>One</TimelineTitle>
         </TimelineItem>
       </Timeline>,

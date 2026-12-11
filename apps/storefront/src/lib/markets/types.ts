@@ -1,6 +1,7 @@
-// The market map is defined in `@shopblok/fixtures` (the shape of Medusa's `GET /store/markets`,
-// M4b D94); the library adds the derived market and the result of resolving a request.
-import type { MarketCountry, MarketLanguage, MarketMap } from "@shopblok/fixtures";
+// The market map is defined in `@shopblok/i18n/markets` (the shape of Medusa's `GET /store/markets`,
+// M4b D94, moved out of `@shopblok/fixtures` in M9 T139 ARCH-02); the library adds the derived
+// market and the result of resolving a request.
+import type { MarketCountry, MarketLanguage, MarketMap } from "@shopblok/i18n/markets";
 
 export type { MarketCountry, MarketLanguage, MarketMap };
 

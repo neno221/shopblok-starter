@@ -2,8 +2,8 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { ipAddress } from "@vercel/functions";
-import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { env, type RawEnv } from "../env";
+import { readCurrentRequestHeaders, type RequestHeaderReader } from "./next-request-headers";
 
 // M7 D142 (T108): the visitor's address, signed for Medusa. Every server-side call the storefront
 // makes to Medusa (`lib/medusa/sdk.ts`) carries
@@ -71,7 +71,7 @@ export function e2eClientIpAllowed(source: RawEnv = env): boolean {
   );
 }
 
-type HeaderReader = { get(name: string): string | null };
+type HeaderReader = RequestHeaderReader;
 
 const VALID_HEADER_NAME = /^[a-z0-9-]+$/i;
 const BRACKETED_IPV6 = /^\[([^\]]+)\](?::(\d{1,5}))?$/;
@@ -162,16 +162,8 @@ export function visitorAddress(headers: HeaderReader, source: RawEnv = env): str
  * else (a prerender, `"use cache"`, a job, the build), which signs as `server`. Read from Next's own
  * work-unit store, because `headers()` cannot be called in those places at all.
  */
-export function visitorHeaders(): HeaderReader | undefined {
-  const store = workUnitAsyncStorage.getStore();
-  if (store === undefined) return undefined;
-  switch (store.type) {
-    case "request":
-    case "private-cache":
-      return store.headers;
-    default:
-      return undefined;
-  }
+export function visitorHeaders(): RequestHeaderReader | undefined {
+  return readCurrentRequestHeaders();
 }
 
 /**

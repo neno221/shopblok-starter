@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
+import { DEFAULT_EMAIL_TEMPLATES } from "@shopblok/emails/defaults";
 
 import { sendStorefrontLink } from "../../../lib/storefront-mail";
 import { PAYLOAD_MODULE } from "../../payload";
@@ -15,16 +15,15 @@ import { ResendNotificationProviderService, withoutAddresses } from "../service"
  * The live check against Resend itself is `e2e/integrations/resend.spec.ts` (with the secret).
  */
 
-type FixtureCopy = {
-  subject: string;
-  preheader: string;
-  heading: string;
-  body: string[];
-  cta: string;
+const fixture = {
+  templates: DEFAULT_EMAIL_TEMPLATES as Record<
+    string,
+    Record<
+      string,
+      { subject: string; preheader: string; heading: string; body: string[]; cta: string }
+    >
+  >,
 };
-const fixture = JSON.parse(
-  readFileSync(require.resolve("@shopblok/fixtures/email/templates.json"), "utf8"),
-) as { templates: Record<string, Record<string, FixtureCopy>> };
 
 type Received = { method?: string; path?: string; headers: IncomingMessage["headers"]; body: any };
 

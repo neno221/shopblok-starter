@@ -88,6 +88,24 @@
     "@shopblok/storefront#test": {
       "dependsOn": ["transit", "@shopblok/emails#build"]
     },
+    "@shopblok/fixtures#typecheck": {
+      "dependsOn": ["transit", "@shopblok/emails#build"]
+    },
+    "@shopblok/fixtures#lint": {
+      "dependsOn": ["transit", "@shopblok/emails#build"]
+    },
+    "@shopblok/fixtures#test": {
+      "dependsOn": ["transit", "@shopblok/emails#build"]
+    },
+    "@shopblok/ui#typecheck": {
+      "dependsOn": ["transit", "@shopblok/emails#build"]
+    },
+    "@shopblok/ui#lint": {
+      "dependsOn": ["transit", "@shopblok/emails#build"]
+    },
+    "@shopblok/ui#test": {
+      "dependsOn": ["transit", "@shopblok/emails#build"]
+    },
     "db:migrate": {
       "cache": false
     },
