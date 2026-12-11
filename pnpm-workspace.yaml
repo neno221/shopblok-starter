@@ -1,4 +1,22 @@
 packages: ["apps/*", "packages/*", "scripts"]
+# M9 T140 (GAP-03): explicit supply-chain policies for pnpm 12.
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
+trustPolicyExcludePrune: true
+# Exact-version exemptions for 9 pre-existing locked packages whose older release lines predate
+# npm OIDC trusted-publisher provenance while newer release lines have it. Scoped strictly to
+# exact `name@version` pins so any future upgrade is checked; auto-pruned once replaced.
+trustPolicyExclude:
+  - "@vercel/cli-config@0.4.0"
+  - "@vercel/cli-exec@1.0.1"
+  - "@vercel/functions@3.11.3"
+  - "@vercel/oidc@4.0.9"
+  - "chromium-bidi@157.0.8090-0"
+  - "eslint-import-resolver-typescript@3.10.1"
+  - "pino@9.14.0"
+  - "semver@6.3.1"
+  - "undici-types@6.21.0"
+blockExoticSubdeps: true
 allowBuilds:
   # Telemetry is disabled everywhere (MEDUSA_DISABLE_TELEMETRY=true), so its install script should never run (DEP-04).
   "@medusajs/telemetry": false

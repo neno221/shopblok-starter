@@ -180,7 +180,7 @@ export type UploadRule = Omit<CorsRule, "allowedOrigins"> & {
  */
 export const ADMIN_UPLOAD_RULE: UploadRule = {
   allowedMethods: ["GET", "HEAD", "PUT"],
-  allowedHeaders: ["*"],
+  allowedHeaders: ["content-type", "if-none-match"],
   exposeHeaders: ["ETag"],
   maxAgeSeconds: 3600,
   sends: ["content-type", "if-none-match"],
@@ -198,6 +198,28 @@ export const IMPORT_UPLOAD_RULE: UploadRule = {
   maxAgeSeconds: 3600,
   sends: ["content-type"],
 };
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Validates and normalizes an R2 CORS origin (M9 T140 / SEC-22): accepts `https://` origins (no
+ * embedded credentials) and `http://` only for local loopback (`localhost`, `127.0.0.1`, `[::1]`).
+ * Rejects `"null"`, `"*"`, `file:`, `data:`, `javascript:`, and non-loopback `http://` origins.
+ */
+export function parseCorsOrigin(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (trimmed === "" || trimmed === "*" || trimmed.toLowerCase() === "null") return undefined;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return undefined;
+  }
+  if (url.origin === "null" || url.username !== "" || url.password !== "") return undefined;
+  if (url.protocol === "https:") return url.origin;
+  if (url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname.toLowerCase())) return url.origin;
+  return undefined;
+}
 
 const ruleOf = ({ sends: _sends, ...rule }: UploadRule): Omit<CorsRule, "allowedOrigins"> => rule;
 
@@ -222,8 +244,10 @@ export function allowsUploadFrom(
 }
 
 /**
- * The rules with the uploading origins added (idempotent): one upload rule, holding every origin
- * it held before and `origins`, with `upload`'s methods and headers; the other rules kept.
+ * The rules with the uploading origins added (idempotent): one upload rule, holding every valid
+ * origin it held before and `origins`, with `upload`'s methods and headers; the other rules kept.
+ * Drops invalid/wildcard origins (`*`, `null`, non-https non-loopback) from the existing upload
+ * rule and throws if a newly requested origin is invalid (M9 T140 / SEC-22).
  * `changed` is false when the bucket already has exactly this, so nothing needs writing.
  */
 export function withAdminOrigins(
@@ -231,9 +255,22 @@ export function withAdminOrigins(
   origins: readonly string[],
   upload: UploadRule = ADMIN_UPLOAD_RULE,
 ): { rules: CorsRule[]; changed: boolean; origins: string[] } {
+  const validated = origins.map((origin) => {
+    const normalized = parseCorsOrigin(origin);
+    if (normalized === undefined) {
+      throw new Error(
+        `Invalid R2 CORS origin ${JSON.stringify(origin)}: expected an https:// origin (or http://localhost for local dev).`,
+      );
+    }
+    return normalized;
+  });
   const existing = rules.filter(isUploadRule);
   const others = rules.filter((rule) => !isUploadRule(rule));
-  const merged = [...new Set([...existing.flatMap((rule) => rule.allowedOrigins), ...origins])];
+  const keptExisting = existing
+    .flatMap((rule) => rule.allowedOrigins)
+    .map((origin) => parseCorsOrigin(origin))
+    .filter((origin): origin is string => origin !== undefined);
+  const merged = [...new Set([...keptExisting, ...validated])];
   const next: CorsRule = { allowedOrigins: merged, ...ruleOf(upload) };
   const same = existing.length === 1 && JSON.stringify(existing[0]) === JSON.stringify(next);
   return { rules: [...others, next], changed: !same, origins: merged };
@@ -254,7 +291,7 @@ export function corsDashboardJson(rules: readonly CorsRule[]): string {
   );
 }
 
-/** `pnpm r2:cors`'s arguments: the `--origin` values (as origins), `--dry-run` and `--json`, or what is wrong. */
+/** `pnpm r2:cors`'s arguments: the `--origin` values (as strict origins), `--dry-run` and `--json`, or what is wrong. */
 export function parseCorsArgs(
   args: readonly string[],
 ): { origins: string[]; dryRun: boolean; json: boolean } | string {
@@ -267,11 +304,11 @@ export function parseCorsArgs(
     else if (arg === "--json") json = true;
     else if (arg === "--origin" || arg.startsWith("--origin=")) {
       const value = arg === "--origin" ? args[++i] : arg.slice("--origin=".length);
-      try {
-        origins.push(new URL(value ?? "").origin);
-      } catch {
-        return `--origin needs a URL such as https://shop.example (got ${JSON.stringify(value ?? "")})`;
+      const origin = parseCorsOrigin(value ?? "");
+      if (origin === undefined) {
+        return `--origin needs an https:// URL such as https://shop.example (or http://localhost for local dev; got ${JSON.stringify(value ?? "")})`;
       }
+      origins.push(origin);
     } else return `unknown argument ${arg}`;
   }
   return { origins, dryRun, json };

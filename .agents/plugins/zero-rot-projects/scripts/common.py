@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import ipaddress
 import json
 import os
 import re
+import secrets
+import stat
 import sys
 import tempfile
 import urllib.parse
@@ -22,6 +25,51 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "sessionMaxChars": 10000,
     "oncePerConversation": False,
 }
+
+_O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+
+
+def validate_loopback_address(addr: str) -> str | None:
+    """Return normalized loopback `host:port` for ANTIGRAVITY_LS_ADDRESS, or None if invalid/non-loopback."""
+    raw = (addr or "").strip()
+    if not raw or any(ch in raw for ch in ("/", "?", "#", "@", "\r", "\n", "\x00")):
+        return None
+    try:
+        parsed = urllib.parse.urlsplit(f"http://{raw}")
+    except Exception:
+        return None
+    if parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
+        return None
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname:
+        return None
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    if port is None or not (1 <= port <= 65535):
+        return None
+    if hostname == "localhost":
+        return f"localhost:{port}"
+    try:
+        ip = ipaddress.ip_address(hostname)
+    except ValueError:
+        return None
+    if not ip.is_loopback:
+        return None
+    if ip.version == 6:
+        return f"[{ip.compressed}]:{port}"
+    return f"{ip.compressed}:{port}"
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def build_direct_opener() -> urllib.request.OpenerDirector:
+    """Build a urllib opener that bypasses all environment proxies and refuses HTTP redirects."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
 
 
 def configure_stdio() -> None:
@@ -89,7 +137,7 @@ def load_config() -> dict[str, Any]:
 
     for path in candidates:
         try:
-            if path.is_file():
+            if path.is_file() and not path.is_symlink():
                 loaded = json.loads(path.read_text(encoding="utf-8"))
                 if isinstance(loaded, dict):
                     for key in DEFAULT_CONFIG:
@@ -179,39 +227,83 @@ def resolve_workspace_paths(payload: dict[str, Any]) -> list[Path]:
     return result
 
 
-def marker_dir() -> Path:
+def _uid_suffix() -> str:
+    if hasattr(os, "getuid"):
+        return str(os.getuid())
+    raw = os.environ.get("USERNAME") or os.environ.get("USER") or "user"
+    return re.sub(r"[^A-Za-z0-9._-]", "_", raw)[:48] or "user"
+
+
+def _ensure_private_dir(base: Path) -> Path | None:
+    """Create/verify `base` as a non-symlink directory owned by the current UID with 0o700 mode."""
+    try:
+        if base.is_symlink():
+            return None
+        try:
+            os.makedirs(base, mode=0o700, exist_ok=True)
+        except OSError:
+            return None
+        st = os.lstat(base)
+        if not stat.S_ISDIR(st.st_mode) or stat.S_ISLNK(st.st_mode):
+            return None
+        if hasattr(os, "getuid"):
+            if st.st_uid != os.getuid():
+                return None
+            if (st.st_mode & 0o077) != 0:
+                os.chmod(base, 0o700)
+                st = os.lstat(base)
+                if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or (st.st_mode & 0o077) != 0:
+                    return None
+        return base
+    except Exception:
+        return None
+
+
+def marker_dir() -> Path | None:
     plugin_data = os.environ.get("PLUGIN_DATA", "").strip()
     if plugin_data:
-        base = Path(plugin_data) / "handoff-markers"
-        try:
-            base.mkdir(parents=True, exist_ok=True)
-            return base
-        except Exception:
-            pass
-    base = Path(tempfile.gettempdir()) / "zero-rot-projects-markers"
-    base.mkdir(parents=True, exist_ok=True)
-    return base
+        verified = _ensure_private_dir(Path(plugin_data) / "handoff-markers")
+        if verified is not None:
+            return verified
+    return _ensure_private_dir(Path(tempfile.gettempdir()) / f"zero-rot-projects-markers-{_uid_suffix()}")
 
 
 def marker_path_for(payload: dict[str, Any]) -> Path | None:
+    directory = marker_dir()
+    if directory is None:
+        return None
     conv_id = str(payload.get("conversationId") or "").strip()
     if conv_id:
         safe = re.sub(r"[^A-Za-z0-9._-]", "_", conv_id)[:96]
-        if safe:
-            return marker_dir() / f"{safe}.json"
+        if safe and safe not in (".", ".."):
+            return directory / f"{safe}.json"
     transcript = str(payload.get("transcriptPath") or "").strip()
     if transcript:
         digest = hashlib.sha256(transcript.encode("utf-8", "replace")).hexdigest()[:24]
-        return marker_dir() / f"tx_{digest}.json"
+        return directory / f"tx_{digest}.json"
     return None
 
 
 def load_marker(path: Path | None) -> dict[str, Any]:
-    if path is None or not path.is_file():
+    if path is None:
         return {}
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
+        if path.is_symlink():
+            return {}
+        fd = os.open(path, os.O_RDONLY | _O_NOFOLLOW)
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                return {}
+            if hasattr(os, "getuid") and st.st_uid != os.getuid():
+                return {}
+            with os.fdopen(fd, "r", encoding="utf-8") as fh:
+                fd = -1
+                data = json.loads(fh.read(262_144))
+            return data if isinstance(data, dict) else {}
+        finally:
+            if fd != -1:
+                os.close(fd)
     except Exception:
         return {}
 
@@ -219,21 +311,36 @@ def load_marker(path: Path | None) -> dict[str, Any]:
 def save_marker(path: Path | None, data: dict[str, Any]) -> None:
     if path is None:
         return
+    if _ensure_private_dir(path.parent) is None:
+        return
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        encoded = json.dumps(data, indent=2, ensure_ascii=False)
-        tmp = path.with_suffix(f".tmp.{os.getpid()}")
-        tmp.write_text(encoded, encoding="utf-8")
-        try:
-            os.replace(tmp, path)
-        except Exception:
-            path.write_text(encoded, encoding="utf-8")
+        if path.is_symlink():
+            return
+    except OSError:
+        return
+    tmp = path.parent / f".{path.name}.tmp.{os.getpid()}.{secrets.token_hex(8)}"
+    fd = -1
+    try:
+        encoded = json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | _O_NOFOLLOW
+        fd = os.open(tmp, flags, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fd = -1
+            fh.write(encoded)
+        if path.is_symlink():
+            tmp.unlink(missing_ok=True)
+            return
+        os.replace(tmp, path)
+    except Exception:
+        if fd != -1:
             try:
-                tmp.unlink(missing_ok=True)
+                os.close(fd)
             except Exception:
                 pass
-    except Exception:
-        pass
+        try:
+            tmp.unlink(missing_ok=True)
+        except Exception:
+            pass
 
 
 def inspect_transcript(transcript_raw: str) -> tuple[int, int]:
@@ -279,9 +386,9 @@ def detect_child_conversation(
         marker["isChild"] = True
         return (True, True)
 
-    # Optional one-time cached check against local ConversationService.
+    # Optional one-time cached check against local ConversationService (loopback-only, no proxies).
     conv_id = str(payload.get("conversationId") or "").strip()
-    addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
+    addr = validate_loopback_address(os.environ.get("ANTIGRAVITY_LS_ADDRESS", ""))
     csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
     skip_ls = os.environ.get("ZERO_ROT_SKIP_LS_CHECK", "").strip().lower() in (
         "1",
@@ -300,7 +407,8 @@ def detect_child_conversation(
                 },
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=0.4) as resp:
+            opener = build_direct_opener()
+            with opener.open(req, timeout=0.4) as resp:
                 data = json.loads(resp.read().decode("utf-8", "replace"))
             conv = data.get("conversation") if isinstance(data.get("conversation"), dict) else data
             meta = conv.get("metadata") if isinstance(conv, dict) else {}
@@ -384,8 +492,6 @@ def evaluate_handoff_guard(
         cwd_raw = payload.get("cwd")
         cwd_path = normalize_path(cwd_raw) if isinstance(cwd_raw, str) else None
         if cwd_path is not None and cwd_path.is_dir():
-            has_workspace = True
-        elif workspaces:
             has_workspace = True
 
     metrics_str = ", ".join(reasons)

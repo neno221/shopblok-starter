@@ -19,7 +19,6 @@ import {
   image,
   preserve,
   project,
-  redis,
   service,
   volume,
   type VariableValue,
@@ -142,15 +141,24 @@ export default defineRailway((ctx) => {
   // Medusa's data: private, no public address (D132).
   const medusaDb = database("medusa-postgres", "postgres", {
     // Railway's Postgres with TLS, on the major version the compose stack runs (infra/).
-    image: "ghcr.io/railwayapp-templates/postgres-ssl:17",
+    image:
+      "ghcr.io/railwayapp-templates/postgres-ssl:17@sha256:992f69e270cb4131eddb5ff712c3dc1cea2757849252e14cc509d7c1412235f2",
     output: "DATABASE_URL",
     defaultMountPath: "/var/lib/postgresql/data",
     region: REGION,
   });
-  const cache = redis("redis", { region: REGION });
+  const cache = database("redis", "redis", {
+    image:
+      "railwayapp/redis:8.2@sha256:04c8ba59905a22ac2c526dad211c78af5cf29f93eb9a465fe4ef32869e4605f9",
+    output: "REDIS_URL",
+    defaultMountPath: "/bitnami",
+    region: REGION,
+  });
   const searchData = volume("meilisearch-data", { region: REGION, sizeMB: 1024 });
   const search = service("meilisearch", {
-    source: image("getmeili/meilisearch:v1.56.2"),
+    source: image(
+      "getmeili/meilisearch:v1.56.2@sha256:9600db22be3fcbf3d506176d3a73dd70a65c5719d9aa1d2837355b75afb8f4fb",
+    ),
     volumeMounts: { "/meili_data": searchData },
     replicas: { [REGION]: 1 },
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },

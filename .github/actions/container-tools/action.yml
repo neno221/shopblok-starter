@@ -12,6 +12,7 @@ runs:
   steps:
     - shell: bash
       run: |
+        set -euo pipefail
         missing=()
         command -v ps >/dev/null 2>&1 || missing+=(procps)
         command -v awk >/dev/null 2>&1 || missing+=(gawk)
@@ -22,7 +23,11 @@ runs:
           # Up to three tries: Ubuntu's mirror answered one fetch with an error in PR 114's run
           # 42235669845 ("Unable to fetch some archives"), which a fresh index and a second try fix.
           for attempt in 1 2 3; do
-            if apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"; then
+            if apt-get update -qq \
+              && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                -o Acquire::Retries=3 "${missing[@]}" \
+              && rm -rf /var/lib/apt/lists/*; then
+              dpkg-query -W -f='installed: ${Package}=${Version}\n' "${missing[@]}"
               break
             fi
             if [ "$attempt" = 3 ]; then

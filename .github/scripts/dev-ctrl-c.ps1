@@ -111,8 +111,17 @@ function Get-Alive($processes) {
 # PowerShell then pnpm, in a new console: a terminal running `pnpm dev`.
 # Only the output goes to the file: the input stays the console, which is what turbo looks at.
 Remove-Item $LogFile -ErrorAction SilentlyContinue
-$shell = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden `
-  -ArgumentList '-NoLogo', '-NoProfile', '-Command', "pnpm dev --filter $Filter *> '$LogFile'"
+$prevFilter = $env:DEV_CTRL_C_FILTER
+$prevLog = $env:DEV_CTRL_C_LOG
+$env:DEV_CTRL_C_FILTER = $Filter
+$env:DEV_CTRL_C_LOG = $LogFile
+try {
+  $shell = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden `
+    -ArgumentList '-NoLogo', '-NoProfile', '-Command', '& pnpm dev --filter $env:DEV_CTRL_C_FILTER *> $env:DEV_CTRL_C_LOG'
+} finally {
+  $env:DEV_CTRL_C_FILTER = $prevFilter
+  $env:DEV_CTRL_C_LOG = $prevLog
+}
 
 $deadline = (Get-Date).AddSeconds($ReadySeconds)
 $ready = $false

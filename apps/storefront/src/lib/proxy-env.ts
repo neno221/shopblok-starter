@@ -1,5 +1,6 @@
-// M9 T133 (ARCH-07): narrow environment reader restricted by ESLint strictly to `proxy.ts` and its
-// three proxy helper modules (`proxy-market-map.ts`, `proxy-redirects.ts`, `static-csp.ts`).
+// M9 T133 (ARCH-07) & T140 (SEC-22): narrow environment reader restricted by ESLint strictly to
+// `proxy.ts` and its four proxy helper modules (`proxy-market-map.ts`, `proxy-redirects.ts`,
+// `proxy-staff-session.ts`, `static-csp.ts`).
 // Never imports `"server-only"`, `react`/`taint.ts`, `zod`, Payload, or Medusa SDK — keeping the
 // proxy bundle minimal and letting `server-env.ts` / `env.ts` enforce `"server-only"`.
 import {

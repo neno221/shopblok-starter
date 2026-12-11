@@ -36,7 +36,6 @@ import {
   classifyMigrate,
   classifyPayloadMigrate,
   classifySeed,
-  classifyUser,
   extractMarker,
   redact,
   tail,
@@ -423,15 +422,23 @@ async function adminUser(ctx: Context): Promise<StepResult> {
   const password = storedPassword ?? generatePassword();
   ctx.state.admin = { email, password: storedPassword };
 
-  // The password is on the command line, which `medusa user` requires; it is a development account.
-  // `--password=<value>` and not `-p <value>`: the CLI (yargs) takes a value that starts with `-`
-  // (a generated password can) for a flag, and the user would be made with an empty password.
-  const result = await medusa(["user", `--email=${email}`, `--password=${password}`], ctx);
-  const outcome = classifyUser(result.code, result.output);
+  // M9 T140 (SEC-22): pass the password via environment variables to `ensure-dev-admin.ts` rather
+  // than CLI `argv` (`medusa user --password=...`), so it never appears in process listings (`ps`).
+  const result = await medusa(["exec", "./src/scripts/ensure-dev-admin.ts"], ctx, {
+    BOOTSTRAP_ADMIN_EMAIL: email,
+    BOOTSTRAP_ADMIN_PASSWORD: password,
+  });
+  const outcome = extractMarker<{ status: "created" | "exists" }>(result.output, "ensureDevAdmin");
 
-  if (outcome === "failed") throw failed("`medusa user`", result);
+  if (result.code !== 0 || outcome === undefined) {
+    throw failed(
+      "`ensure-dev-admin.ts`",
+      result,
+      result.code === 0 ? 'It printed no {"ensureDevAdmin":…} result line.' : undefined,
+    );
+  }
 
-  if (outcome === "exists") {
+  if (outcome.status === "exists") {
     if (storedPassword) return { status: "unchanged", detail: email };
     return {
       status: "unchanged",

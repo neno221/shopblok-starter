@@ -19,8 +19,8 @@ import { payloadSigningKey } from "../src/lib/security/payload-token";
 // - an editor (Payload's REST sign-in, and the admin's own login form in a browser) and the
 //   bootstrap admin: 200;
 // - the DS pages are still prerendered (the build's prerender manifest), and a signed-out editor's
-//   old cookie still passes until it expires, which D148 accepts (Payload's session id, `sid`,
-//   lives in its database, which the proxy does not read).
+//   old cookie is immediately refused (404, no-store) because the proxy verifies active sessions
+//   against `/next/ds-session` (`payload.auth({ headers })`, M9 T140 SEC-22).
 //
 // The plan's mutation, the role check in `verifyStaffToken` removed, lets the integration's token
 // in, which "refuses the integrations user" catches.
@@ -177,7 +177,7 @@ test("the DS pages are still prerendered", async () => {
   for (const page of PAGES) expect(routes, page).toContain(page);
 });
 
-test("a signed-out editor keeps the DS until the token expires (accepted by D148)", async () => {
+test("a signed-out editor is refused immediately once the session is revoked (M9 T140, SEC-22)", async () => {
   const logout = await fetch(`${base()}/api/users/logout`, {
     method: "POST",
     headers: { Authorization: `JWT ${editorToken}`, Origin: new URL(base()).origin },
@@ -188,6 +188,6 @@ test("a signed-out editor keeps the DS until the token expires (accepted by D148
     headers: { Authorization: `JWT ${editorToken}` },
   });
   expect(((await me.json()) as { user: unknown }).user).toBeNull();
-  // …but the proxy cannot see Payload's sessions, so the DS still answers.
-  expect((await get("/design-system/en", withToken(editorToken))).status).toBe(200);
+  // …and the DS gate verifies active sessions via `/next/ds-session`, so it refuses immediately.
+  await refused(await get("/design-system/en", withToken(editorToken)), "signed-out editor");
 });

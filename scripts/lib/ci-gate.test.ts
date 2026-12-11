@@ -436,6 +436,10 @@ describe("deploy-config (M7 T114)", () => {
     "apps/backend/docker/shopblok.sh",
     "apps/backend/src/config/config.ts",
     ".dockerignore",
+    ".nvmrc",
+    "compose.yaml",
+    "infra/docker-compose.yml",
+    "patches/example.patch",
     ".railway/railway.ts",
     "packages/integrations/src/index.ts",
     "packages/medusa-markets/src/index.ts",
@@ -446,6 +450,9 @@ describe("deploy-config (M7 T114)", () => {
     "apps/storefront/package.json",
     "pnpm-lock.yaml",
     ".github/workflows/ci.yml",
+    ".github/workflows/lighthouse.yml",
+    ".github/actions/setup/action.yml",
+    ".github/scripts/stop-tree.sh",
   ])("runs for %s", (file) => {
     expect(pr([file]).deployConfig, file).toBe(true);
   });
@@ -465,6 +472,60 @@ describe("deploy-config (M7 T114)", () => {
     expect(
       decideJobs({ event: "schedule", files: [], schedule: NIGHTLY_SCHEDULE }).deployConfig,
     ).toBe(false);
+  });
+});
+
+describe("M9 T140 (LOG-09) CI gate hardening", () => {
+  it("skips design-system for nested storefront e2e specs, and runs DS-only for variants-ds.spec.ts", () => {
+    expect(jobs(pr(["apps/storefront/e2e/integrations/stripe-checkout.spec.ts"]))).toEqual({
+      e2e: true,
+      designSystem: false,
+      windows: false,
+    });
+    expect(jobs(pr(["apps/storefront/e2e/variants-ds.spec.ts"]))).toEqual({
+      e2e: false,
+      designSystem: true,
+      windows: false,
+    });
+  });
+
+  it("resolves workspace @/ alias imports into shared DS areas", () => {
+    expect(
+      sharedAreas([
+        {
+          file: "apps/storefront/src/app/(storefront)/[market]/page.tsx",
+          specifier: "@/design-system/preview-frame",
+        },
+        {
+          file: "packages/ui/src/atoms/button.tsx",
+          specifier: "@/molecules/price-block",
+        },
+      ]),
+    ).toEqual(["packages/ui/src/molecules/", "apps/storefront/src/design-system/"]);
+    expect(
+      sharedAreas([
+        {
+          file: "apps/storefront/src/app/(storefront)/[market]/page.tsx",
+          specifier: "@/components/blocks/hero",
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("fails closed when the GitHub PR file list is truncated at 3,000 files", () => {
+    const decision = decideJobs({
+      event: "pull_request",
+      files: ["docs/SETUP.md"],
+      truncated: true,
+    });
+    expect(decision).toMatchObject({
+      e2e: true,
+      designSystem: true,
+      windows: true,
+      integrations: true,
+      deployConfig: true,
+    });
+    expect(decision.reasons.join(" ")).toContain("3000-file");
   });
 });
 

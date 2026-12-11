@@ -67,10 +67,11 @@ export const designSystemOnly: readonly DesignSystemArea[] = [
   { path: "apps/storefront/src/design-system/" },
   { path: "apps/storefront/src/app/design-system/" },
   // The DS checks (T24), the DS pages in `next dev` (T27) and, from T40, the thumbnails and the
-  // baselines.
+  // baselines. `variants-ds.spec.ts` (T91) runs in the `design-system` project too (M9 T140 / LOG-09).
   { path: "apps/storefront/e2e/design-system.spec.ts" },
   { path: "apps/storefront/e2e/dev-console-ds.spec.ts" },
   { path: "apps/storefront/e2e/thumbnails.spec.ts" },
+  { path: "apps/storefront/e2e/variants-ds.spec.ts" },
   { path: "apps/storefront/e2e/support/settle.ts" },
   { path: "apps/storefront/e2e/__screenshots__/" },
   // Not `apps/storefront/public/registry/` (D52's thumbnails) since T57 (D87 item 1): Payload's
@@ -100,8 +101,9 @@ const designSystemUnaffected: readonly (string | RegExp)[] = [
   "apps/storefront/src/payload-types.ts",
   "apps/storefront/src/migrations/",
   "apps/storefront/src/scripts/",
-  // The other suites' specs; the DS's own are DS-only files and run it.
-  /^apps\/storefront\/e2e\/[^/]+\.spec\.ts$/,
+  // The other suites' specs (including nested `e2e/integrations/*.spec.ts`, M9 T140 / LOG-09);
+  // the DS's own specs are in `designSystemOnly` and run `design-system` before this list is checked.
+  /^apps\/storefront\/e2e\/.+\.spec\.ts$/,
   // Unit tests and their helpers, which `check` runs; the DS's own are DS-only files.
   /\.test\.(?:ts|tsx|mts|js|mjs)$/,
   "apps/storefront/src/test-support/",
@@ -129,13 +131,18 @@ const toolingOnly: readonly (string | RegExp)[] = [
 
 /**
  * What `deploy-config` (M7 T114) checks: Medusa's image (its Dockerfile, its entry point and what
- * it is built from, `.railway/railway.ts`'s watch patterns), the Railway and Vercel configs, and
- * the workflow that runs the job. A dependency file runs it too, through `isDependencyFile`.
+ * it is built from, `.railway/railway.ts`'s watch patterns), the Railway and Vercel configs, the
+ * compose stack `boot-test.sh` boots against, patches, Node version, and CI workflows/actions/scripts
+ * (M9 T140 / LOG-09). A dependency file runs it too, through `isDependencyFile`.
  */
 const deployConfigInputs: readonly (string | RegExp)[] = [
   "apps/backend/",
   ".dockerignore",
+  ".nvmrc",
   ".railway/",
+  "compose.yaml",
+  "infra/",
+  "patches/",
   "packages/config/",
   "packages/emails/",
   "packages/fixtures/",
@@ -152,7 +159,13 @@ const deployConfigInputs: readonly (string | RegExp)[] = [
   "apps/storefront/scripts/vercel-build.sh",
   "apps/storefront/scripts/vercel-ignore.sh",
   ".github/workflows/ci.yml",
+  ".github/workflows/lighthouse.yml",
+  ".github/actions/",
+  ".github/scripts/",
 ];
+
+/** GitHub REST `/pulls/{n}/files` returns at most 3,000 changed files (M9 T140 / LOG-09). */
+export const MAX_PR_FILES = 3000;
 
 /** Whether a changed file can change what `deploy-config` builds or checks. */
 export function isDeployConfigInput(file: string): boolean {
@@ -192,9 +205,21 @@ export function inDesignSystemArea(file: string): boolean {
   return areaOf(file) !== undefined;
 }
 
-/** Whether `importer` reaches into `area`, by its package specifier or by a relative path. */
+/** Resolves a workspace-local `@/...` alias to `<workspace>/src/...` (M9 T140 / LOG-09). */
+function resolveWorkspaceAlias(importerFile: string, specifier: string): string | undefined {
+  if (!specifier.startsWith("@/")) return undefined;
+  const workspace = /^((?:apps|packages)\/[^/]+)\//.exec(importerFile)?.[1];
+  if (workspace === undefined) return undefined;
+  return path.posix.join(workspace, "src", specifier.slice(2));
+}
+
+/** Whether `importer` reaches into `area`, by package specifier, `@/` alias, or relative path. */
 function imports(importer: Importer, area: DesignSystemArea): boolean {
   if (area.importedAs?.test(importer.specifier)) return true;
+  const aliasTarget = resolveWorkspaceAlias(importer.file, importer.specifier);
+  if (aliasTarget !== undefined) {
+    return within(aliasTarget, area.path) || within(`${aliasTarget}/`, area.path);
+  }
   if (!importer.specifier.startsWith(".")) return false;
   const target = path.posix.join(path.posix.dirname(importer.file), importer.specifier);
   return within(target, area.path) || within(`${target}/`, area.path);
@@ -236,6 +261,8 @@ export function decideJobs(input: {
   event: string;
   files: readonly string[];
   importers?: readonly Importer[];
+  /** True when the PR files response hit GitHub's 3,000-file REST cap and may be truncated. */
+  truncated?: boolean;
   /** A dispatch with `update-baselines` on (T40): its own job does the work. */
   updateBaselines?: boolean;
   /** A dispatch with `vercel-url` (M7 T118): `vercel-checks` runs alone, against that deployment. */
@@ -305,6 +332,20 @@ export function decideJobs(input: {
           ? "windows-smoke: runs (every event but a push and a pull request)"
           : "windows-smoke: skipped (a push: the pull request ran it if it changed a dependency file)",
         `deploy-config: runs (${event})`,
+      ],
+    };
+  }
+  if (input.truncated === true) {
+    // Fail closed (M9 T140 / LOG-09): GitHub REST `/pulls/{n}/files` truncates at 3,000 files, so
+    // an unseen file could affect any job.
+    return {
+      e2e: true,
+      designSystem: true,
+      windows: true,
+      integrations: true,
+      deployConfig: true,
+      reasons: [
+        `pull_request: changed files list reached GitHub's ${MAX_PR_FILES}-file API cap (truncated), so every job runs`,
       ],
     };
   }

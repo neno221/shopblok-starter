@@ -1,7 +1,7 @@
 // Running commands for `pnpm bootstrap` (T13): one place that knows how to start `pnpm` on Linux,
 // macOS and Windows, collects a command's output, never waits for input and never hangs for ever.
 import { spawn } from "node:child_process";
-import { stripAnsi } from "./output.ts";
+import { redact, stripAnsi } from "./output.ts";
 
 export type RunOptions = {
   cwd?: string;
@@ -9,7 +9,7 @@ export type RunOptions = {
   env?: Readonly<Record<string, string | undefined>>;
   /** Kill the command (and what it started) after this long. Default: 10 minutes. */
   timeoutMs?: number;
-  /** Copy the command's output to this process's stdout as it arrives. */
+  /** Copy the command's redacted output to this process's stdout as lines arrive. */
   stream?: boolean;
   /**
    * Stop the command when its output asks a yes/no question. Default: true. stdin is closed, so a
@@ -65,13 +65,18 @@ export function invocation(
 /** An argument as cmd.exe passes it on: bare when it is made of safe characters, else in quotes. */
 export function quoteForCmd(arg: string): string {
   if (arg !== "" && /^[A-Za-z0-9_@+=:,./\\-]+$/.test(arg)) return arg;
-  // Inside quotes `"` is doubled, and `%` would still expand (cmd's escape `^%` does not work
-  // there): refuse what cannot be quoted safely rather than guess. The message does not repeat the
-  // argument: it may be a password.
-  if (/[%\r\n]/.test(arg)) {
-    throw new Error("An argument contains % or a line break, which cmd.exe cannot be given safely");
+  // Inside quotes `%` and `!` can still expand (cmd's `^%` does not work inside quotes), and NUL
+  // or line breaks truncate/split commands: refuse what cannot be quoted safely rather than guess.
+  // The message does not repeat the argument: it may be a password.
+  if (/[%!\0\r\n]/.test(arg)) {
+    throw new Error(
+      "An argument contains %, !, NUL or a line break, which cmd.exe cannot be given safely",
+    );
   }
-  return `"${arg.replace(/"/g, '""')}"`;
+  // M9 T140 (SEC-24): double any backslashes immediately before `"` (so MSVCRT does not treat `\"`
+  // as an escaped quote and break out of the quoted argument) and before the closing `"`.
+  const escaped = arg.replace(/(\\*)"/g, '$1$1""').replace(/(\\*)$/, "$1$1");
+  return `"${escaped}"`;
 }
 
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
@@ -132,14 +137,29 @@ export function run(
 
   return new Promise((resolve) => {
     let output = "";
+    let streamBuffer = "";
     let timedOut = false;
     let prompt: string | undefined;
     let stopped = false;
     let settled = false;
     let killTimer: NodeJS.Timeout | undefined;
+    const flushStream = (final: boolean) => {
+      if (!options.stream || streamBuffer === "") return;
+      if (final) {
+        process.stdout.write(redact(streamBuffer));
+        streamBuffer = "";
+        return;
+      }
+      const lastNewline = streamBuffer.lastIndexOf("\n");
+      if (lastNewline !== -1) {
+        process.stdout.write(redact(streamBuffer.slice(0, lastNewline + 1)));
+        streamBuffer = streamBuffer.slice(lastNewline + 1);
+      }
+    };
     const finish = (result: Omit<RunResult, "output" | "timedOut" | "prompt">) => {
       if (settled) return;
       settled = true;
+      flushStream(true);
       clearTimeout(timer);
       clearTimeout(killTimer);
       if (child.pid !== undefined) running.delete(child.pid);
@@ -185,7 +205,10 @@ export function run(
     child.stderr.setEncoding("utf8");
     const collect = (text: string) => {
       output += text;
-      if (options.stream) process.stdout.write(text);
+      if (options.stream) {
+        streamBuffer += text;
+        flushStream(false);
+      }
       if (prompt === undefined && options.abortOnPrompt !== false) {
         // The question may arrive in two chunks, so look at the end of everything so far.
         const recent = output.slice(-400);

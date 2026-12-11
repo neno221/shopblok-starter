@@ -19,11 +19,11 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 // `e2e/ds-gate.spec.ts` checks the cookie a real sign-in sets, so a change in any of this fails a
 // test instead of locking the staff out (or letting anyone in).
 //
-// What it cannot check: the session. Payload also looks the `sid` up in the user's `sessions`
-// (removed on sign-out) and reads the user again (a deleted or demoted user fails there). The proxy
-// has no database, so a signed-out, demoted or deleted user keeps passing until `exp`, at most two
-// hours after the last sign-in or refresh; D148 accepts that for the DS, whose pages hold no customer
-// data.
+// What this stateless check alone cannot verify: active session revocation (`sid` lookup in the
+// user's `sessions`, removed on sign-out) and live user deletion/demotion. `proxy.ts` therefore
+// uses `verifyStaffToken` as a zero-DB fast path and, on `/design-system`, follows it with
+// `verifyActiveStaffSession` (`proxy-staff-session.ts` -> `/next/ds-session` -> `payload.auth`) so
+// signed-out, demoted, or deleted staff lose access immediately (M9 T140, SEC-22).
 
 /** Payload's sign-in cookie (`cookiePrefix` is Payload's default, `payload`). */
 export const PAYLOAD_TOKEN_COOKIE = "payload-token";

@@ -128,9 +128,11 @@ jobs:
       integrations: ${{ steps.decide.outputs.integrations }}
       deploy-config: ${{ steps.decide.outputs.deploy-config }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Node from .nvmrc: 22.18 and newer run TypeScript files as they are.
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
       - id: decide
@@ -168,7 +170,9 @@ jobs:
             node-version: "24"
             informational: true
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
         with:
           node-version: ${{ matrix.node-version }}
@@ -198,11 +202,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
-      # Not blocking in M0: a new advisory must not fail a PR that touched nothing. Run once, on the
-      # required leg. `|| echo ::warning` and not `continue-on-error`, which records a green step.
-      - name: Audit production dependencies (not blocking in M0)
+      # M9 T140 (DEP-01 / GAP-03): blocking gate on high/critical production advisories on the
+      # required leg.
+      - name: Audit production dependencies
         if: ${{ !matrix.informational }}
-        run: pnpm audit --prod --audit-level=high || echo "::warning title=pnpm audit::High-severity advisories, or the audit could not run. The step's log has the list."
+        run: pnpm audit --prod --audit-level=high
 
   # ADR 0002 rests on four behaviours of Medusa 2.21.2 (a search provider that refuses `locales`,
   # `updateTranslationsWorkflow` events, `query.graph`'s `locale`, `search-postgres`'s default
@@ -217,7 +221,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm install --frozen-lockfile
       # T73 (D89) & M9 DEP-04: build `@shopblok/emails` and the markets plugin before Medusa starts.
@@ -264,13 +270,42 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Start Postgres, Redis and Meilisearch
         run: docker compose up -d --wait postgres redis meilisearch
       - name: Build Medusa's image
         run: |
           docker build -f apps/backend/Dockerfile -t shopblok-backend:ci .
           docker image ls shopblok-backend:ci --format 'image size on disk: {{.Size}}'
+      # M9 T140 (DEP-01, GAP-03): scan the built backend image for fixed HIGH/CRITICAL CVEs and
+      # emit a CycloneDX SBOM artifact.
+      - name: Scan Medusa's image (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: shopblok-backend:ci
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Generate backend CycloneDX SBOM
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: shopblok-backend:ci
+          format: cyclonedx
+          output: sbom-backend.cdx.json
+          exit-code: "0"
+          skip-setup-trivy: true
+      - name: Upload backend SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-sbom
+          path: sbom-backend.cdx.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Boot the server, the worker and doctor
         env:
           COMPOSE_PROJECT_NAME: ${{ github.event.repository.name }}
@@ -314,7 +349,9 @@ jobs:
       # copies `.env.example`, which has it too).
       MEDUSA_FF_CACHING: "true"
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm install --frozen-lockfile
       # `docker compose up --wait`, not `services:`: service containers start before checkout, so
@@ -362,15 +399,7 @@ jobs:
       # During the `next dev` step below both call once a minute, which Payload tolerates: it claims
       # each job (`processing`) before it runs it (PR 152 review, item 5).
       - name: Medusa's worker runs Payload's jobs (the storefront's CRON_SECRET)
-        run: |
-          secret="$(grep -E '^CRON_SECRET=' apps/storefront/.env | head -n1 | cut -d= -f2-)"
-          if [ -z "$secret" ]; then echo "::error::apps/storefront/.env has no CRON_SECRET after bootstrap."; exit 1; fi
-          echo "::add-mask::$secret"
-          if grep -qE '^CRON_SECRET=' apps/backend/.env; then
-            sed -i "s|^CRON_SECRET=.*|CRON_SECRET=$secret|" apps/backend/.env
-          else
-            echo "CRON_SECRET=$secret" >> apps/backend/.env
-          fi
+        run: node scripts/sync-env-key.ts apps/storefront/.env apps/backend/.env CRON_SECRET
       # Medusa before the build (T42, D67 item 1; ADR 0004, reading 4): the catalog pages'
       # `generateStaticParams` read the backend while `next build` runs, and with MEDUSA_BACKEND_URL set
       # an unreachable Medusa fails the build. The action is the only thing that starts Medusa: its PID
@@ -609,7 +638,7 @@ jobs:
           tail -n 80 "$RUNNER_TEMP"/servers/*.log || true
       - name: Upload the Playwright report
         if: ${{ always() && steps.mask.outcome == 'success' }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.part }}
           path: |
@@ -628,7 +657,7 @@ jobs:
           retention-days: 14
       - name: Upload the server logs and doctor's JSON
         if: ${{ always() && steps.mask.outcome == 'success' }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-logs-${{ matrix.part }}
           path: |
@@ -696,7 +725,9 @@ jobs:
       MEDUSA_IMAGE: shopblok-backend:ci
       TARGET: http://127.0.0.1:8100
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm install --frozen-lockfile
       - name: Start the stack
@@ -706,15 +737,7 @@ jobs:
       - run: pnpm bootstrap --ci
       # As e2e-smoke: Medusa's worker calls Payload's jobs endpoint with the storefront's secret.
       - name: Medusa's worker runs Payload's jobs (the storefront's CRON_SECRET)
-        run: |
-          secret="$(grep -E '^CRON_SECRET=' apps/storefront/.env | head -n1 | cut -d= -f2-)"
-          if [ -z "$secret" ]; then echo "::error::apps/storefront/.env has no CRON_SECRET after bootstrap."; exit 1; fi
-          echo "::add-mask::$secret"
-          if grep -qE '^CRON_SECRET=' apps/backend/.env; then
-            sed -i "s|^CRON_SECRET=.*|CRON_SECRET=$secret|" apps/backend/.env
-          else
-            echo "CRON_SECRET=$secret" >> apps/backend/.env
-          fi
+        run: node scripts/sync-env-key.ts apps/storefront/.env apps/backend/.env CRON_SECRET
       - name: Build Medusa's image
         run: docker build -f apps/backend/Dockerfile -t "$MEDUSA_IMAGE" .
       - name: Start Medusa's image in the stack
@@ -836,7 +859,7 @@ jobs:
           tail -n 80 "$RUNNER_TEMP"/servers/*.log || true
       - name: Upload the Playwright reports
         if: ${{ always() && steps.mask.outcome == 'success' }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-remote-${{ matrix.part }}
           path: |
@@ -848,7 +871,7 @@ jobs:
           retention-days: 14
       - name: Upload the server logs
         if: ${{ always() && steps.mask.outcome == 'success' }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-logs-remote-${{ matrix.part }}
           path: ${{ runner.temp }}/servers
@@ -893,7 +916,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @shopblok/emails build
@@ -940,7 +965,7 @@ jobs:
             apps/storefront/test-results-outage-recovery
       - name: Upload the Playwright reports
         if: ${{ always() && steps.mask.outcome == 'success' }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-vercel
           path: |
@@ -1008,7 +1033,9 @@ jobs:
           case "$publishable" in pk_live_*) echo "::error title=Live Stripe key::The NEXT_PUBLIC_STRIPE_KEY secret is a live key. CI uses test keys only (M6 D115): replace it with the test mode's publishable key (pk_test_…)."; exit 1 ;; esac
           if [ -n "$secret" ]; then echo "STRIPE_API_KEY: set (a test key)"; else echo "STRIPE_API_KEY: not set"; fi
           if [ -n "$publishable" ]; then echo "NEXT_PUBLIC_STRIPE_KEY: set (a test key)"; else echo "NEXT_PUBLIC_STRIPE_KEY: not set"; fi
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm install --frozen-lockfile
       - name: Start the stack
@@ -1172,7 +1199,7 @@ jobs:
       # partway, or never ran, would upload logs that were not masked (D114; PR 134 review, item 1).
       - name: Upload the masked server logs and failures
         if: ${{ always() && steps.mask.outcome == 'success' }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: integrations-live
           path: |
@@ -1207,7 +1234,7 @@ jobs:
     # made with; `--ipc=host` because Chromium shares memory through /dev/shm (Playwright's Docker
     # page). Bump the tag with `@playwright/test` (Renovate groups them).
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
       options: --ipc=host --init
     # next-intl's plugin loads @swc/core with next.config.ts (T46). SWC's native addon unpacks itself
     # into a cache that it refuses when a parent is writable by others without the sticky bit, which
@@ -1219,7 +1246,9 @@ jobs:
     # 1,290 cells, about 10 min a shard.
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/container-tools
       - uses: ./.github/actions/setup
       - run: pnpm install --frozen-lockfile
@@ -1255,7 +1284,7 @@ jobs:
           if [ -n "$pid" ]; then bash .github/scripts/stop-tree.sh --port 8000 "$pid"; fi
       - name: Upload the blob report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: design-system-blob-${{ matrix.shard }}
           path: apps/storefront/blob-report
@@ -1264,7 +1293,7 @@ jobs:
       # A cell that differs has its expected, actual and diff images here (and in the merged report).
       - name: Upload the test results, with the screenshots
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: design-system-results-${{ matrix.shard }}
           path: apps/storefront/test-results
@@ -1272,7 +1301,7 @@ jobs:
           retention-days: 14
       - name: Upload the server log
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: design-system-server-logs-${{ matrix.shard }}
           path: ${{ runner.temp }}/servers
@@ -1288,11 +1317,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm install --frozen-lockfile
       - name: Download the shards' blob reports
-        uses: actions/download-artifact@v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: design-system-blob-*
           path: apps/storefront/all-blob-reports
@@ -1315,7 +1346,7 @@ jobs:
           PLAYWRIGHT_HTML_OPEN: never
       - name: Upload the merged Playwright report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: design-system-report
           path: apps/storefront/playwright-report
@@ -1341,14 +1372,16 @@ jobs:
     if: ${{ needs.gate.outputs.design-system == 'true' && !inputs.update-baselines }}
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
       options: --ipc=host --init
     env:
       SWC_NATIVE_BINDING_CACHE: /tmp/swc-native-cache
     # ~10-40 s a page while it compiles (8 min at T57).
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/container-tools
       - uses: ./.github/actions/setup
       - run: pnpm install --frozen-lockfile
@@ -1371,7 +1404,7 @@ jobs:
           if [ -n "$pid" ]; then bash .github/scripts/stop-tree.sh --port 8000 "$pid"; fi
       - name: Upload the Playwright report
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dev-console-ds-report
           path: |
@@ -1381,7 +1414,7 @@ jobs:
           retention-days: 14
       - name: Upload the server log
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dev-console-ds-server-logs
           path: ${{ runner.temp }}/servers
@@ -1404,7 +1437,7 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
       options: --ipc=host --init
     # As in design-system: SWC's native cache under /tmp, not the container's HOME.
     env:
@@ -1413,7 +1446,7 @@ jobs:
     steps:
       # No write token in any shard: they run install, build and the suite (third-party code), and
       # only upload what they wrote (PR 63 review).
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/container-tools
@@ -1463,7 +1496,7 @@ jobs:
             echo "::error title=update-baselines::Shard ${{ matrix.shard }} wrote no PNG."
             exit 1
           fi
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: baselines-${{ matrix.shard }}
           path: |
@@ -1474,7 +1507,7 @@ jobs:
           retention-days: 1
       - name: Upload the Playwright report
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: update-baselines-report-${{ matrix.shard }}
           path: |
@@ -1484,7 +1517,7 @@ jobs:
           retention-days: 14
       - name: Upload the server log
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: update-baselines-server-logs-${{ matrix.shard }}
           path: ${{ runner.temp }}/servers
@@ -1505,7 +1538,7 @@ jobs:
     steps:
       # The branch the dispatch names, which the commit goes to. The write token is not kept in
       # .git/config: only the commit step gets it (PR 63 review).
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # A clean set: every baseline is written again, so a PNG no cell makes any more (a renamed
@@ -1514,7 +1547,7 @@ jobs:
       - name: Remove the current baselines and thumbnails
         run: rm -rf apps/storefront/e2e/__screenshots__/design-system apps/storefront/public/registry
       - name: Download the PNGs the shards wrote
-        uses: actions/download-artifact@v8.0.2
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: baselines-*
           path: apps/storefront
@@ -1635,7 +1668,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update pixel baselines and thumbnails (run ${GITHUB_RUN_ID})" -m "$report"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/$BRANCH"
+          # M9 T140 (SEC-10): pass auth via GIT_CONFIG_* env vars rather than argv URL embedding.
+          basic_auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$basic_auth"
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="Authorization: Basic ${basic_auth}" \
+            git push "https://github.com/${REPO}.git" "HEAD:refs/heads/$BRANCH"
           sha="$(git rev-parse --short HEAD)"
           next="CI must be run again by hand: a push made with GITHUB_TOKEN starts no workflow. Commit $sha is on $BRANCH. Dispatch: gh api -X POST repos/$REPO/actions/workflows/ci.yml/dispatches -f ref=$BRANCH"
           echo "$next"
@@ -1653,7 +1692,9 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:workspace

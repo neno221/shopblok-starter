@@ -1,7 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Plan T16, step 4. The Renovate GitHub app is installed on the repo (G3, 2026-10-15).",
-  "extends": ["config:recommended", ":pinAllExceptPeerDependencies"],
+  "extends": [
+    "config:recommended",
+    ":pinAllExceptPeerDependencies",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests"
+  ],
   "packageRules": [
     {
       "description": "Medusa's packages move together; the backend and the JS SDK must be the same version.",

@@ -14,20 +14,96 @@
 
 const done = new Set();
 
-/** Whether the secret may go to `hostname`: a host named for it, or one its pattern matches whole. */
-function trusted(hostname) {
+const MAX_PATTERN_LENGTH = 256;
+const FOREIGN_HOSTS = ["example.com", "evil.vercel.app", "sub.evil.vercel.app", "vercel.app"];
+
+/**
+ * Compiles `LHCI_BYPASS_PATTERN` safely (M9 T140 / SEC-22): caps length, rejects invalid syntax,
+ * nested quantifiers (ReDoS), unescaped dot quantifiers (`.*`/`.+`), and any pattern broad enough
+ * to match foreign or multi-tenant hosts such as `evil.vercel.app`.
+ */
+function compileBypassPattern(raw) {
+  const pattern = (raw ?? "").trim();
+  if (pattern === "" || pattern.length > MAX_PATTERN_LENGTH) return null;
+  let inClass = false;
+  const groupHasQuantifier = [];
+  for (let i = 0; i < pattern.length; i += 1) {
+    const ch = pattern[i];
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (inClass) {
+      if (ch === "]") inClass = false;
+      continue;
+    }
+    if (ch === "[") {
+      inClass = true;
+      continue;
+    }
+    if (
+      ch === "." &&
+      (pattern[i + 1] === "*" || pattern[i + 1] === "+" || pattern[i + 1] === "{")
+    ) {
+      return null;
+    }
+    if (ch === "(") {
+      groupHasQuantifier.push(false);
+      continue;
+    }
+    if (ch === ")") {
+      if (groupHasQuantifier.length === 0) return null;
+      const innerHadQuantifier = groupHasQuantifier.pop();
+      const next = pattern[i + 1];
+      const quantified = next === "*" || next === "+" || next === "{";
+      if (quantified && innerHadQuantifier) return null;
+      if ((quantified || innerHadQuantifier) && groupHasQuantifier.length > 0) {
+        groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+      }
+      continue;
+    }
+    if ((ch === "*" || ch === "+" || ch === "{") && groupHasQuantifier.length > 0) {
+      groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+    }
+  }
+  if (inClass || groupHasQuantifier.length !== 0) return null;
+  let regex;
+  try {
+    regex = new RegExp(`^(?:${pattern})$`, "i");
+  } catch {
+    return null;
+  }
+  if (FOREIGN_HOSTS.some((host) => regex.test(host))) return null;
+  return regex;
+}
+
+/** Whether the secret may go to `hostname`: a host named for it, or one its validated pattern matches whole. */
+function trusted(hostname, env = process.env) {
   const host = hostname.toLowerCase();
-  const named = (process.env.LHCI_BYPASS_HOSTS ?? "")
+  const named = (env.LHCI_BYPASS_HOSTS ?? "")
     .split(",")
     .map((each) => each.trim().toLowerCase())
     .filter((each) => each !== "");
   if (named.includes(host)) return true;
-  const pattern = (process.env.LHCI_BYPASS_PATTERN ?? "").trim();
-  return pattern !== "" && new RegExp(`^(?:${pattern})$`, "i").test(host);
+  const regex = compileBypassPattern(env.LHCI_BYPASS_PATTERN);
+  return regex !== null && regex.test(host);
+}
+
+/** Whether `cookies` includes a non-empty `_vercel_jwt` protection bypass cookie scoped to `hostname`. */
+function hasBypassCookie(cookies, hostname) {
+  const host = `.${hostname.toLowerCase()}`;
+  return cookies.some((cookie) => {
+    if (cookie.name !== "_vercel_jwt") return false;
+    if (typeof cookie.value !== "string" || cookie.value.trim() === "") return false;
+    if (typeof cookie.domain !== "string") return false;
+    const dom = cookie.domain.replace(/^\./, "").trim().toLowerCase();
+    if (!dom) return false;
+    return host.endsWith(`.${dom}`);
+  });
 }
 
 /** @param {import('puppeteer-core').Browser} browser @param {{ url: string }} context */
-module.exports = async (browser, context) => {
+async function lighthouseBypass(browser, context) {
   const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET ?? "";
   const { origin, hostname } = new URL(context.url);
   if (secret === "" || done.has(origin)) return;
@@ -53,17 +129,20 @@ module.exports = async (browser, context) => {
       });
     });
     const response = await page.goto(target, { waitUntil: "load" });
-    const cookies = (await browser.cookies()).filter((cookie) =>
-      `.${hostname}`.endsWith(`.${cookie.domain.replace(/^\./, "")}`),
-    );
-    if ((response?.status() ?? 0) >= 400 || cookies.length === 0) {
+    const cookies = await browser.cookies();
+    if ((response?.status() ?? 0) >= 400 || !hasBypassCookie(cookies, hostname)) {
       throw new Error(
-        `lighthouse-bypass: ${origin} answered ${response?.status() ?? "nothing"} and set no bypass cookie; is VERCEL_AUTOMATION_BYPASS_SECRET this project's?`,
+        `lighthouse-bypass: ${origin} answered ${response?.status() ?? "nothing"} and set no _vercel_jwt bypass cookie; is VERCEL_AUTOMATION_BYPASS_SECRET this project's?`,
       );
     }
-    console.log(`lighthouse-bypass: ${origin} set its bypass cookie.`);
+    console.log(`lighthouse-bypass: ${origin} set its _vercel_jwt bypass cookie.`);
     done.add(origin);
   } finally {
     await page.close();
   }
-};
+}
+
+lighthouseBypass.compileBypassPattern = compileBypassPattern;
+lighthouseBypass.trusted = trusted;
+lighthouseBypass.hasBypassCookie = hasBypassCookie;
+module.exports = lighthouseBypass;

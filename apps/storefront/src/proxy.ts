@@ -11,6 +11,7 @@ import { getProxyRedirects } from "./lib/redirects/proxy-redirects";
 import { newNonce } from "./lib/security/csp";
 import { isNonceRoute } from "./lib/security/nonce-routes";
 import { PAYLOAD_TOKEN_COOKIE, verifyStaffToken } from "./lib/security/payload-token";
+import { verifyActiveStaffSession } from "./lib/security/proxy-staff-session";
 import { nonceCsp, withStaticCsp } from "./lib/security/static-csp";
 
 // Public URLs carry no market key (SPEC §8.1): `/us/store` is served from `/en-us/store`, and the
@@ -31,10 +32,12 @@ import { nonceCsp, withStaticCsp } from "./lib/security/static-csp";
 // every script it writes, and the response carries that policy in place of the static one, with
 // `Cache-Control: private, no-store` (a page with a nonce must never be cached).
 //
-// M7 D148 (T111): the design-system pages pass through here too, behind Payload's staff login on a
-// deployment (`designSystemGated`): a request without a valid staff `payload-token` gets the 404
-// any unknown path gets, so the pages stay prerendered and say nothing to anyone else. And a market
-// on its own domain is previewed on this host at `/{key}/…`, for staff in Draft Mode only
+// M7 D148 (T111) & M9 T140 (SEC-22): the design-system pages pass through here too, behind
+// Payload's staff login on a deployment (`designSystemGated`): a request without a valid, active
+// staff `payload-token` session (fast-path HMAC check + `/next/ds-session` `payload.auth`
+// verification) gets the 404 any unknown path gets, so the pages stay prerendered and say nothing
+// to anyone else, while signed-out/demoted/deleted staff lose access immediately. And a market on
+// its own domain is previewed on this host at `/{key}/…`, for staff in Draft Mode only
 // (`lib/markets/preview-market.ts`).
 //
 // A path with a broken escape (`/us/collections/%ZZ`) is a plain 404 here: Next decodes a dynamic
@@ -54,7 +57,8 @@ export async function proxy(req: NextRequest) {
         })
       : NextResponse.next();
   }
-  if (isDesignSystemPath(req.nextUrl.pathname)) return withStaticCsp(designSystemResponse(req));
+  if (isDesignSystemPath(req.nextUrl.pathname))
+    return withStaticCsp(await designSystemResponse(req));
   let nonce: { header: string; policy: string } | undefined;
   const response = await respond(req, (internalPath) => {
     if (!isNonceRoute(internalPath)) return undefined;
@@ -141,12 +145,13 @@ export function isDesignSystemPath(pathname: string): boolean {
 }
 
 /**
- * A design-system page (M7 D148, 4): the trailing-slash redirect as everywhere, then, on a
- * deployment, the 404 unless a staff member is signed in to Payload; otherwise the page as it is
- * (prerendered, or the 404 a build without the DS gives). A page that passes the gate is never
- * stored by a cache between, so one staff member's visit cannot serve it to anyone else.
+ * A design-system page (M7 D148, 4; M9 T140 SEC-22): the trailing-slash redirect as everywhere,
+ * then, on a deployment, the 404 unless a staff member has a valid, active Payload session (HMAC
+ * fast-path + `/next/ds-session` `payload.auth` check); otherwise the page as it is (prerendered,
+ * or the 404 a build without the DS gives). A page that passes the gate is never stored by a cache
+ * between, so one staff member's visit cannot serve it to anyone else.
  */
-function designSystemResponse(req: NextRequest): NextResponse {
+async function designSystemResponse(req: NextRequest): Promise<NextResponse> {
   const slashless = withoutTrailingSlash(req.nextUrl.pathname);
   if (slashless !== null) {
     return NextResponse.redirect(
@@ -155,7 +160,9 @@ function designSystemResponse(req: NextRequest): NextResponse {
     );
   }
   if (!designSystemGated()) return NextResponse.next();
-  if (!staffSignedIn(req)) return notFound(req);
+  const token = req.cookies.get(PAYLOAD_TOKEN_COOKIE)?.value;
+  if (verifyStaffToken(token, env.PAYLOAD_SECRET) === undefined) return notFound(req);
+  if (!(await verifyActiveStaffSession(token))) return notFound(req);
   const response = NextResponse.next();
   response.headers.set("Cache-Control", PRIVATE_CACHE_CONTROL);
   return response;

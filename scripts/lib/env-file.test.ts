@@ -141,6 +141,14 @@ describe("reading", () => {
     expect(getEnvValue(text, "MISSING")).toBeUndefined();
   });
 
+  it("handles escaped quotes and backslashes inside double-quoted values (M9 T140, LOG-20)", () => {
+    const text = 'A="say \\"hi\\" # still inside" # real comment\nB="path\\\\end" # note\n';
+    expect(getEnvValue(text, "A")).toBe('say "hi" # still inside');
+    expect(getEnvValue(text, "B")).toBe("path\\end");
+    const replaced = mergeEnv(text, { A: "fresh" }, { replace: ["A"] });
+    expect(replaced.text).toBe('A=fresh # real comment\nB="path\\\\end" # note\n');
+  });
+
   it("isUnset is true for an absent key and a blank one, false otherwise", () => {
     const text = "A=\nB=1\n";
     expect(isUnset(text, "A")).toBe(true);
@@ -178,9 +186,19 @@ describe("formatEnvValue and generators", () => {
     expect(formatEnvValue("")).toBe("");
   });
 
-  it("refuses a value that cannot be written safely", () => {
+  it("refuses a value with a line break and safely escapes mixed quotes and backslashes (M9 T140, MF-4)", () => {
     expect(() => formatEnvValue("a\nb")).toThrow(/line break/);
-    expect(() => formatEnvValue(`it's "both"`)).toThrow(/quote/);
+    for (const raw of [
+      "abc\\",
+      "foo\\nbar",
+      "path\\end",
+      `say "hi" and 'bye'`,
+      `it's a \\"test\\"`,
+      `it's "both"`,
+    ]) {
+      const merged = mergeEnv("", { K: raw }).text;
+      expect(getEnvValue(merged, "K"), raw).toBe(raw);
+    }
   });
 
   it("generates secrets that are long, random and safe to write bare", () => {

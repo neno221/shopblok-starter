@@ -6,6 +6,7 @@ import {
   corsDashboardJson,
   corsXml,
   parseCorsArgs,
+  parseCorsOrigin,
   parseCorsRules,
   s3Url,
   signS3,
@@ -124,7 +125,7 @@ describe("the CORS rules", () => {
     expect(first.rules[1]).toMatchObject({
       allowedOrigins: ["https://shop.example"],
       allowedMethods: ["GET", "HEAD", "PUT"],
-      allowedHeaders: ["*"],
+      allowedHeaders: ["content-type", "if-none-match"],
       exposeHeaders: ["ETag"],
     });
     const again = withAdminOrigins(parseCorsRules(corsXml(first.rules)), ["https://shop.example"]);
@@ -148,6 +149,35 @@ describe("the CORS rules", () => {
         "https://shop.example",
       ),
     ).toBe(true);
+  });
+
+  it("enforces https (or loopback http) origins and strips wildcard/null existing origins (M9 T140, SEC-22)", () => {
+    expect(parseCorsOrigin("https://shop.example/admin")).toBe("https://shop.example");
+    expect(parseCorsOrigin("http://localhost:8000/admin")).toBe("http://localhost:8000");
+    expect(parseCorsOrigin("http://127.0.0.1:8000")).toBe("http://127.0.0.1:8000");
+    expect(parseCorsOrigin("http://[::1]:8000")).toBe("http://[::1]:8000");
+    for (const bad of [
+      "",
+      "*",
+      "null",
+      "NULL",
+      "http://shop.example",
+      "data:text/html,hi",
+      "file:///etc/passwd",
+      "https://user:pass@shop.example",
+    ]) {
+      expect(parseCorsOrigin(bad), bad).toBeUndefined();
+      expect(() => withAdminOrigins([], [bad]), bad).toThrow(/Invalid R2 CORS origin/);
+    }
+    const existingWithBad: CorsRule = {
+      allowedOrigins: ["*", "null", "http://evil.example", "https://keep.example"],
+      allowedMethods: ["PUT"],
+      allowedHeaders: ["*"],
+      exposeHeaders: ["ETag"],
+    };
+    const cleaned = withAdminOrigins([existingWithBad], ["https://shop.example"]);
+    expect(cleaned.changed).toBe(true);
+    expect(cleaned.origins).toEqual(["https://keep.example", "https://shop.example"]);
   });
 });
 
@@ -193,7 +223,10 @@ describe("parseCorsArgs", () => {
       dryRun: true,
       json: false,
     });
-    expect(parseCorsArgs(["--origin", "nope"])).toMatch(/needs a URL/);
+    expect(parseCorsArgs(["--origin", "nope"])).toMatch(/needs an https:\/\/ URL/);
+    expect(parseCorsArgs(["--origin", "null"])).toMatch(/needs an https:\/\/ URL/);
+    expect(parseCorsArgs(["--origin", "*"])).toMatch(/needs an https:\/\/ URL/);
+    expect(parseCorsArgs(["--origin", "http://shop.example"])).toMatch(/needs an https:\/\/ URL/);
     expect(parseCorsArgs(["--force"])).toMatch(/unknown argument/);
   });
 });

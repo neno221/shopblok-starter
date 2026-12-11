@@ -1,0 +1,12 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      // `src/index.test.ts` checks committed DS thumbnails under `apps/storefront/public/registry/`.
+      // Include them in the task hash so thumbnail changes invalidate cached passes (M9 T140 / LOG-20).
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/storefront/public/registry/**"]
+    }
+  }
+}
