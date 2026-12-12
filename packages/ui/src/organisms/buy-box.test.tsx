@@ -727,6 +727,14 @@ describe("BuyBox: the status region", () => {
       }),
     );
     expect(region.textContent).toBe("");
+    // Switching back to the original product does not resurrect the cleared banner either.
+    rerender(
+      element("en", "ready", {
+        status: "added",
+        product: box.product,
+      }),
+    );
+    expect(region.textContent).toBe("");
   });
 
   it("keeps the stock line in the page, and it is the same element when it has words", async () => {
