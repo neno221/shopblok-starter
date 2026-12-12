@@ -601,4 +601,87 @@ describe("the clock", () => {
     expect(vi.getTimerCount()).toBe(0);
     unmount();
   });
+
+  it("shares one timer across multiple subscribers, tolerates self-unsubscribe during tick, and resumes on re-subscribe (GAP-05)", () => {
+    const clock = createClock(Date.now() + 10 * SECOND);
+    const firstCalls: number[] = [];
+    const secondCalls: number[] = [];
+
+    const unsubFirst = clock.subscribe(() => {
+      firstCalls.push(clock.getSnapshot());
+      unsubFirst();
+    });
+    const unsubSecond = clock.subscribe(() => {
+      secondCalls.push(clock.getSnapshot());
+    });
+
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(SECOND);
+    expect(firstCalls).toEqual([9]);
+    expect(secondCalls).toEqual([9]);
+    // Second subscriber keeps the single timer alive.
+    expect(vi.getTimerCount()).toBe(1);
+
+    vi.advanceTimersByTime(SECOND);
+    expect(firstCalls).toEqual([9]);
+    expect(secondCalls).toEqual([9, 8]);
+
+    // Unsubscribing the final subscriber clears the timer.
+    unsubSecond();
+    expect(vi.getTimerCount()).toBe(0);
+
+    // Re-subscribing after time elapsed reads fresh remaining seconds and schedules again.
+    vi.setSystemTime(at(fixtureNow, 5 * SECOND));
+    const thirdCalls: number[] = [];
+    const unsubThird = clock.subscribe(() => thirdCalls.push(clock.getSnapshot()));
+    expect(clock.getSnapshot()).toBe(5);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(SECOND);
+    expect(thirdCalls).toEqual([4]);
+    unsubThird();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("handles invalid locale fallback and live endsAt transitions between running, ended, and invalid (GAP-05)", () => {
+    const { rerender, unmount } = render(
+      <CountdownClock
+        endsAt={fixtures("en").countdown.seconds.endsAt}
+        now={fixtureNow}
+        locale="not_a_valid_locale!!!"
+        label="Offer ends"
+        endedText="This offer has ended"
+      />,
+    );
+    expect(digits()).toEqual(["00", "00", "00", "45"]);
+    expect(vi.getTimerCount()).toBe(1);
+
+    // Transitioning from running to an unparseable endsAt immediately clears the timer.
+    rerender(
+      <CountdownClock
+        endsAt="not-a-date"
+        now={fixtureNow}
+        locale="en-US"
+        label="Offer ends"
+        endedText="This offer has ended"
+      />,
+    );
+    expect(ended()).toBe("This offer has ended");
+    expect(vi.getTimerCount()).toBe(0);
+
+    // Transitioning from ended back to a future date restarts ticking cleanly.
+    rerender(
+      <CountdownClock
+        endsAt={endsIn(10 * SECOND).endsAt}
+        now={fixtureNow}
+        locale="en-US"
+        label="Offer ends"
+        endedText="This offer has ended"
+      />,
+    );
+    expect(digits()).toEqual(["00", "00", "00", "10"]);
+    expect(vi.getTimerCount()).toBe(1);
+    act(() => void vi.advanceTimersByTime(SECOND));
+    expect(digits()).toEqual(["00", "00", "00", "09"]);
+    unmount();
+  });
 });

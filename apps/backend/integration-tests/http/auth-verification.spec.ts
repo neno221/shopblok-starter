@@ -255,7 +255,7 @@ medusaIntegrationTestRunner({
         expect(url.searchParams.get("token")).toBeTruthy();
       });
 
-      it("creates a customer even when verification entity_id casing differs from signup email (LOG-03)", async () => {
+      it("creates a customer even when verification entity_id casing differs from signup email (LOG-03, GAP-05)", async () => {
         const registeredEmail = "Ada.Mixed@Example.com";
         const lowerEmail = "ada.mixed@example.com";
 
@@ -294,8 +294,84 @@ medusaIntegrationTestRunner({
           { secret: http.jwtSecret, expiresIn: "1h" },
         );
 
-        const created = await createCustomer(unrestrictedToken, registeredEmail);
+        // Still rejects an unrelated email even after mixed-case verification.
+        expect((await createCustomer(unrestrictedToken, "someone-else@example.com")).status).toBe(
+          403,
+        );
+        // Accepts body email regardless of casing as long as it matches the verified address.
+        const created = await createCustomer(unrestrictedToken, "ADA.MIXED@EXAMPLE.COM");
         expect(created.status).toBe(200);
+
+        // Reverse direction: registered lowercase, verified with mixed case.
+        const lowerRegistered = "grace.lower@example.com";
+        const mixedVerify = "Grace.Lower@Example.com";
+        await register(lowerRegistered);
+        const lowerRestricted = (await login(lowerRegistered)).data.token as string;
+        expect((await requestVerification(lowerRestricted, mixedVerify)).status).toBe(201);
+        const reverseMail = await mailTo(mixedVerify, "customer-verification");
+        expect(
+          (
+            await api.post(
+              "/auth/verification/confirm",
+              { code: reverseMail.data.code as string },
+              anyStatus,
+            )
+          ).status,
+        ).toBe(200);
+        const [lowerIdentity] = await auth.listAuthIdentities({
+          provider_identities: { entity_id: lowerRegistered, provider: "emailpass" },
+        });
+        expect(lowerIdentity).toBeDefined();
+        const reverseToken = generateJwtToken(
+          {
+            actor_id: "",
+            actor_type: "customer",
+            auth_identity_id: lowerIdentity!.id,
+            app_metadata: {},
+          },
+          { secret: http.jwtSecret, expiresIn: "1h" },
+        );
+        expect((await createCustomer(reverseToken, lowerRegistered)).status).toBe(200);
+      });
+
+      it("isolates cross-identity verification/request from an existing registered victim (SEC-04, GAP-05)", async () => {
+        const attacker = "cross.attacker@example.com";
+        const victim = "cross.victim@example.com";
+
+        await register(attacker);
+        await register(victim);
+
+        const attackerToken = (await login(attacker)).data.token as string;
+        const victimToken = (await login(victim)).data.token as string;
+
+        // Attacker requests verification naming victim's registered email, then requests their own
+        // to flush the event bus.
+        expect((await requestVerification(attackerToken, victim)).status).toBe(201);
+        expect((await requestVerification(attackerToken, attacker)).status).toBe(201);
+        await mailTo(attacker, "customer-verification");
+
+        const notifications = getContainer().resolve(Modules.NOTIFICATION);
+        expect(await notifications.listNotifications({ to: victim })).toHaveLength(0);
+
+        // Victim's own verification flow remains completely intact and succeeds.
+        expect((await requestVerification(victimToken, victim, { market: "/us" })).status).toBe(
+          201,
+        );
+        const victimMail = await mailTo(victim, "customer-verification");
+        expect(
+          (
+            await api.post(
+              "/auth/verification/confirm",
+              { code: victimMail.data.code as string },
+              anyStatus,
+            )
+          ).status,
+        ).toBe(200);
+
+        const verifiedLogin = await login(victim);
+        expect(verifiedLogin.status).toBe(200);
+        expect(verifiedLogin.data.verification_required).not.toBe(true);
+        expect((await createCustomer(verifiedLogin.data.token as string, victim)).status).toBe(200);
       });
     });
   },

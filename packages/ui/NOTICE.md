@@ -110,18 +110,18 @@ FormatJS): `@formatjs/icu-messageformat-parser` 3.5.18, `@formatjs/icu-skeleton-
 `@formatjs/fast-memoize` 3.1.7. The text is the MIT text above (shadcn/ui), with FormatJS as the
 copyright holder.
 
-## lib-address and Google's address metadata — MIT
+## lib-address and Google's `libaddressinput` metadata — MIT & Apache-2.0
 
 `lib-address` 0.7.0 (npm, MIT, copyright (c) 2023 Lancelot Prigent) is a development dependency of
-`@shopblok/i18n`: it ships Google's address metadata (`AddressValidationMetadata`, libaddressinput's
+`@shopblok/i18n`: it ships Google's address metadata (`AddressValidationMetadata`, `libaddressinput`'s
 format, required fields, postal-code patterns and name types) as one JSON file per country. `pnpm
 --filter @shopblok/i18n address-formats` reads its 252 files and writes `packages/i18n/src/address-formats.json`
-(T34, D48): per country, only what AddressForm uses, 19.7 KB. That file is derived from Google's data;
-the package is not in the runtime, and a test compares the file with the package. The licence text is
-the package's own `LICENSE`, the MIT text above (shadcn/ui), with Lancelot Prigent as the copyright
-holder. The package states no licence for the data itself (T41's note). The repository is public
-since 2026-10-22, so the file is published; **the owner decided at W4 (2026-10-24) that the file
-stays**; Google's terms for the metadata were not checked. Removing it would mean D48's fallback (a generic form).
+(T34, D48): per country, only what AddressForm uses, 19.7 KB. The `lib-address` package is not in the
+runtime, and a test compares the generated file with the package; its licence text is the MIT text
+above (shadcn/ui), with Lancelot Prigent as the copyright holder. The underlying Google
+`libaddressinput` metadata (<https://github.com/google/libaddressinput>) is licensed under the Apache
+License, Version 2.0 — see root [NOTICE.md](../../NOTICE.md) for the full Apache-2.0 attribution and
+license text (M9 D175).
 
 ## Simple Icons — CC0 1.0
 

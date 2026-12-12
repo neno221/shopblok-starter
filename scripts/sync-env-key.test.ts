@@ -18,6 +18,7 @@ function runSync(args: string[], env: Record<string, string | undefined> = {}) {
   return spawnSync(process.execPath, [script, ...args], {
     encoding: "utf8",
     env: { ...process.env, GITHUB_ACTIONS: undefined, ...env },
+    timeout: 15_000,
   });
 }
 
@@ -51,16 +52,39 @@ describe("scripts/sync-env-key.ts (M9 T140, Opt-1)", () => {
     }
   });
 
-  it("exits non-zero on missing arguments, invalid key, missing source file, missing key, or CR/LF value", () => {
+  it.each([
+    { label: "missing arguments", args: () => [] as string[], expectedStatus: 2 },
+    {
+      label: "invalid key",
+      args: (dir: string) => [path.join(dir, "from.env"), path.join(dir, "to.env"), "bad-key"],
+      expectedStatus: 2,
+    },
+    {
+      label: "missing source file",
+      args: (dir: string) => [
+        path.join(dir, "missing.env"),
+        path.join(dir, "to.env"),
+        "CRON_SECRET",
+      ],
+      expectedStatus: 1,
+    },
+    {
+      label: "missing or empty key",
+      args: (dir: string) => [path.join(dir, "from.env"), path.join(dir, "to.env"), "CRON_SECRET"],
+      expectedStatus: 1,
+    },
+  ])("exits $expectedStatus on $label", ({ args, expectedStatus }) => {
+    const dir = makeTempDir();
+    writeFileSync(path.join(dir, "from.env"), "CRON_SECRET=\n", "utf8");
+    expect(runSync(args(dir)).status).toBe(expectedStatus);
+  });
+
+  it("exits 1 without masking when the source value contains CR/LF", () => {
     const dir = makeTempDir();
     const from = path.join(dir, "from.env");
     const to = path.join(dir, "to.env");
-    writeFileSync(from, 'CRON_SECRET=\nMULTILINE="line1\\nline2"\n', "utf8");
+    writeFileSync(from, 'MULTILINE="line1\\nline2"\n', "utf8");
 
-    expect(runSync([]).status).toBe(2);
-    expect(runSync([from, to, "bad-key"]).status).toBe(2);
-    expect(runSync([path.join(dir, "missing.env"), to, "CRON_SECRET"]).status).toBe(1);
-    expect(runSync([from, to, "CRON_SECRET"]).status).toBe(1);
     const ml = runSync([from, to, "MULTILINE"], { GITHUB_ACTIONS: "true" });
     expect(ml.status).toBe(1);
     expect(ml.stdout).toBe("");

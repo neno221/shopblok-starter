@@ -306,4 +306,68 @@ describe("medusa-markets store & transactional restoreMarkets (LOG-14)", () => {
     expect(await releaseMarketsLock(withoutLocking as never, "wrong_owner")).toBe(false);
     expect(await releaseMarketsLock(withoutLocking as never, "local_a")).toBe(true);
   });
+
+  it("times out cleanly when Modules.LOCKING or local fallback stays busy and always releases on callback error (GAP-05)", async () => {
+    const busyLocking = {
+      hasRegistration: (key: string) => key === Modules.LOCKING,
+      resolve: (key: string) =>
+        key === Modules.LOCKING
+          ? {
+              acquire: jest.fn(async () => {
+                throw new Error("still busy");
+              }),
+              release: jest.fn(async () => true),
+            }
+          : undefined,
+    };
+
+    await expect(
+      acquireMarketsLock(busyLocking as never, "owner_timeout", {
+        timeoutMs: 15,
+        ttlSeconds: 5,
+        retryMs: 5,
+      }),
+    ).rejects.toThrow("still busy");
+
+    // Local fallback: second caller times out with CONFLICT while first holds it, then succeeds
+    // once first releases.
+    const withoutLocking = {
+      hasRegistration: () => false,
+      resolve: () => undefined,
+    };
+    await acquireMarketsLock(withoutLocking as never, "holder_1");
+    try {
+      await expect(
+        acquireMarketsLock(withoutLocking as never, "waiter_2", { timeoutMs: 15 }),
+      ).rejects.toMatchObject({ type: "conflict" });
+    } finally {
+      expect(await releaseMarketsLock(withoutLocking as never, "holder_1")).toBe(true);
+    }
+
+    // `withMarketsLock` releases the lock even when the critical section throws.
+    await expect(
+      withMarketsLock(withoutLocking as never, async () => {
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+
+    expect(await withMarketsLock(withoutLocking as never, async () => "recovered")).toBe(
+      "recovered",
+    );
+
+    // Same release-on-throw guarantee for Modules.LOCKING `acquire`/`release`.
+    const release = jest.fn(async () => true);
+    const acquire = jest.fn(async () => undefined);
+    const withAcquireRelease = {
+      hasRegistration: (key: string) => key === Modules.LOCKING,
+      resolve: (key: string) => (key === Modules.LOCKING ? { acquire, release } : undefined),
+    };
+    await expect(
+      withMarketsLock(withAcquireRelease as never, async () => {
+        throw new Error("module-boom");
+      }),
+    ).rejects.toThrow("module-boom");
+    expect(acquire).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
 });

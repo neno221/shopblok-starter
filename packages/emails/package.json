@@ -2,6 +2,7 @@
   "name": "@shopblok/emails",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "The e-mails' HTML (M6 D121): React Email layouts in one frame, Payload's rich text as React elements, and render() with HTML and a plain-text part. Built with tsup, CommonJS and ESM in dist/, for the backend (CommonJS) and the storefront: the second exception to D3, after the markets plugin.",
   "type": "module",
   "sideEffects": false,

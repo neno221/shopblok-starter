@@ -2,6 +2,7 @@
   "name": "@shopblok/i18n",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Locales, the Intl formatters (money, dates, numbers, country names, ICU messages) and the message catalogs, a module per locale (D43). Exports TypeScript source: no build step (D3).",
   "type": "module",
   "sideEffects": false,

@@ -2,6 +2,7 @@
   "name": "@shopblok/fixtures",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Typed mock data: the seeded market map, the design-system samples and, per locale, commerce fixtures typed by the registry's view models (D41). Exports TypeScript source: no build step (D3).",
   "type": "module",
   "sideEffects": false,

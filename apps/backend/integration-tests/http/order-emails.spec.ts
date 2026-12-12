@@ -427,6 +427,26 @@ medusaIntegrationTestRunner({
         expect(delivered[0]?.text).toMatch(/Wir haben 12,50\s€ für die Bestellung/);
         expect(delivered[1]?.text).toMatch(/Wir haben 20,00\s€ für die Bestellung/);
         expect(await sentTo(email)).toHaveLength(2);
+
+        // GAP-05: a later third refund followed by overlapping events sends ONLY the third refund
+        // and never re-emits the already-notified refunds.
+        await payments.refundPayment({ payment_id: payment.id, amount: 15 });
+        await Promise.all([
+          emit("payment.refunded", { id: payment.id }),
+          emit("payment.refunded", { id: payment.id }),
+        ]);
+
+        const { value: afterThird } = await until(
+          async () => {
+            const list = fake.sent.filter((each) => each.to.includes(email));
+            return list.length >= 3 ? list : undefined;
+          },
+          { what: `third refund-issued email to ${email}` },
+        );
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        expect(fake.sent.filter((each) => each.to.includes(email))).toHaveLength(3);
+        expect(afterThird[2]?.text).toMatch(/Wir haben 15,00\s€ für die Bestellung/);
+        expect(await sentTo(email)).toHaveLength(3);
       });
 
       it("customer.created (a sign-up): the welcome in the customer's market and language; a customer Medusa Admin creates gets none", async () => {

@@ -53,18 +53,62 @@ describe("schema-gate.mjs", () => {
       }
     });
 
-    it("CLI wait command exits immediately with code 1 when SCHEMA_WAIT_SECONDS is invalid", () => {
-      const result = spawnSync("node", [schemaGatePath, "wait"], {
-        env: {
-          ...process.env,
-          DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:15432/medusa",
-          SHOPBLOK_REVISION: "rev-test",
-          SCHEMA_WAIT_SECONDS: "abc",
-        },
+    it.each(["abc", "Infinity", "-1", "3601", "NaN"])(
+      "CLI wait command exits immediately with code 1 when SCHEMA_WAIT_SECONDS=%s",
+      (bad) => {
+        const result = spawnSync("node", [schemaGatePath, "wait"], {
+          env: {
+            ...process.env,
+            DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:15432/medusa",
+            SHOPBLOK_REVISION: "rev-test",
+            SCHEMA_WAIT_SECONDS: bad,
+          },
+          encoding: "utf8",
+          timeout: 15_000,
+        });
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("SCHEMA_WAIT_SECONDS");
+      },
+    );
+
+    it("CLI exits with code 2 on unknown subcommands (GAP-05)", () => {
+      const unknown = spawnSync("node", [schemaGatePath, "bogus"], {
+        env: { ...process.env, SHOPBLOK_REVISION: "rev-test" },
         encoding: "utf8",
+        timeout: 15_000,
       });
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain("SCHEMA_WAIT_SECONDS");
+      expect(unknown.status).toBe(2);
+      expect(unknown.stderr).toContain("mark or wait");
+    });
+
+    it("CLI wait is a no-op with exit code 0 when no revision is set (GAP-05)", () => {
+      const envNoRev = { ...process.env };
+      delete envNoRev.RAILWAY_GIT_COMMIT_SHA;
+      delete envNoRev.SHOPBLOK_REVISION;
+      const noRev = spawnSync("node", [schemaGatePath, "wait"], {
+        env: envNoRev,
+        encoding: "utf8",
+        timeout: 15_000,
+      });
+      expect(noRev.status).toBe(0);
+      expect(noRev.stdout).toContain("no revision");
+    });
+
+    it("CLI wait exits with code 1 when DATABASE_URL is missing (GAP-05)", () => {
+      const envNoDb: NodeJS.ProcessEnv = {
+        ...process.env,
+        SHOPBLOK_REVISION: "rev-test",
+        SCHEMA_WAIT_SECONDS: "0",
+      };
+      delete envNoDb.RAILWAY_GIT_COMMIT_SHA;
+      delete envNoDb.DATABASE_URL;
+      const noDb = spawnSync("node", [schemaGatePath, "wait"], {
+        env: envNoDb,
+        encoding: "utf8",
+        timeout: 15_000,
+      });
+      expect(noDb.status).toBe(1);
+      expect(noDb.stderr).toContain("DATABASE_URL is not set");
     });
   });
 
