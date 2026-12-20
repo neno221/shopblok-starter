@@ -15,7 +15,6 @@
 // they are, and sends a pick's form to it like the drawer's other forms.
 "use client";
 
-import { formatMessage } from "@shopblok/i18n/format";
 import type { CartDrawerClientProps } from "@shopblok/ui/organisms/cart-drawer-client";
 import type { QuickCartDropdownClientProps } from "@shopblok/ui/organisms/quick-cart-dropdown-client";
 import {
@@ -222,11 +221,7 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
           setCartCount(answer.count);
           if (intent === "cart-line-item-remove" && removedTitle !== undefined) {
             announce(
-              formatMessage(
-                answer.parts.copy.removed ?? DEFAULT_REMOVED,
-                { title: removedTitle },
-                button.locale,
-              ),
+              (answer.parts.copy.removed ?? DEFAULT_REMOVED).replace("{title}", removedTitle),
             );
           }
         },
