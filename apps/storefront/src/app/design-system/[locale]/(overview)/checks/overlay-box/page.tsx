@@ -1,5 +1,6 @@
 import { catalogs } from "@shopblok/i18n";
 import { Button } from "@shopblok/ui/atoms/button";
+import type { Metadata } from "next";
 import {
   Popover,
   PopoverContent,
@@ -20,6 +21,8 @@ import { createContext } from "../../../../../../design-system/context";
 import { requireDesignSystemLocale } from "../../../../../../design-system/gate";
 
 const copy = catalogs.en.designSystem.overlayCheck;
+
+export const metadata: Metadata = { title: copy.title };
 
 // D44: a build fails if anything on this page reads the request (ADR 0004).
 export const ensureStatic = "navigation";

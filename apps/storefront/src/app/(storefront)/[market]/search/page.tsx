@@ -32,10 +32,18 @@ export const instant = false;
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export async function generateMetadata(): Promise<Metadata> {
-  const messages = await getMessages();
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const [raw, market, messages] = await Promise.all([
+    searchParams,
+    getCurrentMarket(),
+    getMessages(),
+  ]);
+  const q = parseListingQuery(toParams(raw)).query;
+  const copy = messages.templates.searchResults;
+  const title =
+    q === "" ? copy.title : formatMessage(copy.resultsFor, { query: q }, market.htmlLang);
   return {
-    title: messages.templates.searchResults.title,
+    title,
     robots: { index: false, follow: true },
   };
 }
@@ -53,7 +61,8 @@ function SearchFallback({ messages, action }: { messages: Messages; action: stri
   return (
     <main
       id="main"
-      className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 px-4 py-6 md:px-6 md:py-8 lg:px-8"
+      tabIndex={-1}
+      className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 px-4 py-6 focus:outline-none md:px-6 md:py-8 lg:px-8"
     >
       <SearchField
         action={action}

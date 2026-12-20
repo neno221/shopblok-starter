@@ -84,6 +84,7 @@ function HeaderTransparentFrame({
       ref={setElement}
       data-slot="header"
       data-variant="transparent"
+      data-sticky={sticky ? "true" : undefined}
       // `auto` until the page scrolls or a menu opens: the stylesheet asks the page (D103).
       data-solid={solid ? "true" : auto ? "auto" : "false"}
       data-pinned={pinned === true ? "solid" : auto ? "auto" : undefined}

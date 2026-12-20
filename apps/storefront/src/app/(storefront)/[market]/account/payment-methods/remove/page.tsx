@@ -1,12 +1,8 @@
 import { AccountTemplate } from "@shopblok/ui/templates/account";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import {
-  accountMetadata,
-  accountPageContext,
-  accountProps,
-  SignInFirst,
-} from "../../../../../../lib/account-page";
+import { getMessages } from "next-intl/server";
+import { accountPageContext, accountProps, SignInFirst } from "../../../../../../lib/account-page";
 import { removePaymentMethod } from "../../../../../../lib/actions/account";
 import { param } from "../../../../../../lib/auth-page";
 import { listSavedMethods } from "../../../../../../lib/medusa/payment-methods";
@@ -22,7 +18,11 @@ export const instant = false;
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export async function generateMetadata(): Promise<Metadata> {
-  return accountMetadata((account) => account.paymentMethods.title);
+  const messages = await getMessages();
+  return {
+    title: messages.molecules.savedPaymentMethodCard.confirmTitle,
+    robots: { index: false, follow: false },
+  };
 }
 
 export default async function RemovePaymentMethodPage({ searchParams }: Props) {

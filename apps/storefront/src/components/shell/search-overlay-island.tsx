@@ -5,19 +5,28 @@
 // request the network refused is the same. The recent queries are the browser's (`recent-searches.ts`).
 // Enter with nothing highlighted submits the overlay's GET form to `{m}/search`, with or without
 // this island.
-// T113 (D150): the island draws SearchOverlay's frame (the button and the dialog) and fetches the
-// dialog's content, `SearchOverlayPanel` (Base UI's Autocomplete and the results: 15.4 KB gzipped
-// off every first load, a 16.1 KB chunk of its own), when the visitor reaches for the button (the
-// pointer over it, a press, the focus), so it is in no first load (`first-load.ts`' `keptOut`
-// checks it). The frame opens the dialog once the panel is in; a failed fetch is asked again at
-// the next reach.
+// T113 (D150) & C4: SSR and initial hydration render a real `<a href={action}>` so search works
+// with JavaScript disabled and before hydration (mirroring `CartIsland`). Hover/focus preloads
+// `SearchOverlayFrame` and `SearchOverlayPanel` (`keptOut` in `first-load.ts`). A plain left-click
+// intercepts navigation, opens the dialog, and restores focus to the trigger on close; a failed
+// module load navigates to `action`.
 "use client";
 
 import type { Messages } from "@shopblok/i18n";
 import type { SearchResult } from "@shopblok/registry/contracts";
-import { SearchOverlayFrame } from "@shopblok/ui/organisms/search-overlay-frame";
+import { buttonVariants } from "@shopblok/ui/atoms/button";
+import { Icon } from "@shopblok/ui/atoms/icon";
+import type { SearchOverlayFrameProps } from "@shopblok/ui/organisms/search-overlay-frame";
 import type { SearchOverlayPanelProps } from "@shopblok/ui/organisms/search-overlay-panel";
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
+import { SearchIcon } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentType,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import {
   clearRecentSearches,
   getRecentSearches,
@@ -39,19 +48,24 @@ export type SearchOverlayIslandProps = {
   priceCopy: Messages["molecules"]["priceBlock"];
   locale: string;
   prefetch?: boolean | null;
+  /** Mega-menu wide field look from `lg` up, matching `HeaderWideSearch`. */
+  wide?: boolean;
   fetcher?: typeof fetch;
 };
 
+type Frame = ComponentType<SearchOverlayFrameProps>;
 type Panel = ComponentType<SearchOverlayPanelProps>;
+type OverlayParts = { Frame: Frame; Panel: Panel };
 
-/** The panel once fetched, so a header drawn again (another page) has it at once. */
-let loadedPanel: Panel | undefined;
+/** The panel and frame once fetched, so another page's header has them at once. */
 let panelOnItsWay: Promise<Panel> | undefined;
+let loadedOverlay: OverlayParts | undefined;
+let overlayOnItsWay: Promise<OverlayParts> | undefined;
 
 /** Fetches the panel's module once; a failed fetch is forgotten, so the next reach asks again. */
 export function loadSearchPanel(): Promise<Panel> {
   panelOnItsWay ??= import("@shopblok/ui/organisms/search-overlay-panel").then(
-    (module) => (loadedPanel = module.SearchOverlayPanel),
+    (module) => module.SearchOverlayPanel,
     (error: unknown) => {
       panelOnItsWay = undefined;
       throw error;
@@ -59,6 +73,29 @@ export function loadSearchPanel(): Promise<Panel> {
   );
   return panelOnItsWay;
 }
+
+/** Fetches both frame and panel modules once; a failed fetch is forgotten so retry works. */
+function loadSearchOverlay(): Promise<OverlayParts> {
+  overlayOnItsWay ??= Promise.all([
+    import("@shopblok/ui/organisms/search-overlay-frame").then(
+      (module) => module.SearchOverlayFrame,
+    ),
+    loadSearchPanel(),
+  ]).then(
+    ([Frame, Panel]) => (loadedOverlay = { Frame, Panel }),
+    (error: unknown) => {
+      overlayOnItsWay = undefined;
+      throw error;
+    },
+  );
+  return overlayOnItsWay;
+}
+
+const plain = (event: ReactMouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+const WIDE_TRIGGER_CLASS =
+  "inline-flex size-11 shrink-0 items-center justify-center gap-2 rounded-md text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring lg:h-auto lg:min-h-11 lg:w-full lg:justify-start lg:border lg:border-input lg:px-4 lg:text-muted-foreground";
 
 const nothingFor = (query: string): SearchResult => ({
   query,
@@ -87,6 +124,7 @@ export function SearchOverlayIsland({
   priceCopy,
   locale,
   prefetch,
+  wide = false,
   fetcher,
 }: SearchOverlayIslandProps) {
   const recent = useSyncExternalStore(
@@ -94,7 +132,7 @@ export function SearchOverlayIsland({
     getRecentSearches,
     getServerRecentSearches,
   );
-  const [panel, setPanel] = useState<Panel | undefined>(() => loadedPanel);
+  const [shown, setShown] = useState<{ parts: OverlayParts; open: boolean } | null>(null);
   const [result, setResult] = useState<SearchResult | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; abort: AbortController }>(
@@ -149,16 +187,55 @@ export function SearchOverlayIsland({
     pending.current = { timer, abort };
   }
 
+  function preload() {
+    void loadSearchOverlay().catch(() => undefined);
+  }
+
+  function handleClick(event: ReactMouseEvent<HTMLAnchorElement>) {
+    if (!plain(event)) return;
+    event.preventDefault();
+    if (loadedOverlay !== undefined) {
+      setShown({ parts: loadedOverlay, open: true });
+      return;
+    }
+    loadSearchOverlay().then(
+      (parts) => {
+        setShown({ parts, open: true });
+      },
+      () => {
+        window.location.assign(action);
+      },
+    );
+  }
+
+  if (shown === null) {
+    return (
+      <a
+        href={action}
+        data-slot="search-overlay-trigger"
+        className={wide ? WIDE_TRIGGER_CLASS : buttonVariants({ variant: "ghost", size: "icon" })}
+        onPointerEnter={preload}
+        onPointerDown={preload}
+        onFocus={preload}
+        onClick={handleClick}
+      >
+        <Icon icon={SearchIcon} size="md" />
+        <span className={wide ? "sr-only lg:not-sr-only lg:wrap-anywhere" : "sr-only"}>
+          {copy.open}
+        </span>
+      </a>
+    );
+  }
+
+  const { Frame, Panel } = shown.parts;
   return (
-    <SearchOverlayFrame
-      panel={panel}
-      // The frame is given the fetch, so a press that waited for a fetch that failed is forgotten
-      // (PR 157 review, item 5).
-      onWantPanel={() =>
-        loadSearchPanel().then((loaded) => {
-          setPanel(() => loaded);
-        })
+    <Frame
+      open={shown.open}
+      onOpenChange={(open) =>
+        setShown((current) => (current === null ? null : { ...current, open }))
       }
+      panel={Panel}
+      wide={wide}
       search={{ action, query: "" }}
       recent={[...recent]}
       result={result}

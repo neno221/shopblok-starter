@@ -1,6 +1,7 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk";
 import { Button, Container, Heading, Table, Text, toast } from "@medusajs/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 import { sdk } from "../../../lib/sdk";
 
@@ -30,8 +31,9 @@ const COLUMNS: (keyof Counts)[] = ["created", "updated", "deleted", "unchanged",
  * (bulk or the ten-minute reconcile) since the server started.
  */
 const PayloadSettingsPage = () => {
+  const { t, i18n } = useTranslation("reviews", { keyPrefix: "payload" });
   const client = useQueryClient();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: QUERY_KEY,
     queryFn: () => sdk.client.fetch<Status>("/admin/payload/sync"),
   });
@@ -39,7 +41,7 @@ const PayloadSettingsPage = () => {
     mutationFn: () => sdk.client.fetch<{ run: SyncRun }>("/admin/payload/sync", { method: "POST" }),
     onSuccess: ({ run }) => {
       client.setQueryData<Status>(QUERY_KEY, { configured: true, last_run: run });
-      toast.success(run.errors.length === 0 ? "Synced to Payload" : "Synced, with errors");
+      toast.success(run.errors.length === 0 ? t("synced") : t("syncedWithErrors"));
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : String(error)),
   });
@@ -49,10 +51,9 @@ const PayloadSettingsPage = () => {
     <Container className="divide-y p-0">
       <div className="flex items-center justify-between px-6 py-4">
         <div>
-          <Heading level="h1">Payload</Heading>
+          <Heading level="h1">{t("title")}</Heading>
           <Text size="small" className="text-ui-fg-subtle">
-            Products, categories and collections follow Medusa into Payload on every change, and a
-            reconcile runs every ten minutes.
+            {t("description")}
           </Text>
         </div>
         <Button
@@ -60,50 +61,74 @@ const PayloadSettingsPage = () => {
           variant="secondary"
           onClick={() => sync.mutate()}
           isLoading={sync.isPending}
-          disabled={isLoading || data?.configured === false}
+          disabled={isLoading || isError || data?.configured === false}
         >
-          Sync now
+          {t("syncNow")}
         </Button>
       </div>
       <div className="px-6 py-4">
-        {data?.configured === false ? (
-          <Text size="small">
-            The sync is off: set PAYLOAD_SERVER_URL and PAYLOAD_API_KEY in apps/backend/.env (pnpm
-            bootstrap writes both) and restart the server.
-          </Text>
+        {isLoading ? (
+          <div role="status">
+            <Text size="small" className="text-ui-fg-subtle">
+              {t("loading")}
+            </Text>
+          </div>
+        ) : isError ? (
+          <div role="alert">
+            <Text size="small" className="text-ui-fg-error">
+              {t("loadError")}
+            </Text>
+          </div>
+        ) : data?.configured === false ? (
+          <Text size="small">{t("notConfigured")}</Text>
         ) : run === null ? (
-          <Text size="small">No run since the server started.</Text>
+          <Text size="small">{t("noRun")}</Text>
         ) : (
           <div className="flex flex-col gap-y-3">
             <Text size="small">
-              Last run: {run.kind === "bulk" ? "bulk" : "reconcile"}, finished{" "}
-              {new Date(run.finishedAt).toLocaleString()}.
+              {t("lastRun", {
+                kind: t(`kind.${run.kind}`),
+                finishedAt: new Date(run.finishedAt).toLocaleString(i18n.language),
+              })}
             </Text>
-            <Table>
-              <Table.Header>
-                <Table.Row>
-                  <Table.HeaderCell>Collection</Table.HeaderCell>
-                  {COLUMNS.map((column) => (
-                    <Table.HeaderCell key={column}>{column}</Table.HeaderCell>
-                  ))}
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {Object.entries(run.collections).map(([collection, counts]) => (
-                  <Table.Row key={collection}>
-                    <Table.Cell>{collection}</Table.Cell>
+            <div
+              className="overflow-x-auto"
+              tabIndex={0}
+              role="region"
+              aria-label={t("tableLabel")}
+            >
+              <Table>
+                <Table.Header>
+                  <Table.Row>
+                    <Table.HeaderCell>{t("columns.collection")}</Table.HeaderCell>
                     {COLUMNS.map((column) => (
-                      <Table.Cell key={column}>{counts[column]}</Table.Cell>
+                      <Table.HeaderCell key={column}>{t(`columns.${column}`)}</Table.HeaderCell>
                     ))}
                   </Table.Row>
+                </Table.Header>
+                <Table.Body>
+                  {Object.entries(run.collections).map(([collection, counts]) => (
+                    <Table.Row key={collection}>
+                      <th scope="row" className="h-12 py-0 pl-0 pr-6 text-left font-normal">
+                        {t(`collections.${collection}`)}
+                      </th>
+                      {COLUMNS.map((column) => (
+                        <Table.Cell key={column}>{counts[column]}</Table.Cell>
+                      ))}
+                    </Table.Row>
+                  ))}
+                </Table.Body>
+              </Table>
+            </div>
+            {run.errors.length > 0 && (
+              <div role="alert" className="flex flex-col gap-y-1">
+                {run.errors.map((error) => (
+                  <Text key={error} size="small" className="text-ui-fg-error">
+                    {error}
+                  </Text>
                 ))}
-              </Table.Body>
-            </Table>
-            {run.errors.map((error) => (
-              <Text key={error} size="small" className="text-ui-fg-error">
-                {error}
-              </Text>
-            ))}
+              </div>
+            )}
           </div>
         )}
       </div>

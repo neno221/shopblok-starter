@@ -28,7 +28,10 @@ function CartDefault(props: CartTemplateProps) {
           <CartFreeShipping props={props} />
           <CartLines props={props} />
         </div>
-        <CartSummary props={props} className="lg:sticky lg:top-4" />
+        <CartSummary
+          props={props}
+          className="lg:sticky lg:top-[calc(var(--header-offset,0px)+1rem)]"
+        />
       </div>
     </CartFrame>
   );

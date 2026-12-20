@@ -63,13 +63,17 @@ function RatingInput({
       ? defaultValue
       : undefined;
 
+  const invalid = error !== undefined;
+  const describedBy = described === "" ? undefined : described;
+
   return (
     <fieldset
       id={id}
+      role="radiogroup"
       data-slot="rating-input"
       disabled={disabled}
-      aria-invalid={error === undefined ? undefined : true}
-      aria-describedby={described === "" ? undefined : described}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
       className={cn("flex min-w-0 flex-col gap-1.5", className)}
       {...props}
     >
@@ -107,6 +111,8 @@ function RatingInput({
                 defaultChecked={initial === stars}
                 required={required}
                 disabled={disabled}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
                 onChange={onValueChange === undefined ? undefined : () => onValueChange(stars)}
                 className="sr-only"
               />
@@ -116,16 +122,21 @@ function RatingInput({
           );
         })}
       </div>
-      {error === undefined ? null : (
-        <p
-          id={errorId}
-          data-slot="rating-input-error"
-          className="flex items-start gap-1.5 text-sm leading-snug text-destructive"
-        >
-          <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
-          <span className="min-w-0 wrap-break-word">{error}</span>
-        </p>
-      )}
+      <div aria-live="polite" className="empty:sr-only">
+        {error === undefined ? null : (
+          <p
+            id={errorId}
+            data-slot="rating-input-error"
+            className="flex items-start gap-1.5 text-sm leading-snug text-destructive"
+          >
+            <CircleAlertIcon
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-destructive"
+            />
+            <span className="min-w-0 wrap-break-word">{error}</span>
+          </p>
+        )}
+      </div>
       {hint === undefined ? null : (
         <p id={hintId} className="text-sm leading-snug wrap-break-word text-muted-foreground">
           {hint}

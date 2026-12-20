@@ -60,13 +60,13 @@ function HeaderTransparent({ solid, ...props }: HeaderTransparentProps) {
             transparentLook,
           )}
         >
-          {/* One gradient from the top: the `overlay` scrim behind the row's words, then fading
-              out over 6rem below the row, so over a light picture there is no grey band ending in
-              a line (W7 review item 15). The row's words stay on the full scrim. */}
+          {/* Solid `overlay` scrim over the full header height (even when nav wraps), with a 6rem
+              fade-out gradient strictly beneath it so over a light picture there is no hard edge
+              and the row's words stay on the full scrim (W7 review item 15). */}
           <div
             aria-hidden="true"
             data-slot="header-scrim"
-            className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100%+6rem)] bg-linear-to-b from-overlay from-40% via-overlay/45 via-65% to-transparent header-solid:hidden"
+            className="pointer-events-none absolute inset-0 bg-overlay header-solid:hidden after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-linear-to-b after:from-overlay after:to-transparent"
           />
           <div
             data-slot="header-row"

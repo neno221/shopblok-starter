@@ -53,7 +53,7 @@ describe("EmptyState", () => {
     const first = setup();
     expect(screen.getByRole("heading", { level: 2 })).toBeTruthy();
     first.unmount();
-    for (const level of [3, 4, 5, 6] as const) {
+    for (const level of [1, 3, 4, 5, 6] as const) {
       const { unmount } = render(<EmptyState {...noMatch()} headingLevel={level} />);
       expect(screen.getByRole("heading", { level }).textContent).toBe(noMatch().title);
       unmount();

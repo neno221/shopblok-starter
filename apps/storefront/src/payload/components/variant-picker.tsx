@@ -35,45 +35,72 @@ export const VariantPicker: SelectFieldClientComponent = ({
     potentiallyStalePath: pathFromProps,
   });
   const labelId = useId();
+  const errorId = useId();
+  const descriptionId = useId();
   const thumbnails = (admin?.custom as VariantPickerCustom | undefined)?.thumbnails ?? {};
   const locked = Boolean(readOnly || disabled);
+  const hasDescription = Boolean(admin?.description);
+  const describedBy =
+    [showError ? errorId : null, hasDescription ? descriptionId : null].filter(Boolean).join(" ") ||
+    undefined;
   return (
     <div className={`field-type variant-picker${showError ? " error" : ""}`}>
       <div id={labelId}>
         <FieldLabel as="span" label={label} localized={localized} path={path} required={required} />
       </div>
       <div className="field-type__wrap">
-        <FieldError path={path} showError={showError} />
-        <div role="radiogroup" aria-labelledby={labelId} className="variant-picker__options">
-          {optionsOf(options).map((option) => (
-            <label key={option.value} className="variant-picker__card">
-              <input
-                type="radio"
-                className="variant-picker__input"
-                name={path}
-                value={option.value}
-                checked={value === option.value}
-                disabled={locked}
-                onChange={() => setValue(option.value)}
-              />
-              {thumbnails[option.value] === undefined ? null : (
-                // The thumbnail shows the variant; the name below says it, so the picture is decoration.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={thumbnails[option.value]}
-                  alt=""
-                  width={300}
-                  height={200}
-                  loading="lazy"
-                  className="variant-picker__image"
+        <div id={errorId}>
+          <FieldError path={path} showError={showError} />
+        </div>
+        <div
+          role="radiogroup"
+          aria-labelledby={labelId}
+          aria-required={required || undefined}
+          aria-invalid={showError || undefined}
+          aria-describedby={describedBy}
+          className="variant-picker__options"
+        >
+          {optionsOf(options).map((option) => {
+            const selected = value === option.value;
+            return (
+              <label key={option.value} className="variant-picker__card">
+                <input
+                  type="radio"
+                  className="variant-picker__input"
+                  name={path}
+                  value={option.value}
+                  checked={selected}
+                  disabled={locked}
+                  onChange={() => setValue(option.value)}
                 />
-              )}
-              <span className="variant-picker__name">{option.label}</span>
-            </label>
-          ))}
+                {thumbnails[option.value] === undefined ? null : (
+                  // The thumbnail shows the variant; the name below says it, so the picture is decoration.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={thumbnails[option.value]}
+                    alt=""
+                    width={300}
+                    height={200}
+                    loading="lazy"
+                    className="variant-picker__image"
+                  />
+                )}
+                <span className="variant-picker__footer">
+                  <span className="variant-picker__name">{option.label}</span>
+                  {selected ? (
+                    <span className="variant-picker__check" aria-hidden="true">
+                      ✓
+                    </span>
+                  ) : null}
+                </span>
+              </label>
+            );
+          })}
         </div>
       </div>
-      <FieldDescription description={admin?.description} path={path} />
+      <div id={descriptionId}>
+        <FieldDescription description={admin?.description} path={path} />
+      </div>
     </div>
   );
 };

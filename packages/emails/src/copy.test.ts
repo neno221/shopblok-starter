@@ -42,7 +42,15 @@ describe("copyFromTemplate: a stored template with the seed's English in its gap
     expect(result.copy.heading).toBe(english.heading);
     expect(lexicalToText(result.copy.body)).toBe("Hello,\n\nPress the button.");
     expect(result.copy.cta).toBe(english.cta);
+    expect(result.copy.fallbackFields).toEqual(["preheader", "heading", "body", "cta"]);
     expect(result.language).toBe("el");
+  });
+
+  it("does not mark fallbackFields for English templates or when falling back entirely to built-in", () => {
+    const enPartial = copyFromTemplate({ subject: "Confirm" }, english, "en");
+    expect(enPartial.copy.fallbackFields).toBeUndefined();
+    const builtIn = copyFromTemplate(null, english, "el");
+    expect(builtIn.copy.fallbackFields).toBeUndefined();
   });
 
   it("is the English, in English, without a stored subject or without a template", () => {

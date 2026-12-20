@@ -115,10 +115,12 @@ function CartFrame({
   return (
     <Root
       id={mainId}
+      tabIndex={Root === "main" ? -1 : undefined}
       data-slot="cart-template"
       data-variant={variant}
       className={cn(
         "mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-6 px-4 py-8 md:px-6 md:py-12 lg:px-8",
+        Root === "main" && "focus:outline-none",
         className,
         props.className,
       )}
@@ -168,7 +170,11 @@ function CartFrame({
 function CartFreeShipping({ props }: { props: CartTemplateProps }) {
   const { cart, copy, locale } = props;
   return cart.freeShipping === undefined ? null : (
-    <FreeShippingProgress freeShipping={cart.freeShipping} copy={copy.freeShipping} locale={locale} />
+    <FreeShippingProgress
+      freeShipping={cart.freeShipping}
+      copy={copy.freeShipping}
+      locale={locale}
+    />
   );
 }
 
@@ -305,13 +311,5 @@ function CartSummary({
   );
 }
 
-export {
-  CartCheckoutLink,
-  CartFrame,
-  CartFreeShipping,
-  CartLines,
-  CartSummary,
-  cartCopy,
-  cartIds,
-};
+export { CartCheckoutLink, CartFrame, CartFreeShipping, CartLines, CartSummary, cartCopy, cartIds };
 export type { CartCopy, CartError, CartTemplateProps };

@@ -73,6 +73,21 @@ describe("Select", () => {
     for (const option of options) expect(option.className).toContain("min-h-11");
   });
 
+  it("sits on the popover z-index layer and respects reduced motion", async () => {
+    const user = userEvent.setup();
+    render(<Sizes />);
+    await user.click(screen.getByRole("combobox", { name: "Size" }));
+    await screen.findByRole("listbox");
+    const popup = document.querySelector("[data-slot=select-content]");
+    expect(popup?.className).toContain("z-(--z-popover)");
+    expect(popup?.className).not.toMatch(/\bz-50\b/);
+    expect(popup?.className).toContain("motion-reduce:animate-none");
+    expect(popup?.className).toContain("motion-reduce:transition-none");
+    expect(popup?.className).toContain("motion-reduce:duration-0");
+    expect(popup?.parentElement?.className).toContain("z-(--z-popover)");
+    expect(popup?.parentElement?.className).not.toMatch(/\bz-50\b/);
+  });
+
   it("does not open when disabled", async () => {
     const user = userEvent.setup();
     render(<Sizes disabled />);

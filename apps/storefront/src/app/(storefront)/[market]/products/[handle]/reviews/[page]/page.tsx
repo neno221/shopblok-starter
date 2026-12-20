@@ -147,8 +147,9 @@ export default async function ProductReviewsPage({ params }: Props) {
       {draft ? <ReloadOnSave /> : null}
       <main
         id="main"
+        tabIndex={-1}
         data-slot="product-reviews-page"
-        className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-8 px-4 py-6 md:gap-10 md:px-6 md:py-8 lg:px-8"
+        className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-8 px-4 py-6 focus:outline-none md:gap-10 md:px-6 md:py-8 lg:px-8"
       >
         <Breadcrumbs
           trail={[...detail.breadcrumbs, { label: detail.title, href: detail.href }]}

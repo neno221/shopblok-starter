@@ -254,7 +254,9 @@ function AddressFormFields({
     const root = grid.current;
     if (root === null) return;
     const typed: Partial<Record<AddressInputName, string>> = {};
-    for (const input of root.querySelectorAll<HTMLInputElement>("input[name]")) {
+    for (const input of root.querySelectorAll<HTMLInputElement>(
+      'input[name]:not([type="hidden"])',
+    )) {
       const name = input.name as AddressInputName;
       if (input.value !== (startValues[name] ?? "")) typed[name] = input.value;
     }
@@ -291,10 +293,10 @@ function AddressFormFields({
             id={selectId}
             name="countryCode"
             required
+            disabled={readOnly}
             autoComplete={token("countryCode")}
             aria-invalid={shown.countryCode === undefined ? undefined : true}
             aria-describedby={shown.countryCode === undefined ? undefined : selectErrorId}
-            aria-disabled={readOnly ? true : undefined}
             value={country}
             className="w-full"
             onChange={(event) => {
@@ -312,6 +314,7 @@ function AddressFormFields({
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          {readOnly ? <input type="hidden" name="countryCode" value={country} /> : null}
           {shown.countryCode === undefined ? null : (
             <p
               id={selectErrorId}

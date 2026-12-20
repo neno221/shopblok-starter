@@ -22,7 +22,7 @@ describe("ReviewForm", () => {
     const form = container.querySelector('[data-slot="review-form"]') as HTMLFormElement;
     expect(form.getAttribute("method")).toBe("post");
     expect(form.getAttribute("action")).toBe("/us/products/hoodie/review");
-    expect(screen.getByRole("group", { name: "Overall rating" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Overall rating" })).toBeTruthy();
 
     const title = screen.getByLabelText(/Review title/) as HTMLInputElement;
     expect(title.maxLength).toBe(120);

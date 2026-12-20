@@ -174,6 +174,8 @@ function FieldError({
   className,
   children,
   errors,
+  role,
+  "aria-live": ariaLive,
   ...props
 }: React.ComponentProps<"div"> & {
   errors?: Array<{ message?: string } | undefined>;
@@ -182,17 +184,24 @@ function FieldError({
   if (children) {
     content = children;
   } else if (errors?.length) {
-    const uniqueErrors = [...new Map(errors.map((error) => [error?.message, error])).values()];
-    content =
-      uniqueErrors.length === 1 ? (
-        uniqueErrors[0]?.message
-      ) : (
+    const messages = [
+      ...new Set(
+        errors
+          .map((error) => error?.message?.trim())
+          .filter((message): message is string => Boolean(message)),
+      ),
+    ];
+    if (messages.length === 1) {
+      content = messages[0];
+    } else if (messages.length > 1) {
+      content = (
         <ul className="ms-4 flex list-disc flex-col gap-1">
-          {uniqueErrors.map(
-            (error, index) => error?.message && <li key={index}>{error.message}</li>,
-          )}
+          {messages.map((message, index) => (
+            <li key={index}>{message}</li>
+          ))}
         </ul>
       );
+    }
   }
 
   if (!content) {
@@ -201,7 +210,8 @@ function FieldError({
 
   return (
     <div
-      role="alert"
+      role={role}
+      aria-live={ariaLive ?? (role === "alert" ? undefined : "polite")}
       data-slot="field-error"
       className={cn("text-sm font-normal text-destructive", className)}
       {...props}

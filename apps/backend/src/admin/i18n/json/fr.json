@@ -29,7 +29,13 @@
     "feature": "Mettre en avant",
     "unfeature": "Retirer",
     "previous": "Précédent",
-    "next": "Suivant"
+    "next": "Suivant",
+    "clearSelection": "Effacer la sélection",
+    "bulkLabel": "Actions groupées sur les avis",
+    "approveFor": "Approuver l'avis de {{author}}",
+    "rejectFor": "Rejeter l'avis de {{author}}",
+    "featureFor": "Mettre en avant l'avis de {{author}}",
+    "unfeatureFor": "Retirer la mise en avant de l'avis de {{author}}"
   },
   "boolean": {
     "yes": "Oui",
@@ -39,12 +45,54 @@
     "updated": "Avis mis à jour.",
     "batchUpdated": "{{count}} avis mis à jour.",
     "selectedCount": "{{count}} sélectionné(s)",
-    "empty": "Aucun avis ne correspond aux filtres.",
+    "empty": "Aucun avis pour le moment.",
+    "filteredEmpty": "Aucun avis ne correspond aux filtres.",
+    "showingCount": "{{count}} avis affichés.",
+    "loading": "Chargement des avis…",
     "loadError": "Impossible de charger les avis."
+  },
+  "pagination": {
+    "label": "Pagination des avis",
+    "pageOf": "Page {{page}} sur {{total}}",
+    "of": "sur",
+    "results": "résultats",
+    "pages": "pages",
+    "prev": "Préc.",
+    "next": "Suiv."
   },
   "widget": {
     "title": "Avis produit",
     "summary": "{{average}} / 5 sur {{count}} avis approuvés",
     "noReviews": "Aucun avis pour ce produit pour le moment."
+  },
+  "payload": {
+    "title": "Payload",
+    "description": "Les produits, catégories et collections suivent Medusa dans Payload à chaque modification, et une réconciliation s'exécute toutes les dix minutes.",
+    "syncNow": "Synchroniser maintenant",
+    "synced": "Synchronisé avec Payload",
+    "syncedWithErrors": "Synchronisé, avec des erreurs",
+    "loading": "Chargement de l'état de synchronisation Payload…",
+    "loadError": "Impossible de charger l'état de synchronisation Payload.",
+    "notConfigured": "La synchronisation est désactivée : définissez PAYLOAD_SERVER_URL et PAYLOAD_API_KEY dans apps/backend/.env (pnpm bootstrap écrit les deux) puis redémarrez le serveur.",
+    "noRun": "Aucune exécution depuis le démarrage du serveur.",
+    "lastRun": "Dernière exécution : {{kind}}, terminée le {{finishedAt}}.",
+    "kind": {
+      "bulk": "globale",
+      "reconcile": "réconciliation"
+    },
+    "tableLabel": "Compteurs de synchronisation Payload",
+    "columns": {
+      "collection": "Collection",
+      "created": "Créés",
+      "updated": "Mis à jour",
+      "deleted": "Supprimés",
+      "unchanged": "Inchangés",
+      "failed": "Échoués"
+    },
+    "collections": {
+      "products": "Produits",
+      "categories": "Catégories",
+      "collections": "Collections"
+    }
   }
 }

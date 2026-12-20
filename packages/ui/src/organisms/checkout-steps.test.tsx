@@ -114,7 +114,12 @@ describe("CheckoutSteps: the frame", () => {
     const root = slot("checkout-steps") as HTMLElement;
     expect(root.className).toContain("lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]");
     const summary = slot("checkout-steps-summary") as HTMLElement;
-    for (const token of ["lg:sticky", "lg:top-4", "lg:col-start-2", "lg:row-start-1"])
+    for (const token of [
+      "lg:sticky",
+      "lg:top-[calc(var(--header-offset,0px)+1rem)]",
+      "lg:col-start-2",
+      "lg:row-start-1",
+    ])
       expect(summary.className).toContain(token);
     expect(slot("checkout-steps-step")?.className).toContain("lg:col-start-1");
   });
@@ -125,6 +130,29 @@ describe("CheckoutSteps: the frame", () => {
     expect([...root.children].map((child) => child.getAttribute("data-slot"))).toEqual([
       "checkout-steps-header",
       "checkout-steps-summary",
+      "checkout-steps-step",
+    ]);
+  });
+
+  it("emits the h1 header before the summary in DOM order for start and top variants too", () => {
+    const first = render(element("en", "delivery", { summaryAt: "start" }));
+    const startRoot = slot("checkout-steps") as HTMLElement;
+    expect([...startRoot.children].map((child) => child.getAttribute("data-slot"))).toEqual([
+      "checkout-steps-header",
+      "checkout-steps-summary",
+      "checkout-steps-step",
+    ]);
+    expect(slot("checkout-steps-header")?.className).toContain("lg:col-start-2");
+    expect(slot("checkout-steps-header")?.className).toContain("lg:row-start-1");
+    expect(slot("checkout-steps-summary")?.className).toContain("lg:col-start-1");
+    expect(slot("checkout-steps-summary")?.className).toContain("lg:row-start-1");
+    first.unmount();
+
+    render(element("en", "delivery", { summaryAt: "top" }));
+    const topRoot = slot("checkout-steps") as HTMLElement;
+    expect([...topRoot.children].map((child) => child.getAttribute("data-slot"))).toEqual([
+      "checkout-steps-header",
+      "checkout-steps-summary-bar",
       "checkout-steps-step",
     ]);
   });

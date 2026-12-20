@@ -89,6 +89,17 @@ const CountryForm = ({
     setRefocus(`markets-${direction}-${code}`);
   };
 
+  const remove = (index: number) => {
+    const next = languages.filter((_, i) => i !== index);
+    setLanguages(next);
+    if (next.length === 0) {
+      setRefocus("markets-add-language");
+    } else {
+      const target = next[index] ?? next[index - 1];
+      if (target !== undefined) setRefocus(`markets-remove-${target}`);
+    }
+  };
+
   const submit = () =>
     save.mutate(
       {
@@ -128,11 +139,21 @@ const CountryForm = ({
             <Label htmlFor="markets-open" size="small" weight="plus">
               {t("drawer.open")}
             </Label>
-            <Text size="small" leading="compact" className="text-ui-fg-subtle">
+            <Text
+              id="markets-open-hint"
+              size="small"
+              leading="compact"
+              className="text-ui-fg-subtle"
+            >
               {t("drawer.openHint")}
             </Text>
           </div>
-          <Switch id="markets-open" checked={enabled} onCheckedChange={setEnabled} />
+          <Switch
+            id="markets-open"
+            checked={enabled}
+            onCheckedChange={setEnabled}
+            aria-describedby="markets-open-hint"
+          />
         </div>
 
         <fieldset className="flex flex-col gap-y-2">
@@ -196,13 +217,14 @@ const CountryForm = ({
                       <ArrowDownMini />
                     </IconButton>
                     <IconButton
+                      id={`markets-remove-${code}`}
                       size="small"
                       variant="transparent"
                       type="button"
                       aria-label={t("drawer.remove", {
                         language: nameOf(code),
                       })}
-                      onClick={() => setLanguages(languages.filter((each) => each !== code))}
+                      onClick={() => remove(index)}
                     >
                       <XMarkMini />
                     </IconButton>
@@ -212,22 +234,27 @@ const CountryForm = ({
             </ol>
           )}
           {addable.length > 0 && (
-            <Select
-              size="small"
-              value=""
-              onValueChange={(code) => setLanguages([...languages, code])}
-            >
-              <Select.Trigger aria-label={t("drawer.addLanguage")}>
-                <Select.Value placeholder={t("drawer.addLanguagePlaceholder")} />
-              </Select.Trigger>
-              <Select.Content>
-                {addable.map((code) => (
-                  <Select.Item key={code} value={code}>
-                    {nameOf(code)}
-                  </Select.Item>
-                ))}
-              </Select.Content>
-            </Select>
+            <div className="flex flex-col gap-y-1">
+              <Label htmlFor="markets-add-language" size="small" weight="plus">
+                {t("drawer.addLanguage")}
+              </Label>
+              <Select
+                size="small"
+                value=""
+                onValueChange={(code) => setLanguages([...languages, code])}
+              >
+                <Select.Trigger id="markets-add-language">
+                  <Select.Value placeholder={t("drawer.addLanguagePlaceholder")} />
+                </Select.Trigger>
+                <Select.Content>
+                  {addable.map((code) => (
+                    <Select.Item key={code} value={code}>
+                      {nameOf(code)}
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select>
+            </div>
           )}
         </fieldset>
 

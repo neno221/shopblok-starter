@@ -28,16 +28,34 @@ function isTabbable(element: HTMLElement): boolean {
 
 /**
  * Focuses the first tabbable element that comes after `from` in the document and is not inside it.
- * Call it before `from` leaves the page, while it is still there to be compared with.
+ * When none follows `from`, falls back to the last preceding tabbable element before `from`, then
+ * `#main`. Call it before `from` leaves the page, while it is still there to be compared with.
  */
 function focusAfter(from: Element): boolean {
+  let lastPreceding: HTMLElement | undefined;
   for (const candidate of document.querySelectorAll<HTMLElement>(CANDIDATES)) {
     if (from.contains(candidate)) continue;
-    if ((from.compareDocumentPosition(candidate) & Node.DOCUMENT_POSITION_FOLLOWING) === 0)
-      continue;
-    if (!isTabbable(candidate)) continue;
-    candidate.focus();
+    const position = from.compareDocumentPosition(candidate);
+    if ((position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) {
+      if (!isTabbable(candidate)) continue;
+      candidate.focus();
+      return true;
+    }
+    if ((position & Node.DOCUMENT_POSITION_PRECEDING) !== 0 && isTabbable(candidate)) {
+      lastPreceding = candidate;
+    }
+  }
+  if (lastPreceding !== undefined) {
+    lastPreceding.focus();
     return true;
+  }
+  const main = document.getElementById("main");
+  if (main instanceof HTMLElement && !from.contains(main)) {
+    if (main.tabIndex < 0 && !main.hasAttribute("tabindex")) {
+      main.tabIndex = -1;
+    }
+    main.focus();
+    return document.activeElement === main;
   }
   return false;
 }

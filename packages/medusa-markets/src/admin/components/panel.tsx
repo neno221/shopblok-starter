@@ -74,7 +74,9 @@ export const PanelError = ({ error }: { error: unknown }) => {
   const message = error instanceof Error ? error.message : String(error);
   return (
     <div className="px-6 py-4">
-      <Alert variant="error">{t("loadFailed", { message })}</Alert>
+      <Alert variant="error" role="alert">
+        {t("loadFailed", { message })}
+      </Alert>
     </div>
   );
 };

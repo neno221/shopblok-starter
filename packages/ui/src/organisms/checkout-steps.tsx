@@ -75,7 +75,10 @@ function CheckoutSteps({
   const header = (
     <div
       data-slot="checkout-steps-header"
-      className={cn("flex min-w-0 flex-col gap-4", summaryAt === "start" && "lg:col-start-2")}
+      className={cn(
+        "flex min-w-0 flex-col gap-4",
+        summaryAt === "start" && "lg:col-start-2 lg:row-start-1",
+      )}
     >
       <Heading className="text-2xl leading-tight font-semibold wrap-anywhere">
         {copy.steps.title}
@@ -92,7 +95,7 @@ function CheckoutSteps({
       <div
         data-slot="checkout-steps-summary"
         className={cn(
-          "min-w-0 lg:sticky lg:top-4 lg:row-span-2 lg:row-start-1",
+          "min-w-0 lg:sticky lg:top-[calc(var(--header-offset,0px)+1rem)] lg:row-span-2 lg:row-start-1",
           summaryAt === "start" ? "lg:col-start-1" : "lg:col-start-2",
         )}
       >
@@ -146,17 +149,8 @@ function CheckoutSteps({
       )}
       {...props}
     >
-      {summaryAt === "end" ? (
-        <>
-          {header}
-          {aside}
-        </>
-      ) : (
-        <>
-          {aside}
-          {header}
-        </>
-      )}
+      {header}
+      {aside}
       {body}
     </div>
   );

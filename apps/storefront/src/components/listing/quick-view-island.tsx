@@ -115,6 +115,9 @@ function QuickViewOpening({
       });
       if (!result.ok) return "error";
       setCartCount(result.data.count);
+      // Close QuickView before announcing the add so QuickCartDropdown does not compete with an
+      // open [aria-modal="true"] focus trap.
+      onOpenChange(false);
       // As the product page's buy box does: the header's quick cart follows (PR 120 review, item 2).
       announceAdded(result.data.line.id);
       trackAdded(result.data.line, form.get("quantity"), "quick_view");

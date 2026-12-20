@@ -122,7 +122,7 @@ function MobileStickyATC({
   useEffect(() => {
     const element = bar.current;
     if (!reserve || element === null) return;
-    return reserveSpaceFor(element);
+    return reserveSpaceFor(element, "atc");
   }, [reserve]);
 
   if (!visible) return null;
@@ -132,10 +132,11 @@ function MobileStickyATC({
     <section
       ref={bar}
       aria-label={words.region}
+      tabIndex={status === "sold-out" ? 0 : undefined}
       data-slot="mobile-sticky-atc"
       data-status={status}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-(--z-sticky) max-h-[60dvh] overflow-y-auto overscroll-contain border-t border-border bg-background text-foreground",
+        "fixed inset-x-0 bottom-(--bar-offset,0px) z-(--z-sticky) max-h-(--bottom-bar-max,60dvh) overflow-y-auto overscroll-contain border-t border-border bg-background text-foreground outline-hidden focus-visible:ring-3 focus-visible:ring-ring",
         !forceVisible && "md:hidden",
         className,
       )}

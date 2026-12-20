@@ -22,7 +22,7 @@ type QuantityStepperProps = Omit<NumberFieldPrimitive.Root.Props, "children" | "
 };
 
 const stepButton =
-  "relative flex size-11 shrink-0 cursor-pointer items-center justify-center outline-none transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4";
+  "relative flex size-11 shrink-0 cursor-pointer items-center justify-center outline-none transition-colors hover:bg-accent focus-visible:z-10 focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4";
 
 function QuantityStepper({
   className,
@@ -31,6 +31,9 @@ function QuantityStepper({
   incrementLabel,
   min = 1,
   step = 1,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
+  "aria-errormessage": ariaErrorMessage,
   ...props
 }: QuantityStepperProps) {
   return (
@@ -55,7 +58,11 @@ function QuantityStepper({
         <NumberFieldPrimitive.Input
           data-slot="quantity-stepper-input"
           aria-label={label}
-          className="h-11 w-14 min-w-0 flex-1 bg-transparent px-2 text-center text-base tabular-nums outline-none md:text-sm"
+          aria-roledescription={undefined}
+          {...(ariaInvalid !== undefined ? { "aria-invalid": ariaInvalid } : {})}
+          {...(ariaDescribedBy !== undefined ? { "aria-describedby": ariaDescribedBy } : {})}
+          {...(ariaErrorMessage !== undefined ? { "aria-errormessage": ariaErrorMessage } : {})}
+          className="relative h-11 w-14 min-w-0 flex-1 bg-transparent px-2 text-center text-base tabular-nums outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:text-sm"
         />
         <NumberFieldPrimitive.Increment
           data-slot="quantity-stepper-increment"

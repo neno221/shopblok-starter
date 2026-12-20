@@ -444,8 +444,7 @@ describe("AddressForm", () => {
         }
       }
       expect(problems).toEqual([]);
-    }, // Renders every country's form: a few seconds, which passed the 5 s default on a busy
-    // runner (PR 56 CI).
+    }, // runner (PR 56 CI). // Renders every country's form: a few seconds, which passed the 5 s default on a busy
     30_000);
 
     it("has no city field for the seven countries whose format has none, and those are all (D65)", () => {
@@ -564,8 +563,7 @@ describe("AddressForm", () => {
         }
       }
       expect(problems).toEqual([]);
-    }, // Renders every country's form: a few seconds, which passed the 5 s default on a busy
-    // runner (PR 56 CI).
+    }, // runner (PR 56 CI). // Renders every country's form: a few seconds, which passed the 5 s default on a busy
     30_000);
 
     it("types each field for its keyboard: text, and tel for the phone", () => {
@@ -806,7 +804,14 @@ describe("AddressForm", () => {
         expect(input.disabled, input.name).toBe(false);
       }
       expect((control(container, "address1") as HTMLInputElement).value).toBe("482 Maple Avenue");
-      expect(control(container, "countryCode").getAttribute("aria-disabled")).toBe("true");
+      const select = container.querySelector<HTMLSelectElement>('select[name="countryCode"]');
+      expect(select?.disabled).toBe(true);
+      const hiddenCountry = container.querySelector<HTMLInputElement>(
+        'input[type="hidden"][name="countryCode"]',
+      );
+      expect(hiddenCountry?.value).toBe("us");
+      const form = container.querySelector("form") as HTMLFormElement;
+      expect(new FormData(form).get("countryCode")).toBe("us");
     });
 
     it("has no submit button that works: a click and Enter both do nothing", async () => {

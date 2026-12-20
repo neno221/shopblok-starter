@@ -24,11 +24,22 @@ describe("ComparisonSection", () => {
           .getAllByRole("rowheader")
           .map((cell) => cell.textContent),
       ).toEqual([copy.comparison.price, ...section.rows.map((row) => row.label)]);
+      // The section heading is an h2 and the table caption is visually hidden (sr-only).
+      expect(screen.getByRole("heading", { level: 2, name: section.heading })).toBeTruthy();
+      expect(table.querySelector("caption")?.className).toBe("sr-only");
       // The box that scrolls sideways takes the focus, and is named by the caption.
       const box = screen.getByRole("group", { name: section.heading });
       expect(box.getAttribute("tabindex")).toBe("0");
     },
   );
+
+  it("renders an h2 heading and sr-only caption in highlight variant too", () => {
+    const { highlight } = sectionFixtures.en.comparison;
+    render(<ComparisonSection {...highlight} copy={sectionsCopy(catalogs.en)} locale="en-US" />);
+    expect(screen.getByRole("heading", { level: 2, name: highlight.heading })).toBeTruthy();
+    const table = screen.getByRole("table", { name: highlight.heading });
+    expect(table.querySelector("caption")?.className).toBe("sr-only");
+  });
 
   it("reads a missing value as not specified", () => {
     const { two } = sectionFixtures.en.comparison;

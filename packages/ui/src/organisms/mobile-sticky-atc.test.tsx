@@ -471,16 +471,26 @@ describe("MobileStickyATC: the box and the 44 px controls", () => {
     render(<Page props={{ forceVisible: false }} />);
     report(above);
     const classes = tokens(region());
-    expect(classes).toEqual(expect.arrayContaining(["fixed", "inset-x-0", "bottom-0"]));
+    expect(classes).toEqual(
+      expect.arrayContaining(["fixed", "inset-x-0", "bottom-(--bar-offset,0px)"]),
+    );
     expect(classes).toContain("z-(--z-sticky)");
     expect(classes).toContain("md:hidden");
     expect(classes).toContain("bg-background");
     expect(classes).toContain("border-t");
     // It scrolls inside itself rather than cover a short window.
-    expect(classes).toContain("max-h-[60dvh]");
+    expect(classes).toContain("max-h-(--bottom-bar-max,60dvh)");
     expect(classes).toContain("overflow-y-auto");
+    expect(classes).toContain("focus-visible:ring-3");
+    expect(classes).toContain("focus-visible:ring-ring");
+    expect(region()?.hasAttribute("tabindex")).toBe(false);
     const inner = region()?.firstElementChild as HTMLElement;
     expect(tokens(inner).some((each) => each.includes("env(safe-area-inset-bottom)"))).toBe(true);
+  });
+
+  it("makes the scrollable section keyboard-focusable when sold out (no interactive child)", () => {
+    render(<Page state="soldOut" props={{ forceVisible: true }} />);
+    expect(region()?.getAttribute("tabindex")).toBe("0");
   });
 
   it("takes the class the design system gives it, after its own", () => {

@@ -58,7 +58,7 @@ describe("the category showcase's members (T81)", () => {
     expect(container.querySelectorAll("[data-slot=category-tile]")).toHaveLength(5);
   });
 
-  it("circles: the row that scrolls is a named list the keyboard can reach", () => {
+  it("circles: the row that scrolls is a named list without a redundant container tab stop", () => {
     const { container } = render(
       <CategoryShowcaseSection
         {...f.categoryShowcase.edited}
@@ -69,7 +69,7 @@ describe("the category showcase's members (T81)", () => {
       />,
     );
     const row = container.querySelector("[data-slot=category-circles]") as HTMLElement;
-    expect(row.getAttribute("tabindex")).toBe("0");
+    expect(row.hasAttribute("tabindex")).toBe(false);
     expect(screen.getByRole("list", { name: catalogs.en.sections.categoryShowcase.label })).toBe(
       row,
     );

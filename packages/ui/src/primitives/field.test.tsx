@@ -36,7 +36,10 @@ describe("Field", () => {
     const input = screen.getByRole("textbox", { name: "Email" });
     expect(input.getAttribute("aria-describedby")).toBe("email-help email-error");
     expect(screen.getByRole("group")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toBe("Enter an email address.");
+    const error = document.querySelector("[data-slot=field-error]");
+    expect(error?.textContent).toBe("Enter an email address.");
+    expect(error?.getAttribute("aria-live")).toBe("polite");
+    expect(error?.getAttribute("role")).toBeNull();
   });
 
   it("groups fields in a fieldset with a legend", () => {
@@ -96,34 +99,49 @@ describe("Field", () => {
 });
 
 describe("FieldError", () => {
-  it("shows nothing without an error or children", () => {
+  it("shows nothing without an error, children, or non-empty trimmed messages", () => {
     const { container } = render(<FieldError />);
     expect(container.firstChild).toBeNull();
     const empty = render(<FieldError errors={[]} />);
     expect(empty.container.firstChild).toBeNull();
+    const blank = render(<FieldError errors={[undefined, { message: "" }, { message: "   " }]} />);
+    expect(blank.container.firstChild).toBeNull();
   });
 
-  it("shows one error as text, with role alert", () => {
-    render(<FieldError errors={[{ message: "Required" }]} />);
+  it("shows one error as polite text by default, and allows a role override", () => {
+    const { container, rerender } = render(<FieldError errors={[{ message: " Required " }]} />);
+    const error = container.querySelector("[data-slot=field-error]");
+    expect(error?.textContent).toBe("Required");
+    expect(error?.getAttribute("aria-live")).toBe("polite");
+    expect(error?.getAttribute("role")).toBeNull();
+    expect(within(error as HTMLElement).queryByRole("list")).toBeNull();
+
+    rerender(<FieldError role="alert" errors={[{ message: "Required" }]} />);
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toBe("Required");
-    expect(within(alert).queryByRole("list")).toBeNull();
+    expect(alert.getAttribute("aria-live")).toBeNull();
   });
 
   it("lists several errors once each, starting at the inline start (ms-4)", () => {
-    render(
+    const { container } = render(
       <FieldError
-        errors={[{ message: "Too short" }, { message: "Needs a digit" }, { message: "Too short" }]}
+        errors={[
+          { message: "Too short" },
+          { message: "Needs a digit" },
+          { message: " Too short " },
+          { message: "   " },
+        ]}
       />,
     );
-    const items = within(screen.getByRole("alert")).getAllByRole("listitem");
+    const error = container.querySelector("[data-slot=field-error]") as HTMLElement;
+    const items = within(error).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual(["Too short", "Needs a digit"]);
     expect(screen.getByRole("list").className).toContain("ms-4");
   });
 
   it("prefers its children to the errors", () => {
-    render(<FieldError errors={[{ message: "Ignored" }]}>Shown</FieldError>);
-    expect(screen.getByRole("alert").textContent).toBe("Shown");
+    const { container } = render(<FieldError errors={[{ message: "Ignored" }]}>Shown</FieldError>);
+    expect(container.querySelector("[data-slot=field-error]")?.textContent).toBe("Shown");
   });
 });
 
@@ -139,7 +157,7 @@ describe.each(longLabels)("a long %s label", (_locale, strings) => {
     );
     expect(screen.getByRole("textbox", { name: strings.fieldLabel })).toBeTruthy();
     expect(screen.getByText(strings.helpText)).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toBe(strings.errorText);
+    expect(container.querySelector("[data-slot=field-error]")?.textContent).toBe(strings.errorText);
     for (const element of container.querySelectorAll("[class]")) {
       // The input is the atom's, which truncates nothing either; the field's own parts must wrap.
       expect(element.className).not.toMatch(CLIPPING_CLASSES);

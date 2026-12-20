@@ -29,7 +29,13 @@
     "feature": "Hervorheben",
     "unfeature": "Nicht hervorheben",
     "previous": "Zurück",
-    "next": "Weiter"
+    "next": "Weiter",
+    "clearSelection": "Auswahl aufheben",
+    "bulkLabel": "Massenaktionen für Bewertungen",
+    "approveFor": "Freigeben: Bewertung von {{author}}",
+    "rejectFor": "Ablehnen: Bewertung von {{author}}",
+    "featureFor": "Hervorheben: Bewertung von {{author}}",
+    "unfeatureFor": "Nicht hervorheben: Bewertung von {{author}}"
   },
   "boolean": {
     "yes": "Ja",
@@ -39,12 +45,54 @@
     "updated": "Bewertung aktualisiert.",
     "batchUpdated": "{{count}} Bewertungen aktualisiert.",
     "selectedCount": "{{count}} ausgewählt",
-    "empty": "Keine Bewertungen für die aktuellen Filter.",
+    "empty": "Noch keine Bewertungen vorhanden.",
+    "filteredEmpty": "Keine Bewertungen für die aktuellen Filter.",
+    "showingCount": "{{count}} Bewertungen angezeigt.",
+    "loading": "Bewertungen werden geladen…",
     "loadError": "Bewertungen konnten nicht geladen werden."
+  },
+  "pagination": {
+    "label": "Seitennavigation für Bewertungen",
+    "pageOf": "Seite {{page}} von {{total}}",
+    "of": "von",
+    "results": "Ergebnisse",
+    "pages": "Seiten",
+    "prev": "Zurück",
+    "next": "Weiter"
   },
   "widget": {
     "title": "Produktbewertungen",
     "summary": "{{average}} / 5 aus {{count}} freigegebenen Bewertungen",
     "noReviews": "Für dieses Produkt gibt es noch keine Bewertungen."
+  },
+  "payload": {
+    "title": "Payload",
+    "description": "Produkte, Kategorien und Kollektionen werden bei jeder Änderung von Medusa nach Payload synchronisiert, und alle zehn Minuten läuft ein Abgleich.",
+    "syncNow": "Jetzt synchronisieren",
+    "synced": "Mit Payload synchronisiert",
+    "syncedWithErrors": "Synchronisiert, mit Fehlern",
+    "loading": "Payload-Synchronisierungsstatus wird geladen…",
+    "loadError": "Payload-Synchronisierungsstatus konnte nicht geladen werden.",
+    "notConfigured": "Die Synchronisierung ist deaktiviert: PAYLOAD_SERVER_URL und PAYLOAD_API_KEY in apps/backend/.env setzen (pnpm bootstrap schreibt beide) und den Server neu starten.",
+    "noRun": "Kein Durchlauf seit dem Serverstart.",
+    "lastRun": "Letzter Durchlauf: {{kind}}, abgeschlossen am {{finishedAt}}.",
+    "kind": {
+      "bulk": "Gesamtlauf",
+      "reconcile": "Abgleich"
+    },
+    "tableLabel": "Payload-Synchronisierungszähler",
+    "columns": {
+      "collection": "Sammlung",
+      "created": "Erstellt",
+      "updated": "Aktualisiert",
+      "deleted": "Gelöscht",
+      "unchanged": "Unverändert",
+      "failed": "Fehlgeschlagen"
+    },
+    "collections": {
+      "products": "Produkte",
+      "categories": "Kategorien",
+      "collections": "Kollektionen"
+    }
   }
 }

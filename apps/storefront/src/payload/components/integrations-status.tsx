@@ -47,34 +47,36 @@ export function IntegrationsStatus() {
         fallback. This shows the storefront&apos;s keys; <code>pnpm doctor</code> checks the
         backend&apos;s too. No value is shown, only names.
       </p>
-      <table className="integrations-status__table">
-        <thead>
-          <tr>
-            <th scope="col">Integration</th>
-            <th scope="col">Code</th>
-            <th scope="col">Storefront keys</th>
-            <th scope="col">Until then</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id} data-integration={row.id}>
-              <th scope="row">{row.name}</th>
-              <td data-wired={row.wired}>
-                {row.wired ? "Built" : `Arrives in ${row.arrives ?? "a later milestone"}`}
-              </td>
-              <td data-configured={row.storefront.state}>
-                {row.storefront.state === "none"
-                  ? "None needed (backend only)"
-                  : row.storefront.state === "configured"
-                    ? "Set"
-                    : `Not set: ${row.storefront.keys.join(", ")}`}
-              </td>
-              <td>{row.fallback}</td>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Integrations">
+        <table className="integrations-status__table">
+          <thead>
+            <tr>
+              <th scope="col">Integration</th>
+              <th scope="col">Code</th>
+              <th scope="col">Storefront keys</th>
+              <th scope="col">Until then</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id} data-integration={row.id}>
+                <th scope="row">{row.name}</th>
+                <td data-wired={row.wired}>
+                  {row.wired ? "Built" : `Arrives in ${row.arrives ?? "a later milestone"}`}
+                </td>
+                <td data-configured={row.storefront.state}>
+                  {row.storefront.state === "none"
+                    ? "None needed (backend only)"
+                    : row.storefront.state === "configured"
+                      ? "Set"
+                      : `Not set: ${row.storefront.keys.join(", ")}`}
+                </td>
+                <td>{row.fallback}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

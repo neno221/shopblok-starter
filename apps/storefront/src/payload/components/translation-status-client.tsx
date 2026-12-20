@@ -6,10 +6,13 @@ import { useEffect, useRef, useState } from "react";
 /** How long the form may take to draw the field a link names (its blocks open after hydration). */
 const WAIT_MS = 3_000;
 
+const FOCUSABLE =
+  'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), [contenteditable="true"], button:not([disabled])';
+
 /**
  * The status's links open the language's form at `#field-<path>` (D107). The form draws after the
  * page loads, so the browser's own jump to the anchor finds nothing: this looks for the field until
- * it is there, then scrolls it into view and focuses it.
+ * it is there, then scrolls it into view and focuses it (or its first focusable control).
  */
 export function FocusLinkedField() {
   useEffect(() => {
@@ -21,7 +24,25 @@ export function FocusLinkedField() {
       const target = document.getElementById(id);
       if (target !== null) {
         target.scrollIntoView({ block: "center" });
-        target.focus({ preventScroll: true });
+        const focusTarget =
+          target.matches(FOCUSABLE) || target.tabIndex >= 0
+            ? target
+            : target.querySelector<HTMLElement>(FOCUSABLE);
+        if (focusTarget !== null) {
+          focusTarget.focus({ preventScroll: true });
+        } else {
+          const prevTabIndex = target.getAttribute("tabindex");
+          target.tabIndex = -1;
+          target.focus({ preventScroll: true });
+          target.addEventListener(
+            "blur",
+            () => {
+              if (prevTabIndex === null) target.removeAttribute("tabindex");
+              else target.setAttribute("tabindex", prevTabIndex);
+            },
+            { once: true },
+          );
+        }
         return;
       }
       if (performance.now() - started < WAIT_MS) frame = requestAnimationFrame(look);

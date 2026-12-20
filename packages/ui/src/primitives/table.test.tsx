@@ -12,6 +12,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRowHeader,
 } from "./table";
 
 const source = readFileSync(path.join(import.meta.dirname, "table.tsx"), "utf8");
@@ -63,12 +64,33 @@ describe("Table", () => {
     expect(within(table).getByRole("cell", { name: "92 cm" })).toBeTruthy();
   });
 
-  it("scrolls sideways in its own container instead of widening the page", () => {
-    render(<SizeGuide />);
+  it("scrolls sideways in its own keyboard-focusable container and names the region when scrollableLabel is set", () => {
+    const { rerender } = render(<SizeGuide />);
     const container = document.querySelector("[data-slot=table-container]");
     expect(container?.className).toContain("overflow-x-auto");
     expect(container?.className).toContain("w-full");
+    expect(container?.className).toContain("focus-visible:ring-ring");
+    expect(container?.getAttribute("tabindex")).toBe("0");
+    expect(container?.hasAttribute("role")).toBe(false);
     expect(container?.querySelector("table")).toBe(screen.getByRole("table"));
+
+    rerender(
+      <Table scrollableLabel="Size guide measurements">
+        <TableBody>
+          <TableRow>
+            <TableRowHeader>Small</TableRowHeader>
+            <TableCell>92 cm</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    const region = screen.getByRole("region", { name: "Size guide measurements" });
+    expect(region.getAttribute("data-slot")).toBe("table-container");
+    expect(region.getAttribute("tabindex")).toBe("0");
+    const rowHeader = screen.getByRole("rowheader", { name: "Small" });
+    expect(rowHeader.tagName).toBe("TH");
+    expect(rowHeader.getAttribute("scope")).toBe("row");
+    expect(rowHeader.getAttribute("data-slot")).toBe("table-row-header");
   });
 
   it("aligns headers to the inline start and keeps its padding logical", () => {

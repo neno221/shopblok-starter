@@ -9,8 +9,7 @@ import { buildTokens, PATHS, type Sources } from "./build.ts";
 
 const folders: string[] = [];
 afterAll(() => {
-  for (const folder of folders)
-    rmSync(folder, { recursive: true, force: true });
+  for (const folder of folders) rmSync(folder, { recursive: true, force: true });
 });
 
 type Variable = { name: string; values: Record<string, unknown> };
@@ -21,6 +20,7 @@ type Kit = {
 type Pair = { $value: Record<string, unknown> };
 type Own = {
   semantic: Record<string, { $value: unknown }>;
+  inverse: Record<string, { $value: unknown }>;
   contrast: { text: Record<string, Pair>; ui: Record<string, Pair> };
 };
 
@@ -33,9 +33,7 @@ function mutated(change: {
   /** The folder's name, for a path with characters a glob reads. */
   folder?: string;
 }): Sources {
-  const folder = mkdtempSync(
-    path.join(os.tmpdir(), change.folder ?? "shopblok-tokens-"),
-  );
+  const folder = mkdtempSync(path.join(os.tmpdir(), change.folder ?? "shopblok-tokens-"));
   folders.push(folder);
   const kit = JSON.parse(readFileSync(PATHS.figma, "utf8")) as Kit;
   const shopblok = JSON.parse(readFileSync(PATHS.shopblok, "utf8")) as Own;
@@ -55,10 +53,7 @@ function variable(kit: Kit, collection: string, name: string): Variable {
   const found = kit.collections
     .find((c) => c.name === collection)
     ?.variables.find((v) => v.name === name);
-  if (!found)
-    throw new Error(
-      `the test names ${collection}/${name}, which the kit lacks`,
-    );
+  if (!found) throw new Error(`the test names ${collection}/${name}, which the kit lacks`);
   return found;
 }
 
@@ -106,8 +101,7 @@ describe("an alias to a missing variable", () => {
   it("fails on a reference in shopblok.tokens.json to nothing", async () => {
     const sources = mutated({
       shopblok: (file) => {
-        file.semantic["price"]!.$value =
-          "{TailwindCSS - Colors.Neutral.Neutral-9500}";
+        file.semantic["price"]!.$value = "{TailwindCSS - Colors.Neutral.Neutral-9500}";
       },
     });
     await expect(buildTokens(sources)).rejects.toThrow(
@@ -126,9 +120,7 @@ describe("an alias to a missing variable", () => {
         };
       },
     });
-    await expect(buildTokens(sources)).rejects.toThrow(
-      /Circular definition cycle/,
-    );
+    await expect(buildTokens(sources)).rejects.toThrow(/Circular definition cycle/);
   });
 });
 
@@ -170,8 +162,7 @@ describe("an overridden pair put back to the kit's failing value", () => {
   it("does the same for muted text on muted", async () => {
     const sources = mutated({
       shopblok: (file) => {
-        file.semantic["muted-foreground"]!.$value =
-          "{Mode.base.muted-foreground}";
+        file.semantic["muted-foreground"]!.$value = "{Mode.base.muted-foreground}";
       },
     });
     await expect(buildTokens(sources)).rejects.toThrow(
@@ -183,20 +174,51 @@ describe("an overridden pair put back to the kit's failing value", () => {
     const sources = mutated({
       shopblok: (file) => {
         file.semantic["input"]!.$value = "{Mode.base.input}";
-        file.semantic["destructive-foreground"]!.$value =
-          "{Mode.state.destructive-foreground}";
+        file.semantic["destructive"]!.$value = "{Mode.state.destructive}";
+        file.semantic["destructive-foreground"]!.$value = "{Mode.state.destructive-foreground}";
       },
     });
     await expect(buildTokens(sources)).rejects.toThrow(
-      /text\.destructive-foreground-on-destructive[^]*ui\.input-on-background/,
+      /text\.destructive-foreground-on-destructive[^]*text\.destructive-on-muted[^]*ui\.input-on-background/,
     );
+  });
+
+  it("enforces contrast on muted surfaces for destructive, input, and rating", async () => {
+    const sources = mutated({
+      shopblok: (file) => {
+        file.semantic["destructive"]!.$value = "{Mode.state.destructive}";
+        file.semantic["input"]!.$value = "{primitive.neutral-450}";
+        file.semantic["rating"]!.$value = "{TailwindCSS - Colors.Amber.Amber-600}";
+      },
+    });
+    const message = await buildTokens(sources).then(
+      () => "",
+      (error: Error) => error.message,
+    );
+    expect(message).toMatch(/contrast text\.destructive-on-muted:/);
+    expect(message).toMatch(/contrast ui\.input-on-muted:/);
+    expect(message).toMatch(/contrast ui\.rating-on-muted:/);
+  });
+
+  it("enforces contrast on inverse dark surfaces", async () => {
+    const sources = mutated({
+      shopblok: (file) => {
+        file.inverse["destructive"]!.$value = "{TailwindCSS - Colors.Red.Red-700}";
+        file.inverse["rating"]!.$value = "{TailwindCSS - Colors.Neutral.Neutral-600}";
+      },
+    });
+    const message = await buildTokens(sources).then(
+      () => "",
+      (error: Error) => error.message,
+    );
+    expect(message).toMatch(/contrast text\.inverse-destructive-on-card:/);
+    expect(message).toMatch(/contrast ui\.inverse-rating-on-card:/);
   });
 
   it("stops a commerce token that no longer reaches 4.5:1", async () => {
     const sources = mutated({
       shopblok: (file) => {
-        file.semantic["price-sale"]!.$value =
-          "{TailwindCSS - Colors.Red.Red-400}";
+        file.semantic["price-sale"]!.$value = "{TailwindCSS - Colors.Red.Red-400}";
       },
     });
     await expect(buildTokens(sources)).rejects.toThrow(
@@ -243,6 +265,9 @@ describe("a pair or a token that goes missing", () => {
     const sources = mutated({
       shopblok: (file) => {
         delete file.contrast.ui["ring-on-background"];
+        delete file.contrast.ui["ring-on-muted"];
+        delete file.contrast.ui["ring-on-secondary"];
+        delete file.contrast.ui["ring-on-sidebar"];
       },
     });
     await expect(buildTokens(sources)).rejects.toThrow(
@@ -256,9 +281,7 @@ describe("a pair or a token that goes missing", () => {
         file.contrast.text["price-on-background"]!.$value["minimum"] = 3;
       },
     });
-    await expect(buildTokens(sources)).rejects.toThrow(
-      /a text pair needs 4\.5:1, it says 3/,
-    );
+    await expect(buildTokens(sources)).rejects.toThrow(/a text pair needs 4\.5:1, it says 3/);
   });
 });
 
@@ -280,9 +303,7 @@ describe("a radius off the derived scale", () => {
         variable(kit, "Shadcn", "radius/lg").values["Mode 1"] = 12;
       },
     });
-    await expect(buildTokens(sources)).rejects.toThrow(
-      /radius xl: the kit has 14px/,
-    );
+    await expect(buildTokens(sources)).rejects.toThrow(/radius xl: the kit has 14px/);
   });
 });
 
@@ -301,8 +322,7 @@ describe("a spacing value off the 4 px step", () => {
   it("covers padding, whose names are nested one level deeper", async () => {
     const sources = mutated({
       kit: (kit) => {
-        variable(kit, "TailwindCSS", "padding/padding-x/px-4").values["Value"] =
-          15;
+        variable(kit, "TailwindCSS", "padding/padding-x/px-4").values["Value"] = 15;
       },
     });
     await expect(buildTokens(sources)).rejects.toThrow(
@@ -315,14 +335,10 @@ describe("a style that goes missing from the kit's file", () => {
   it("fails, because tokens.css reads the shadows from the effect styles", async () => {
     const sources = mutated({
       kit: (kit) => {
-        kit.styles.effect = kit.styles.effect.filter(
-          (e) => e.name !== "shadow/md",
-        );
+        kit.styles.effect = kit.styles.effect.filter((e) => e.name !== "shadow/md");
       },
     });
-    await expect(buildTokens(sources)).rejects.toThrow(
-      /Effect styles\.shadow\.md is missing/,
-    );
+    await expect(buildTokens(sources)).rejects.toThrow(/Effect styles\.shadow\.md is missing/);
   });
 });
 
@@ -330,15 +346,12 @@ describe("every problem in one message", () => {
   it("reports a missing token, a wrong kind of value, an off-scale radius and a failing pair together", async () => {
     const sources = mutated({
       kit: (kit) => {
-        variable(kit, "TailwindCSS", "text/xs/font-size").values["Value"] =
-          "big";
+        variable(kit, "TailwindCSS", "text/xs/font-size").values["Value"] = "big";
         variable(kit, "Shadcn", "font/family/font-sans").values["Mode 1"] = 12;
         variable(kit, "Shadcn", "font/weight/bold").values["Mode 1"] = "heavy";
         variable(kit, "TailwindCSS", "breakpoint/sm").values["Value"] = "wide";
         variable(kit, "Shadcn", "radius/3xl").values["Mode 1"] = 24;
-        kit.styles.effect = kit.styles.effect.filter(
-          (e) => e.name !== "shadow/md",
-        );
+        kit.styles.effect = kit.styles.effect.filter((e) => e.name !== "shadow/md");
       },
       shopblok: (file) => {
         file.semantic["input"]!.$value = "{Mode.base.input}";
@@ -356,16 +369,16 @@ describe("every problem in one message", () => {
       /radius 3xl: the kit has 24px/,
       /Effect styles\.shadow\.md is missing/,
       /contrast ui\.input-on-background/,
+      /contrast ui\.input-on-muted/,
     ])
       expect(message).toMatch(problem);
-    expect(message).toMatch(/found 7 problem\(s\)/);
+    expect(message).toMatch(/found 10 problem\(s\)/);
   });
 
   it("reports a pair that names a token the file does not have, and the pairs after it", async () => {
     const sources = mutated({
       shopblok: (file) => {
-        file.contrast.text["price-on-background"]!.$value["foreground"] =
-          "price";
+        file.contrast.text["price-on-background"]!.$value["foreground"] = "price";
         file.contrast.text["price-on-card"]!.$value["minimum"] = 3;
         file.semantic["input"]!.$value = "{Mode.base.input}";
       },
@@ -422,13 +435,28 @@ describe("the coverage rule: every foreground and ring is in a pair", () => {
     });
     await expect(buildTokens(sources)).resolves.toBeDefined();
   });
+
+  it("enforces coverage and semantic matching on inverse tokens", async () => {
+    const sources = mutated({
+      shopblok: (file) => {
+        file.semantic["promo-foreground"] = { $value: "#ffffff" };
+        file.inverse["promo-foreground"] = { $value: "#0a0a0a" };
+        file.inverse["bogus"] = { $value: "#fafafa" };
+      },
+    });
+    const message = await buildTokens(sources).then(
+      () => "",
+      (error: Error) => error.message,
+    );
+    expect(message).toMatch(/inverse\.bogus has no matching semantic\.bogus token/);
+    expect(message).toMatch(/inverse\.promo-foreground sits in no contrast pair/);
+  });
 });
 
 describe("the font variable", () => {
   it("fails when fonts.ts names another variable than the kit's font gives", async () => {
     const sources = mutated({
-      fonts: (source) =>
-        source.replace('"--font-inter"', '"--font-sans-inter"'),
+      fonts: (source) => source.replace('"--font-inter"', '"--font-sans-inter"'),
     });
     await expect(buildTokens(sources)).rejects.toThrow(
       /tokens\.css reads --font-inter \(from the kit's font "Inter"\), but .*fonts\.ts sets --font-sans-inter/,
@@ -438,8 +466,7 @@ describe("the font variable", () => {
   it("fails when the kit's font gets another name", async () => {
     const sources = mutated({
       kit: (kit) => {
-        variable(kit, "Shadcn", "font/family/font-sans").values["Mode 1"] =
-          "Inter Variable";
+        variable(kit, "Shadcn", "font/family/font-sans").values["Mode 1"] = "Inter Variable";
       },
     });
     await expect(buildTokens(sources)).rejects.toThrow(
@@ -449,9 +476,7 @@ describe("the font variable", () => {
 
   it("passes with the real fonts.ts, which sets the variable tokens.css reads", async () => {
     const { model, css } = await buildTokens();
-    expect(readFileSync(PATHS.fonts, "utf8")).toContain(
-      `variable: "${model.font.variable}"`,
-    );
+    expect(readFileSync(PATHS.fonts, "utf8")).toContain(`variable: "${model.font.variable}"`);
     expect(css).toContain(`var(${model.font.variable}, ui-sans-serif)`);
   });
 });
@@ -501,8 +526,7 @@ describe("the verbose rerun", () => {
   it("happens once for a broken reference, which Style Dictionary names only when verbose", async () => {
     const sources = mutated({
       shopblok: (file) => {
-        file.semantic["price"]!.$value =
-          "{TailwindCSS - Colors.Neutral.Neutral-9500}";
+        file.semantic["price"]!.$value = "{TailwindCSS - Colors.Neutral.Neutral-9500}";
       },
     });
     expect(await runs(sources)).toBe(2);

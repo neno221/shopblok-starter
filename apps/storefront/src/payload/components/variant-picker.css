@@ -14,7 +14,7 @@
   flex-direction: column;
   gap: calc(var(--base) / 2);
   padding: calc(var(--base) / 2);
-  border: 1px solid var(--theme-elevation-150);
+  border: 1px solid var(--theme-elevation-400);
   border-radius: var(--style-radius-m);
   background: var(--theme-input-bg);
   cursor: pointer;
@@ -54,6 +54,31 @@
   background: var(--theme-elevation-50);
 }
 
+.variant-picker__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--base) / 2);
+}
+
 .variant-picker__name {
   font-weight: 500;
+}
+
+.variant-picker__check {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--theme-success-600);
+}
+
+@media (forced-colors: active) {
+  .variant-picker__card:has(.variant-picker__input:checked) {
+    outline: 3px solid SelectedItem;
+    outline-offset: 2px;
+  }
+
+  .variant-picker__card:has(.variant-picker__input:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }

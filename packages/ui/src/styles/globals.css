@@ -98,6 +98,23 @@
    `--font-sans`, which reads the variable `next/font` sets on <html> (apps/storefront/src/lib/
    fonts.ts, D28). Tailwind's preflight sets <html>'s font-family from `--font-sans`. */
 @layer base {
+  :root {
+    --header-offset: 0px;
+    scroll-padding-block-start: calc(var(--header-offset) + 1rem);
+  }
+
+  :root:has(header.sticky),
+  :root:has([data-slot="header"][data-sticky="true"]) {
+    --header-offset: 4.5rem;
+  }
+
+  @media (width >= 64rem) {
+    :root:has(header.sticky[data-header-rows="2"]),
+    :root:has([data-slot="header"][data-sticky="true"][data-header-rows="2"]) {
+      --header-offset: 7.5rem;
+    }
+  }
+
   * {
     @apply border-border;
   }
@@ -107,11 +124,62 @@
   }
 }
 
+/* Windows High Contrast / Forced Colors Mode (WCAG 2.4.7 / 1.4.11): box-shadow focus rings are
+   stripped by forced-colors, so restore a solid Highlight outline on focusable controls and
+   selected states. */
+@media (forced-colors: active) {
+  :is(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]:not([tabindex="-1"]),
+    [role="button"],
+    [role="tab"],
+    [role="radio"],
+    [role="checkbox"],
+    [role="switch"],
+    [role="menuitem"],
+    [role="option"]
+  ):focus-visible,
+  [data-slot="quantity-stepper-group"]:has(:focus-visible),
+  [data-slot="swatch"]:has(:focus-visible) {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+
+  :is(
+    [aria-pressed="true"],
+    [aria-selected="true"],
+    [aria-checked="true"],
+    [data-state="checked"]
+  ) {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
+/* Reduced motion safety net for Base UI transition attributes (`[data-open]`, `[data-closed]`,
+   `[data-starting-style]`, `[data-ending-style]`). */
+@media (prefers-reduced-motion: reduce) {
+  :is([data-open], [data-closed], [data-starting-style], [data-ending-style]) {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
 /* T86: the `statement` receipt prints as a document (M5 plan §1a). On paper a page that draws one
    (`data-print="statement"`) is the statement alone: the shop's header, footer and every navigation
    around it (the skip link, the account's menu, the cookie banner) are left out, and so is what the
    statement marks as screen-only (`print:hidden`). Nothing changes on screen. */
 @media print {
+  :root {
+    --header-offset: 0px;
+  }
+
   :root:has([data-print="statement"])
     :is(header, footer, nav, [data-slot="skip-link"], [data-slot="cookie-consent"]):not(
       [data-print="statement"] *

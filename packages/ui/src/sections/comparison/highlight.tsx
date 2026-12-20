@@ -4,19 +4,21 @@
 // so: "Our pick" is in its column's header, so a screen reader says it with the product's name as
 // it moves through that column's cells. The contract refuses this member without a pick among the
 // table's products. A server component.
-import { SectionFrame } from "@shopblok/ui/sections/section-frame";
+import { SectionFrame, SectionHeading } from "@shopblok/ui/sections/section-frame";
 import { ComparisonTable, type ComparisonSectionProps } from "./parts";
 
 function ComparisonHighlight(props: ComparisonSectionProps) {
-  const { settings, className } = props;
+  const { settings, heading, className } = props;
   return (
     <SectionFrame
       data-variant="highlight"
       settings={settings}
       slot="comparison-section"
       className={className}
+      innerClassName="flex flex-col gap-6"
     >
-      <ComparisonTable {...props} />
+      <SectionHeading>{heading}</SectionHeading>
+      <ComparisonTable {...props} captionClassName="sr-only" />
     </SectionFrame>
   );
 }

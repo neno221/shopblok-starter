@@ -99,13 +99,13 @@ const ProductReviewsContent = ({ productId }: { productId: string }) => {
         </div>
       </div>
       {isLoading ? (
-        <div className="px-6 py-4">
+        <div role="status" className="px-6 py-4">
           <Text size="small" className="text-ui-fg-subtle">
-            ...
+            {t("messages.loading")}
           </Text>
         </div>
       ) : isError ? (
-        <div className="px-6 py-4">
+        <div role="alert" className="px-6 py-4">
           <Text size="small" className="text-ui-fg-error">
             {t("messages.loadError")}
           </Text>
@@ -117,93 +117,112 @@ const ProductReviewsContent = ({ productId }: { productId: string }) => {
           </Text>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <Table>
-            <Table.Header>
-              <Table.Row>
-                <Table.HeaderCell>{t("columns.author")}</Table.HeaderCell>
-                <Table.HeaderCell>{t("columns.rating")}</Table.HeaderCell>
-                <Table.HeaderCell>{t("columns.review")}</Table.HeaderCell>
-                <Table.HeaderCell>{t("columns.language")}</Table.HeaderCell>
-                <Table.HeaderCell>{t("columns.status")}</Table.HeaderCell>
-                <Table.HeaderCell>{t("columns.featured")}</Table.HeaderCell>
-                <Table.HeaderCell>{t("columns.actions")}</Table.HeaderCell>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {reviews.map((review) => (
-                <Table.Row key={review.id}>
-                  <Table.Cell>{review.author_name}</Table.Cell>
-                  <Table.Cell>{`${review.rating} / 5`}</Table.Cell>
-                  <Table.Cell>
-                    <div className="max-w-xs">
-                      {review.title && (
-                        <Text size="small" weight="plus" className="truncate">
-                          {review.title}
-                        </Text>
-                      )}
-                      <Text size="xsmall" className="text-ui-fg-subtle line-clamp-2">
-                        {review.body}
-                      </Text>
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <Badge size="2xsmall" color="grey">
-                      {review.language.toUpperCase()}
-                    </Badge>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <StatusBadge color={statusColor(review.status)}>
-                      {t(`status.${review.status}`)}
-                    </StatusBadge>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <Badge size="2xsmall" color={review.featured ? "blue" : "grey"}>
-                      {review.featured ? t("boolean.yes") : t("boolean.no")}
-                    </Badge>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div className="flex items-center gap-x-1">
-                      {review.status !== "approved" && (
-                        <Button
-                          size="small"
-                          variant="secondary"
-                          disabled={moderate.isPending}
-                          onClick={() => moderate.mutate({ id: review.id, status: "approved" })}
-                        >
-                          {t("actions.approve")}
-                        </Button>
-                      )}
-                      {review.status !== "rejected" && (
-                        <Button
-                          size="small"
-                          variant="secondary"
-                          disabled={moderate.isPending}
-                          onClick={() => moderate.mutate({ id: review.id, status: "rejected" })}
-                        >
-                          {t("actions.reject")}
-                        </Button>
-                      )}
-                      {(review.status === "approved" || review.featured) && (
-                        <Button
-                          size="small"
-                          variant="transparent"
-                          disabled={moderate.isPending}
-                          onClick={() =>
-                            moderate.mutate({ id: review.id, featured: !review.featured })
-                          }
-                        >
-                          {review.featured ? t("actions.unfeature") : t("actions.feature")}
-                        </Button>
-                      )}
-                    </div>
-                  </Table.Cell>
+        <>
+          <div
+            className="overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label={t("widget.title")}
+          >
+            <Table>
+              <Table.Header>
+                <Table.Row>
+                  <Table.HeaderCell>{t("columns.author")}</Table.HeaderCell>
+                  <Table.HeaderCell>{t("columns.rating")}</Table.HeaderCell>
+                  <Table.HeaderCell>{t("columns.review")}</Table.HeaderCell>
+                  <Table.HeaderCell>{t("columns.language")}</Table.HeaderCell>
+                  <Table.HeaderCell>{t("columns.status")}</Table.HeaderCell>
+                  <Table.HeaderCell>{t("columns.featured")}</Table.HeaderCell>
+                  <Table.HeaderCell>{t("columns.actions")}</Table.HeaderCell>
                 </Table.Row>
-              ))}
-            </Table.Body>
-          </Table>
+              </Table.Header>
+              <Table.Body>
+                {reviews.map((review) => (
+                  <Table.Row key={review.id}>
+                    <th scope="row" className="h-12 py-0 pl-0 pr-6 text-left font-normal">
+                      {review.author_name}
+                    </th>
+                    <Table.Cell>{`${review.rating} / 5`}</Table.Cell>
+                    <Table.Cell>
+                      <div className="max-w-xs">
+                        {review.title && (
+                          <Text size="small" weight="plus" className="truncate">
+                            {review.title}
+                          </Text>
+                        )}
+                        <Text size="xsmall" className="text-ui-fg-subtle line-clamp-2">
+                          {review.body}
+                        </Text>
+                      </div>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Badge size="2xsmall" color="grey">
+                        {review.language.toUpperCase()}
+                      </Badge>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <StatusBadge color={statusColor(review.status)}>
+                        {t(`status.${review.status}`)}
+                      </StatusBadge>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Badge size="2xsmall" color={review.featured ? "blue" : "grey"}>
+                        {review.featured ? t("boolean.yes") : t("boolean.no")}
+                      </Badge>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <div className="flex items-center gap-x-1">
+                        {review.status !== "approved" && (
+                          <Button
+                            size="small"
+                            variant="secondary"
+                            disabled={moderate.isPending}
+                            aria-label={t("actions.approveFor", { author: review.author_name })}
+                            onClick={() => moderate.mutate({ id: review.id, status: "approved" })}
+                          >
+                            {t("actions.approve")}
+                          </Button>
+                        )}
+                        {review.status !== "rejected" && (
+                          <Button
+                            size="small"
+                            variant="secondary"
+                            disabled={moderate.isPending}
+                            aria-label={t("actions.rejectFor", { author: review.author_name })}
+                            onClick={() => moderate.mutate({ id: review.id, status: "rejected" })}
+                          >
+                            {t("actions.reject")}
+                          </Button>
+                        )}
+                        {(review.status === "approved" || review.featured) && (
+                          <Button
+                            size="small"
+                            variant="transparent"
+                            disabled={moderate.isPending}
+                            aria-label={
+                              review.featured
+                                ? t("actions.unfeatureFor", { author: review.author_name })
+                                : t("actions.featureFor", { author: review.author_name })
+                            }
+                            onClick={() =>
+                              moderate.mutate({ id: review.id, featured: !review.featured })
+                            }
+                          >
+                            {review.featured ? t("actions.unfeature") : t("actions.feature")}
+                          </Button>
+                        )}
+                      </div>
+                    </Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table>
+          </div>
           {pageCount > 1 && (
-            <div className="flex items-center justify-end gap-x-2 border-t px-6 py-3">
+            <nav
+              aria-label={t("pagination.label")}
+              className="flex items-center justify-end gap-x-2 border-t px-6 py-3"
+            >
               <Button
                 size="small"
                 variant="secondary"
@@ -213,7 +232,7 @@ const ProductReviewsContent = ({ productId }: { productId: string }) => {
                 {t("actions.previous")}
               </Button>
               <Text size="xsmall" className="text-ui-fg-subtle">
-                {`${pageIndex + 1} / ${pageCount}`}
+                {t("pagination.pageOf", { page: pageIndex + 1, total: pageCount })}
               </Text>
               <Button
                 size="small"
@@ -223,9 +242,9 @@ const ProductReviewsContent = ({ productId }: { productId: string }) => {
               >
                 {t("actions.next")}
               </Button>
-            </div>
+            </nav>
           )}
-        </div>
+        </>
       )}
     </Container>
   );

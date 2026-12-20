@@ -15,7 +15,7 @@ import { cn } from "@shopblok/ui/lib/utils";
 import NextLink from "next/link";
 import type * as React from "react";
 
-type HeadingLevel = 2 | 3 | 4 | 5 | 6;
+type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
 type EmptyStateProps = Omit<React.ComponentProps<"div">, "children" | "title"> &
   EmptyStateContent & {

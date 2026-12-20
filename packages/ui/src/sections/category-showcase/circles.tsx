@@ -43,10 +43,8 @@ function CategoryShowcaseCircles({
       <ul
         data-slot="category-circles"
         {...namedBy(headingId, heading, copy.categoryShowcase.label)}
-        // A scrolling list the keyboard can reach, named (axe's scrollable-region-focusable).
-        tabIndex={0}
         className={cn(
-          "-mx-1 flex snap-x gap-4 overflow-x-auto rounded-md px-1 pt-1 pb-2 outline-none focus-visible:ring-3 focus-visible:ring-ring",
+          "-mx-1 flex snap-x gap-4 overflow-x-auto rounded-md px-1 pt-1 pb-2",
           "md:flex-wrap md:justify-center md:gap-x-8 md:gap-y-6 md:overflow-visible",
           // From `lg`, the rows are balanced: at most eight circles a row, as many in each row as
           // can be, so eight are one row and nine are five and four, never one alone on a second

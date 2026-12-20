@@ -16,7 +16,7 @@ function NativeSelect({ className, selectClassName, ...props }: NativeSelectProp
   return (
     <div
       className={cn(
-        "group/native-select relative w-fit has-[select:disabled]:opacity-50",
+        "group/native-select relative w-fit has-[select:disabled]:opacity-50 has-[select[aria-disabled=true]]:opacity-50",
         className,
       )}
       data-slot="native-select-wrapper"
@@ -25,7 +25,7 @@ function NativeSelect({ className, selectClassName, ...props }: NativeSelectProp
         data-slot="native-select"
         data-truncate=""
         className={cn(
-          "h-11 w-full min-w-0 appearance-none rounded-md border border-input bg-transparent py-1 ps-3 pe-9 text-base shadow-xs transition-[color,box-shadow] outline-none select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive md:text-sm",
+          "h-11 w-full min-w-0 appearance-none rounded-md border border-input bg-transparent py-1 ps-3 pe-9 text-base shadow-xs transition-[color,box-shadow] outline-none select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed aria-disabled:cursor-not-allowed aria-invalid:border-destructive md:text-sm",
           selectClassName,
         )}
         {...props}

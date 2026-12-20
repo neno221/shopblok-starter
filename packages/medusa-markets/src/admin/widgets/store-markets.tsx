@@ -14,12 +14,16 @@ import { showsLocale } from "../lib/settings-form";
 
 const Row = ({ label, value }: { label: string; value: string }) => (
   <div className="text-ui-fg-subtle grid grid-cols-2 items-center px-6 py-4">
-    <Text size="small" leading="compact" weight="plus">
-      {label}
-    </Text>
-    <Text size="small" leading="compact">
-      {value}
-    </Text>
+    <dt>
+      <Text as="span" size="small" leading="compact" weight="plus">
+        {label}
+      </Text>
+    </dt>
+    <dd className="m-0">
+      <Text as="span" size="small" leading="compact">
+        {value}
+      </Text>
+    </dd>
   </div>
 );
 
@@ -83,39 +87,43 @@ const StoreMarketsPanel = ({ data: store }: DetailWidgetProps<AdminStore>) => {
               <Warnings problems={overview.problems} title={t("store.warnings")} />
             </div>
           )}
-          <Row
-            label={t("store.primaryCountry")}
-            value={primary === "" ? t("none") : (countryNames[primary] ?? primary.toUpperCase())}
-          />
-          <Row
-            label={t("store.fallbackMarket")}
-            value={fallback === "" ? t("none") : marketName(fallback, countryNames, i18n.language)}
-          />
-          {languagesInUse.map((code) => {
-            const name = languageName(code, i18n.language);
-            const row = overview.languages.find((language) => language.code === code);
-            return (
-              <Row
-                key={`html-${code}`}
-                label={t("store.htmlLang", { language: name })}
-                value={row?.html_lang ?? t("store.htmlLangDefault")}
-              />
-            );
-          })}
-          {languagesInUse
-            .filter((code) => showsLocale(overview, code))
-            .map((code) => (
-              <Row
-                key={`locale-${code}`}
-                label={t("store.locale", {
-                  language: languageName(code, i18n.language),
-                })}
-                value={
-                  overview.languages.find((language) => language.code === code)?.medusa_locale ??
-                  t("none")
-                }
-              />
-            ))}
+          <dl className="divide-y m-0">
+            <Row
+              label={t("store.primaryCountry")}
+              value={primary === "" ? t("none") : (countryNames[primary] ?? primary.toUpperCase())}
+            />
+            <Row
+              label={t("store.fallbackMarket")}
+              value={
+                fallback === "" ? t("none") : marketName(fallback, countryNames, i18n.language)
+              }
+            />
+            {languagesInUse.map((code) => {
+              const name = languageName(code, i18n.language);
+              const row = overview.languages.find((language) => language.code === code);
+              return (
+                <Row
+                  key={`html-${code}`}
+                  label={t("store.htmlLang", { language: name })}
+                  value={row?.html_lang ?? t("store.htmlLangDefault")}
+                />
+              );
+            })}
+            {languagesInUse
+              .filter((code) => showsLocale(overview, code))
+              .map((code) => (
+                <Row
+                  key={`locale-${code}`}
+                  label={t("store.locale", {
+                    language: languageName(code, i18n.language),
+                  })}
+                  value={
+                    overview.languages.find((language) => language.code === code)?.medusa_locale ??
+                    t("none")
+                  }
+                />
+              ))}
+          </dl>
           {editing && (
             <SettingsDrawer
               overview={overview}

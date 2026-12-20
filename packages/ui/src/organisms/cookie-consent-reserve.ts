@@ -1,8 +1,8 @@
 // Ours (T23, T123; SETUP.md "Cookie consent (T23)"). Shared viewport-bottom reservation for
-// fixed bottom overlays (`banner`, `tray`, corner `popup`) so none overlaps page footer controls or
-// each other.
+// fixed bottom overlays (`banner`, `tray`, `atc`, corner `popup`) so none overlaps page footer
+// controls or each other.
 
-type BottomBarKind = "banner" | "tray" | "popup";
+type BottomBarKind = "banner" | "tray" | "atc" | "popup";
 
 const SCROLL_PADDING = "scroll-padding-block-end";
 const PADDING = "padding-block-end";
@@ -48,6 +48,7 @@ function apply() {
 
   let bannerHeight = 0;
   let trayHeight = 0;
+  let atcHeight = 0;
   let popupHeight = 0;
   let connectedCount = 0;
 
@@ -62,6 +63,8 @@ function apply() {
       if (height > bannerHeight) bannerHeight = height;
     } else if (kind === "tray") {
       if (height > trayHeight) trayHeight = height;
+    } else if (kind === "atc") {
+      if (height > atcHeight) atcHeight = height;
     } else if (height > popupHeight) {
       popupHeight = height;
     }
@@ -71,9 +74,10 @@ function apply() {
     if (!el.isConnected) continue;
     if (kind === "banner") el.style.setProperty(BAR_OFFSET, "0px");
     else if (kind === "tray") el.style.setProperty(BAR_OFFSET, `${bannerHeight}px`);
+    else if (kind === "atc") el.style.setProperty(BAR_OFFSET, `${bannerHeight + trayHeight}px`);
   }
 
-  const nextStackHeight = bannerHeight + trayHeight;
+  const nextStackHeight = bannerHeight + trayHeight + atcHeight;
   const stackChanged = nextStackHeight !== stackHeight;
   stackHeight = nextStackHeight;
 
@@ -100,9 +104,12 @@ function apply() {
   if (nextStackHeight > 0) root.style.setProperty(BOTTOM_STACK, `${nextStackHeight}px`);
   else restoreStyleProperty(root, BOTTOM_STACK, before.bottomStack);
 
-  // Two simultaneous bottom bars (cookie banner + compare tray) split the 60dvh budget so both
-  // remain usable on short viewports (D171).
-  if (bannerHeight > 0 && trayHeight > 0) root.style.setProperty(BOTTOM_BAR_MAX, "30dvh");
+  // Multiple simultaneous bottom bars (cookie banner, compare tray, mobile sticky ATC) split the
+  // 60dvh budget so all remain usable on short viewports (D171).
+  const activeBars =
+    (bannerHeight > 0 ? 1 : 0) + (trayHeight > 0 ? 1 : 0) + (atcHeight > 0 ? 1 : 0);
+  if (activeBars >= 3) root.style.setProperty(BOTTOM_BAR_MAX, "20dvh");
+  else if (activeBars === 2) root.style.setProperty(BOTTOM_BAR_MAX, "30dvh");
   else restoreStyleProperty(root, BOTTOM_BAR_MAX, before.bottomBarMax);
 
   if (stackChanged) emitStack();
@@ -119,7 +126,8 @@ function reserveSpaceFor(element: HTMLElement, kind: BottomBarKind = "banner"): 
   return () => {
     observer?.disconnect();
     entries.delete(element);
-    if (kind === "banner" || kind === "tray") element.style.removeProperty(BAR_OFFSET);
+    if (kind === "banner" || kind === "tray" || kind === "atc")
+      element.style.removeProperty(BAR_OFFSET);
     apply();
   };
 }

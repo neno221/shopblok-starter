@@ -33,6 +33,8 @@ function HeaderCentered(props: HeaderProps) {
       <header
         data-slot="header"
         data-variant="centered"
+        data-sticky={props.sticky ? "true" : undefined}
+        data-header-rows="2"
         className={headerClass(props.sticky, props.className)}
       >
         <div

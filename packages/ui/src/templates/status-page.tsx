@@ -44,9 +44,11 @@ function StatusPage({
   return (
     <Element
       id={mainId ?? "main"}
+      tabIndex={Element === "main" ? -1 : undefined}
       data-slot={slot}
       className={cn(
         "mx-auto flex w-full max-w-page flex-1 flex-col px-4 sm:px-6 lg:px-8",
+        Element === "main" && "focus:outline-none",
         className,
       )}
     >

@@ -146,11 +146,12 @@ export default async function CmsPageRoute({ params }: Props) {
           ),
         }}
       />
-      <CmsPageView page={page} content={content} market={market} paths={paths} draft={draft} />
-      {/* M7 D145 (T109): the cookie policy's "Cookie settings" form for a visitor without scripts. */}
-      {href === url(COOKIE_POLICY_PATH) ? (
-        <CookieSettingsForm market={market.key} words={messages.organisms.cookieConsent} />
-      ) : null}
+      <CmsPageView page={page} content={content} market={market} paths={paths} draft={draft}>
+        {/* M7 D145 (T109): the cookie policy's "Cookie settings" form for a visitor without scripts. */}
+        {href === url(COOKIE_POLICY_PATH) ? (
+          <CookieSettingsForm market={market.key} words={messages.organisms.cookieConsent} />
+        ) : null}
+      </CmsPageView>
     </>
   );
 }

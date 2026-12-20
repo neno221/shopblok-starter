@@ -1,13 +1,7 @@
 // The build's checks (M1 plan, T19 step 4; D27, D35; SPEC §13). Pure functions on plain data:
 // `model.ts` reads the resolved tokens and passes numbers and colours in. A failed check is an
 // error message; `model.ts` collects them and the build stops with all of them in one message.
-import {
-  compositeOver,
-  contrastRatio,
-  formatRatio,
-  parseHex,
-  toHex,
-} from "./contrast.ts";
+import { compositeOver, contrastRatio, formatRatio, parseHex, toHex } from "./contrast.ts";
 
 /**
  * A problem with the token files (a missing token, a value of the wrong kind, a pair that cannot
@@ -34,13 +28,11 @@ export const RADIUS_OFFSETS: Readonly<Record<string, number>> = {
 /** `kit` maps a step ("xs" to "4xl") to the kit's px value. The derived value must equal it. */
 export function checkRadius(kit: Readonly<Record<string, number>>): string[] {
   const base = kit["lg"];
-  if (base === undefined)
-    return ["radius: the kit has no `lg`, which is --radius"];
+  if (base === undefined) return ["radius: the kit has no `lg`, which is --radius"];
   const errors: string[] = [];
   for (const [step, offset] of Object.entries(RADIUS_OFFSETS)) {
     const value = kit[step];
-    if (value === undefined)
-      errors.push(`radius ${step}: the kit has no such step`);
+    if (value === undefined) errors.push(`radius ${step}: the kit has no such step`);
     else if (value !== base + offset)
       errors.push(
         `radius ${step}: the kit has ${value}px; --radius (${base}px) ${offset < 0 ? "-" : "+"} ${Math.abs(offset)}px gives ${base + offset}px`,
@@ -68,15 +60,12 @@ export function expectedSpacing(name: string): number | "full" | undefined {
   const [, prefix, step] = match;
   if (step === "px" || step === prefix) return 1;
   if (step === "Infinite") return "full";
-  if (/^\d+(,\d+)?$/.test(step!))
-    return Number(step!.replace(",", ".")) * SPACING_STEP_PX;
+  if (/^\d+(,\d+)?$/.test(step!)) return Number(step!.replace(",", ".")) * SPACING_STEP_PX;
   return undefined;
 }
 
 /** `entries`: the variable's key (for the message), its last name segment and its px value. */
-export function checkSpacing(
-  entries: readonly { key: string; name: string; px: number }[],
-): {
+export function checkSpacing(entries: readonly { key: string; name: string; px: number }[]): {
   errors: string[];
   checked: number;
   full: number;
@@ -86,8 +75,7 @@ export function checkSpacing(
   let full = 0;
   for (const { key, name, px } of entries) {
     const expected = expectedSpacing(name);
-    if (expected === undefined)
-      errors.push(`spacing ${key}: the name follows no Tailwind step`);
+    if (expected === undefined) errors.push(`spacing ${key}: the name follows no Tailwind step`);
     else if (expected === "full") full++;
     else {
       checked++;
@@ -137,11 +125,7 @@ export function evaluatePair(spec: PairSpec): PairResult {
     throw new CheckError(
       `${spec.id}: ${spec.background.name} is translucent and the pair names no surface under it`,
     );
-  const foreground = compositeOver(
-    parseHex(spec.foreground.hex),
-    surface,
-    spec.alpha,
-  );
+  const foreground = compositeOver(parseHex(spec.foreground.hex), surface, spec.alpha);
   const ratio = contrastRatio(foreground, surface);
   return {
     id: spec.id,
@@ -158,11 +142,8 @@ export function evaluatePair(spec: PairSpec): PairResult {
 
 /** The message of a failed pair: the pair, both colours and the ratio. */
 export function describeFailure(result: PairResult): string {
-  const alpha =
-    result.alpha === 1 ? "" : ` at ${Math.round(result.alpha * 100)} %`;
-  const over = result.over
-    ? ` over ${result.over.name} ${result.over.hex}`
-    : "";
+  const alpha = result.alpha === 1 ? "" : ` at ${Math.round(result.alpha * 100)} %`;
+  const over = result.over ? ` over ${result.over.name} ${result.over.hex}` : "";
   return `contrast ${result.id}: ${result.foreground.name} ${result.foreground.hex}${alpha} on ${result.background.name} ${result.background.hex}${over} is ${formatRatio(result.ratio, result.minimum)}:1, needs ${result.minimum}:1`;
 }
 
@@ -171,8 +152,7 @@ export function describeFailure(result: PairResult): string {
 // focus ring has to be in one.
 
 /** A token the coverage rule applies to: `foreground`, `*-foreground`, `ring` and `*-ring`. */
-export const needsPair = (name: string): boolean =>
-  /(^|-)(foreground|ring)$/.test(name);
+export const needsPair = (name: string): boolean => /(^|-)(foreground|ring)$/.test(name);
 
 /**
  * The `*-foreground` and `*-ring` tokens that need no contrast pair, each with the reason. A
@@ -192,22 +172,20 @@ export function checkCoverage(
   names: readonly string[],
   paired: ReadonlySet<string>,
   exempt: Readonly<Record<string, string>> = COVERAGE_EXEMPT,
+  prefix = "semantic",
 ): string[] {
   const errors: string[] = [];
   for (const name of names)
     if (needsPair(name) && !paired.has(name) && !(name in exempt))
       errors.push(
-        `semantic.${name} sits in no contrast pair: declare one in shopblok.tokens.json, or list it in COVERAGE_EXEMPT (checks.ts) with the reason it needs none`,
+        `${prefix}.${name} sits in no contrast pair: declare one in shopblok.tokens.json, or list it in COVERAGE_EXEMPT (checks.ts) with the reason it needs none`,
       );
   for (const [name, reason] of Object.entries(exempt)) {
     if (!names.includes(name))
-      errors.push(`COVERAGE_EXEMPT lists ${name}, which is no semantic token`);
-    else if (reason.trim() === "")
-      errors.push(`COVERAGE_EXEMPT lists ${name} without a reason`);
+      errors.push(`COVERAGE_EXEMPT lists ${name}, which is no ${prefix} token`);
+    else if (reason.trim() === "") errors.push(`COVERAGE_EXEMPT lists ${name} without a reason`);
     else if (paired.has(name))
-      errors.push(
-        `COVERAGE_EXEMPT lists ${name}, which sits in a pair now: remove the entry`,
-      );
+      errors.push(`COVERAGE_EXEMPT lists ${name}, which sits in a pair now: remove the entry`);
     else if (!needsPair(name))
       errors.push(
         `COVERAGE_EXEMPT lists ${name}, which the rule does not apply to: remove the entry`,
@@ -225,16 +203,10 @@ export function declaredFontVariable(fontsSource: string): string | undefined {
   return /\bvariable:\s*"([^"]+)"/.exec(fontsSource)?.[1];
 }
 
-export function checkFontVariable(
-  variable: string,
-  family: string,
-  fontsSource: string,
-): string[] {
+export function checkFontVariable(variable: string, family: string, fontsSource: string): string[] {
   const declared = declaredFontVariable(fontsSource);
   if (declared === undefined)
-    return [
-      'font: apps/storefront/src/lib/fonts.ts declares no `variable: "--…"` for next/font',
-    ];
+    return ['font: apps/storefront/src/lib/fonts.ts declares no `variable: "--…"` for next/font'];
   if (declared !== variable)
     return [
       `font: tokens.css reads ${variable} (from the kit's font "${family}"), but apps/storefront/src/lib/fonts.ts sets ${declared}; the site would fall back to the system font`,

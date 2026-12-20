@@ -12,7 +12,7 @@ describe("RatingInput", () => {
     const { container } = render(
       <RatingInput legend="Overall rating" copy={copy} locale="en-US" required />,
     );
-    const fieldset = screen.getByRole("group", { name: "Overall rating" });
+    const fieldset = screen.getByRole("radiogroup", { name: "Overall rating" });
     expect(fieldset.getAttribute("data-slot")).toBe("rating-input");
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];
     expect(radios).toHaveLength(5);
@@ -65,17 +65,23 @@ describe("RatingInput", () => {
         hint="Required"
       />,
     );
-    const fieldset = screen.getByRole("group", { name: "Rating" });
+    const fieldset = screen.getByRole("radiogroup", { name: "Rating" });
     expect(fieldset.getAttribute("aria-invalid")).toBe("true");
     const described = fieldset.getAttribute("aria-describedby") ?? "";
     const error = screen.getByText("Choose a rating from 1 to 5 stars.");
     const hint = screen.getByText("Required");
-    expect(described.split(" ")).toEqual([error.closest("p")?.id, hint.id]);
+    const errorParagraph = error.closest("p");
+    expect(described.split(" ")).toEqual([errorParagraph?.id, hint.id]);
+    expect(errorParagraph?.closest("[aria-live]")?.getAttribute("aria-live")).toBe("polite");
+    for (const radio of screen.getAllByRole("radio")) {
+      expect(radio.getAttribute("aria-invalid")).toBe("true");
+      expect(radio.getAttribute("aria-describedby")).toBe(described);
+    }
   });
 
   it("disables all radios when disabled", () => {
     render(<RatingInput copy={copy} locale="en-US" disabled defaultValue={3} />);
-    const fieldset = screen.getByRole("group") as HTMLFieldSetElement;
+    const fieldset = screen.getByRole("radiogroup") as HTMLFieldSetElement;
     expect(fieldset.disabled).toBe(true);
     for (const radio of screen.getAllByRole("radio") as HTMLInputElement[]) {
       expect(radio.disabled).toBe(true);
@@ -92,7 +98,7 @@ describe("RatingInput", () => {
         error={strings.hint}
       />,
     );
-    expect(screen.getByRole("group", { name: strings.helpText })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: strings.helpText })).toBeTruthy();
     expect(screen.getByText(strings.hint)).toBeTruthy();
   });
 });

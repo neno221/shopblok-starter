@@ -30,7 +30,7 @@ const containers = {
 
 /** The theme turned over: the light end of the neutral scale on its dark end. */
 const inverse =
-  "[--background:var(--neutral-950)] [--foreground:var(--neutral-50)] [--card:var(--neutral-900)] [--card-foreground:var(--neutral-50)] [--muted:var(--neutral-900)] [--muted-foreground:var(--neutral-450)] [--primary:var(--neutral-50)] [--primary-foreground:var(--neutral-950)] [--secondary:var(--neutral-900)] [--secondary-foreground:var(--neutral-50)] [--accent:var(--neutral-900)] [--accent-foreground:var(--neutral-50)] [--border:var(--neutral-600)] [--input:var(--neutral-450)] [--ring:var(--neutral-450)] [--price:var(--neutral-50)] [--price-sale:var(--neutral-50)] [--price-original:var(--neutral-450)]";
+  "[--background:var(--neutral-950)] [--foreground:var(--neutral-50)] [--card:var(--neutral-900)] [--card-foreground:var(--neutral-50)] [--muted:var(--neutral-900)] [--muted-foreground:var(--neutral-450)] [--primary:var(--neutral-50)] [--primary-foreground:var(--neutral-950)] [--secondary:var(--neutral-900)] [--secondary-foreground:var(--neutral-50)] [--accent:var(--neutral-900)] [--accent-foreground:var(--neutral-50)] [--border:var(--neutral-600)] [--input:var(--neutral-450)] [--ring:var(--neutral-450)] [--destructive:var(--red-400)] [--destructive-foreground:var(--neutral-950)] [--price:var(--neutral-50)] [--price-sale:var(--neutral-50)] [--price-original:var(--neutral-450)] [--rating:var(--amber-400)] [--success:var(--emerald-400)] [--success-foreground:var(--neutral-950)] [--warning:var(--yellow-400)] [--warning-foreground:var(--neutral-950)] [--info:var(--violet-400)] [--info-foreground:var(--neutral-950)] [--badge-sale:var(--red-400)] [--badge-sale-foreground:var(--neutral-950)] [--badge-new:var(--blue-400)] [--badge-new-foreground:var(--neutral-950)] [--stock-in:var(--emerald-400)] [--stock-low:var(--yellow-400)] [--stock-out:var(--red-400)]";
 
 const surfaces = {
   default: "bg-background text-foreground",
@@ -55,7 +55,7 @@ function sectionFrameClasses(settings: SectionSettings = {}) {
   } = settings;
   return {
     outer: cn(
-      "w-full min-w-0 scroll-mt-24",
+      "w-full min-w-0 scroll-mt-[calc(var(--header-offset,0px)+1rem)]",
       spacings[spacing],
       surfaces[surface],
       visibilities[visibility],

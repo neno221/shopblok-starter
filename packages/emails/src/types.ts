@@ -67,6 +67,8 @@ export type LexicalNode = {
 /** Payload's `richText` value: `{ root: { children: [...] } }`. */
 export type RichTextDocument = { root: LexicalNode };
 
+export type EmailCopyField = "subject" | "preheader" | "heading" | "body" | "cta";
+
 /**
  * An e-mail's copy as an editor wrote it, `{{variables}}` not filled in: the subject, the preheader
  * (the line an inbox shows after the subject), the heading, the body (rich text) and the button's
@@ -78,6 +80,8 @@ export type EmailCopy = {
   heading: string;
   body: RichTextDocument;
   cta: string;
+  /** Fields that fell back to English in a non-English document, for inline `lang="en"` markup. */
+  fallbackFields?: readonly EmailCopyField[];
 };
 
 /** The shop the e-mail comes from: its name in the frame's head and foot. */

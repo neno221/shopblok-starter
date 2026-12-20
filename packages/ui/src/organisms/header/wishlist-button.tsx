@@ -24,7 +24,7 @@ type WishlistButtonProps = {
 };
 
 const inlineBadgeClass =
-  "inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] leading-none font-semibold text-primary-foreground tabular-nums";
+  "inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs leading-none font-semibold text-primary-foreground tabular-nums";
 
 const drawerRowClass =
   "flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-start text-base font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring";
@@ -49,7 +49,7 @@ function WishlistButton({
         : undefined;
   const badgeClassName =
     layout === "drawer"
-      ? cn(inlineBadgeClass, "h-5 min-w-5 shrink-0 px-1.5 text-xs")
+      ? cn(inlineBadgeClass, "shrink-0")
       : layout === "text"
         ? inlineBadgeClass
         : undefined;

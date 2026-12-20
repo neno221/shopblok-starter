@@ -1,12 +1,14 @@
 import type { CSSProperties, ReactElement, ReactNode } from "react";
+import { directionOf } from "./direction";
 import { EmailFrame } from "./frame";
-import { labelsFor, type EmailLabels } from "./labels";
+import { labelsFor, labelsLanguageOf, type EmailLabels } from "./labels";
 import { buttonLink, safeLink } from "./links";
 import { fillRichText, lexicalToText, richTextHasText, RichText } from "./rich-text";
 import { theme } from "./theme";
 import {
   EMAIL_VARIABLES,
   isOrderEmail,
+  type EmailCopyField,
   type EmailForm,
   type EmailInput,
   type EmailOrder,
@@ -29,6 +31,10 @@ export type PreparedEmail = {
   answers?: EmailForm["answers"];
   /** The summary's and the answers' words, in the copy's language. */
   labels: EmailLabels;
+  /** True when `labels` fell back to English in a non-English document. */
+  labelsFallback: boolean;
+  /** Fields of `copy` that fell back to English in a non-English document. */
+  fallbackFields?: readonly EmailCopyField[];
 };
 
 /** What a layout draws: the prepared e-mail, and the input for its frame (shop, language). */
@@ -72,6 +78,8 @@ function prepareForm(input: EmailInput, allowed: readonly string[]) {
   return { subject, message, answers: form.answers };
 }
 
+const baseLanguageOf = (language: string): string => language.toLowerCase().split(/[-_]/)[0] ?? "";
+
 /**
  * Fills the type's `{{variables}}` into each text of the copy (the subject, the preheader, the
  * heading, each text node of the body and the button's label) as text, and checks the link: it
@@ -82,8 +90,10 @@ export function prepareEmail(type: EmailType, input: EmailInput): PreparedEmail 
   const allowed = EMAIL_VARIABLES[type];
   const fill = (text: string) => fillVariables(text, allowed, input.variables);
   const labels = labelsFor(input.language);
+  const labelsFallback =
+    labelsLanguageOf(input.language) === "en" && baseLanguageOf(input.language) !== "en";
   const body = fillRichText(input.copy.body, allowed, input.variables);
-  const base = {
+  const base: PreparedEmail = {
     subject: fill(input.copy.subject),
     preheader: fill(input.copy.preheader),
     heading: fill(input.copy.heading),
@@ -91,6 +101,8 @@ export function prepareEmail(type: EmailType, input: EmailInput): PreparedEmail 
     cta: fill(input.copy.cta),
     url: buttonLink(input.url),
     labels,
+    labelsFallback,
+    ...(input.copy.fallbackFields?.length ? { fallbackFields: input.copy.fallbackFields } : {}),
   };
   if (isOrderEmail(type)) {
     if (input.order === undefined)
@@ -99,11 +111,16 @@ export function prepareEmail(type: EmailType, input: EmailInput): PreparedEmail 
   }
   if (type === "form-message") {
     const form = prepareForm(input, allowed);
+    const fallbackFields =
+      form.message !== undefined && base.fallbackFields !== undefined
+        ? base.fallbackFields.filter((field) => field !== "body")
+        : base.fallbackFields;
     return {
       ...base,
       subject: form.subject ?? base.subject,
       body: form.message ?? body,
       answers: form.answers,
+      ...(fallbackFields?.length ? { fallbackFields } : { fallbackFields: undefined }),
     };
   }
   return base;
@@ -161,6 +178,21 @@ export function plainText(email: PreparedEmail, input: EmailInput): string {
 // HTML
 
 const presentation = { role: "presentation", cellPadding: 0, cellSpacing: 0, border: 0 } as const;
+const dataTable = { cellPadding: 0, cellSpacing: 0, border: 0, width: "100%" } as const;
+
+type FallbackAttrs = { lang?: "en"; dir?: "ltr" };
+
+const srOnly: CSSProperties = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  padding: 0,
+  margin: "-1px",
+  overflow: "hidden",
+  clip: "rect(0, 0, 0, 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+};
 
 const small: CSSProperties = {
   margin: 0,
@@ -172,9 +204,10 @@ const small: CSSProperties = {
 /** The text a long value (a title, an address, a token) may break anywhere in, never widening the card. */
 const breakable: CSSProperties = { overflowWrap: "anywhere", wordBreak: "break-word" };
 
-function Heading({ children }: { children: ReactNode }) {
+function Heading({ children, attrs }: { children: ReactNode; attrs: FallbackAttrs }) {
   return (
     <h1
+      {...attrs}
       style={{
         margin: "0 0 16px",
         fontSize: "24px",
@@ -193,7 +226,7 @@ function Heading({ children }: { children: ReactNode }) {
  * written out is a block of its own, 44 px high (D32), and breaks anywhere, so a long token never
  * widens the card.
  */
-function ButtonAndLink({ email }: { email: PreparedEmail }) {
+function ButtonAndLink({ email, ctaAttrs }: { email: PreparedEmail; ctaAttrs: FallbackAttrs }) {
   return (
     <>
       <table {...presentation} style={{ margin: "8px 0 0" }}>
@@ -203,6 +236,7 @@ function ButtonAndLink({ email }: { email: PreparedEmail }) {
               <a
                 href={email.url}
                 data-slot="email-button"
+                {...ctaAttrs}
                 style={{
                   display: "inline-block",
                   padding: "12px 24px",
@@ -224,6 +258,7 @@ function ButtonAndLink({ email }: { email: PreparedEmail }) {
         <a
           href={email.url}
           data-slot="email-link"
+          aria-label={`${email.cta} (${email.labels.directLink})`}
           style={{
             display: "inline-block",
             padding: "12px 0",
@@ -238,8 +273,26 @@ function ButtonAndLink({ email }: { email: PreparedEmail }) {
   );
 }
 
-/** A row of label and value at the card's two edges (a sum, an answer). */
-function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+/** A row of label and value at the card's two edges (a sum). */
+function Row({
+  label,
+  value,
+  dir,
+  labelAttrs,
+  strong = false,
+}: {
+  label: string;
+  value: string;
+  dir: "ltr" | "rtl";
+  labelAttrs: FallbackAttrs;
+  strong?: boolean;
+}) {
+  const alignStart = dir === "rtl" ? "right" : "left";
+  const alignEnd = dir === "rtl" ? "left" : "right";
+  const padStart: CSSProperties =
+    dir === "rtl"
+      ? { paddingRight: "16px", paddingInlineStart: "16px" }
+      : { paddingLeft: "16px", paddingInlineStart: "16px" };
   const text: CSSProperties = {
     padding: "4px 0",
     fontSize: strong ? "16px" : "14px",
@@ -250,10 +303,10 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
   };
   return (
     <tr>
-      <td style={{ ...text, ...breakable }}>{label}</td>
-      <td style={{ ...text, textAlign: "end", whiteSpace: "nowrap", paddingInlineStart: "16px" }}>
-        {value}
-      </td>
+      <th scope="row" {...labelAttrs} style={{ ...text, textAlign: alignStart, ...breakable }}>
+        {label}
+      </th>
+      <td style={{ ...text, textAlign: alignEnd, whiteSpace: "nowrap", ...padStart }}>{value}</td>
     </tr>
   );
 }
@@ -264,7 +317,24 @@ const rule: CSSProperties = { borderTop: `1px solid ${theme.border}` };
  * An order's summary (D122): its number and date, each line with its quantity and total, the sums,
  * the tracking numbers (a carrier's link only when it is http(s)) and where it ships.
  */
-function OrderSummary({ order, labels }: { order: EmailOrder; labels: EmailLabels }) {
+function OrderSummary({
+  order,
+  labels,
+  dir,
+  labelAttrs,
+}: {
+  order: EmailOrder;
+  labels: EmailLabels;
+  dir: "ltr" | "rtl";
+  labelAttrs: FallbackAttrs;
+}) {
+  const alignStart = dir === "rtl" ? "right" : "left";
+  const alignEnd = dir === "rtl" ? "left" : "right";
+  const padStart: CSSProperties =
+    dir === "rtl"
+      ? { paddingRight: "16px", paddingInlineStart: "16px" }
+      : { paddingLeft: "16px", paddingInlineStart: "16px" };
+
   return (
     <table
       {...presentation}
@@ -276,38 +346,68 @@ function OrderSummary({ order, labels }: { order: EmailOrder; labels: EmailLabel
         <tr>
           <td style={{ padding: "16px 0 8px" }}>
             <p style={{ ...small, ...breakable }}>
-              {labels.order} {order.number} · {labels.placed}: {order.date}
+              <span {...labelAttrs}>{labels.order}</span> {order.number} ·{" "}
+              <span {...labelAttrs}>{labels.placed}</span>: {order.date}
             </p>
           </td>
         </tr>
         <tr>
           <td>
-            <table {...presentation} width="100%">
+            <table {...dataTable}>
+              <thead style={srOnly}>
+                <tr>
+                  <th scope="col" {...labelAttrs}>
+                    {labels.item}
+                  </th>
+                  <th scope="col" {...labelAttrs}>
+                    {labels.amount}
+                  </th>
+                </tr>
+              </thead>
               <tbody>
                 {order.lines.map((line, index) => (
                   <tr key={index}>
-                    <td style={{ padding: "8px 0", verticalAlign: "top", ...breakable }}>
+                    <th
+                      scope="row"
+                      style={{
+                        padding: "8px 0",
+                        verticalAlign: "top",
+                        fontWeight: 400,
+                        textAlign: alignStart,
+                        ...breakable,
+                      }}
+                    >
                       <p
                         style={{
                           margin: 0,
                           fontSize: "16px",
                           lineHeight: "24px",
+                          fontWeight: 400,
                           color: theme.foreground,
                         }}
                       >
                         {line.title}
                       </p>
-                      {line.detail ? <p style={{ ...small, ...breakable }}>{line.detail}</p> : null}
-                      <p style={small}>
-                        {labels.quantity}: {line.quantity}
+                      {line.detail ? (
+                        <p style={{ ...small, fontWeight: 400, ...breakable }}>{line.detail}</p>
+                      ) : null}
+                      <p style={{ ...small, fontWeight: 400 }}>
+                        <abbr
+                          title={labels.quantityFull}
+                          style={{ textDecoration: "none" }}
+                          {...labelAttrs}
+                        >
+                          {labels.quantity}
+                        </abbr>
+                        : {line.quantity}
                       </p>
-                    </td>
+                    </th>
                     <td
                       style={{
                         padding: "8px 0",
-                        paddingInlineStart: "16px",
+                        ...padStart,
                         verticalAlign: "top",
-                        textAlign: "end",
+                        textAlign: alignEnd,
                         whiteSpace: "nowrap",
                         fontSize: "16px",
                         lineHeight: "24px",
@@ -325,13 +425,25 @@ function OrderSummary({ order, labels }: { order: EmailOrder; labels: EmailLabel
         {order.totals.length > 0 ? (
           <tr>
             <td style={{ padding: "8px 0 0", ...rule }}>
-              <table {...presentation} width="100%">
+              <table {...dataTable}>
+                <thead style={srOnly}>
+                  <tr>
+                    <th scope="col" {...labelAttrs}>
+                      {labels.summaryItem}
+                    </th>
+                    <th scope="col" {...labelAttrs}>
+                      {labels.amount}
+                    </th>
+                  </tr>
+                </thead>
                 <tbody>
                   {order.totals.map((row, index) => (
                     <Row
                       key={index}
                       label={labels.totals[row.kind]}
                       value={row.amount}
+                      dir={dir}
+                      labelAttrs={labelAttrs}
                       strong={row.kind === "total" || row.kind === "refunded"}
                     />
                   ))}
@@ -343,9 +455,9 @@ function OrderSummary({ order, labels }: { order: EmailOrder; labels: EmailLabel
         {order.tracking?.length ? (
           <tr>
             <td style={{ padding: "16px 0 0", ...rule }}>
-              <p style={{ ...small, color: theme.foreground, fontWeight: 600 }}>
+              <h2 {...labelAttrs} style={{ ...small, color: theme.foreground, fontWeight: 600 }}>
                 {labels.tracking}
-              </p>
+              </h2>
               {order.tracking.map((parcel, index) => {
                 const href = safeLink(parcel.url, ["http:", "https:"]);
                 return (
@@ -365,6 +477,7 @@ function OrderSummary({ order, labels }: { order: EmailOrder; labels: EmailLabel
                       <a
                         href={href}
                         data-slot="email-tracking"
+                        aria-label={labels.trackParcel.replace("{number}", parcel.number)}
                         style={{
                           display: "inline-block",
                           padding: "12px 0",
@@ -385,7 +498,9 @@ function OrderSummary({ order, labels }: { order: EmailOrder; labels: EmailLabel
         {order.shipTo?.length ? (
           <tr>
             <td style={{ padding: "16px 0 0", ...rule }}>
-              <p style={{ ...small, color: theme.foreground, fontWeight: 600 }}>{labels.shipTo}</p>
+              <h2 {...labelAttrs} style={{ ...small, color: theme.foreground, fontWeight: 600 }}>
+                {labels.shipTo}
+              </h2>
               {order.shipTo.map((line, index) => (
                 <p key={index} style={{ ...small, ...breakable }}>
                   {line}
@@ -400,7 +515,15 @@ function OrderSummary({ order, labels }: { order: EmailOrder; labels: EmailLabel
 }
 
 /** A form's answers, a row each: the field's label, and the value as it was sent, as text. */
-function Answers({ answers, labels }: { answers: EmailForm["answers"]; labels: EmailLabels }) {
+function Answers({
+  answers,
+  labels,
+  labelAttrs,
+}: {
+  answers: EmailForm["answers"];
+  labels: EmailLabels;
+  labelAttrs: FallbackAttrs;
+}) {
   return (
     <table
       {...presentation}
@@ -411,28 +534,34 @@ function Answers({ answers, labels }: { answers: EmailForm["answers"]; labels: E
       <tbody>
         <tr>
           <td style={{ padding: "16px 0 8px" }}>
-            <p style={{ ...small, color: theme.foreground, fontWeight: 600 }}>{labels.answers}</p>
+            <h2 {...labelAttrs} style={{ ...small, color: theme.foreground, fontWeight: 600 }}>
+              {labels.answers}
+            </h2>
           </td>
         </tr>
-        {answers.map((answer, index) => (
-          <tr key={index}>
-            <td style={{ padding: "4px 0", ...breakable }}>
-              <p style={small}>{answer.label}</p>
-              <p
-                style={{
-                  margin: 0,
-                  fontSize: "16px",
-                  lineHeight: "24px",
-                  color: theme.foreground,
-                  whiteSpace: "pre-wrap",
-                  ...breakable,
-                }}
-              >
-                {answer.value}
-              </p>
-            </td>
-          </tr>
-        ))}
+        <tr>
+          <td style={{ padding: 0 }}>
+            <dl style={{ margin: 0 }}>
+              {answers.map((answer, index) => (
+                <div key={index} style={{ padding: "4px 0", ...breakable }}>
+                  <dt style={small}>{answer.label}</dt>
+                  <dd
+                    style={{
+                      margin: 0,
+                      fontSize: "16px",
+                      lineHeight: "24px",
+                      color: theme.foreground,
+                      whiteSpace: "pre-wrap",
+                      ...breakable,
+                    }}
+                  >
+                    {answer.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </td>
+        </tr>
       </tbody>
     </table>
   );
@@ -443,13 +572,36 @@ function Answers({ answers, labels }: { answers: EmailForm["answers"]; labels: E
  * and the button with its link. M3's three and the account and newsletter e-mails add nothing.
  */
 function EmailLayout({ email, input }: PreparedLayoutProps) {
+  const dir = directionOf(input.language);
+  const nonEnglish = baseLanguageOf(input.language) !== "en";
+  const attrsFor = (isFallback: boolean): FallbackAttrs =>
+    isFallback && nonEnglish ? (dir === "rtl" ? { lang: "en", dir: "ltr" } : { lang: "en" }) : {};
+
+  const hasFieldFallback = (field: EmailCopyField) =>
+    Boolean(email.fallbackFields?.includes(field));
+  const headingAttrs = attrsFor(hasFieldFallback("heading"));
+  const bodyFallback = hasFieldFallback("body") && nonEnglish;
+  const bodyAttrs = attrsFor(hasFieldFallback("body"));
+  const ctaAttrs = attrsFor(hasFieldFallback("cta"));
+  const labelAttrs = attrsFor(email.labelsFallback);
+
   return (
     <EmailFrame shop={input.shop} language={input.language}>
-      <Heading>{email.heading}</Heading>
-      <RichText document={email.body} />
-      {email.order ? <OrderSummary order={email.order} labels={email.labels} /> : null}
-      {email.answers?.length ? <Answers answers={email.answers} labels={email.labels} /> : null}
-      <ButtonAndLink email={email} />
+      <Heading attrs={headingAttrs}>{email.heading}</Heading>
+      {bodyFallback ? (
+        <div {...bodyAttrs}>
+          <RichText document={email.body} dir="ltr" />
+        </div>
+      ) : (
+        <RichText document={email.body} dir={dir} />
+      )}
+      {email.order ? (
+        <OrderSummary order={email.order} labels={email.labels} dir={dir} labelAttrs={labelAttrs} />
+      ) : null}
+      {email.answers?.length ? (
+        <Answers answers={email.answers} labels={email.labels} labelAttrs={labelAttrs} />
+      ) : null}
+      <ButtonAndLink email={email} ctaAttrs={ctaAttrs} />
     </EmailFrame>
   );
 }

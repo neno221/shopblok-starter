@@ -147,4 +147,37 @@ describe("cookie-consent-reserve bottom stack", () => {
     expect(getBottomStackHeight()).toBe(0);
     expect(root.style.getPropertyValue("--bottom-stack")).toBe("");
   });
+
+  it("stacks banner -> tray -> atc and caps each bar at 20dvh when all three are active", () => {
+    const root = document.documentElement;
+    const banner = makeEl(100);
+    const tray = makeEl(80);
+    const atc = makeEl(72);
+
+    const releaseBanner = reserveSpaceFor(banner, "banner");
+    const releaseTray = reserveSpaceFor(tray, "tray");
+    const releaseAtc = reserveSpaceFor(atc, "atc");
+
+    expect(banner.style.getPropertyValue("--bar-offset")).toBe("0px");
+    expect(tray.style.getPropertyValue("--bar-offset")).toBe("100px");
+    expect(atc.style.getPropertyValue("--bar-offset")).toBe("180px");
+    expect(root.style.getPropertyValue("--bottom-stack")).toBe("252px");
+    expect(root.style.getPropertyValue("--bottom-bar-max")).toBe("20dvh");
+    expect(root.style.getPropertyValue("padding-block-end")).toBe("252px");
+
+    releaseTray();
+    expect(atc.style.getPropertyValue("--bar-offset")).toBe("100px");
+    expect(root.style.getPropertyValue("--bottom-stack")).toBe("172px");
+    expect(root.style.getPropertyValue("--bottom-bar-max")).toBe("30dvh");
+
+    releaseBanner();
+    expect(atc.style.getPropertyValue("--bar-offset")).toBe("0px");
+    expect(root.style.getPropertyValue("--bottom-stack")).toBe("72px");
+    expect(root.style.getPropertyValue("--bottom-bar-max")).toBe("");
+
+    releaseAtc();
+    expect(atc.style.getPropertyValue("--bar-offset")).toBe("");
+    expect(root.style.getPropertyValue("--bottom-stack")).toBe("");
+    expect(getBottomStackHeight()).toBe(0);
+  });
 });

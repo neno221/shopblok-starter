@@ -442,7 +442,7 @@ describe("ShippingEstimator", () => {
       expect(postal().getAttribute("aria-describedby")).toBe(message.id);
       expect(postal().value).toBe("12");
       // Announced as it appears, and in words with the colour: the message is text.
-      expect(message.getAttribute("role")).toBe("alert");
+      expect(message.getAttribute("aria-live")).toBe("polite");
       expect(country().getAttribute("aria-invalid")).toBeNull();
       // And no answer is made up beside it.
       expect(document.querySelector("[data-slot=shipping-estimator-options]")).toBeNull();

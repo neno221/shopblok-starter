@@ -34,7 +34,7 @@
     --color-base-250: #bbbbc1;
     --color-base-300: #a1a1aa; /* --fg-disabled */
     --color-base-350: #898992;
-    --color-base-400: #71717a; /* --fg-muted */
+    --color-base-400: #6c6c75; /* --fg-muted, darkened for 4.73:1 on #f4f4f5 */
     --color-base-450: #62626b;
     --color-base-500: #52525b; /* --fg-subtle */
     --color-base-550: #494951;
@@ -79,7 +79,7 @@
     --color-error-350: #fc8193; /* Payload: #fd837b */
     --color-error-400: #fa677d; /* Payload: #f66d67 */
     --color-error-450: #f64b67; /* Payload: #ea5a56 */
-    --color-error-500: #eb2f54; /* Payload: #da4b48 */
+    --color-error-500: #cf1740; /* Payload: #da4b48, darkened for 5.46:1 on white */
     --color-error-550: #da1b45; /* Payload: #c83e3d */
     --color-error-600: #c6143f; /* Payload: #b63636 */
     --color-error-650: #af123b; /* Payload: #a12f2f */

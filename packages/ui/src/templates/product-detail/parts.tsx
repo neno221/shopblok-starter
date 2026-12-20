@@ -201,10 +201,12 @@ function DetailRoot({
   return (
     <Root
       id={mainId}
+      tabIndex={Root === "main" ? -1 : undefined}
       data-slot="product-detail-template"
       data-variant={member}
       className={cn(
         "mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-10 px-4 py-6 md:gap-16 md:px-6 md:py-8 lg:px-8",
+        Root === "main" && "focus:outline-none",
         frame,
         className,
       )}

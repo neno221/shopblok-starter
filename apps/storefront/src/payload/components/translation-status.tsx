@@ -82,6 +82,7 @@ export function TranslationStatusView({
                       <li key={index}>
                         <a
                           href={`?locale=${encodeURIComponent(each.language)}#${fieldAnchor(missing.path)}`}
+                          aria-label={`${missing.label} (${name})`}
                         >
                           {missing.label}
                         </a>
@@ -97,9 +98,9 @@ export function TranslationStatusView({
     );
   return (
     <section className="translation-status" aria-labelledby="translation-status-title">
-      <h3 id="translation-status-title" className="translation-status__title">
+      <h2 id="translation-status-title" className="translation-status__title">
         Translation
-      </h3>
+      </h2>
       {body}
       {live ? (
         <>

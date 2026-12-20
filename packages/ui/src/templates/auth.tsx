@@ -182,11 +182,13 @@ function AuthTemplate({
   return (
     <Root
       id={mainId}
+      tabIndex={Root === "main" ? -1 : undefined}
       data-slot="auth-template"
       data-variant="default"
       data-screen={screen.kind}
       className={cn(
         "mx-auto flex w-full max-w-md min-w-0 flex-col gap-6 px-4 py-8 md:py-12",
+        Root === "main" && "focus:outline-none",
         className,
       )}
     >

@@ -78,9 +78,11 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export async function generateMetadata(): Promise<Metadata> {
-  const messages = await getMessages();
-  return { title: messages.organisms.checkoutSteps.title, robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const [{ step }, messages] = await Promise.all([params, getMessages()]);
+  const base = messages.organisms.checkoutSteps.title;
+  const title = isStep(step) ? `${messages.templates.checkout.steps[step]} · ${base}` : base;
+  return { title, robots: { index: false, follow: false } };
 }
 
 const isStep = (value: string): value is CheckoutStepId =>
@@ -142,14 +144,15 @@ export default async function CheckoutStepPage({ params, searchParams }: Props) 
     return (
       <main
         id="main"
-        className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 md:px-6 md:py-12 lg:px-8"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 focus:outline-none md:px-6 md:py-12 lg:px-8"
       >
         <EmptyState
           icon={ShoppingBagIcon}
           title={words.empty.title}
           text={words.empty.text}
           action={{ label: words.empty.continue, href: context.url("/store") }}
-          headingLevel={2}
+          headingLevel={1}
           prefetch={SHELL_PREFETCH}
         />
       </main>

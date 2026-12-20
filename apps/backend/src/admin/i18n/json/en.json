@@ -29,7 +29,13 @@
     "feature": "Feature",
     "unfeature": "Unfeature",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "clearSelection": "Clear selection",
+    "bulkLabel": "Bulk review actions",
+    "approveFor": "Approve review by {{author}}",
+    "rejectFor": "Reject review by {{author}}",
+    "featureFor": "Feature review by {{author}}",
+    "unfeatureFor": "Unfeature review by {{author}}"
   },
   "boolean": {
     "yes": "Yes",
@@ -39,12 +45,54 @@
     "updated": "Review updated.",
     "batchUpdated": "Updated {{count}} reviews.",
     "selectedCount": "{{count}} selected",
-    "empty": "No reviews match the current filters.",
+    "empty": "No reviews yet.",
+    "filteredEmpty": "No reviews match the current filters.",
+    "showingCount": "Showing {{count}} reviews.",
+    "loading": "Loading reviews…",
     "loadError": "Could not load reviews."
+  },
+  "pagination": {
+    "label": "Reviews pagination",
+    "pageOf": "Page {{page}} of {{total}}",
+    "of": "of",
+    "results": "results",
+    "pages": "pages",
+    "prev": "Prev",
+    "next": "Next"
   },
   "widget": {
     "title": "Product reviews",
     "summary": "{{average}} / 5 from {{count}} approved reviews",
     "noReviews": "No reviews for this product yet."
+  },
+  "payload": {
+    "title": "Payload",
+    "description": "Products, categories and collections follow Medusa into Payload on every change, and a reconcile runs every ten minutes.",
+    "syncNow": "Sync now",
+    "synced": "Synced to Payload",
+    "syncedWithErrors": "Synced, with errors",
+    "loading": "Loading Payload sync status…",
+    "loadError": "Could not load Payload sync status.",
+    "notConfigured": "The sync is off: set PAYLOAD_SERVER_URL and PAYLOAD_API_KEY in apps/backend/.env (pnpm bootstrap writes both) and restart the server.",
+    "noRun": "No run since the server started.",
+    "lastRun": "Last run: {{kind}}, finished {{finishedAt}}.",
+    "kind": {
+      "bulk": "bulk",
+      "reconcile": "reconcile"
+    },
+    "tableLabel": "Payload sync counts",
+    "columns": {
+      "collection": "Collection",
+      "created": "Created",
+      "updated": "Updated",
+      "deleted": "Deleted",
+      "unchanged": "Unchanged",
+      "failed": "Failed"
+    },
+    "collections": {
+      "products": "Products",
+      "categories": "Categories",
+      "collections": "Collections"
+    }
   }
 }

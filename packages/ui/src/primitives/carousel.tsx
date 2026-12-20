@@ -57,6 +57,13 @@ function useCarousel() {
   return context;
 }
 
+type CarouselNameProps =
+  | { "aria-label": string; "aria-labelledby"?: string }
+  | { "aria-label"?: string; "aria-labelledby": string };
+
+const INTERACTIVE_KEY_TARGETS =
+  'input, textarea, select, [contenteditable], [role="slider"], [role="radiogroup"], [role="tablist"], [role="menu"], [role="listbox"]';
+
 /** Give the region an accessible name too (`aria-label` or `aria-labelledby`): "Related products". */
 function Carousel({
   orientation = "horizontal",
@@ -67,13 +74,15 @@ function Carousel({
   slideRoleDescriptionLabel,
   dir,
   className,
+  onKeyDown,
   children,
   ...props
-}: React.ComponentProps<"div"> & CarouselProps) {
+}: Omit<React.ComponentProps<"div">, "aria-label" | "aria-labelledby"> &
+  CarouselProps &
+  CarouselNameProps) {
   const contextDirection = useDirection();
   // One direction for embla and the arrow keys: `opts.direction`, else `dir`, else the context's.
-  const direction =
-    opts?.direction ?? (dir === "rtl" || dir === "ltr" ? dir : contextDirection);
+  const direction = opts?.direction ?? (dir === "rtl" || dir === "ltr" ? dir : contextDirection);
   const [carouselRef, api] = useEmblaCarousel(
     {
       ...opts,
@@ -101,6 +110,9 @@ function Carousel({
 
   const handleKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
+      onKeyDown?.(event);
+      if (event.defaultPrevented) return;
+      if ((event.target as Element | null)?.closest(INTERACTIVE_KEY_TARGETS)) return;
       // Horizontal: the key on the side of the previous slide, which is the right in right-to-left.
       const previousKey =
         orientation === "vertical" ? "ArrowUp" : direction === "rtl" ? "ArrowRight" : "ArrowLeft";
@@ -114,7 +126,7 @@ function Carousel({
         scrollNext();
       }
     },
-    [orientation, direction, scrollPrev, scrollNext],
+    [onKeyDown, orientation, direction, scrollPrev, scrollNext],
   );
 
   React.useEffect(() => {
@@ -150,7 +162,7 @@ function Carousel({
       }}
     >
       <div
-        onKeyDownCapture={handleKeyDown}
+        onKeyDown={handleKeyDown}
         className={cn("relative", className)}
         role="region"
         aria-roledescription={roleDescriptionLabel}
@@ -207,6 +219,7 @@ function CarouselPrevious({
   className,
   variant = "outline",
   size = "icon",
+  focusableWhenDisabled = true,
   label,
   ...props
 }: CarouselButtonProps) {
@@ -219,13 +232,14 @@ function CarouselPrevious({
       size={size}
       aria-label={label}
       className={cn(
-        "absolute touch-manipulation rounded-full",
+        "absolute touch-manipulation rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50",
         orientation === "horizontal"
           ? "inset-y-0 -start-12 my-auto"
           : "inset-x-0 -top-12 mx-auto rotate-90",
         className,
       )}
       disabled={!canScrollPrev}
+      focusableWhenDisabled={focusableWhenDisabled}
       onClick={scrollPrev}
       {...props}
     >
@@ -241,6 +255,7 @@ function CarouselNext({
   className,
   variant = "outline",
   size = "icon",
+  focusableWhenDisabled = true,
   label,
   ...props
 }: CarouselButtonProps) {
@@ -253,13 +268,14 @@ function CarouselNext({
       size={size}
       aria-label={label}
       className={cn(
-        "absolute touch-manipulation rounded-full",
+        "absolute touch-manipulation rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50",
         orientation === "horizontal"
           ? "inset-y-0 -end-12 my-auto"
           : "inset-x-0 -bottom-12 mx-auto rotate-90",
         className,
       )}
       disabled={!canScrollNext}
+      focusableWhenDisabled={focusableWhenDisabled}
       onClick={scrollNext}
       {...props}
     >

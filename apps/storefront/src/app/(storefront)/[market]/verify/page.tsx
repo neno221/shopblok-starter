@@ -1,8 +1,10 @@
 import { AuthTemplate, authCopy } from "@shopblok/ui/templates/auth";
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { getMessages } from "next-intl/server";
+import { cache } from "react";
 import { sendVerificationAgain, signIn } from "../../../../lib/actions/auth";
-import { authErrorsOf, authMetadata, authPageContext, param } from "../../../../lib/auth-page";
+import { authErrorsOf, authPageContext, param } from "../../../../lib/auth-page";
 import { readFlash } from "../../../../lib/flash";
 import { confirmVerification, pendingVerification } from "../../../../lib/medusa/customer";
 import { MedusaRequestError } from "../../../../lib/medusa/sdk";
@@ -20,8 +22,32 @@ export const instant = false;
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export async function generateMetadata(): Promise<Metadata> {
-  return authMetadata((auth) => auth.checkEmail.title);
+type VerificationOutcome =
+  { kind: "ok"; email: string } | { kind: "expired" } | { kind: "too-many"; retryAfter: number };
+
+const verifyCode = cache(async (code: string): Promise<VerificationOutcome> => {
+  try {
+    const email = await confirmVerification(code);
+    return email === null ? { kind: "expired" } : { kind: "ok", email };
+  } catch (error) {
+    if (!(error instanceof MedusaRequestError) || error.status !== 429) throw error;
+    return { kind: "too-many", retryAfter: error.retryAfter ?? 60 };
+  }
+});
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const [query, messages] = await Promise.all([searchParams, getMessages()]);
+  const auth = messages.templates.auth;
+  const code = param(query.code);
+  let title = auth.checkEmail.title;
+  if (code !== undefined && code !== "" && code.length <= 512) {
+    const outcome = await verifyCode(code);
+    title =
+      outcome.kind === "expired"
+        ? auth.linkExpired.title
+        : `${auth.checkEmail.title} · ${auth.login.title}`;
+  }
+  return { title, robots: { index: false, follow: false } };
 }
 
 export default async function VerifyPage({ searchParams }: Props) {
@@ -30,13 +56,10 @@ export default async function VerifyPage({ searchParams }: Props) {
   const shared = { copy: authCopy(messages), locale: market.htmlLang, prefetch: SHELL_PREFETCH };
   const code = param(query.code);
   if (code !== undefined && code !== "" && code.length <= 512) {
-    let email: string | null;
-    try {
-      email = await confirmVerification(code);
-    } catch (error) {
+    const outcome = await verifyCode(code);
+    if (outcome.kind === "too-many") {
       // M7 D142: over Medusa's limit on confirmations, the sign-in says how long to wait; the link
       // still works after that.
-      if (!(error instanceof MedusaRequestError) || error.status !== 429) throw error;
       return (
         <AuthTemplate
           variant="default"
@@ -47,12 +70,12 @@ export default async function VerifyPage({ searchParams }: Props) {
             forgotHref: hrefs.forgot,
           }}
           action={signIn.bind(null, market.key)}
-          errors={{ form: "too-many", retryAfter: error.retryAfter ?? 60 }}
+          errors={{ form: "too-many", retryAfter: outcome.retryAfter }}
           {...shared}
         />
       );
     }
-    if (email === null)
+    if (outcome.kind === "expired")
       return (
         <AuthTemplate
           variant="default"
@@ -65,7 +88,7 @@ export default async function VerifyPage({ searchParams }: Props) {
         variant="default"
         screen={{
           kind: "login",
-          email,
+          email: outcome.email,
           notice: "verified",
           registerHref: hrefs.register,
           forgotHref: hrefs.forgot,

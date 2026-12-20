@@ -368,9 +368,9 @@ function HeaderSearch({ header, className }: { header: HeaderProps; className?: 
  */
 function HeaderWideSearch({ header, className }: { header: HeaderProps; className?: string }) {
   const { utilities, copy, prefetch } = header;
-  // The slot is the overlay's own button, the same at every width, in the field's place.
+  // The slot is the overlay's own trigger, in the field's place (`lg:w-full` so wide styling spans).
   if (header.search !== undefined)
-    return <SearchSlot className={className}>{header.search}</SearchSlot>;
+    return <SearchSlot className={cn("lg:w-full", className)}>{header.search}</SearchSlot>;
   if (utilities.search === undefined) return null;
   return (
     <NextLink

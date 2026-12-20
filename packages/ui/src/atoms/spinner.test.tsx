@@ -4,11 +4,22 @@ import { longLabels } from "../test-support/long-labels";
 import { Spinner } from "./spinner";
 
 describe("Spinner", () => {
-  it("is a status named by its label prop, with no English of its own", () => {
+  it("is a status with a visually hidden text node and stops spinning under reduced motion", () => {
     render(<Spinner label="Wird geladen" />);
-    const status = screen.getByRole("status", { name: "Wird geladen" });
-    expect(status.getAttribute("aria-label")).toBe("Wird geladen");
-    expect(status.className).toContain("motion-reduce:");
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("Wird geladen");
+    const svg = status.querySelector("svg");
+    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+    expect(svg?.getAttribute("class")).toContain("motion-reduce:animate-none");
+  });
+
+  it("renders a plain decorative svg without a live region when aria-hidden is true", () => {
+    const { container } = render(<Spinner aria-hidden="true" label="Saving…" />);
+    expect(screen.queryByRole("status")).toBeNull();
+    const svg = container.querySelector("svg[data-slot=spinner]");
+    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+    expect(svg?.getAttribute("class")).toContain("motion-reduce:animate-none");
+    expect(container.textContent).toBe("");
   });
 
   it("requires the label", () => {
@@ -18,6 +29,6 @@ describe("Spinner", () => {
 
   it.each(longLabels)("takes a long %s label", (_locale, strings) => {
     render(<Spinner label={strings.helpText} />);
-    expect(screen.getByRole("status", { name: strings.helpText })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe(strings.helpText);
   });
 });

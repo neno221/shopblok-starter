@@ -69,8 +69,14 @@ export function ViewportSwitcher({
             {option === "all" ? labels.all : `${option} px`}
           </button>
         ))}
-        <a className="ms-auto text-sm underline" href={frameSrc} target="_blank" rel="noreferrer">
+        <a
+          className="ms-auto text-sm underline"
+          href={frameSrc}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           {labels.openFrame}
+          <span className="sr-only"> (opens in a new tab)</span>
         </a>
       </div>
       <div ref={box} className="mt-4 w-full overflow-hidden">

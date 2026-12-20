@@ -53,7 +53,7 @@ describe("MediaWithTextSection", () => {
       />,
     );
     const outline = screen.getByRole("link", { name: "Shop" });
-    expect(outline.className).toContain("border-border");
+    expect(outline.className).toContain("border-input");
     const press = screen.getByRole("link", { name: "Press (Opens in a new tab)" });
     expect(press.getAttribute("target")).toBe("_blank");
     expect(press.getAttribute("rel")).toBe("noopener noreferrer");

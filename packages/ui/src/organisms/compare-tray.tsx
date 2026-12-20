@@ -223,7 +223,7 @@ function CompareTray({
                 onClick={() => remove(index)}
                 className="z-10 rounded-full hover:bg-transparent max-sm:absolute max-sm:-end-2 max-sm:-top-2 sm:shrink-0"
               >
-                <span className="flex size-7 items-center justify-center rounded-full border border-border bg-background shadow-xs group-hover/button:bg-muted">
+                <span className="flex size-7 items-center justify-center rounded-full border border-input bg-background shadow-xs group-hover/button:bg-muted">
                   <XIcon className="size-4" />
                 </span>
               </IconButton>

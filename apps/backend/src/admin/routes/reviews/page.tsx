@@ -11,7 +11,6 @@ import {
   StatusBadge,
   Text,
   createDataTableColumnHelper,
-  createDataTableCommandHelper,
   createDataTableFilterHelper,
   toast,
   useDataTable,
@@ -49,7 +48,6 @@ type AdminReviewsResponse = {
 const PAGE_SIZE = 20;
 const columnHelper = createDataTableColumnHelper<AdminReview>();
 const filterHelper = createDataTableFilterHelper<AdminReview>();
-const commandHelper = createDataTableCommandHelper();
 
 const statusColor = (status: ReviewStatus): "green" | "orange" | "red" => {
   if (status === "approved") return "green";
@@ -218,6 +216,7 @@ const ReviewsPage = () => {
                   size="small"
                   variant="secondary"
                   disabled={moderateOne.isPending}
+                  aria-label={t("actions.approveFor", { author: item.author_name })}
                   onClick={() => moderateOne.mutate({ id: item.id, status: "approved" })}
                 >
                   {t("actions.approve")}
@@ -228,6 +227,7 @@ const ReviewsPage = () => {
                   size="small"
                   variant="secondary"
                   disabled={moderateOne.isPending}
+                  aria-label={t("actions.rejectFor", { author: item.author_name })}
                   onClick={() => moderateOne.mutate({ id: item.id, status: "rejected" })}
                 >
                   {t("actions.reject")}
@@ -238,6 +238,11 @@ const ReviewsPage = () => {
                   size="small"
                   variant="transparent"
                   disabled={moderateOne.isPending}
+                  aria-label={
+                    item.featured
+                      ? t("actions.unfeatureFor", { author: item.author_name })
+                      : t("actions.featureFor", { author: item.author_name })
+                  }
                   onClick={() => moderateOne.mutate({ id: item.id, featured: !item.featured })}
                 >
                   {item.featured ? t("actions.unfeature") : t("actions.feature")}
@@ -297,34 +302,15 @@ const ReviewsPage = () => {
     [t],
   );
 
-  const commands = useMemo(
-    () => [
-      commandHelper.command({
-        label: t("actions.approve"),
-        shortcut: "a",
-        action: async (selection) => {
-          const ids = Object.keys(selection).filter((id) => selection[id]);
-          if (ids.length > 0) await moderateBatch.mutateAsync({ ids, status: "approved" });
-        },
-      }),
-      commandHelper.command({
-        label: t("actions.reject"),
-        shortcut: "r",
-        action: async (selection) => {
-          const ids = Object.keys(selection).filter((id) => selection[id]);
-          if (ids.length > 0) await moderateBatch.mutateAsync({ ids, status: "rejected" });
-        },
-      }),
-      commandHelper.command({
-        label: t("actions.feature"),
-        shortcut: "f",
-        action: async (selection) => {
-          const ids = Object.keys(selection).filter((id) => selection[id]);
-          if (ids.length > 0) await moderateBatch.mutateAsync({ ids, featured: true });
-        },
-      }),
-    ],
-    [moderateBatch, t],
+  const selectedIds = useMemo(
+    () => Object.keys(rowSelection).filter((id) => rowSelection[id]),
+    [rowSelection],
+  );
+
+  const hasActiveFilters = useMemo(
+    () =>
+      Object.values(filtering).some((value) => typeof value === "string" && value.trim() !== ""),
+    [filtering],
   );
 
   const table = useDataTable({
@@ -334,7 +320,6 @@ const ReviewsPage = () => {
     rowCount: data?.count ?? 0,
     isLoading,
     filters,
-    commands,
     pagination: {
       state: pagination,
       onPaginationChange: setPagination,
@@ -352,6 +337,15 @@ const ReviewsPage = () => {
     },
   });
 
+  const liveStatus =
+    isLoading || isError
+      ? ""
+      : (data?.count ?? 0) === 0
+        ? hasActiveFilters
+          ? t("messages.filteredEmpty")
+          : t("messages.empty")
+        : t("messages.showingCount", { count: data?.count ?? 0 });
+
   return (
     <Container className="divide-y p-0">
       <div className="flex items-center justify-between px-6 py-4">
@@ -362,24 +356,82 @@ const ReviewsPage = () => {
           </Text>
         </div>
       </div>
+      <div role="status" aria-live="polite" className="sr-only">
+        {liveStatus}
+      </div>
       {isError ? (
-        <div className="px-6 py-4">
+        <div role="alert" className="px-6 py-4">
           <Text size="small" className="text-ui-fg-error">
             {t("messages.loadError")}
           </Text>
         </div>
       ) : (
         <DataTable instance={table}>
-          <DataTable.Toolbar className="flex items-center justify-between gap-2 px-6 py-4">
+          <DataTable.Toolbar className="flex flex-wrap items-center justify-between gap-2 px-6 py-4">
             <DataTable.FilterMenu />
+            {selectedIds.length > 0 && (
+              <div
+                role="region"
+                aria-label={t("actions.bulkLabel")}
+                className="flex flex-wrap items-center gap-2"
+              >
+                <Text size="small" weight="plus">
+                  {t("messages.selectedCount", { count: selectedIds.length })}
+                </Text>
+                <Button
+                  type="button"
+                  size="small"
+                  variant="secondary"
+                  disabled={moderateBatch.isPending}
+                  onClick={() => moderateBatch.mutate({ ids: selectedIds, status: "approved" })}
+                >
+                  {t("actions.approve")}
+                </Button>
+                <Button
+                  type="button"
+                  size="small"
+                  variant="secondary"
+                  disabled={moderateBatch.isPending}
+                  onClick={() => moderateBatch.mutate({ ids: selectedIds, status: "rejected" })}
+                >
+                  {t("actions.reject")}
+                </Button>
+                <Button
+                  type="button"
+                  size="small"
+                  variant="secondary"
+                  disabled={moderateBatch.isPending}
+                  onClick={() => moderateBatch.mutate({ ids: selectedIds, featured: true })}
+                >
+                  {t("actions.feature")}
+                </Button>
+                <Button
+                  type="button"
+                  size="small"
+                  variant="transparent"
+                  disabled={moderateBatch.isPending}
+                  onClick={() => setRowSelection({})}
+                >
+                  {t("actions.clearSelection")}
+                </Button>
+              </div>
+            )}
           </DataTable.Toolbar>
           <DataTable.Table
             emptyState={{
               empty: { heading: t("title"), description: t("messages.empty") },
+              filtered: { heading: t("title"), description: t("messages.filteredEmpty") },
             }}
           />
-          <DataTable.Pagination />
-          <DataTable.CommandBar selectedLabel={(count) => t("messages.selectedCount", { count })} />
+          <DataTable.Pagination
+            translations={{
+              of: t("pagination.of"),
+              results: t("pagination.results"),
+              pages: t("pagination.pages"),
+              prev: t("pagination.prev"),
+              next: t("pagination.next"),
+            }}
+          />
         </DataTable>
       )}
     </Container>

@@ -37,9 +37,14 @@ function CmsPageTemplate({
   return (
     <Root
       id={mainId}
+      tabIndex={Root === "main" ? -1 : undefined}
       data-slot="cms-page-template"
       data-heading={heading}
-      className={cn("flex w-full min-w-0 flex-col pb-12 md:pb-16", className)}
+      className={cn(
+        "flex w-full min-w-0 flex-col pb-12 md:pb-16",
+        Root === "main" && "focus:outline-none",
+        className,
+      )}
     >
       {head ? (
         <div

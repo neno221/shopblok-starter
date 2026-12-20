@@ -20,15 +20,16 @@ export function HeldCart({ words, signInHref }: HeldCartProps) {
   return (
     <main
       id="main"
+      tabIndex={-1}
       data-slot="held-cart"
-      className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 md:px-6 md:py-12 lg:px-8"
+      className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 focus:outline-none md:px-6 md:py-12 lg:px-8"
     >
       <EmptyState
         icon={LockKeyholeIcon}
         title={words.title}
         text={words.text}
         action={{ label: words.signIn, href: signInHref }}
-        headingLevel={2}
+        headingLevel={1}
         prefetch={SHELL_PREFETCH}
       />
     </main>

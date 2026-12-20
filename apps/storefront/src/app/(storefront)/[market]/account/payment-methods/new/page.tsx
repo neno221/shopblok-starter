@@ -1,13 +1,9 @@
 import { AccountTemplate } from "@shopblok/ui/templates/account";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getMessages } from "next-intl/server";
 import { SetupElementIsland } from "../../../../../../components/account/setup-element-island";
-import {
-  accountMetadata,
-  accountPageContext,
-  accountProps,
-  SignInFirst,
-} from "../../../../../../lib/account-page";
+import { accountPageContext, accountProps, SignInFirst } from "../../../../../../lib/account-page";
 import { regionStripeKey } from "../../../../../../lib/medusa/payment";
 
 // M6 D119 (T101): "Add a payment method": Stripe's Payment Element for a SetupIntent of the
@@ -18,7 +14,11 @@ import { regionStripeKey } from "../../../../../../lib/medusa/payment";
 export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
-  return accountMetadata((account) => account.paymentMethods.title);
+  const messages = await getMessages();
+  return {
+    title: messages.organisms.paymentMethodsManager.add,
+    robots: { index: false, follow: false },
+  };
 }
 
 export default async function NewPaymentMethodPage() {

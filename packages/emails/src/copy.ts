@@ -1,5 +1,5 @@
 import { paragraphs, richTextHasText } from "./rich-text";
-import type { EmailCopy } from "./types";
+import type { EmailCopy, EmailCopyField } from "./types";
 
 // An e-mail's copy from its stored template (D84, D121), the one rule for both apps: the backend
 // (Medusa's e-mails, `lib/email-copy.ts`) and the storefront (Payload's own e-mails,
@@ -15,9 +15,7 @@ export type EnglishCopy = {
 };
 
 /** A template as Payload answers it, in one language; a field it has none for is missing. */
-export type StoredCopy = Partial<
-  Record<"subject" | "preheader" | "heading" | "cta" | "body", unknown>
->;
+export type StoredCopy = Partial<Record<EmailCopyField, unknown>>;
 
 export type CopyFromTemplate = {
   /** The copy as written: `{{variables}}` not filled in, the body as rich text. */
@@ -41,15 +39,28 @@ export function copyFromTemplate(
   language: string,
 ): CopyFromTemplate {
   const subject = text(stored?.subject);
+  const preheader = text(stored?.preheader);
+  const heading = text(stored?.heading);
   const body = stored?.body;
+  const hasBody = richTextHasText(body);
+  const cta = text(stored?.cta);
   const fromPayload = subject !== undefined;
+  const baseLang = language.toLowerCase().split(/[-_]/)[0] ?? "";
+  const fallbackFields: EmailCopyField[] = [];
+  if (fromPayload && baseLang !== "en") {
+    if (preheader === undefined) fallbackFields.push("preheader");
+    if (heading === undefined) fallbackFields.push("heading");
+    if (!hasBody) fallbackFields.push("body");
+    if (cta === undefined) fallbackFields.push("cta");
+  }
   return {
     copy: {
       subject: subject ?? english.subject,
-      preheader: text(stored?.preheader) ?? english.preheader,
-      heading: text(stored?.heading) ?? english.heading,
-      body: richTextHasText(body) ? body : paragraphs(english.body),
-      cta: text(stored?.cta) ?? english.cta,
+      preheader: preheader ?? english.preheader,
+      heading: heading ?? english.heading,
+      body: hasBody ? body : paragraphs(english.body),
+      cta: cta ?? english.cta,
+      ...(fallbackFields.length > 0 ? { fallbackFields } : {}),
     },
     language: fromPayload ? language : "en",
     source: fromPayload ? "payload" : "built-in",

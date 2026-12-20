@@ -37,10 +37,12 @@ function OrderConfirmationDefault(props: OrderConfirmationTemplateProps) {
   return (
     <Root
       id={mainId}
+      tabIndex={Root === "main" ? -1 : undefined}
       data-slot="order-confirmation-template"
       data-variant="default"
       className={cn(
         "mx-auto grid w-full max-w-7xl min-w-0 grid-cols-1 gap-8 px-4 py-8 md:px-6 md:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] lg:items-start lg:gap-x-10 lg:px-8",
+        Root === "main" && "focus:outline-none",
         className,
       )}
     >
@@ -67,7 +69,7 @@ function OrderConfirmationDefault(props: OrderConfirmationTemplateProps) {
         rowCopy={copy.rows}
         locale={locale}
         defaultOpen
-        className="lg:sticky lg:top-4"
+        className="lg:sticky lg:top-[calc(var(--header-offset,0px)+1rem)]"
       />
     </Root>
   );

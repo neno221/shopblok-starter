@@ -72,13 +72,44 @@ describe("QuantityStepper", () => {
     const user = userEvent.setup();
     render(<QuantityStepper {...labels} defaultValue={2} />);
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Quantity" }));
-    expect(screen.getByRole("button", { name: "Decrease quantity" }).getAttribute("tabindex")).toBe(
-      "-1",
-    );
+    const input = screen.getByRole("textbox", { name: "Quantity" });
+    const minus = screen.getByRole("button", { name: "Decrease quantity" });
+    const plus = screen.getByRole("button", { name: "Increase quantity" });
+    expect(document.activeElement).toBe(input);
+    expect(minus.getAttribute("tabindex")).toBe("-1");
     const group = document.querySelector("[data-slot=quantity-stepper-group]");
     expect(group?.className).toContain("has-[:focus-visible]:ring-ring");
     expect(group?.className).not.toContain("ring-ring/");
+    for (const control of [minus, input, plus]) {
+      expect(control.className).toContain("focus-visible:ring-ring");
+      expect(control.className).toContain("focus-visible:ring-inset");
+    }
+  });
+
+  it("clears Base UI's English aria-roledescription on the input", () => {
+    render(<QuantityStepper {...labels} defaultValue={2} />);
+    const input = screen.getByRole("textbox", { name: "Quantity" });
+    expect(input.getAttribute("aria-roledescription")).toBeNull();
+  });
+
+  it("forwards aria-invalid, aria-describedby and aria-errormessage to the input, not the root div", () => {
+    const { container } = render(
+      <QuantityStepper
+        {...labels}
+        defaultValue={2}
+        aria-invalid="true"
+        aria-describedby="qty-hint"
+        aria-errormessage="qty-err"
+      />,
+    );
+    const root = container.querySelector("[data-slot=quantity-stepper]");
+    const input = screen.getByRole("textbox", { name: "Quantity" });
+    expect(root?.hasAttribute("aria-invalid")).toBe(false);
+    expect(root?.hasAttribute("aria-describedby")).toBe(false);
+    expect(root?.hasAttribute("aria-errormessage")).toBe(false);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(input.getAttribute("aria-describedby")).toBe("qty-hint");
+    expect(input.getAttribute("aria-errormessage")).toBe("qty-err");
   });
 
   it("does nothing when disabled", async () => {

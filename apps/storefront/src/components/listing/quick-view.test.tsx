@@ -214,17 +214,13 @@ describe("the quick view's island (T83)", () => {
     ]);
     const { getSnapshot } = await import("../../lib/visitor/store");
     expect(getSnapshot()).toMatchObject({ cartCount: 2 });
-    // The header's quick cart hears of the line, as after the product page's add (PR 120, item 2).
+    // The header's quick cart hears of the line, as after the product page's add (PR 120, item 2),
+    // and QuickView closes so QuickCartDropdown does not compete with an open modal trap.
     expect(announced).toEqual(["line_1"]);
+    expect(document.querySelector('[data-slot="quick-view"]')).toBeNull();
     const status = (within: Element | null) =>
       within?.querySelector('[data-slot="buy-box-status"]')?.textContent ?? "";
-    expect(status(dialog)).toContain(catalog.organisms.buyBox.added);
-    // Closed and opened again by another press: this opening has no add in it yet (item 3).
-    await act(async () => {
-      dialog?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    });
-    await flush();
-    expect(document.querySelector('[data-slot="quick-view"]')).toBeNull();
+    // Opened again by another press: this opening has no add in it yet (item 3).
     await act(async () =>
       root.render(
         <QuickViewIsland

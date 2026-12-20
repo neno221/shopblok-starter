@@ -15,7 +15,13 @@ import {
   CartLineUnitPrice,
   cartLineWords,
 } from "@shopblok/ui/molecules/cart-line-item";
-import { CartFrame, CartFreeShipping, CartLines, CartSummary, type CartTemplateProps } from "./parts";
+import {
+  CartFrame,
+  CartFreeShipping,
+  CartLines,
+  CartSummary,
+  type CartTemplateProps,
+} from "./parts";
 
 const head = "py-3 text-start text-sm leading-snug font-medium text-muted-foreground";
 
@@ -24,75 +30,83 @@ function CartTableRows({ props }: { props: CartTemplateProps }) {
   const { cart, copy, locale, updateAction, removeAction, prefetch, mainId = "main" } = props;
   const words = copy.page.table;
   return (
-    <table data-slot="cart-table" className="w-full min-w-0 border-collapse max-md:hidden">
-      <caption className="sr-only">{copy.page.lines}</caption>
-      <thead>
-        <tr className="border-b">
-          <th scope="col" className={cn(head, "pe-4")}>
-            {words.product}
-          </th>
-          <th scope="col" className={cn(head, "px-4 text-end")}>
-            {words.price}
-          </th>
-          <th scope="col" className={cn(head, "px-4")}>
-            {words.quantity}
-          </th>
-          <th scope="col" className={cn(head, "ps-4 text-end")}>
-            {words.total}
-          </th>
-        </tr>
-      </thead>
-      <tbody className="divide-y border-b">
-        {cart.lines.map((line) => {
-          const lineWords = cartLineWords(line, copy.line, locale);
-          const parts = { line, copy: copy.line, locale, words: lineWords };
-          const titleId = `${mainId}-line-${line.id}`;
-          return (
-            <tr
-              key={line.id}
-              data-slot="cart-table-row"
-              data-stock={line.stock.status}
-              className="align-top"
-            >
-              <td className="py-4 pe-4">
-                <div className="flex min-w-0 gap-4">
-                  <CartLineMedia line={line} className="shrink-0" />
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <CartLineDetails
-                      line={line}
-                      words={lineWords}
-                      titleId={titleId}
-                      heading="h2"
-                      prefetch={prefetch}
-                    />
+    <div
+      data-slot="cart-table-region"
+      role="region"
+      aria-label={copy.page.lines}
+      tabIndex={0}
+      className="max-md:hidden w-full overflow-x-auto rounded-sm outline-hidden focus-visible:ring-3 focus-visible:ring-ring"
+    >
+      <table data-slot="cart-table" className="w-full min-w-0 border-collapse max-md:hidden">
+        <caption className="sr-only">{copy.page.lines}</caption>
+        <thead>
+          <tr className="border-b">
+            <th scope="col" className={cn(head, "pe-4")}>
+              {words.product}
+            </th>
+            <th scope="col" className={cn(head, "px-4 text-end")}>
+              {words.price}
+            </th>
+            <th scope="col" className={cn(head, "px-4")}>
+              {words.quantity}
+            </th>
+            <th scope="col" className={cn(head, "ps-4 text-end")}>
+              {words.total}
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y border-b">
+          {cart.lines.map((line) => {
+            const lineWords = cartLineWords(line, copy.line, locale);
+            const parts = { line, copy: copy.line, locale, words: lineWords };
+            const titleId = `${mainId}-line-${line.id}`;
+            return (
+              <tr
+                key={line.id}
+                data-slot="cart-table-row"
+                data-stock={line.stock.status}
+                className="align-top"
+              >
+                <th scope="row" className="py-4 pe-4 text-start font-normal">
+                  <div className="flex min-w-0 gap-4">
+                    <CartLineMedia line={line} className="shrink-0" />
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                      <CartLineDetails
+                        line={line}
+                        words={lineWords}
+                        titleId={titleId}
+                        heading="h2"
+                        prefetch={prefetch}
+                      />
+                    </div>
                   </div>
-                </div>
-              </td>
-              <td className="px-4 py-4">
-                <CartLineUnitPrice {...parts} className="min-h-11 items-center" />
-              </td>
-              <td className="px-4 py-4">
-                <CartLineControls
-                  {...parts}
-                  updateAction={updateAction}
-                  removeAction={removeAction}
-                  className="flex-nowrap"
-                />
-                <CartLineStatus copy={copy.line} />
-              </td>
-              <td className="py-4 ps-4 text-end">
-                <CartLineTotal
-                  line={line}
-                  copy={copy.line}
-                  locale={locale}
-                  className="flex min-h-11 items-center justify-end"
-                />
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+                </th>
+                <td className="px-4 py-4">
+                  <CartLineUnitPrice {...parts} className="min-h-11 items-center" />
+                </td>
+                <td className="px-4 py-4">
+                  <CartLineControls
+                    {...parts}
+                    updateAction={updateAction}
+                    removeAction={removeAction}
+                    className="flex-nowrap"
+                  />
+                  <CartLineStatus copy={copy.line} />
+                </td>
+                <td className="py-4 ps-4 text-end">
+                  <CartLineTotal
+                    line={line}
+                    copy={copy.line}
+                    locale={locale}
+                    className="flex min-h-11 items-center justify-end"
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

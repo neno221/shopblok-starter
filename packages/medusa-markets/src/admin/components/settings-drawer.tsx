@@ -188,6 +188,7 @@ const SettingsForm = ({
                 size="small"
                 value={htmlLang[code] ?? ""}
                 placeholder={t("store.htmlLangDefault")}
+                aria-describedby="markets-html-lang-hint"
                 onChange={(event) => setHtmlLang({ ...htmlLang, [code]: event.target.value })}
                 autoComplete="off"
                 spellCheck={false}
@@ -202,7 +203,10 @@ const SettingsForm = ({
                     value={locale[code] ?? ""}
                     onValueChange={(value) => setLocale({ ...locale, [code]: value })}
                   >
-                    <Select.Trigger id={`markets-locale-${code}`}>
+                    <Select.Trigger
+                      id={`markets-locale-${code}`}
+                      aria-describedby={`markets-locale-${code}-hint`}
+                    >
                       <Select.Value placeholder={t("store.choose")} />
                     </Select.Trigger>
                     <Select.Content>
@@ -213,7 +217,12 @@ const SettingsForm = ({
                       ))}
                     </Select.Content>
                   </Select>
-                  <Text size="small" leading="compact" className="text-ui-fg-subtle">
+                  <Text
+                    id={`markets-locale-${code}-hint`}
+                    size="small"
+                    leading="compact"
+                    className="text-ui-fg-subtle"
+                  >
                     {gone ? t("store.localeGoneHint") : t("store.localeHint")}
                   </Text>
                 </>
@@ -222,7 +231,12 @@ const SettingsForm = ({
           );
         })}
         {languagesInUse.length > 0 && (
-          <Text size="small" leading="compact" className="text-ui-fg-subtle">
+          <Text
+            id="markets-html-lang-hint"
+            size="small"
+            leading="compact"
+            className="text-ui-fg-subtle"
+          >
             {t("store.htmlLangHint")}
           </Text>
         )}

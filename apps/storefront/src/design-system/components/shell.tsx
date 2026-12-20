@@ -32,7 +32,7 @@ export function Shell({ locale, children }: { locale: Locale; children: ReactNod
           <NavTree locale={locale} />
         </div>
       </aside>
-      <main id="content" className="min-w-0 flex-1 p-4 lg:p-8">
+      <main id="content" tabIndex={-1} className="min-w-0 flex-1 p-4 focus:outline-none lg:p-8">
         {children}
       </main>
     </div>

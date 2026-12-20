@@ -3,20 +3,20 @@
     "neutral-450": {
       "$type": "color",
       "$value": "#949494",
-      "$description": "Between the kit's Neutral-400 (#a1a1a1, 2.52:1 on white) and Neutral-500 (#737373, 4.74:1). The lightest grey that reaches 3:1 on white: #959595 is 2.99:1.",
+      "$description": "Between the kit's Neutral-400 (#a1a1a1) and Neutral-500 (#737373). Used on inverse dark surfaces (#171717 card: 5.91:1; #0a0a0a background: 6.53:1) and reaches 3.00:1 on white (#959595 is 2.99:1).",
       "$extensions": {
         "com.shopblok": {
-          "reason": "The kit has nothing between its 400 and 500 that passes 3:1."
+          "reason": "The kit has nothing between its 400 and 500 that fits inverse muted text and controls."
         }
       }
     },
-    "neutral-475": {
+    "neutral-480": {
       "$type": "color",
-      "$value": "#919191",
-      "$description": "The sidebar ring's grey. #949494 (neutral-450) is 2.91:1 on `sidebar` (#fafafa), so this is the lightest grey that reaches 3:1 there: #929292 is 2.98:1.",
+      "$value": "#8e8e8e",
+      "$description": "Between the kit's Neutral-400 (#a1a1a1) and Neutral-500 (#737373). The lightest grey that reaches 3:1 on `muted`/`secondary` (#f5f5f5, 3.01:1), `sidebar` (#fafafa, 3.14:1), and `background` (#ffffff, 3.28:1): #8f8f8f is 2.97:1 on #f5f5f5.",
       "$extensions": {
         "com.shopblok": {
-          "reason": "neutral-450 fails 3:1 on `sidebar`, which is not white."
+          "reason": "neutral-450 (#949494) fails 3:1 on `muted` (#f5f5f5) and `sidebar` (#fafafa); the kit has nothing between its 400 and 500 that passes 3:1 on light surfaces."
         }
       }
     },
@@ -97,7 +97,14 @@
     },
     "destructive": {
       "$type": "color",
-      "$value": "{Mode.state.destructive}"
+      "$value": "{TailwindCSS - Colors.Red.Red-700}",
+      "$description": "Destructive action and error text. The kit's Red-600 (#e7000b) is 4.38:1 on `muted` (#f5f5f5); Red-700 (#c10007) reaches 5.89:1 on `muted` and 6.42:1 under white.",
+      "$extensions": {
+        "com.shopblok": {
+          "kit": "Mode.state.destructive",
+          "reason": "Fails 4.5:1 as text on `muted` (#f5f5f5)."
+        }
+      }
     },
     "destructive-foreground": {
       "$type": "color",
@@ -117,23 +124,23 @@
     },
     "input": {
       "$type": "color",
-      "$value": "{primitive.neutral-450}",
-      "$description": "A text field's edge. The kit's #e5e5e5 is 1.26:1 on white (D35); this is the lightest grey that reaches 3:1.",
+      "$value": "{primitive.neutral-480}",
+      "$description": "A control's edge. The kit's #e5e5e5 is 1.26:1 on white (D35); #8e8e8e is the lightest grey that reaches 3:1 on `muted`/`secondary` (#f5f5f5, 3.01:1) as well as `sidebar` and `background`.",
       "$extensions": {
         "com.shopblok": {
           "kit": "Mode.base.input",
-          "reason": "Fails 3:1 on `background` (WCAG 1.4.11)."
+          "reason": "Fails 3:1 on `background` and `muted` (WCAG 1.4.11)."
         }
       }
     },
     "ring": {
       "$type": "color",
-      "$value": "{primitive.neutral-450}",
-      "$description": "The focus ring, drawn at full strength (alpha 1). The kit draws #a1a1a1 at 50 %, which is 1.54:1 on white (D35); at 50 % the lightest grey that reaches 3:1 would be #2a2a2a, so the alpha is part of the decision.",
+      "$value": "{primitive.neutral-480}",
+      "$description": "The focus ring, drawn at full strength (alpha 1). The kit draws #a1a1a1 at 50 %, which is 1.54:1 on white (D35); #8e8e8e is the lightest grey that reaches 3:1 on `muted`/`secondary` (#f5f5f5, 3.01:1) as well as `sidebar` and `background`.",
       "$extensions": {
         "com.shopblok": {
           "kit": "Mode.base.ring",
-          "reason": "Fails 3:1 on `background` at the kit's 50 % alpha (and at 100 %)."
+          "reason": "Fails 3:1 on `background` and `muted` at the kit's 50 % alpha (and at 100 %)."
         }
       }
     },
@@ -187,8 +194,8 @@
     },
     "sidebar-ring": {
       "$type": "color",
-      "$value": "{primitive.neutral-475}",
-      "$description": "The ring on the sidebar, drawn at full strength (alpha 1), like `ring`. The kit's #a1a1a1 is 2.48:1 on `sidebar` (#fafafa); this is the lightest grey that reaches 3:1 there.",
+      "$value": "{primitive.neutral-480}",
+      "$description": "The ring on the sidebar, drawn at full strength (alpha 1), like `ring`. The kit's #a1a1a1 is 2.48:1 on `sidebar` (#fafafa); #8e8e8e reaches 3.14:1 on `sidebar` and 3.01:1 on `muted`.",
       "$extensions": {
         "com.shopblok": {
           "kit": "Mode.sidebar.ring",
@@ -210,8 +217,8 @@
     },
     "rating": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Amber.Amber-600}",
-      "$description": "Star fill: a graphic, 3:1."
+      "$value": "{TailwindCSS - Colors.Amber.Amber-700}",
+      "$description": "Star fill: Amber-700 (#bb4d00) reaches 4.61:1 on `muted` (#f5f5f5) and 5.07:1 on `background` (#ffffff)."
     },
     "success": {
       "$type": "color",
@@ -296,6 +303,144 @@
       "$value": "{TailwindCSS - Colors.White}"
     }
   },
+  "inverse": {
+    "background": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}"
+    },
+    "foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-50}"
+    },
+    "card": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-900}"
+    },
+    "card-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-50}"
+    },
+    "primary": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-50}"
+    },
+    "primary-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}"
+    },
+    "secondary": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-900}"
+    },
+    "secondary-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-50}"
+    },
+    "muted": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-900}"
+    },
+    "muted-foreground": {
+      "$type": "color",
+      "$value": "{primitive.neutral-450}"
+    },
+    "accent": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-900}"
+    },
+    "accent-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-50}"
+    },
+    "destructive": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Red.Red-400}"
+    },
+    "destructive-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}"
+    },
+    "border": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-600}"
+    },
+    "input": {
+      "$type": "color",
+      "$value": "{primitive.neutral-450}"
+    },
+    "ring": {
+      "$type": "color",
+      "$value": "{primitive.neutral-450}"
+    },
+    "price": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-50}"
+    },
+    "price-sale": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-50}"
+    },
+    "price-original": {
+      "$type": "color",
+      "$value": "{primitive.neutral-450}"
+    },
+    "rating": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Amber.Amber-400}"
+    },
+    "success": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Emerald.Emerald-400}"
+    },
+    "success-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}"
+    },
+    "warning": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Yellow.Yellow-400}"
+    },
+    "warning-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}"
+    },
+    "info": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Violet.Violet-400}"
+    },
+    "info-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}"
+    },
+    "badge-sale": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Red.Red-400}"
+    },
+    "badge-sale-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}"
+    },
+    "badge-new": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Blue.Blue-400}"
+    },
+    "badge-new-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}"
+    },
+    "stock-in": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Emerald.Emerald-400}"
+    },
+    "stock-low": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Yellow.Yellow-400}"
+    },
+    "stock-out": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Red.Red-400}"
+    }
+  },
   "contrast": {
     "text": {
       "foreground-on-background": {
@@ -375,6 +520,14 @@
         "$value": {
           "foreground": "{semantic.destructive}",
           "background": "{semantic.background}",
+          "minimum": 4.5
+        }
+      },
+      "destructive-on-muted": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.destructive}",
+          "background": "{semantic.muted}",
           "minimum": 4.5
         }
       },
@@ -482,6 +635,14 @@
           "minimum": 4.5
         }
       },
+      "success-on-muted": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.success}",
+          "background": "{semantic.muted}",
+          "minimum": 4.5
+        }
+      },
       "warning-on-background": {
         "$type": "contrast",
         "$value": {
@@ -490,11 +651,27 @@
           "minimum": 4.5
         }
       },
+      "warning-on-muted": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.warning}",
+          "background": "{semantic.muted}",
+          "minimum": 4.5
+        }
+      },
       "info-on-background": {
         "$type": "contrast",
         "$value": {
           "foreground": "{semantic.info}",
           "background": "{semantic.background}",
+          "minimum": 4.5
+        }
+      },
+      "info-on-muted": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.info}",
+          "background": "{semantic.muted}",
           "minimum": 4.5
         }
       },
@@ -522,6 +699,14 @@
           "minimum": 4.5
         }
       },
+      "stock-in-on-muted": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.stock-in}",
+          "background": "{semantic.muted}",
+          "minimum": 4.5
+        }
+      },
       "stock-low-on-background": {
         "$type": "contrast",
         "$value": {
@@ -530,11 +715,27 @@
           "minimum": 4.5
         }
       },
+      "stock-low-on-muted": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.stock-low}",
+          "background": "{semantic.muted}",
+          "minimum": 4.5
+        }
+      },
       "stock-out-on-background": {
         "$type": "contrast",
         "$value": {
           "foreground": "{semantic.stock-out}",
           "background": "{semantic.background}",
+          "minimum": 4.5
+        }
+      },
+      "stock-out-on-muted": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.stock-out}",
+          "background": "{semantic.muted}",
           "minimum": 4.5
         }
       },
@@ -547,6 +748,286 @@
           "minimum": 4.5
         },
         "$description": "The scrim over `background`."
+      },
+      "inverse-foreground-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.foreground}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-foreground-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.foreground}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-card-foreground-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.card-foreground}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-primary-foreground-on-primary": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.primary-foreground}",
+          "background": "{inverse.primary}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-secondary-foreground-on-secondary": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.secondary-foreground}",
+          "background": "{inverse.secondary}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-muted-foreground-on-muted": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.muted-foreground}",
+          "background": "{inverse.muted}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-muted-foreground-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.muted-foreground}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-muted-foreground-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.muted-foreground}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-accent-foreground-on-accent": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.accent-foreground}",
+          "background": "{inverse.accent}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-destructive-foreground-on-destructive": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.destructive-foreground}",
+          "background": "{inverse.destructive}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-destructive-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.destructive}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-destructive-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.destructive}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-price-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.price}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-price-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.price}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-price-sale-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.price-sale}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-price-sale-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.price-sale}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-price-original-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.price-original}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-price-original-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.price-original}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-success-foreground-on-success": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.success-foreground}",
+          "background": "{inverse.success}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-success-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.success}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-success-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.success}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-warning-foreground-on-warning": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.warning-foreground}",
+          "background": "{inverse.warning}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-warning-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.warning}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-warning-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.warning}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-info-foreground-on-info": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.info-foreground}",
+          "background": "{inverse.info}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-info-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.info}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-info-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.info}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-badge-sale-foreground-on-badge-sale": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.badge-sale-foreground}",
+          "background": "{inverse.badge-sale}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-badge-new-foreground-on-badge-new": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.badge-new-foreground}",
+          "background": "{inverse.badge-new}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-stock-in-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.stock-in}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-stock-in-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.stock-in}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-stock-low-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.stock-low}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-stock-low-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.stock-low}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-stock-out-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.stock-out}",
+          "background": "{inverse.background}",
+          "minimum": 4.5
+        }
+      },
+      "inverse-stock-out-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.stock-out}",
+          "background": "{inverse.card}",
+          "minimum": 4.5
+        }
       }
     },
     "ui": {
@@ -558,11 +1039,65 @@
           "minimum": 3
         }
       },
+      "input-on-muted": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.input}",
+          "background": "{semantic.muted}",
+          "minimum": 3
+        }
+      },
+      "input-on-secondary": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.input}",
+          "background": "{semantic.secondary}",
+          "minimum": 3
+        }
+      },
+      "input-on-sidebar": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.input}",
+          "background": "{semantic.sidebar}",
+          "minimum": 3
+        }
+      },
       "ring-on-background": {
         "$type": "contrast",
         "$value": {
           "foreground": "{semantic.ring}",
           "background": "{semantic.background}",
+          "minimum": 3,
+          "alpha": 1
+        },
+        "$description": "Drawn at full strength (alpha 1); see `ring`."
+      },
+      "ring-on-muted": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.ring}",
+          "background": "{semantic.muted}",
+          "minimum": 3,
+          "alpha": 1
+        },
+        "$description": "Drawn at full strength (alpha 1); see `ring`."
+      },
+      "ring-on-secondary": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.ring}",
+          "background": "{semantic.secondary}",
+          "minimum": 3,
+          "alpha": 1
+        },
+        "$description": "Drawn at full strength (alpha 1); see `ring`."
+      },
+      "ring-on-sidebar": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.ring}",
+          "background": "{semantic.sidebar}",
           "minimum": 3,
           "alpha": 1
         },
@@ -591,6 +1126,80 @@
         "$value": {
           "foreground": "{semantic.rating}",
           "background": "{semantic.background}",
+          "minimum": 3
+        }
+      },
+      "rating-on-muted": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.rating}",
+          "background": "{semantic.muted}",
+          "minimum": 3
+        }
+      },
+      "inverse-input-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.input}",
+          "background": "{inverse.background}",
+          "minimum": 3
+        }
+      },
+      "inverse-input-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.input}",
+          "background": "{inverse.card}",
+          "minimum": 3
+        }
+      },
+      "inverse-ring-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.ring}",
+          "background": "{inverse.background}",
+          "minimum": 3,
+          "alpha": 1
+        }
+      },
+      "inverse-ring-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.ring}",
+          "background": "{inverse.card}",
+          "minimum": 3,
+          "alpha": 1
+        }
+      },
+      "inverse-primary-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.primary}",
+          "background": "{inverse.background}",
+          "minimum": 3
+        }
+      },
+      "inverse-primary-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.primary}",
+          "background": "{inverse.card}",
+          "minimum": 3
+        }
+      },
+      "inverse-rating-on-background": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.rating}",
+          "background": "{inverse.background}",
+          "minimum": 3
+        }
+      },
+      "inverse-rating-on-card": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{inverse.rating}",
+          "background": "{inverse.card}",
           "minimum": 3
         }
       }

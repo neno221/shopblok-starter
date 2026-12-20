@@ -35,15 +35,18 @@ export default function MarketError({
   const copy = { title: t("title"), body: t("body"), retry: t("retry"), home: t("home") };
   const { home } = useShellLinks();
   return (
-    <ErrorTemplate
-      homeHref={home}
-      copy={copy}
-      prefetch={SHELL_PREFETCH}
-      retry={
-        <Button size="lg" data-slot="error-retry" onClick={() => retry()}>
-          {copy.retry}
-        </Button>
-      }
-    />
+    <>
+      <title>{copy.title}</title>
+      <ErrorTemplate
+        homeHref={home}
+        copy={copy}
+        prefetch={SHELL_PREFETCH}
+        retry={
+          <Button size="lg" data-slot="error-retry" onClick={() => retry()}>
+            {copy.retry}
+          </Button>
+        }
+      />
+    </>
   );
 }

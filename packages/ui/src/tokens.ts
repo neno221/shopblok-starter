@@ -112,9 +112,14 @@ export const colors = [
   {
     name: "destructive",
     variable: "--destructive",
-    value: "#e7000b",
-    source: "Mode.state.destructive",
+    value: "#c10007",
+    source: "TailwindCSS - Colors.Red.Red-700",
     group: "contract",
+    kit: {
+      source: "Mode.state.destructive",
+      value: "#e7000b",
+      reason: "Fails 4.5:1 as text on `muted` (#f5f5f5).",
+    },
   },
   {
     name: "destructive-foreground",
@@ -138,26 +143,26 @@ export const colors = [
   {
     name: "input",
     variable: "--input",
-    value: "#949494",
-    source: "primitive.neutral-450",
+    value: "#8e8e8e",
+    source: "primitive.neutral-480",
     group: "contract",
     kit: {
       source: "Mode.base.input",
       value: "#e5e5e5",
-      reason: "Fails 3:1 on `background` (WCAG 1.4.11).",
+      reason: "Fails 3:1 on `background` and `muted` (WCAG 1.4.11).",
     },
   },
   {
     name: "ring",
     variable: "--ring",
-    value: "#949494",
-    source: "primitive.neutral-450",
+    value: "#8e8e8e",
+    source: "primitive.neutral-480",
     group: "contract",
     kit: {
       source: "Mode.base.ring",
       value: "#a1a1a1",
       reason:
-        "Fails 3:1 on `background` at the kit's 50 % alpha (and at 100 %).",
+        "Fails 3:1 on `background` and `muted` at the kit's 50 % alpha (and at 100 %).",
     },
   },
   {
@@ -247,8 +252,8 @@ export const colors = [
   {
     name: "sidebar-ring",
     variable: "--sidebar-ring",
-    value: "#919191",
-    source: "primitive.neutral-475",
+    value: "#8e8e8e",
+    source: "primitive.neutral-480",
     group: "contract",
     kit: {
       source: "Mode.sidebar.ring",
@@ -280,8 +285,8 @@ export const colors = [
   {
     name: "rating",
     variable: "--rating",
-    value: "#e17100",
-    source: "TailwindCSS - Colors.Amber.Amber-600",
+    value: "#bb4d00",
+    source: "TailwindCSS - Colors.Amber.Amber-700",
     group: "commerce",
   },
   {
@@ -402,6 +407,247 @@ export const colors = [
     variable: "--overlay-foreground",
     value: "#ffffff",
     source: "TailwindCSS - Colors.White",
+    group: "commerce",
+  },
+] as const;
+
+export const inverse = [
+  {
+    name: "background",
+    variable: "--background",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
+    group: "contract",
+  },
+  {
+    name: "foreground",
+    variable: "--foreground",
+    value: "#fafafa",
+    source: "TailwindCSS - Colors.Neutral.Neutral-50",
+    group: "contract",
+  },
+  {
+    name: "card",
+    variable: "--card",
+    value: "#171717",
+    source: "TailwindCSS - Colors.Neutral.Neutral-900",
+    group: "contract",
+  },
+  {
+    name: "card-foreground",
+    variable: "--card-foreground",
+    value: "#fafafa",
+    source: "TailwindCSS - Colors.Neutral.Neutral-50",
+    group: "contract",
+  },
+  {
+    name: "primary",
+    variable: "--primary",
+    value: "#fafafa",
+    source: "TailwindCSS - Colors.Neutral.Neutral-50",
+    group: "contract",
+  },
+  {
+    name: "primary-foreground",
+    variable: "--primary-foreground",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
+    group: "contract",
+  },
+  {
+    name: "secondary",
+    variable: "--secondary",
+    value: "#171717",
+    source: "TailwindCSS - Colors.Neutral.Neutral-900",
+    group: "contract",
+  },
+  {
+    name: "secondary-foreground",
+    variable: "--secondary-foreground",
+    value: "#fafafa",
+    source: "TailwindCSS - Colors.Neutral.Neutral-50",
+    group: "contract",
+  },
+  {
+    name: "muted",
+    variable: "--muted",
+    value: "#171717",
+    source: "TailwindCSS - Colors.Neutral.Neutral-900",
+    group: "contract",
+  },
+  {
+    name: "muted-foreground",
+    variable: "--muted-foreground",
+    value: "#949494",
+    source: "primitive.neutral-450",
+    group: "contract",
+  },
+  {
+    name: "accent",
+    variable: "--accent",
+    value: "#171717",
+    source: "TailwindCSS - Colors.Neutral.Neutral-900",
+    group: "contract",
+  },
+  {
+    name: "accent-foreground",
+    variable: "--accent-foreground",
+    value: "#fafafa",
+    source: "TailwindCSS - Colors.Neutral.Neutral-50",
+    group: "contract",
+  },
+  {
+    name: "destructive",
+    variable: "--destructive",
+    value: "#ff6467",
+    source: "TailwindCSS - Colors.Red.Red-400",
+    group: "contract",
+  },
+  {
+    name: "destructive-foreground",
+    variable: "--destructive-foreground",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
+    group: "contract",
+  },
+  {
+    name: "border",
+    variable: "--border",
+    value: "#525252",
+    source: "TailwindCSS - Colors.Neutral.Neutral-600",
+    group: "contract",
+  },
+  {
+    name: "input",
+    variable: "--input",
+    value: "#949494",
+    source: "primitive.neutral-450",
+    group: "contract",
+  },
+  {
+    name: "ring",
+    variable: "--ring",
+    value: "#949494",
+    source: "primitive.neutral-450",
+    group: "contract",
+  },
+  {
+    name: "price",
+    variable: "--price",
+    value: "#fafafa",
+    source: "TailwindCSS - Colors.Neutral.Neutral-50",
+    group: "commerce",
+  },
+  {
+    name: "price-sale",
+    variable: "--price-sale",
+    value: "#fafafa",
+    source: "TailwindCSS - Colors.Neutral.Neutral-50",
+    group: "commerce",
+  },
+  {
+    name: "price-original",
+    variable: "--price-original",
+    value: "#949494",
+    source: "primitive.neutral-450",
+    group: "commerce",
+  },
+  {
+    name: "rating",
+    variable: "--rating",
+    value: "#ffb900",
+    source: "TailwindCSS - Colors.Amber.Amber-400",
+    group: "commerce",
+  },
+  {
+    name: "success",
+    variable: "--success",
+    value: "#00d492",
+    source: "TailwindCSS - Colors.Emerald.Emerald-400",
+    group: "commerce",
+  },
+  {
+    name: "success-foreground",
+    variable: "--success-foreground",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
+    group: "commerce",
+  },
+  {
+    name: "warning",
+    variable: "--warning",
+    value: "#fdc700",
+    source: "TailwindCSS - Colors.Yellow.Yellow-400",
+    group: "commerce",
+  },
+  {
+    name: "warning-foreground",
+    variable: "--warning-foreground",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
+    group: "commerce",
+  },
+  {
+    name: "info",
+    variable: "--info",
+    value: "#a684ff",
+    source: "TailwindCSS - Colors.Violet.Violet-400",
+    group: "commerce",
+  },
+  {
+    name: "info-foreground",
+    variable: "--info-foreground",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
+    group: "commerce",
+  },
+  {
+    name: "badge-sale",
+    variable: "--badge-sale",
+    value: "#ff6467",
+    source: "TailwindCSS - Colors.Red.Red-400",
+    group: "commerce",
+  },
+  {
+    name: "badge-sale-foreground",
+    variable: "--badge-sale-foreground",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
+    group: "commerce",
+  },
+  {
+    name: "badge-new",
+    variable: "--badge-new",
+    value: "#51a2ff",
+    source: "TailwindCSS - Colors.Blue.Blue-400",
+    group: "commerce",
+  },
+  {
+    name: "badge-new-foreground",
+    variable: "--badge-new-foreground",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
+    group: "commerce",
+  },
+  {
+    name: "stock-in",
+    variable: "--stock-in",
+    value: "#00d492",
+    source: "TailwindCSS - Colors.Emerald.Emerald-400",
+    group: "commerce",
+  },
+  {
+    name: "stock-low",
+    variable: "--stock-low",
+    value: "#fdc700",
+    source: "TailwindCSS - Colors.Yellow.Yellow-400",
+    group: "commerce",
+  },
+  {
+    name: "stock-out",
+    variable: "--stock-out",
+    value: "#ff6467",
+    source: "TailwindCSS - Colors.Red.Red-400",
     group: "commerce",
   },
 ] as const;
@@ -546,9 +792,9 @@ export const contrast = [
     },
     background: {
       name: "destructive",
-      value: "#e7000b",
+      value: "#c10007",
     },
-    ratio: 4.77,
+    ratio: 6.42,
     kit: {
       ratio: 4.36,
       passes: false,
@@ -561,13 +807,36 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "destructive",
-      value: "#e7000b",
+      value: "#c10007",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 4.77,
+    ratio: 6.42,
+    kit: {
+      ratio: 4.77,
+      passes: true,
+    },
+  },
+  {
+    id: "text.destructive-on-muted",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "destructive",
+      value: "#c10007",
+    },
+    background: {
+      name: "muted",
+      value: "#f5f5f5",
+    },
+    ratio: 5.89,
+    kit: {
+      ratio: 4.38,
+      passes: false,
+    },
   },
   {
     id: "text.sidebar-foreground-on-sidebar",
@@ -781,6 +1050,25 @@ export const contrast = [
     },
   },
   {
+    id: "text.success-on-muted",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "success",
+      value: "#006045",
+    },
+    background: {
+      name: "muted",
+      value: "#f5f5f5",
+    },
+    ratio: 6.98,
+    kit: {
+      ratio: 2.27,
+      passes: false,
+    },
+  },
+  {
     id: "text.warning-on-background",
     kind: "text",
     minimum: 4.5,
@@ -800,6 +1088,25 @@ export const contrast = [
     },
   },
   {
+    id: "text.warning-on-muted",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "warning",
+      value: "#a65f00",
+    },
+    background: {
+      name: "muted",
+      value: "#f5f5f5",
+    },
+    ratio: 4.52,
+    kit: {
+      ratio: 1.75,
+      passes: false,
+    },
+  },
+  {
     id: "text.info-on-background",
     kind: "text",
     minimum: 4.5,
@@ -815,6 +1122,25 @@ export const contrast = [
     ratio: 5.89,
     kit: {
       ratio: 4.4,
+      passes: false,
+    },
+  },
+  {
+    id: "text.info-on-muted",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "info",
+      value: "#7f22fe",
+    },
+    background: {
+      name: "muted",
+      value: "#f5f5f5",
+    },
+    ratio: 5.41,
+    kit: {
+      ratio: 4.04,
       passes: false,
     },
   },
@@ -864,6 +1190,21 @@ export const contrast = [
     ratio: 7.61,
   },
   {
+    id: "text.stock-in-on-muted",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "stock-in",
+      value: "#006045",
+    },
+    background: {
+      name: "muted",
+      value: "#f5f5f5",
+    },
+    ratio: 6.98,
+  },
+  {
     id: "text.stock-low-on-background",
     kind: "text",
     minimum: 4.5,
@@ -879,6 +1220,21 @@ export const contrast = [
     ratio: 4.93,
   },
   {
+    id: "text.stock-low-on-muted",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "stock-low",
+      value: "#a65f00",
+    },
+    background: {
+      name: "muted",
+      value: "#f5f5f5",
+    },
+    ratio: 4.52,
+  },
+  {
     id: "text.stock-out-on-background",
     kind: "text",
     minimum: 4.5,
@@ -892,6 +1248,21 @@ export const contrast = [
       value: "#ffffff",
     },
     ratio: 6.42,
+  },
+  {
+    id: "text.stock-out-on-muted",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "stock-out",
+      value: "#c10007",
+    },
+    background: {
+      name: "muted",
+      value: "#f5f5f5",
+    },
+    ratio: 5.89,
   },
   {
     id: "text.overlay-foreground-on-overlay",
@@ -913,21 +1284,603 @@ export const contrast = [
     ratio: 5.74,
   },
   {
+    id: "text.inverse-foreground-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.foreground",
+      value: "#fafafa",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 18.97,
+  },
+  {
+    id: "text.inverse-foreground-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.foreground",
+      value: "#fafafa",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 17.18,
+  },
+  {
+    id: "text.inverse-card-foreground-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.card-foreground",
+      value: "#fafafa",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 17.18,
+  },
+  {
+    id: "text.inverse-primary-foreground-on-primary",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.primary-foreground",
+      value: "#0a0a0a",
+    },
+    background: {
+      name: "inverse.primary",
+      value: "#fafafa",
+    },
+    ratio: 18.97,
+  },
+  {
+    id: "text.inverse-secondary-foreground-on-secondary",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.secondary-foreground",
+      value: "#fafafa",
+    },
+    background: {
+      name: "inverse.secondary",
+      value: "#171717",
+    },
+    ratio: 17.18,
+  },
+  {
+    id: "text.inverse-muted-foreground-on-muted",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.muted-foreground",
+      value: "#949494",
+    },
+    background: {
+      name: "inverse.muted",
+      value: "#171717",
+    },
+    ratio: 5.91,
+  },
+  {
+    id: "text.inverse-muted-foreground-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.muted-foreground",
+      value: "#949494",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 6.53,
+  },
+  {
+    id: "text.inverse-muted-foreground-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.muted-foreground",
+      value: "#949494",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 5.91,
+  },
+  {
+    id: "text.inverse-accent-foreground-on-accent",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.accent-foreground",
+      value: "#fafafa",
+    },
+    background: {
+      name: "inverse.accent",
+      value: "#171717",
+    },
+    ratio: 17.18,
+  },
+  {
+    id: "text.inverse-destructive-foreground-on-destructive",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.destructive-foreground",
+      value: "#0a0a0a",
+    },
+    background: {
+      name: "inverse.destructive",
+      value: "#ff6467",
+    },
+    ratio: 6.85,
+  },
+  {
+    id: "text.inverse-destructive-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.destructive",
+      value: "#ff6467",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 6.85,
+  },
+  {
+    id: "text.inverse-destructive-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.destructive",
+      value: "#ff6467",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 6.21,
+  },
+  {
+    id: "text.inverse-price-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.price",
+      value: "#fafafa",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 18.97,
+  },
+  {
+    id: "text.inverse-price-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.price",
+      value: "#fafafa",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 17.18,
+  },
+  {
+    id: "text.inverse-price-sale-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.price-sale",
+      value: "#fafafa",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 18.97,
+  },
+  {
+    id: "text.inverse-price-sale-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.price-sale",
+      value: "#fafafa",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 17.18,
+  },
+  {
+    id: "text.inverse-price-original-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.price-original",
+      value: "#949494",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 6.53,
+  },
+  {
+    id: "text.inverse-price-original-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.price-original",
+      value: "#949494",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 5.91,
+  },
+  {
+    id: "text.inverse-success-foreground-on-success",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.success-foreground",
+      value: "#0a0a0a",
+    },
+    background: {
+      name: "inverse.success",
+      value: "#00d492",
+    },
+    ratio: 10.21,
+  },
+  {
+    id: "text.inverse-success-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.success",
+      value: "#00d492",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 10.21,
+  },
+  {
+    id: "text.inverse-success-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.success",
+      value: "#00d492",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 9.25,
+  },
+  {
+    id: "text.inverse-warning-foreground-on-warning",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.warning-foreground",
+      value: "#0a0a0a",
+    },
+    background: {
+      name: "inverse.warning",
+      value: "#fdc700",
+    },
+    ratio: 12.58,
+  },
+  {
+    id: "text.inverse-warning-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.warning",
+      value: "#fdc700",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 12.58,
+  },
+  {
+    id: "text.inverse-warning-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.warning",
+      value: "#fdc700",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 11.39,
+  },
+  {
+    id: "text.inverse-info-foreground-on-info",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.info-foreground",
+      value: "#0a0a0a",
+    },
+    background: {
+      name: "inverse.info",
+      value: "#a684ff",
+    },
+    ratio: 6.94,
+  },
+  {
+    id: "text.inverse-info-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.info",
+      value: "#a684ff",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 6.94,
+  },
+  {
+    id: "text.inverse-info-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.info",
+      value: "#a684ff",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 6.29,
+  },
+  {
+    id: "text.inverse-badge-sale-foreground-on-badge-sale",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.badge-sale-foreground",
+      value: "#0a0a0a",
+    },
+    background: {
+      name: "inverse.badge-sale",
+      value: "#ff6467",
+    },
+    ratio: 6.85,
+  },
+  {
+    id: "text.inverse-badge-new-foreground-on-badge-new",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.badge-new-foreground",
+      value: "#0a0a0a",
+    },
+    background: {
+      name: "inverse.badge-new",
+      value: "#51a2ff",
+    },
+    ratio: 7.51,
+  },
+  {
+    id: "text.inverse-stock-in-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.stock-in",
+      value: "#00d492",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 10.21,
+  },
+  {
+    id: "text.inverse-stock-in-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.stock-in",
+      value: "#00d492",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 9.25,
+  },
+  {
+    id: "text.inverse-stock-low-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.stock-low",
+      value: "#fdc700",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 12.58,
+  },
+  {
+    id: "text.inverse-stock-low-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.stock-low",
+      value: "#fdc700",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 11.39,
+  },
+  {
+    id: "text.inverse-stock-out-on-background",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.stock-out",
+      value: "#ff6467",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 6.85,
+  },
+  {
+    id: "text.inverse-stock-out-on-card",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "inverse.stock-out",
+      value: "#ff6467",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 6.21,
+  },
+  {
     id: "ui.input-on-background",
     kind: "ui",
     minimum: 3,
     alpha: 1,
     foreground: {
       name: "input",
-      value: "#949494",
+      value: "#8e8e8e",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 3.03,
+    ratio: 3.28,
     kit: {
       ratio: 1.26,
+      passes: false,
+    },
+  },
+  {
+    id: "ui.input-on-muted",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "input",
+      value: "#8e8e8e",
+    },
+    background: {
+      name: "muted",
+      value: "#f5f5f5",
+    },
+    ratio: 3.01,
+    kit: {
+      ratio: 1.16,
+      passes: false,
+    },
+  },
+  {
+    id: "ui.input-on-secondary",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "input",
+      value: "#8e8e8e",
+    },
+    background: {
+      name: "secondary",
+      value: "#f5f5f5",
+    },
+    ratio: 3.01,
+    kit: {
+      ratio: 1.16,
+      passes: false,
+    },
+  },
+  {
+    id: "ui.input-on-sidebar",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "input",
+      value: "#8e8e8e",
+    },
+    background: {
+      name: "sidebar",
+      value: "#fafafa",
+    },
+    ratio: 3.14,
+    kit: {
+      ratio: 1.21,
       passes: false,
     },
   },
@@ -938,15 +1891,72 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "ring",
-      value: "#949494",
+      value: "#8e8e8e",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 3.03,
+    ratio: 3.28,
     kit: {
       ratio: 2.58,
+      passes: false,
+    },
+  },
+  {
+    id: "ui.ring-on-muted",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "ring",
+      value: "#8e8e8e",
+    },
+    background: {
+      name: "muted",
+      value: "#f5f5f5",
+    },
+    ratio: 3.01,
+    kit: {
+      ratio: 2.37,
+      passes: false,
+    },
+  },
+  {
+    id: "ui.ring-on-secondary",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "ring",
+      value: "#8e8e8e",
+    },
+    background: {
+      name: "secondary",
+      value: "#f5f5f5",
+    },
+    ratio: 3.01,
+    kit: {
+      ratio: 2.37,
+      passes: false,
+    },
+  },
+  {
+    id: "ui.ring-on-sidebar",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "ring",
+      value: "#8e8e8e",
+    },
+    background: {
+      name: "sidebar",
+      value: "#fafafa",
+    },
+    ratio: 3.14,
+    kit: {
+      ratio: 2.48,
       passes: false,
     },
   },
@@ -957,13 +1967,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "sidebar-ring",
-      value: "#919191",
+      value: "#8e8e8e",
     },
     background: {
       name: "sidebar",
       value: "#fafafa",
     },
-    ratio: 3.02,
+    ratio: 3.14,
     kit: {
       ratio: 2.48,
       passes: false,
@@ -991,13 +2001,148 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "rating",
-      value: "#e17100",
+      value: "#bb4d00",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 3.2,
+    ratio: 5.03,
+  },
+  {
+    id: "ui.rating-on-muted",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "rating",
+      value: "#bb4d00",
+    },
+    background: {
+      name: "muted",
+      value: "#f5f5f5",
+    },
+    ratio: 4.61,
+  },
+  {
+    id: "ui.inverse-input-on-background",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "inverse.input",
+      value: "#949494",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 6.53,
+  },
+  {
+    id: "ui.inverse-input-on-card",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "inverse.input",
+      value: "#949494",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 5.91,
+  },
+  {
+    id: "ui.inverse-ring-on-background",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "inverse.ring",
+      value: "#949494",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 6.53,
+  },
+  {
+    id: "ui.inverse-ring-on-card",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "inverse.ring",
+      value: "#949494",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 5.91,
+  },
+  {
+    id: "ui.inverse-primary-on-background",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "inverse.primary",
+      value: "#fafafa",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 18.97,
+  },
+  {
+    id: "ui.inverse-primary-on-card",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "inverse.primary",
+      value: "#fafafa",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 17.18,
+  },
+  {
+    id: "ui.inverse-rating-on-background",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "inverse.rating",
+      value: "#ffb900",
+    },
+    background: {
+      name: "inverse.background",
+      value: "#0a0a0a",
+    },
+    ratio: 11.49,
+  },
+  {
+    id: "ui.inverse-rating-on-card",
+    kind: "ui",
+    minimum: 3,
+    alpha: 1,
+    foreground: {
+      name: "inverse.rating",
+      value: "#ffb900",
+    },
+    background: {
+      name: "inverse.card",
+      value: "#171717",
+    },
+    ratio: 10.41,
   },
 ] as const;
 

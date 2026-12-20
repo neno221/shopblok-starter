@@ -28,9 +28,23 @@ function Slides(
     slides?: number;
   },
 ) {
-  const { previous = "Previous slide", next = "Next slide", slides = 3, ...rest } = props;
+  const {
+    previous = "Previous slide",
+    next = "Next slide",
+    slides = 3,
+    "aria-label": ariaLabel,
+    "aria-labelledby": ariaLabelledBy,
+    ...rest
+  } = props;
+  const nameProps =
+    ariaLabelledBy !== undefined
+      ? {
+          "aria-labelledby": ariaLabelledBy,
+          ...(ariaLabel !== undefined ? { "aria-label": ariaLabel } : {}),
+        }
+      : { "aria-label": ariaLabel ?? "Related products" };
   return (
-    <Carousel aria-label="Related products" {...labels} {...rest}>
+    <Carousel {...labels} {...rest} {...nameProps}>
       <CarouselContent>
         {Array.from({ length: slides }, (_, index) => (
           <CarouselItem key={index} aria-label={`${index + 1} of ${slides}`}>
@@ -90,10 +104,12 @@ describe("Carousel", () => {
     expect(html).not.toMatch(/aria-roledescription="(?:carousel|slide)"/);
     expect(screen.getByRole("button", { name: "Vorherige Folie" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Nächste Folie" })).toBeTruthy();
-    // @ts-expect-error -- `roleDescriptionLabel` and `slideRoleDescriptionLabel` are required.
+    // @ts-expect-error -- `roleDescriptionLabel`, `slideRoleDescriptionLabel`, and an accessible name are required.
     render(<Carousel>x</Carousel>);
+    // @ts-expect-error -- `aria-label` or `aria-labelledby` is required.
+    render(<Carousel {...labels}>x</Carousel>);
     render(
-      <Carousel {...labels}>
+      <Carousel aria-label="Test carousel" {...labels}>
         {/* @ts-expect-error -- `label` is required on both buttons. */}
         <CarouselPrevious />
         {/* @ts-expect-error -- `label` is required on both buttons. */}
@@ -262,24 +278,61 @@ describe("Carousel", () => {
     expect(previous).toHaveBeenCalledTimes(1);
   });
 
-  it("scrolls from its Next button, which is reached with Tab after the three slides' links", async () => {
+  it("scrolls from its Next button and keeps disabled buttons focusable in Tab order", async () => {
     const user = userEvent.setup();
     const api = await renderWithApi((setApi) => <Slides setApi={setApi} />);
     const next = vi.spyOn(api, "scrollNext");
+    const previousButton = screen.getByRole("button", { name: "Previous slide" });
     const nextButton = screen.getByRole("button", { name: "Next slide" });
-    // Without layout, embla finds nothing to scroll to, so the buttons start disabled; enable them
+    // Disabled buttons stay focusable (aria-disabled) so reaching an end never drops focus.
+    expect(previousButton.getAttribute("aria-disabled")).toBe("true");
+    expect((previousButton as HTMLButtonElement).disabled).toBe(false);
+    expect(previousButton.className).toContain("aria-disabled:opacity-50");
+    expect(previousButton.className).toContain("aria-disabled:pointer-events-none");
+    // Without layout, embla finds nothing to scroll to, so the buttons start disabled; enable next
     // the way embla does when it reports a scrollable list.
     act(() => {
       vi.spyOn(api, "canScrollNext").mockReturnValue(true);
       api.emit("reInit");
     });
-    await waitFor(() => expect((nextButton as HTMLButtonElement).disabled).toBe(false));
-    // Three product links, then the previous button (disabled at the start: skipped), then next.
+    await waitFor(() => expect(nextButton.getAttribute("aria-disabled")).not.toBe("true"));
+    // Three product links, then previous (still focusable via aria-disabled), then next.
     for (let tab = 0; tab < 4; tab++) await user.tab();
+    expect(document.activeElement).toBe(previousButton);
+    await user.tab();
     expect(document.activeElement).toBe(nextButton);
     expect(nextButton.className).toContain("focus-visible:ring-ring");
     await user.keyboard("{Enter}");
     expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not hijack arrow keys inside interactive controls or when already prevented", async () => {
+    const user = userEvent.setup();
+    const api = await renderWithApi((setApi) => (
+      <Carousel aria-label="Interactive slides" {...labels} setApi={setApi}>
+        <CarouselContent>
+          <CarouselItem>
+            <input aria-label="Quantity" defaultValue="10" />
+            <div role="slider" tabIndex={0} aria-label="Price" aria-valuenow={5} />
+            <button type="button" onKeyDown={(e) => e.preventDefault()}>
+              Custom handler
+            </button>
+          </CarouselItem>
+        </CarouselContent>
+      </Carousel>
+    ));
+    const next = vi.spyOn(api, "scrollNext");
+    const previous = vi.spyOn(api, "scrollPrev");
+
+    screen.getByRole("textbox", { name: "Quantity" }).focus();
+    await user.keyboard("{ArrowRight}{ArrowLeft}");
+    screen.getByRole("slider", { name: "Price" }).focus();
+    await user.keyboard("{ArrowRight}{ArrowLeft}");
+    screen.getByRole("button", { name: "Custom handler" }).focus();
+    await user.keyboard("{ArrowRight}{ArrowLeft}");
+
+    expect(next).not.toHaveBeenCalled();
+    expect(previous).not.toHaveBeenCalled();
   });
 
   it("draws no dark variant, no tinted ring and no physical direction", () => {

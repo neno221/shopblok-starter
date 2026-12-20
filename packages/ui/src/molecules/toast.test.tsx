@@ -76,9 +76,9 @@ describe("Toast (one toast drawn)", () => {
     expect(new Set(drawings).size).toBe(3);
   });
 
-  it("is a group named by its title, with the title and the description as text", () => {
+  it("is a group named by its kind and title, with the title and the description as text", () => {
     render(<Toast {...message("success", { description: "One item, size M." })} copy={copy} />);
-    const group = screen.getByRole("group", { name: "The success toast" });
+    const group = screen.getByRole("group", { name: `${copy.kinds.success} The success toast` });
     expect(within(group).getByText("One item, size M.")).toBeTruthy();
     expect(group.getAttribute("data-slot")).toBe("toast-card");
     // Not Base UI's toast: that one is `data-slot="toast"`, and is announced.
@@ -182,7 +182,9 @@ describe.each(LOCALES)("Toast, the fixtures' toasts in %s", (locale: Locale) => 
       const sample = toasts[kind];
       render(<Toast {...sample.message} copy={words} />);
       expect(screen.getByText(words.kinds[kind])).toBeTruthy();
-      expect(screen.getByRole("group", { name: sample.message.title })).toBeTruthy();
+      expect(
+        screen.getByRole("group", { name: `${words.kinds[kind]} ${sample.message.title}` }),
+      ).toBeTruthy();
       expect(screen.getByRole("button", { name: words.close })).toBeTruthy();
       if (sample.message.actionLabel !== undefined) {
         expect(screen.getByRole("button", { name: sample.message.actionLabel })).toBeTruthy();

@@ -92,9 +92,12 @@ describe("MarketSwitcherOverlay: the two forms", () => {
     expect(popover?.className).not.toMatch(/(?:^|\s)md:hidden/);
     expect(sheet?.className).toContain("md:hidden");
     expect(sheet?.className).not.toContain("max-md:hidden");
-    // The two differ in what they open, not in what they say.
-    expect(popover?.getAttribute("aria-label")).toBe(props.triggerLabel);
-    expect(sheet?.getAttribute("aria-label")).toBe(props.triggerLabel);
+    // The two differ in what they open, not in what they say (no aria-label override when non-compact).
+    expect(popover?.getAttribute("aria-label")).toBeNull();
+    expect(sheet?.getAttribute("aria-label")).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "Country and language: Cyprus Ελληνικά EUR" }),
+    ).toHaveLength(2);
     expect(popover?.getAttribute("aria-haspopup")).toBe("dialog");
     expect(sheet?.getAttribute("aria-haspopup")).toBe("dialog");
   });
@@ -125,9 +128,12 @@ describe("MarketSwitcherOverlay: the two forms", () => {
     expect(shown.textContent).toContain("Cyprus");
     expect(shown.textContent).toContain("Ελληνικά");
     expect(shown.textContent).toContain("EUR");
-    // The trigger is named for what it is, and the name holds each visible word (WCAG 2.5.3).
-    const name = shown.getAttribute("aria-label") ?? "";
-    for (const word of ["Cyprus", "Ελληνικά", "EUR"]) expect(name).toContain(word);
+    // The trigger is named for what it is, and the name holds each visible word (WCAG 2.5.3),
+    // without aria-label overriding the inner <span lang> pronunciation.
+    expect(shown.getAttribute("aria-label")).toBeNull();
+    expect(screen.getByRole("button", { name: "Country and language: Cyprus Ελληνικά EUR" })).toBe(
+      shown,
+    );
     // The language is read in its own language (WCAG 3.1.2).
     expect(shown.querySelector("[lang=el-CY]")?.textContent).toBe("Ελληνικά");
     // 44 px, and a long name wraps instead of being cut.
@@ -254,9 +260,10 @@ describe.each(["popover", "drawer"] as const)("MarketSwitcherOverlay as a %s", (
 
   it("names a link by its language and its country, and the language in its own language", async () => {
     const { dialog } = await open();
-    expect(within(dialog).getByRole("link", { name: "English, United States" })).toBeTruthy();
-    const french = within(dialog).getByRole("link", { name: "Français, Switzerland" });
+    expect(within(dialog).getByRole("link", { name: "English (United States)" })).toBeTruthy();
+    const french = within(dialog).getByRole("link", { name: "Français (Switzerland)" });
     expect(french.getAttribute("hreflang")).toBe("fr-CH");
+    expect(french.getAttribute("aria-label")).toBeNull();
     expect(french.querySelector("[lang=fr-CH]")?.textContent).toBe("Français");
   });
 
@@ -266,11 +273,11 @@ describe.each(["popover", "drawer"] as const)("MarketSwitcherOverlay as a %s", (
     expect(current).toHaveLength(1);
     const link = current[0] as HTMLElement;
     expect(link.getAttribute("aria-current")).toBe("true");
-    expect(link.textContent).toBe("Ελληνικά");
+    expect(link.querySelector("[lang=el-CY]")?.textContent).toBe("Ελληνικά");
     expect(link.querySelector("svg")).not.toBeNull();
     expect(link.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     // The others carry no mark.
-    const other = within(dialog).getByRole("link", { name: "English, Cyprus" });
+    const other = within(dialog).getByRole("link", { name: "English (Cyprus)" });
     expect(other.hasAttribute("aria-current")).toBe(false);
     expect(other.querySelector("svg")).toBeNull();
   });

@@ -207,7 +207,7 @@ function PaymentStep({
           <p
             id={errorId}
             tabIndex={-1}
-            className="flex scroll-mt-4 items-start gap-2 text-sm leading-snug text-destructive outline-none"
+            className="flex scroll-mt-[calc(var(--header-offset,0px)+1rem)] items-start gap-2 rounded-md text-sm leading-snug text-destructive outline-hidden focus:ring-3 focus:ring-ring focus-visible:ring-3 focus-visible:ring-ring"
           >
             <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <span className="min-w-0 wrap-break-word">

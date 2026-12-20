@@ -23,7 +23,7 @@ import { takesFocusWhenOpenedByAReader } from "@shopblok/ui/lib/reader-focus";
 import { cn } from "@shopblok/ui/lib/utils";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@shopblok/ui/primitives/dialog";
 import { SearchIcon } from "lucide-react";
-import { useState, type ComponentType } from "react";
+import { useRef, useState, type ComponentType } from "react";
 import type { SearchOverlayPanelProps } from "./search-overlay-panel";
 
 type SearchOverlayFrameProps = SearchOverlayContent & {
@@ -39,10 +39,16 @@ type SearchOverlayFrameProps = SearchOverlayContent & {
   onQueryChange?: (query: string) => void;
   /** Forgets the recent queries; without it the list has no "Clear recent searches" button. */
   onClearRecent?: () => void;
+  /** Controlled open state, when the caller (e.g. SearchOverlayIsland) opens the dialog on click. */
+  open?: boolean;
+  /** Controlled open change handler. */
+  onOpenChange?: (open: boolean) => void;
   /** Drawn open at first render (the design system's states); takes no focus until a reader opens it again. */
   defaultOpen?: boolean;
   /** `false` leaves the page behind reachable (the design system's open states, D45). */
   modal?: boolean;
+  /** Mega-menu wide field look from `lg` up, matching `HeaderWideSearch`. */
+  wide?: boolean;
   /** Classes for the button (a header decides where it is shown). */
   triggerClassName?: string;
   /** Classes for the popup (the design system's states cap it to their box and stop its animation). */
@@ -67,15 +73,24 @@ function SearchOverlayFrame({
   prefetch,
   onQueryChange,
   onClearRecent,
+  open: controlledOpen,
+  onOpenChange,
   defaultOpen,
   modal,
+  wide = false,
   triggerClassName,
   popupClassName,
   panel: Panel,
   onWantPanel,
 }: SearchOverlayFrameProps) {
-  const [open, setOpen] = useState(defaultOpen === true);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen === true);
   const [query, setQuery] = useState(search.query);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const want =
     Panel === undefined && onWantPanel !== undefined
       ? () => {
@@ -95,19 +110,35 @@ function SearchOverlayFrame({
       modal={modal ?? true}
     >
       <DialogTrigger
+        ref={triggerRef}
         data-slot="search-overlay-trigger"
-        render={<Button variant="ghost" size="icon" className={triggerClassName} />}
+        render={
+          wide ? (
+            <button
+              type="button"
+              className={cn(
+                "inline-flex size-11 shrink-0 items-center justify-center gap-2 rounded-md text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring lg:h-auto lg:min-h-11 lg:w-full lg:justify-start lg:border lg:border-input lg:px-4 lg:text-muted-foreground",
+                triggerClassName,
+              )}
+            />
+          ) : (
+            <Button variant="ghost" size="icon" className={triggerClassName} />
+          )
+        }
         onPointerEnter={want}
         onPointerDown={want}
         onFocus={want}
       >
         <Icon icon={SearchIcon} size="md" />
-        <span className="sr-only">{copy.open}</span>
+        <span className={wide ? "sr-only lg:not-sr-only lg:wrap-anywhere" : "sr-only"}>
+          {copy.open}
+        </span>
       </DialogTrigger>
       <DialogContent
         data-slot="search-overlay"
         showCloseButton={false}
         initialFocus={defaultOpen === true ? takesFocusWhenOpenedByAReader : undefined}
+        finalFocus={triggerRef}
         className={cn(
           "top-4 flex max-h-[calc(100dvh-2rem)] translate-y-0 flex-col gap-0 overflow-hidden p-0 motion-reduce:duration-0 sm:top-12 sm:max-h-[calc(100dvh-4rem)] sm:max-w-xl",
           popupClassName,

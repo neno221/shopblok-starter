@@ -635,7 +635,7 @@ export function describeFooter(variant: FooterUnderTest) {
       expect(triggers.map((trigger) => hasClass(trigger, "max-md:hidden"))).toEqual([true, false]);
       expect(triggers.map((trigger) => hasClass(trigger, "md:hidden"))).toEqual([false, true]);
       for (const trigger of triggers) {
-        expect(trigger.getAttribute("aria-label")).toContain("United States");
+        expect(trigger.getAttribute("aria-label") ?? trigger.textContent).toContain("United States");
         expect(trigger.className).toContain("min-h-11");
       }
     });
@@ -647,7 +647,7 @@ export function describeFooter(variant: FooterUnderTest) {
       expect(markets.length).toBeGreaterThan(1);
       const trigger = slots("market-switcher-trigger")[0] as HTMLElement;
       // The trigger says what the control is, whatever the language: "Country and language: …".
-      expect(trigger.getAttribute("aria-label")).toContain(
+      expect(trigger.getAttribute("aria-label") ?? trigger.textContent).toContain(
         formatMessage(words.trigger, { country: "", language: "", currency: "" }, locale).split(
           ":",
         )[0] ?? "",

@@ -34,6 +34,23 @@ describe("Tooltip", () => {
     expect(await screen.findByText("Save for later")).toBeTruthy();
   });
 
+  it("sits on the popover z-index layer and respects reduced motion", async () => {
+    const user = userEvent.setup();
+    render(<Hint text="Save for later" />);
+    await user.tab();
+    const content = await screen.findByText("Save for later");
+    expect(content.className).toContain("z-(--z-popover)");
+    expect(content.className).not.toMatch(/\bz-50\b/);
+    expect(content.className).toContain("motion-reduce:animate-none");
+    expect(content.className).toContain("motion-reduce:transition-none");
+    expect(content.className).toContain("motion-reduce:duration-0");
+    expect(content.parentElement?.className).toContain("z-(--z-popover)");
+    expect(content.parentElement?.className).not.toMatch(/\bz-50\b/);
+    const arrow = content.querySelector("div");
+    expect(arrow?.className).toContain("z-(--z-popover)");
+    expect(arrow?.className).not.toMatch(/\bz-50\b/);
+  });
+
   it("takes only logical sides (a type error, checked by tsc)", () => {
     const element = (
       // @ts-expect-error -- `left` and `right` are gone: use `inline-start` and `inline-end`.

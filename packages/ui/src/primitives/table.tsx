@@ -7,9 +7,22 @@
 import type * as React from "react";
 import { cn } from "@shopblok/ui/lib/utils";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  scrollableLabel,
+  ...props
+}: React.ComponentProps<"table"> & {
+  /** Accessible name for the scrollable region; adds `role="region"` and `aria-label`. */
+  scrollableLabel?: string;
+}) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div
+      data-slot="table-container"
+      tabIndex={0}
+      role={scrollableLabel ? "region" : undefined}
+      aria-label={scrollableLabel}
+      className="relative w-full overflow-x-auto rounded-sm outline-hidden focus-visible:ring-3 focus-visible:ring-ring"
+    >
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
@@ -69,6 +82,20 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   );
 }
 
+function TableRowHeader({ className, ...props }: React.ComponentProps<"th">) {
+  return (
+    <th
+      scope="row"
+      data-slot="table-row-header"
+      className={cn(
+        "p-2 text-start align-middle font-medium text-foreground [&:has([role=checkbox])]:pe-0",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   return (
     <td
@@ -89,4 +116,14 @@ function TableCaption({ className, ...props }: React.ComponentProps<"caption">) 
   );
 }
 
-export { Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption };
+export {
+  Table,
+  TableHeader,
+  TableBody,
+  TableFooter,
+  TableHead,
+  TableRowHeader,
+  TableRow,
+  TableCell,
+  TableCaption,
+};

@@ -932,8 +932,11 @@ describe("focusAfter", () => {
     document.body.innerHTML = "";
   });
 
-  it("finds nothing when the element is the last one on the page", () => {
-    document.body.innerHTML = `<button>Before</button><section id="from"><button>Inside</button></section>`;
+  it("falls back to the last preceding control when the element is last on the page, and returns false when nothing else exists", () => {
+    document.body.innerHTML = `<button id="before">Before</button><section id="from"><button>Inside</button></section>`;
+    expect(focusAfter(document.getElementById("from") as HTMLElement)).toBe(true);
+    expect(document.activeElement?.id).toBe("before");
+    document.body.innerHTML = `<section id="from"><button>Inside</button></section>`;
     expect(focusAfter(document.getElementById("from") as HTMLElement)).toBe(false);
     document.body.innerHTML = "";
   });

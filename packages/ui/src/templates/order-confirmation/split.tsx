@@ -47,7 +47,7 @@ function OrderConfirmationSplit(props: OrderConfirmationTemplateProps) {
             data-slot="order-confirmation-details"
             className={cn(
               "flex min-w-0 flex-col gap-6 rounded-xl border p-4",
-              "@3xl:sticky @3xl:top-4",
+              "@3xl:sticky @3xl:top-[calc(var(--header-offset,0px)+1rem)]",
             )}
           >
             <ReceiptShipping {...part} />

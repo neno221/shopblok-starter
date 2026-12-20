@@ -56,9 +56,10 @@ export function NewsletterConfirm({
   return (
     <main
       id="main"
+      tabIndex={-1}
       data-slot="newsletter-confirm"
       data-screen={screen.kind}
-      className="mx-auto flex w-full max-w-md min-w-0 flex-col gap-6 px-4 py-8 md:py-12"
+      className="mx-auto flex w-full max-w-md min-w-0 flex-col gap-6 px-4 py-8 focus:outline-none md:py-12"
     >
       <h1 className="text-2xl leading-tight font-semibold wrap-break-word md:text-3xl">{title}</h1>
       {screen.kind === "confirm" ? (

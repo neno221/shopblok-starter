@@ -106,10 +106,12 @@ function ReceiptRoot({
   return (
     <Root
       id={mainId}
+      tabIndex={Root === "main" ? -1 : undefined}
       data-slot="order-confirmation-template"
       data-variant={variant}
       className={cn(
         "@container mx-auto w-full max-w-7xl min-w-0 px-4 py-8 md:px-6 md:py-12 lg:px-8",
+        Root === "main" && "focus:outline-none",
         className,
       )}
     >

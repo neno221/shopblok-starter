@@ -204,11 +204,13 @@ function AccountTemplate({
   return (
     <Root
       id={mainId}
+      tabIndex={Root === "main" ? -1 : undefined}
       data-slot="account-template"
       data-variant="default"
       data-screen={screen.kind}
       className={cn(
         "mx-auto grid w-full max-w-7xl min-w-0 grid-cols-1 gap-6 px-4 py-8 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-10 md:px-6 md:py-12 lg:px-8",
+        Root === "main" && "focus:outline-none",
         className,
       )}
     >
@@ -217,7 +219,7 @@ function AccountTemplate({
         copy={copy.nav}
         signOutAction={actions.signOut}
         prefetch={prefetch}
-        className="md:sticky md:top-4 md:self-start"
+        className="md:sticky md:top-[calc(var(--header-offset,0px)+1rem)] md:self-start"
       />
       <div data-slot="account-screen" className="flex min-w-0 flex-col gap-6">
         {screen.kind === "overview" ? (

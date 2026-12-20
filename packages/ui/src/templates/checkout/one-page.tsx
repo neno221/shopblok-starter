@@ -74,7 +74,7 @@ function CheckoutOnePage(props: CheckoutTemplateProps) {
                   data-slot="checkout-one-page-step"
                   data-state={state}
                   className={cn(
-                    "flex min-w-0 scroll-mt-4 flex-col gap-4 rounded-xl border p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring md:p-6",
+                    "flex min-w-0 scroll-mt-[calc(var(--header-offset,0px)+1rem)] flex-col gap-4 rounded-xl border p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring md:p-6",
                     state === "later" && "bg-muted/40",
                   )}
                 >

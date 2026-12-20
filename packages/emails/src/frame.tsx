@@ -127,6 +127,7 @@ export function EmailDocument({
       </head>
       <body style={{ margin: 0, padding: 0, backgroundColor: theme.muted }}>
         <div
+          aria-hidden="true"
           style={{
             display: "none",
             overflow: "hidden",

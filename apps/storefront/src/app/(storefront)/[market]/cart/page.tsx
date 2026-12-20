@@ -48,7 +48,8 @@ function CartFallback({ messages }: { messages: Messages }) {
   return (
     <main
       id="main"
-      className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-6 px-4 py-8 md:px-6 md:py-12 lg:px-8"
+      tabIndex={-1}
+      className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-6 px-4 py-8 focus:outline-none md:px-6 md:py-12 lg:px-8"
     >
       <h1 className="text-2xl leading-tight font-semibold md:text-3xl">
         {messages.templates.cart.title}
@@ -100,8 +101,7 @@ export default async function CartPage({ searchParams }: Props) {
   let expressSlot: React.ReactNode;
   if (templates.cartExpress && cartDto !== null && cartDto.lines.length > 0) {
     const publishableKey = stripePublishableKey();
-    const providers =
-      publishableKey === null ? [] : await listPaymentProviders(context.region.id);
+    const providers = publishableKey === null ? [] : await listPaymentProviders(context.region.id);
     if (publishableKey !== null && paysWithStripe(providers, cartDto.total.amount)) {
       const rates = toExpressRates(
         await listShippingOptions(cartDto.id, cartDto.currencyCode, market.medusaLocale),

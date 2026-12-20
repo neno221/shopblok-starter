@@ -20,6 +20,7 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { Icon } from "@shopblok/ui/atoms/icon";
+import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
 import { takesFocusWhenOpenedByAReader } from "@shopblok/ui/lib/reader-focus";
 import { cn } from "@shopblok/ui/lib/utils";
 import {
@@ -101,17 +102,23 @@ const compactTriggerClass =
   "max-lg:size-11 max-lg:justify-center max-lg:border-transparent max-lg:bg-transparent max-lg:p-0 max-lg:shadow-none";
 const listMaxHeight = "max-h-[min(26rem,calc(100dvh-16rem))]";
 
-function TriggerFace({ current, compact }: Pick<MarketSwitcherClientProps, "current" | "compact">) {
+function TriggerFace({
+  current,
+  triggerLabel,
+  title,
+  compact,
+}: Pick<MarketSwitcherClientProps, "current" | "triggerLabel" | "title" | "compact">) {
+  const countryAt = triggerLabel.indexOf(current.country);
+  const prefix = countryAt > 0 ? triggerLabel.slice(0, countryAt).trimEnd() : `${title}:`;
   return (
     <>
       <span aria-hidden="true" className="shrink-0">
         {current.flag}
       </span>
       <span className={cn("min-w-0 text-start wrap-anywhere", compact && "max-lg:hidden")}>
-        <span className="font-medium">{current.country}</span>
-        <span aria-hidden="true"> · </span>
-        <span lang={current.htmlLang}>{current.language}</span>
-        <span aria-hidden="true"> · </span>
+        {compact ? null : <VisuallyHidden>{prefix}</VisuallyHidden>}
+        <span className="font-medium">{current.country}</span> <span aria-hidden="true">·</span>{" "}
+        <span lang={current.htmlLang}>{current.language}</span> <span aria-hidden="true">·</span>{" "}
         <span>{current.currency}</span>
       </span>
       <Icon icon={ChevronDownIcon} className={cn("shrink-0", compact && "max-lg:hidden")} />
@@ -153,7 +160,6 @@ function Countries({
                   <a
                     href={language.href}
                     hrefLang={language.htmlLang}
-                    aria-label={language.label}
                     aria-current={language.current ? "true" : undefined}
                     data-slot="market-switcher-link"
                     className={cn(
@@ -163,6 +169,7 @@ function Countries({
                   >
                     {language.current ? <Icon icon={CheckIcon} data-icon="inline-start" /> : null}
                     <span lang={language.htmlLang}>{language.name}</span>
+                    <VisuallyHidden>({country.name})</VisuallyHidden>
                   </a>
                 </li>
               ))}
@@ -182,7 +189,7 @@ function MarketPopover({
     <Popover defaultOpen={props.defaultOpen} modal={props.modal === false ? false : "trap-focus"}>
       <PopoverTrigger
         data-slot="market-switcher-trigger"
-        aria-label={props.triggerLabel}
+        aria-label={props.compact ? props.triggerLabel : undefined}
         render={
           <Button
             variant="outline"
@@ -190,7 +197,12 @@ function MarketPopover({
           />
         }
       >
-        <TriggerFace current={props.current} compact={props.compact} />
+        <TriggerFace
+          current={props.current}
+          triggerLabel={props.triggerLabel}
+          title={props.title}
+          compact={props.compact}
+        />
       </PopoverTrigger>
       <PopoverContent
         data-slot="market-switcher-popup"
@@ -227,7 +239,7 @@ function MarketSheet({
     <Drawer defaultOpen={props.defaultOpen} modal={props.modal ?? true} showSwipeHandle>
       <DrawerTrigger
         data-slot="market-switcher-trigger"
-        aria-label={props.triggerLabel}
+        aria-label={props.compact ? props.triggerLabel : undefined}
         render={
           <Button
             variant="outline"
@@ -235,7 +247,12 @@ function MarketSheet({
           />
         }
       >
-        <TriggerFace current={props.current} compact={props.compact} />
+        <TriggerFace
+          current={props.current}
+          triggerLabel={props.triggerLabel}
+          title={props.title}
+          compact={props.compact}
+        />
       </DrawerTrigger>
       <DrawerContent
         data-slot="market-switcher-popup"

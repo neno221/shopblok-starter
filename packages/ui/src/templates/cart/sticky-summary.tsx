@@ -4,7 +4,13 @@
 // window; it opens with the bar to free shipping, so what is left to spend stays in sight beside
 // the lines. Below `md` the summary follows the lines. The same forms as the default member's.
 // A server component.
-import { CartFrame, CartFreeShipping, CartLines, CartSummary, type CartTemplateProps } from "./parts";
+import {
+  CartFrame,
+  CartFreeShipping,
+  CartLines,
+  CartSummary,
+  type CartTemplateProps,
+} from "./parts";
 
 function CartStickySummary(props: CartTemplateProps) {
   return (
@@ -14,7 +20,7 @@ function CartStickySummary(props: CartTemplateProps) {
         <CartSummary
           props={props}
           top={<CartFreeShipping props={props} />}
-          className="md:sticky md:top-24 md:max-h-[calc(100dvh-7rem)] md:overflow-y-auto md:overscroll-contain"
+          className="md:sticky md:top-[calc(var(--header-offset,0px)+1rem)] md:max-h-[calc(100dvh-var(--header-offset,0px)-var(--bottom-stack,0px)-2rem)] md:overflow-y-auto md:overscroll-contain"
         />
       </div>
     </CartFrame>

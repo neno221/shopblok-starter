@@ -89,15 +89,7 @@ export const SURFACES = [
 ] as const;
 
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/;
-const SPACING_GROUPS = [
-  "gap",
-  "margin",
-  "padding",
-  "size",
-  "spacing",
-  "width",
-  "height",
-];
+const SPACING_GROUPS = ["gap", "margin", "padding", "size", "spacing", "width", "height"];
 const SHADOW_ORDER = ["2xs", "xs", "sm", "md", "lg", "xl", "2xl"];
 const WEIGHT_NAMES: Record<string, string> = {
   regular: "normal",
@@ -149,6 +141,7 @@ export type ShadowLayer = {
 
 export type Model = {
   colors: ColorEntry[];
+  inverse: ColorEntry[];
   primitives: Primitive[];
   radius: {
     base: number;
@@ -174,12 +167,25 @@ export type Model = {
 
 type Tok = TransformedToken & { original?: { $value?: unknown } };
 
-const refName = (reference: unknown): string => {
-  const match =
-    typeof reference === "string" ? /^\{(.+)\}$/.exec(reference) : null;
-  if (!match)
-    throw new CheckError(`"${String(reference)}" is not a {reference}`);
-  return match[1]!.split(".").at(-1)!;
+type TokenRef = {
+  scope: "semantic" | "inverse";
+  name: string;
+  label: string;
+};
+
+const parseTokenRef = (reference: unknown): TokenRef => {
+  const match = typeof reference === "string" ? /^\{(.+)\}$/.exec(reference) : null;
+  if (!match) throw new CheckError(`"${String(reference)}" is not a {reference}`);
+  const full = match[1]!;
+  if (full.startsWith("semantic.")) {
+    const name = full.slice("semantic.".length);
+    return { scope: "semantic", name, label: name };
+  }
+  if (full.startsWith("inverse.")) {
+    const name = full.slice("inverse.".length);
+    return { scope: "inverse", name, label: full };
+  }
+  throw new CheckError(`${full} is not a semantic or inverse token`);
 };
 
 export type BuildOptions = {
@@ -187,10 +193,7 @@ export type BuildOptions = {
   fontsSource?: string;
 };
 
-export function buildModel(
-  dictionary: Dictionary,
-  options: BuildOptions = {},
-): Model {
+export function buildModel(dictionary: Dictionary, options: BuildOptions = {}): Model {
   const map = dictionary.tokenMap as Map<string, Tok>;
   const errors: string[] = [];
   const read = new Set<string>();
@@ -215,9 +218,7 @@ export function buildModel(
   const hex = (key: string): string => {
     const value = token(key).$value;
     if (typeof value !== "string" || !HEX.test(value))
-      throw new CheckError(
-        `${key} is "${String(value)}", not a #rrggbb(aa) colour`,
-      );
+      throw new CheckError(`${key} is "${String(value)}", not a #rrggbb(aa) colour`);
     return value;
   };
   const num = (key: string): number => {
@@ -228,8 +229,7 @@ export function buildModel(
   };
   const text = (key: string): string => {
     const value = token(key).$value;
-    if (typeof value !== "string")
-      throw new CheckError(`${key} is not a string`);
+    if (typeof value !== "string") throw new CheckError(`${key} is not a string`);
     return value;
   };
   const group = (prefix: string): { key: string; token: Tok }[] =>
@@ -247,8 +247,7 @@ export function buildModel(
     let current: Tok | undefined = map.get(`{${key}}`);
     for (let hops = 0; current && hops < 20; hops++) {
       const original = current.original?.$value;
-      if (typeof original !== "string" || !/^\{[^}]+\}$/.test(original))
-        return undefined;
+      if (typeof original !== "string" || !/^\{[^}]+\}$/.test(original)) return undefined;
       const target = original.slice(1, -1);
       read.add(target);
       if (isPrimitive(target)) return target;
@@ -258,23 +257,17 @@ export function buildModel(
   };
 
   const semanticKeys = group("semantic").map((entry) => entry.key);
-  const semanticNames = semanticKeys.map((key) =>
-    key.slice("semantic.".length),
-  );
+  const semanticNames = semanticKeys.map((key) => key.slice("semantic.".length));
   for (const name of [...CONTRACT, ...COMMERCE])
     if (!semanticNames.includes(name))
       errors.push(`semantic.${name} is missing from shopblok.tokens.json`);
   for (const name of SURFACES)
     if (!semanticNames.includes(`${name}-foreground`))
-      errors.push(
-        `semantic.${name}-foreground is missing from shopblok.tokens.json`,
-      );
+      errors.push(`semantic.${name}-foreground is missing from shopblok.tokens.json`);
 
   const ordered = [
     ...CONTRACT.filter((name) => semanticNames.includes(name)),
-    ...semanticNames.filter(
-      (name) => !(CONTRACT as readonly string[]).includes(name),
-    ),
+    ...semanticNames.filter((name) => !(CONTRACT as readonly string[]).includes(name)),
   ];
   const emitted = new Map<string, Primitive>();
   const colors: ColorEntry[] = [];
@@ -286,8 +279,7 @@ export function buildModel(
     const value = hex(key);
     const primitive = primitiveOf(key);
     const extension = (
-      found.$extensions as
-        Record<string, { kit?: string; reason?: string }> | undefined
+      found.$extensions as Record<string, { kit?: string; reason?: string }> | undefined
     )?.["com.shopblok"];
     let override: Override | undefined;
     if (extension?.kit) {
@@ -302,9 +294,7 @@ export function buildModel(
       const css = primitiveName(primitive);
       const have = emitted.get(css);
       if (have && have.source !== primitive)
-        errors.push(
-          `two primitives are called --${css}: ${have.source} and ${primitive}`,
-        );
+        errors.push(`two primitives are called --${css}: ${have.source} and ${primitive}`);
       emitted.set(css, {
         name: css,
         value: hex(primitive),
@@ -318,21 +308,57 @@ export function buildModel(
       value,
       ...(primitive ? { primitive: primitiveName(primitive) } : {}),
       source:
-        typeof original === "string" && /^\{.+\}$/.test(original)
-          ? original.slice(1, -1)
-          : key,
-      group: (CONTRACT as readonly string[]).includes(name)
-        ? "contract"
-        : "commerce",
+        typeof original === "string" && /^\{.+\}$/.test(original) ? original.slice(1, -1) : key,
+      group: (CONTRACT as readonly string[]).includes(name) ? "contract" : "commerce",
       ...(override ? { override } : {}),
-      ...(found.$description
-        ? { description: String(found.$description) }
-        : {}),
+      ...(found.$description ? { description: String(found.$description) } : {}),
     });
   };
   for (const name of ordered)
-    if (attempt(() => (readColour(name), true)) === undefined)
-      unreadable.add(name);
+    if (attempt(() => (readColour(name), true)) === undefined) unreadable.add(name);
+
+  const inverseKeys = group("inverse").map((entry) => entry.key);
+  const inverseNames = inverseKeys.map((key) => key.slice("inverse.".length));
+  for (const name of inverseNames)
+    if (!semanticNames.includes(name))
+      errors.push(`inverse.${name} has no matching semantic.${name} token`);
+  const inverseOrdered = [
+    ...CONTRACT.filter((name) => inverseNames.includes(name)),
+    ...inverseNames.filter((name) => !(CONTRACT as readonly string[]).includes(name)),
+  ];
+  const inverse: ColorEntry[] = [];
+  const unreadableInverse = new Set<string>();
+  const readInverseColour = (name: string): void => {
+    const key = `inverse.${name}`;
+    const found = token(key);
+    const value = hex(key);
+    const primitive = primitiveOf(key);
+    if (primitive) {
+      const css = primitiveName(primitive);
+      const have = emitted.get(css);
+      if (have && have.source !== primitive)
+        errors.push(`two primitives are called --${css}: ${have.source} and ${primitive}`);
+      emitted.set(css, {
+        name: css,
+        value: hex(primitive),
+        source: primitive,
+        own: primitive.startsWith("primitive."),
+      });
+    }
+    const original = (found as Tok).original?.$value;
+    inverse.push({
+      name,
+      value,
+      ...(primitive ? { primitive: primitiveName(primitive) } : {}),
+      source:
+        typeof original === "string" && /^\{.+\}$/.test(original) ? original.slice(1, -1) : key,
+      group: (CONTRACT as readonly string[]).includes(name) ? "contract" : "commerce",
+      ...(found.$description ? { description: String(found.$description) } : {}),
+    });
+  };
+  for (const name of inverseOrdered)
+    if (attempt(() => (readInverseColour(name), true)) === undefined) unreadableInverse.add(name);
+
   const primitives = [...emitted.values()].sort((a, b) =>
     a.name.localeCompare(b.name, "en", { numeric: true }),
   );
@@ -342,8 +368,7 @@ export function buildModel(
   for (const entry of group("Shadcn.radius")) {
     read.add(entry.key);
     const value = attempt(() => num(entry.key));
-    if (value !== undefined)
-      kitRadius[entry.key.slice("Shadcn.radius.".length)] = value;
+    if (value !== undefined) kitRadius[entry.key.slice("Shadcn.radius.".length)] = value;
   }
   errors.push(...checkRadius(kitRadius));
   const radiusBase = kitRadius["lg"] ?? 0;
@@ -357,22 +382,18 @@ export function buildModel(
   };
 
   // --- spacing ---------------------------------------------------------------------------
-  const spacingEntries = SPACING_GROUPS.flatMap((name) =>
-    group(`TailwindCSS.${name}`),
-  ).flatMap((entry) => {
-    read.add(entry.key);
-    const px = attempt(() => num(entry.key));
-    return px === undefined
-      ? []
-      : [{ key: entry.key, name: entry.key.split(".").at(-1)!, px }];
-  });
+  const spacingEntries = SPACING_GROUPS.flatMap((name) => group(`TailwindCSS.${name}`)).flatMap(
+    (entry) => {
+      read.add(entry.key);
+      const px = attempt(() => num(entry.key));
+      return px === undefined ? [] : [{ key: entry.key, name: entry.key.split(".").at(-1)!, px }];
+    },
+  );
   const spacing = checkSpacing(spacingEntries);
   errors.push(...spacing.errors);
   const step = attempt(() => num("TailwindCSS.spacing.s-1"));
   if (step !== undefined && step !== SPACING_STEP_PX)
-    errors.push(
-      `spacing: s-1 is ${step}px, not the ${SPACING_STEP_PX}px --spacing`,
-    );
+    errors.push(`spacing: s-1 is ${step}px, not the ${SPACING_STEP_PX}px --spacing`);
 
   // --- type ------------------------------------------------------------------------------
   const family = attempt(() => text("Shadcn.font.family.font-sans")) ?? "";
@@ -392,9 +413,7 @@ export function buildModel(
   });
   weights.sort((a, b) => a.value - b.value);
   const textSteps = [
-    ...new Set(
-      group("TailwindCSS.text").map((entry) => entry.key.split(".")[2]!),
-    ),
+    ...new Set(group("TailwindCSS.text").map((entry) => entry.key.split(".")[2]!)),
   ];
   const textScale = textSteps
     .flatMap((step) => {
@@ -411,9 +430,7 @@ export function buildModel(
   const breakpoints = group("TailwindCSS.breakpoint")
     .flatMap((entry) => {
       const px = attempt(() => num(entry.key));
-      return px === undefined
-        ? []
-        : [{ name: entry.key.split(".").at(-1)!, px }];
+      return px === undefined ? [] : [{ name: entry.key.split(".").at(-1)!, px }];
     })
     .sort((a, b) => a.px - b.px);
   const shadows = SHADOW_ORDER.flatMap((name) => {
@@ -455,76 +472,86 @@ export function buildModel(
     }));
 
   // --- contrast --------------------------------------------------------------------------
-  const valueOf = (name: string) =>
-    colors.find((color) => color.name === name)!.value;
+  const valueOf = (name: string) => colors.find((color) => color.name === name)!.value;
   const pairs: PairEntry[] = [];
   const failures: string[] = [];
   /** Every token some declared pair names, whether or not the pair could be run. */
-  const declared = new Set<string>();
+  const declaredSemantic = new Set<string>();
+  const declaredInverse = new Set<string>();
+  type ScopedSide = Side & {
+    scope: "semantic" | "inverse";
+    tokenName: string;
+  };
+  const plainSide = (s: ScopedSide): Side => ({ name: s.name, hex: s.hex });
   for (const kind of ["text", "ui"] as const) {
-    for (const { key, token: found } of own(`contrast.${kind}`).map(
-      (entry) => ({
-        key: `contrast.${kind}.${entry.name}`,
-        token: entry.token,
-      }),
-    )) {
+    for (const { key, token: found } of own(`contrast.${kind}`).map((entry) => ({
+      key: `contrast.${kind}.${entry.name}`,
+      token: entry.token,
+    }))) {
       const resolved = found.$value as Record<string, unknown>;
-      const written = (found as Tok).original?.$value as Record<
-        string,
-        unknown
-      >;
+      const written = (found as Tok).original?.$value as Record<string, unknown>;
       for (const field of ["foreground", "background", "over"]) {
         const named = /^\{(.+)\}$/.exec(String(written[field]))?.[1];
-        if (named) declared.add(named.split(".").at(-1)!);
+        if (named?.startsWith("semantic.")) declaredSemantic.add(named.slice("semantic.".length));
+        else if (named?.startsWith("inverse.")) declaredInverse.add(named.slice("inverse.".length));
       }
       attempt(() => {
-        const side = (
-          field: "foreground" | "background" | "over",
-        ): Side | undefined => {
+        const side = (field: "foreground" | "background" | "over"): ScopedSide | undefined => {
           if (written[field] === undefined) return undefined;
-          const name = refName(written[field]);
-          if (!semanticNames.includes(name))
-            throw new CheckError(`${key}: ${name} is not a semantic token`);
-          return { name, hex: String(resolved[field]) };
+          const ref = parseTokenRef(written[field]);
+          if (ref.scope === "semantic" && !semanticNames.includes(ref.name))
+            throw new CheckError(`${key}: ${ref.name} is not a semantic token`);
+          if (ref.scope === "inverse" && !inverseNames.includes(ref.name))
+            throw new CheckError(`${key}: inverse.${ref.name} is not an inverse token`);
+          return {
+            name: ref.label,
+            hex: String(resolved[field]),
+            scope: ref.scope,
+            tokenName: ref.name,
+          };
         };
         const foreground = side("foreground");
         const background = side("background");
         if (!foreground || !background)
-          throw new CheckError(
-            `${key}: a pair needs a foreground and a background`,
-          );
+          throw new CheckError(`${key}: a pair needs a foreground and a background`);
         const over = side("over");
         // A colour that could not be read has said why already.
         if (
           [foreground, background, over].some(
-            (s) => s && unreadable.has(s.name),
+            (s) =>
+              s &&
+              (s.scope === "semantic"
+                ? unreadable.has(s.tokenName)
+                : unreadableInverse.has(s.tokenName)),
           )
         )
           return;
         const minimum = Number(resolved["minimum"]);
-        const alpha =
-          resolved["alpha"] === undefined ? 1 : Number(resolved["alpha"]);
+        const alpha = resolved["alpha"] === undefined ? 1 : Number(resolved["alpha"]);
         if (minimum !== (kind === "text" ? 4.5 : 3))
           errors.push(
             `${key}: a ${kind} pair needs ${kind === "text" ? 4.5 : 3}:1, it says ${minimum}`,
           );
         const spec: PairSpec = {
           id: key.slice("contrast.".length),
-          foreground,
-          background,
-          ...(over ? { over } : {}),
+          foreground: plainSide(foreground),
+          background: plainSide(background),
+          ...(over ? { over: plainSide(over) } : {}),
           minimum,
           alpha,
         };
         const result = evaluatePair(spec);
         const entry: PairEntry = { ...result, kind };
         const touched = [foreground, background, over].some(
-          (s) => s && kitOverrides.has(s.name),
+          (s) => s && s.scope === "semantic" && kitOverrides.has(s.tokenName),
         );
         if (touched) {
-          const swap = (s: Side): Side => ({
+          const swap = (s: ScopedSide): Side => ({
             name: s.name,
-            hex: kitOverrides.get(s.name) ?? valueOf(s.name),
+            hex:
+              s.scope === "semantic"
+                ? (kitOverrides.get(s.tokenName) ?? valueOf(s.tokenName))
+                : s.hex,
           });
           const kit = evaluatePair({
             ...spec,
@@ -539,24 +566,21 @@ export function buildModel(
       });
     }
   }
-  if (declared.size === 0)
+  if (declaredSemantic.size === 0 && declaredInverse.size === 0)
     errors.push("shopblok.tokens.json declares no contrast pair");
   // Every override is a departure from the kit that the gate must be able to see: each one has
   // to sit in at least one declared pair.
   for (const color of colors)
-    if (color.override && !declared.has(color.name))
-      errors.push(
-        `semantic.${color.name} overrides the kit and sits in no contrast pair`,
-      );
+    if (color.override && !declaredSemantic.has(color.name))
+      errors.push(`semantic.${color.name} overrides the kit and sits in no contrast pair`);
   // And so does every text colour and every ring, overridden or not: the gate would otherwise
   // look only where someone already looked (D35).
-  errors.push(...checkCoverage(semanticNames, declared));
+  errors.push(...checkCoverage(semanticNames, declaredSemantic));
+  errors.push(...checkCoverage(inverseNames, declaredInverse, {}, "inverse"));
 
   errors.push(...failures);
   if (errors.length > 0)
-    throw new Error(
-      `The token build found ${errors.length} problem(s):\n- ${errors.join("\n- ")}`,
-    );
+    throw new Error(`The token build found ${errors.length} problem(s):\n- ${errors.join("\n- ")}`);
 
   // --- what is left ------------------------------------------------------------------------
   const zIndex = own("z-index").map(({ name, token: found }) => ({
@@ -569,30 +593,25 @@ export function buildModel(
   for (const key of [...map.keys()].map((k) => k.slice(1, -1))) {
     if (
       key.startsWith("semantic.") ||
+      key.startsWith("inverse.") ||
       key.startsWith("primitive.") ||
       key.startsWith("contrast.")
     )
       continue;
-    if (
-      ["viewport", "z-index", "container", "motion"].some((p) =>
-        key.startsWith(`${p}.`),
-      )
-    )
+    if (["viewport", "z-index", "container", "motion"].some((p) => key.startsWith(`${p}.`)))
       continue;
     kitTotal++;
     if (read.has(key)) kitRead++;
     else {
       const parts = key.split(".");
-      const label =
-        parts[0] === "TailwindCSS - Colors"
-          ? parts[0]
-          : parts.slice(0, 2).join(".");
+      const label = parts[0] === "TailwindCSS - Colors" ? parts[0] : parts.slice(0, 2).join(".");
       leftover.set(label, (leftover.get(label) ?? 0) + 1);
     }
   }
 
   return {
     colors,
+    inverse,
     primitives,
     radius,
     spacing: {

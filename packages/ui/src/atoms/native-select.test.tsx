@@ -50,6 +50,15 @@ describe("NativeSelect", () => {
     expect(screen.getByRole("combobox")).toHaveProperty("disabled", true);
   });
 
+  it("dims and marks cursor not-allowed when aria-disabled", () => {
+    render(<Sizes aria-disabled="true" />);
+    const select = screen.getByRole("combobox");
+    expect(select.className).toContain("aria-disabled:cursor-not-allowed");
+    expect(select.parentElement?.className).toContain(
+      "has-[select[aria-disabled=true]]:opacity-50",
+    );
+  });
+
   it("is announced as invalid", () => {
     render(<Sizes aria-invalid="true" />);
     expect(screen.getByRole("combobox").getAttribute("aria-invalid")).toBe("true");

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { commerceFixtures } from "@shopblok/fixtures";
-import { catalogs, countryName, formatMessage, LOCALES, type Locale } from "@shopblok/i18n";
+import { catalogs, countryName, LOCALES, type Locale } from "@shopblok/i18n";
 import type { MarketOption } from "@shopblok/registry/contracts";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
@@ -53,25 +53,24 @@ describe("MarketSwitcher", () => {
       (locale) => {
         setup(locale, { defaultOpen: false });
         const { country, own } = home[locale];
-        const expected = formatMessage(
-          catalogs[locale].molecules.marketSwitcher.trigger,
-          {
-            country: countryName(country, htmlLang[locale]),
-            language: own,
-            currency: currencyOf(locale, country),
-          },
-          htmlLang[locale],
-        );
-        expect(trigger().getAttribute("aria-label")).toBe(expected);
-        expect(screen.getByRole("button", { name: expected })).toBe(trigger());
+        const countryLabel = countryName(country, htmlLang[locale]);
+        const currency = currencyOf(locale, country);
+        expect(trigger().getAttribute("aria-label")).toBeNull();
+        const button = screen.getByRole("button", {
+          name: new RegExp(
+            `${catalogs[locale].molecules.marketSwitcher.title}.*${countryLabel}.*${own}.*${currency}`,
+          ),
+        });
+        expect(button).toBe(trigger());
       },
     );
 
-    it("reads 'Country and language: United States, English, USD' in English", () => {
+    it("reads 'Country and language: United States English USD' in English without overriding lang", () => {
       setup("en", { defaultOpen: false });
-      expect(trigger().getAttribute("aria-label")).toBe(
-        "Country and language: United States, English, USD",
-      );
+      expect(trigger().getAttribute("aria-label")).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Country and language: United States English USD" }),
+      ).toBe(trigger());
     });
 
     it("shows the flag, the country, the language and the currency code, all in the name", () => {
@@ -80,8 +79,8 @@ describe("MarketSwitcher", () => {
       const shown = trigger().textContent ?? "";
       for (const word of ["Κύπρος", "Ελληνικά", "EUR"]) {
         expect(shown).toContain(word);
-        expect(trigger().getAttribute("aria-label")).toContain(word);
       }
+      expect(trigger().getAttribute("aria-label")).toBeNull();
     });
 
     it("is the only thing drawn until it is pressed: no popup in the page", () => {
@@ -127,20 +126,29 @@ describe("MarketSwitcher", () => {
       const swiss = within(dialog).getByRole("list", { name: "Suisse" });
       const links = within(swiss).getAllByRole("link");
       expect(links.map((link) => link.getAttribute("href"))).toEqual(["/ch", "/ch/fr"]);
-      expect(links.map((link) => link.textContent)).toEqual(["Deutsch", "Français"]);
-      for (const link of links) expect(link.tagName).toBe("A");
+      expect(links.map((link) => link.querySelector("[lang]")?.textContent)).toEqual([
+        "Deutsch",
+        "Français",
+      ]);
+      for (const link of links) {
+        expect(link.tagName).toBe("A");
+        expect(link.getAttribute("aria-label")).toBeNull();
+      }
     });
 
     it.each(LOCALES)("writes every language in its own language, in %s", (locale) => {
       setup(locale);
       const dialog = screen.getByRole("dialog");
-      const names = [...dialog.querySelectorAll("a[href]")].map((link) => link.textContent);
+      const names = [...dialog.querySelectorAll("a[href]")].map(
+        (link) => link.querySelector("[lang]")?.textContent,
+      );
       // The same seven links, whatever the page's language: English, Deutsch, Ελληνικά…
       expect(names.sort()).toEqual(
         ["Deutsch", "Deutsch", "English", "English", "Français", "Français", "Ελληνικά"].sort(),
       );
       for (const link of dialog.querySelectorAll("a[href]")) {
         expect(link.querySelector("[lang]")?.getAttribute("lang")).toMatch(/^[a-z]{2}-[A-Z]{2}$/);
+        expect(link.getAttribute("aria-label")).toBeNull();
       }
     });
 
@@ -149,21 +157,19 @@ describe("MarketSwitcher", () => {
       const dialog = screen.getByRole("dialog");
       const current = dialog.querySelectorAll("a[aria-current]");
       expect(current).toHaveLength(1);
-      expect(current[0]?.textContent).toBe(home[locale].own);
+      expect(current[0]?.querySelector("[lang]")?.textContent).toBe(home[locale].own);
       expect(current[0]?.getAttribute("aria-current")).toBe("true");
       expect(current[0]?.querySelector("svg")).not.toBeNull();
     });
 
-    it("names a link by its language and its country, as the catalog words it", () => {
+    it("names a link by its language and its country without overriding the language span", () => {
       setup("de");
       const dialog = screen.getByRole("dialog");
-      const expected = formatMessage(
-        catalogs.de.molecules.marketSwitcher.option,
-        { language: "Français", country: countryName("ch", "de-DE") },
-        "de-DE",
-      );
-      expect(expected).toBe("Français, Schweiz");
-      expect(within(dialog).getByRole("link", { name: expected })).toBeTruthy();
+      const country = countryName("ch", "de-DE");
+      expect(country).toBe("Schweiz");
+      const link = within(dialog).getByRole("link", { name: `Français (${country})` });
+      expect(link.getAttribute("aria-label")).toBeNull();
+      expect(link.querySelector("[lang]")?.textContent).toBe("Français");
     });
 
     it("keeps its close button, its title and its description in the catalog's words", () => {
@@ -211,7 +217,7 @@ describe("MarketSwitcher", () => {
         languages: market.languages.map((language) => ({ ...language, current: false })),
       }));
       setup("en", { markets, defaultOpen: false });
-      expect(trigger().getAttribute("aria-label")).toContain("Cyprus");
+      expect(trigger().textContent).toContain("Cyprus");
     });
 
     it("draws a code the flag set lacks as an empty frame with the country's name", () => {

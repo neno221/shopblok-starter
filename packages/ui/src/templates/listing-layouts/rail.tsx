@@ -21,7 +21,7 @@ function ListingResultsRail(props: ListingResultsProps) {
             locale={locale}
             prefetch={prefetch}
             orientation="rail"
-            className="sticky top-4"
+            className="sticky top-[calc(var(--header-offset,0px)+1rem)]"
           />
         </div>
       )}

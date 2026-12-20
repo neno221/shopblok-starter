@@ -60,7 +60,7 @@ const RegionMarketsPanel = ({ data: region }: DetailWidgetProps<AdminRegion>) =>
           </Text>
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("title")}>
           <Table>
             <Table.Header>
               <Table.Row>
@@ -77,11 +77,11 @@ const RegionMarketsPanel = ({ data: region }: DetailWidgetProps<AdminRegion>) =>
             <Table.Body>
               {countries.map((row) => (
                 <Table.Row key={row.code} data-testid={`markets-row-${row.code}`}>
-                  <Table.Cell>
+                  <th scope="row" className="h-12 py-0 pl-0 pr-6 text-left font-normal">
                     <Text size="small" leading="compact" weight="plus">
                       {row.name}
                     </Text>
-                  </Table.Cell>
+                  </th>
                   <Table.Cell>
                     <StatusBadge color={row.enabled ? "green" : "grey"}>
                       {row.enabled ? t("region.open") : t("region.closed")}

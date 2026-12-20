@@ -19,11 +19,16 @@ export default function GlobalError({
   useEffect(() => reportClientError(error), [error]);
   return (
     <html lang="en">
+      <head>
+        <title>Something went wrong</title>
+      </head>
       <body>
-        <h1>Something went wrong</h1>
-        <button type="button" onClick={reset}>
-          Try again
-        </button>
+        <main id="main" tabIndex={-1}>
+          <h1>Something went wrong</h1>
+          <button type="button" onClick={reset}>
+            Try again
+          </button>
+        </main>
       </body>
     </html>
   );

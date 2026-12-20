@@ -21,6 +21,7 @@ describe("SectionFrame", () => {
     const { outer, inner } = sectionFrameClasses();
     expect(outer).toContain("py-10");
     expect(outer).toContain("bg-background");
+    expect(outer).toContain("scroll-mt-[calc(var(--header-offset,0px)+1rem)]");
     expect(outer).not.toMatch(/hidden/);
     expect(inner).toContain("max-w-7xl");
   });
@@ -45,6 +46,18 @@ describe("SectionFrame", () => {
     expect(outer).toContain("[--price:var(--neutral-50)]");
     expect(outer).toContain("[--price-sale:var(--neutral-50)]");
     expect(outer).toContain("[--price-original:var(--neutral-450)]");
+    // Status, stock, rating, and badge accents on dark surfaces.
+    expect(outer).toContain("[--destructive:var(--red-400)]");
+    expect(outer).toContain("[--destructive-foreground:var(--neutral-950)]");
+    expect(outer).toContain("[--success:var(--emerald-400)]");
+    expect(outer).toContain("[--warning:var(--yellow-400)]");
+    expect(outer).toContain("[--info:var(--violet-400)]");
+    expect(outer).toContain("[--rating:var(--amber-400)]");
+    expect(outer).toContain("[--badge-sale:var(--red-400)]");
+    expect(outer).toContain("[--badge-new:var(--blue-400)]");
+    expect(outer).toContain("[--stock-in:var(--emerald-400)]");
+    expect(outer).toContain("[--stock-low:var(--yellow-400)]");
+    expect(outer).toContain("[--stock-out:var(--red-400)]");
     // No token is set from another token it sets itself (that would be a cycle, and invalid).
     const set = [...outer.matchAll(/\[--([a-z-]+):var\(--([a-z0-9-]+)\)\]/g)];
     const names = new Set(set.map((match) => match[1]));

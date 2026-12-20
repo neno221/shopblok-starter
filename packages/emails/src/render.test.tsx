@@ -121,11 +121,63 @@ describe("render (D121)", () => {
     expect(greek.html).toContain('<html lang="el" dir="ltr">');
   });
 
-  it("puts the preheader first in the body, hidden, and the subject in the title", async () => {
+  it("puts the preheader first in the body, hidden with aria-hidden, and the subject in the title", async () => {
     const email = await render("verify-email", input());
     const body = email.html.slice(email.html.indexOf("<body"));
     expect(body.indexOf("For o&#x27;brien@example.com")).toBeLessThan(body.indexOf("<table"));
+    expect(body).toContain('aria-hidden="true"');
     expect(email.text).not.toContain("For o'brien@example.com");
+  });
+
+  it("marks fallback copy fields and fallback labels with lang=en (and dir=ltr in RTL)", async () => {
+    const email = await render(
+      "order-placed",
+      input({
+        order,
+        language: "fa",
+        copy: {
+          ...copy(["English fallback body."]),
+          fallbackFields: ["heading", "body", "cta"],
+        },
+      }),
+    );
+    expect(email.html).toContain('<html lang="fa" dir="rtl">');
+    expect(email.html).toMatch(/<h1[^>]*lang="en"[^>]*dir="ltr"/);
+    expect(email.html).toMatch(/<div[^>]*lang="en"[^>]*dir="ltr"/);
+    expect(email.html).toMatch(/data-slot="email-button"[^>]*lang="en"[^>]*dir="ltr"/);
+    expect(email.html).toMatch(/<th scope="row"[^>]*lang="en"[^>]*dir="ltr"[^>]*>Subtotal<\/th>/);
+    expect(email.html).toMatch(/<h2[^>]*lang="en"[^>]*dir="ltr"[^>]*>Ship to<\/h2>/);
+  });
+
+  it("emits physical padding and border directions for lists and quotes in RTL and LTR", async () => {
+    const richBody = {
+      root: {
+        type: "root",
+        children: [
+          {
+            type: "quote",
+            children: [{ type: "text", text: "Note" }],
+          },
+          {
+            type: "list",
+            listType: "bullet",
+            children: [{ type: "listitem", children: [{ type: "text", text: "One" }] }],
+          },
+        ],
+      },
+    };
+    const ltr = await render(
+      "verify-email",
+      input({ language: "en", copy: { ...copy([]), body: richBody } }),
+    );
+    expect(ltr.html).toContain("border-left:4px solid");
+    expect(ltr.html).toContain("padding-left:24px");
+    const rtl = await render(
+      "verify-email",
+      input({ language: "fa", copy: { ...copy([]), body: richBody } }),
+    );
+    expect(rtl.html).toContain("border-right:4px solid");
+    expect(rtl.html).toContain("padding-right:24px");
   });
 
   it("lays out every type with the seed's copy in its four languages", async () => {
@@ -172,9 +224,32 @@ describe("the order e-mails (T99, D122)", () => {
     expect(email.text).toContain("Lieferadresse:\nAna Pérez\n1 Main St");
   });
 
-  it("reads English labels for a language the layout has none for", async () => {
+  it("reads English labels for a language the layout has none for and marks them lang=en", async () => {
     const email = await render("order-placed", input({ order, language: "mn" }));
     expect(email.text).toContain("Subtotal: €102.00");
+    expect(email.html).toMatch(/<th scope="row"[^>]*lang="en"[^>]*>Subtotal<\/th>/);
+    expect(email.html).not.toMatch(/<th scope="row"[^>]*dir="ltr"/);
+  });
+
+  it("renders semantic data tables, abbr for quantity, h2 section headings, and descriptive links", async () => {
+    const email = await render(
+      "order-shipped",
+      input({
+        order: {
+          ...order,
+          tracking: [{ number: "1Z999", url: "https://carrier.example/1Z999" }],
+        },
+      }),
+    );
+    expect(email.html).toContain('<th scope="col">Item</th>');
+    expect(email.html).toContain('<th scope="col">Amount</th>');
+    expect(email.html).toContain('<th scope="col">Description</th>');
+    expect(email.html).toContain('<th scope="row"');
+    expect(email.html).toContain('<abbr title="Quantity" style="text-decoration:none">Qty</abbr>');
+    expect(email.html).toMatch(/<h2[^>]*>Tracking<\/h2>/);
+    expect(email.html).toMatch(/<h2[^>]*>Ship to<\/h2>/);
+    expect(email.html).toContain('aria-label="Track shipment 1Z999"');
+    expect(email.html).toContain('aria-label="Open 37 (direct link)"');
   });
 
   it("links a tracking number only to an http(s) page, in the HTML and the text", async () => {
@@ -225,10 +300,14 @@ describe("the form e-mail (T99, D122)", () => {
       form: { ...form, ...overrides },
     });
 
-  it("draws every answer as text: markup a visitor sends never reaches the HTML", async () => {
+  it("draws every answer as text in a semantic dl with h2 heading: markup never reaches HTML", async () => {
     const email = await render("form-message", formInput());
     expect(email.html).not.toMatch(/<img/i);
     expect(email.html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    expect(email.html).toMatch(/<h2[^>]*>Answers<\/h2>/);
+    expect(email.html).toContain("<dl ");
+    expect(email.html).toContain("<dt ");
+    expect(email.html).toContain("<dd ");
     expect(email.subject).toBe("New answer to Contact");
     expect(email.text).toContain('Answers:\nName: Ana\nMessage: <img src=x onerror="alert(1)">');
   });

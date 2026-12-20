@@ -65,7 +65,7 @@ function Chip({
         "inline-flex min-h-8 max-w-full items-center gap-1 rounded-full border border-transparent ps-3 text-sm leading-snug",
         removable ? "pe-1" : "pe-3",
         variant === "secondary" && "bg-secondary text-secondary-foreground",
-        variant === "outline" && "border-border text-foreground",
+        variant === "outline" && "border-input text-foreground",
         className,
       )}
       {...props}

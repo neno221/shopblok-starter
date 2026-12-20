@@ -113,15 +113,23 @@ function ComparisonTable({
       <table data-slot="comparison-table" className="w-full min-w-xl table-fixed text-sm">
         <caption
           id={captionId}
-          className={cn(
-            "mb-6 text-start text-2xl font-semibold text-balance wrap-anywhere md:text-3xl",
-            captionClassName,
-          )}
+          className={
+            captionClassName === "sr-only"
+              ? "sr-only"
+              : cn(
+                  "mb-6 text-start text-2xl font-semibold text-balance wrap-anywhere md:text-3xl",
+                  captionClassName,
+                )
+          }
         >
           {/* The caption is as wide as the table, which is wider than a phone: its words keep to
               the box's visible width and stay in view while the table scrolls (W7 review item 7,
               the Greek heading cut at 375 px). */}
-          <span className="sticky start-0 block max-w-[100cqw]">{heading}</span>
+          {captionClassName === "sr-only" ? (
+            heading
+          ) : (
+            <span className="sticky start-0 block max-w-[100cqw]">{heading}</span>
+          )}
         </caption>
         <thead>
           <tr>

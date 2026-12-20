@@ -3,24 +3,30 @@ import { catalogs } from "@shopblok/i18n";
 import type { SearchResult } from "@shopblok/registry/contracts";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rememberSearch, resetRecentSearches } from "../../lib/visitor/recent-searches";
 
-// D66: what the island gives SearchOverlay's frame and asks `/next/search`. The frame is a stand-in
-// that keeps its last props, because what it draws from them is the ui package's test. T113: the
-// panel's module is a stand-in too, counted, so the test sees when the island fetches it.
+// D66 & C4: SSR renders a real `<a href={action}>` trigger; hover/focus preloads the overlay
+// chunks, and plain left-click swaps in SearchOverlayFrame with SearchOverlayPanel.
 const overlay = vi.hoisted(() => ({
   props: undefined as Record<string, unknown> | undefined,
   panelLoads: 0,
+  frameLoads: 0,
+  failPanel: false,
 }));
-vi.mock("@shopblok/ui/organisms/search-overlay-frame", () => ({
-  SearchOverlayFrame: (props: Record<string, unknown>) => {
-    overlay.props = props;
-    return null;
-  },
-}));
+vi.mock("@shopblok/ui/organisms/search-overlay-frame", () => {
+  overlay.frameLoads += 1;
+  return {
+    SearchOverlayFrame: (props: Record<string, unknown>) => {
+      overlay.props = props;
+      return null;
+    },
+  };
+});
 vi.mock("@shopblok/ui/organisms/search-overlay-panel", () => {
   overlay.panelLoads += 1;
+  if (overlay.failPanel) throw new Error("ChunkLoadError");
   return {
     SearchOverlayPanel: function PanelStandIn() {
       return null;
@@ -43,7 +49,7 @@ const found: SearchResult = {
 let root: Root;
 let container: HTMLElement;
 
-async function mount(fetcher: typeof fetch) {
+async function mount(fetcher: typeof fetch, extra: { wide?: boolean } = {}) {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -57,9 +63,20 @@ async function mount(fetcher: typeof fetch) {
         locale="en-US"
         prefetch={false}
         fetcher={fetcher}
+        {...extra}
       />,
     ),
   );
+}
+
+async function openTrigger() {
+  const link = container.querySelector<HTMLAnchorElement>('[data-slot="search-overlay-trigger"]');
+  expect(link).not.toBeNull();
+  await act(async () => {
+    link!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    await Promise.resolve();
+    await Promise.resolve();
+  });
 }
 
 const props = () => overlay.props ?? {};
@@ -72,29 +89,103 @@ beforeEach(() => {
   window.localStorage.clear();
   resetRecentSearches();
   overlay.props = undefined;
+  overlay.failPanel = false;
 });
 
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.doUnmock("@shopblok/ui/organisms/search-overlay-panel");
 });
 
-describe("SearchOverlayIsland's panel (T113)", () => {
-  // First in the file: the island keeps the fetched panel for the page's life.
-  it("draws the frame without the panel and fetches it, once, when the visitor reaches for it", async () => {
-    await mount(vi.fn() as unknown as typeof fetch);
-    expect(props()["panel"]).toBeUndefined();
+describe("SearchOverlayIsland SSR link & lazy panel (T113, C4)", () => {
+  // First in the file: verifies SSR link, hover preload once, and click opening the overlay.
+  it("SSR-renders a real anchor link to the search page and lazy-loads overlay on interaction", async () => {
+    const html = renderToStaticMarkup(
+      <SearchOverlayIsland
+        market="en-us"
+        action="/us/search"
+        copy={catalogs.en.organisms.searchOverlay}
+        priceCopy={catalogs.en.molecules.priceBlock}
+        locale="en-US"
+        prefetch={false}
+      />,
+    );
+    expect(html).toContain('<a href="/us/search" data-slot="search-overlay-trigger"');
     expect(overlay.panelLoads).toBe(0);
-    await act(async () => (props()["onWantPanel"] as () => void)());
+    expect(overlay.frameLoads).toBe(0);
+
+    await mount(vi.fn() as unknown as typeof fetch);
+    const link = container.querySelector<HTMLAnchorElement>('[data-slot="search-overlay-trigger"]');
+    expect(link?.tagName).toBe("A");
+    expect(link?.getAttribute("href")).toBe("/us/search");
+    expect(overlay.props).toBeUndefined();
+
+    // Modifier click is NOT intercepted (lets browser open in a new tab).
+    const modEvent = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      ctrlKey: true,
+    });
+    await act(async () => {
+      link!.dispatchEvent(modEvent);
+    });
+    expect(modEvent.defaultPrevented).toBe(false);
+    expect(overlay.props).toBeUndefined();
+
+    // Focus/hover preloads once (React synthesizes onFocus from focusin / focus()).
+    await act(async () => {
+      link!.focus();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(overlay.panelLoads).toBe(1);
+    expect(overlay.frameLoads).toBe(1);
+
+    // Plain left-click opens the overlay frame with the loaded panel.
+    await openTrigger();
+    expect(props()["open"]).toBe(true);
     expect((props()["panel"] as { name: string } | undefined)?.name).toBe("PanelStandIn");
-    await act(async () => (props()["onWantPanel"] as () => void)());
     expect(overlay.panelLoads).toBe(1);
   });
 
-  it("has the panel at once in a header drawn again", async () => {
-    await mount(vi.fn() as unknown as typeof fetch);
-    expect((props()["panel"] as { name: string } | undefined)?.name).toBe("PanelStandIn");
+  it("renders wide mega-menu styling when wide is set", async () => {
+    await mount(vi.fn() as unknown as typeof fetch, { wide: true });
+    const link = container.querySelector<HTMLAnchorElement>('[data-slot="search-overlay-trigger"]');
+    expect(link?.className).toContain("lg:w-full");
+    expect(link?.querySelector("span")?.className).toContain("lg:not-sr-only");
+  });
+
+  it("navigates to action if loading the overlay rejects", async () => {
+    vi.useRealTimers();
+    vi.resetModules();
+    vi.doMock("@shopblok/ui/organisms/search-overlay-panel", () => {
+      throw new Error("ChunkLoadError");
+    });
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign, href: window.location.href });
+    const { SearchOverlayIsland: FreshIsland } = await import("./search-overlay-island");
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        <FreshIsland
+          market="en-us"
+          action="/us/search"
+          copy={catalogs.en.organisms.searchOverlay}
+          priceCopy={catalogs.en.molecules.priceBlock}
+          locale="en-US"
+          prefetch={false}
+        />,
+      ),
+    );
+    await openTrigger();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(assign).toHaveBeenCalledWith("/us/search");
   });
 });
 
@@ -102,6 +193,7 @@ describe("SearchOverlayIsland (D66)", () => {
   it("asks once the visitor stops typing, for the market, and draws the answer", async () => {
     const fetcher = vi.fn(async () => Response.json(found));
     await mount(fetcher as unknown as typeof fetch);
+    await openTrigger();
     expect(props()["search"]).toEqual({ action: "/us/search", query: "" });
     await type("d");
     await type("dr");
@@ -129,6 +221,7 @@ describe("SearchOverlayIsland (D66)", () => {
         }),
     );
     await mount(fetcher as unknown as typeof fetch);
+    await openTrigger();
     await type("dre");
     await wait(SEARCH_DELAY);
     await type("dress");
@@ -144,6 +237,7 @@ describe("SearchOverlayIsland (D66)", () => {
     ["a refused request", async () => Promise.reject(new TypeError("offline"))],
   ])("says there are no results for %s", async (_, answer) => {
     await mount(vi.fn(answer) as unknown as typeof fetch);
+    await openTrigger();
     await type("hat");
     await wait(SEARCH_DELAY);
     expect(props()["result"]).toEqual({
@@ -165,6 +259,7 @@ describe("SearchOverlayIsland (D66)", () => {
         }),
     );
     await mount(fetcher as unknown as typeof fetch);
+    await openTrigger();
     await type("dre");
     await wait(SEARCH_DELAY);
     await type("dress");
@@ -178,6 +273,7 @@ describe("SearchOverlayIsland (D66)", () => {
   it("clears the result for an empty field, without asking", async () => {
     const fetcher = vi.fn(async () => Response.json(found));
     await mount(fetcher as unknown as typeof fetch);
+    await openTrigger();
     await type("dre");
     await type("  ");
     await wait(SEARCH_DELAY);
@@ -188,6 +284,7 @@ describe("SearchOverlayIsland (D66)", () => {
 
   it("shows the browser's recent searches, and offers to clear them only when there are some", async () => {
     await mount(vi.fn() as unknown as typeof fetch);
+    await openTrigger();
     expect(props()["recent"]).toEqual([]);
     expect(props()["onClearRecent"]).toBeUndefined();
     await act(async () => rememberSearch("boots"));

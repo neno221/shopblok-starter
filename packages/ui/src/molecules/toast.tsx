@@ -117,11 +117,12 @@ function Toast({
   className,
   ...props
 }: ToastProps) {
+  const kindId = useId();
   const titleId = useId();
   return (
     <div
       role="group"
-      aria-labelledby={titleId}
+      aria-labelledby={`${kindId} ${titleId}`}
       data-slot="toast-card"
       data-kind={kind}
       className={cn(
@@ -133,7 +134,7 @@ function Toast({
     >
       <ToastIcon type={kind} className={toastLayout.icon} />
       <div className={toastLayout.text}>
-        <ToastKind>{copy.kinds[kind]}</ToastKind>
+        <ToastKind id={kindId}>{copy.kinds[kind]}</ToastKind>
         <p id={titleId} data-slot="toast-card-title" className="text-sm font-medium wrap-anywhere">
           {title}
         </p>

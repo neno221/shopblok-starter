@@ -129,6 +129,7 @@ export async function SiteHeader() {
                 priceCopy={messages.molecules.priceBlock}
                 locale={market.htmlLang}
                 prefetch={SHELL_PREFETCH}
+                wide={header.design === "mega-menu"}
               />
             ),
           }

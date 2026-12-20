@@ -1,6 +1,7 @@
 import type { CmsPage as CmsPageContent } from "@shopblok/registry/contracts";
 import { CmsPageTemplate } from "@shopblok/ui/templates/cms-page";
 import { getMessages } from "next-intl/server";
+import type * as React from "react";
 import { pageHeading } from "../../lib/cms/page-content";
 import type { PagePaths } from "../../lib/cms/page-path";
 import type { CmsPage } from "../../lib/cms/pages";
@@ -25,6 +26,8 @@ type CmsPageViewProps = {
   paths?: PagePaths | null;
   /** Draft Mode is on (live preview): the island that redraws the frame on save is rendered. */
   draft: boolean;
+  /** Optional content rendered inside `<main id="main">` after the page's blocks (e.g. CookieSettingsForm). */
+  children?: React.ReactNode;
 };
 
 /**
@@ -34,7 +37,14 @@ type CmsPageViewProps = {
  * catalog, or, without Medusa or a region for the market, not at all, so the content blocks still
  * draw (PR 97 review, item 6) instead of a 404; the editorial lists with the journal's reads.
  */
-export async function CmsPageView({ page, content, market, paths, draft }: CmsPageViewProps) {
+export async function CmsPageView({
+  page,
+  content,
+  market,
+  paths,
+  draft,
+  children,
+}: CmsPageViewProps) {
   const [messages, shell] = await Promise.all([getMessages(), getShellData()]);
   const context = buildReadsMedusa() ? await getMarketContext(market.key) : null;
   const commerce = context === null ? undefined : await commerceContext(context, messages);
@@ -65,6 +75,7 @@ export async function CmsPageView({ page, content, market, paths, draft }: CmsPa
           heroTitle={heading === "hero"}
           wishlist={shell.features.wishlist}
         />
+        {children}
       </CmsPageTemplate>
       {/* `siteOrigin()`, Payload's `serverURL`: the island ignores a message from any other origin. */}
       {draft ? <RefreshOnSave serverURL={siteOrigin()} /> : null}

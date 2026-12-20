@@ -90,10 +90,12 @@ function ProductListingFrame({
   return (
     <Root
       id={mainId}
+      tabIndex={Root === "main" ? -1 : undefined}
       data-slot="product-listing-template"
       data-variant={member}
       className={cn(
         "mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-6 px-4 py-6 md:gap-8 md:px-6 md:py-8 lg:px-8",
+        Root === "main" && "focus:outline-none",
         className,
       )}
     >

@@ -8,19 +8,21 @@
 // the caption, not a region, so two comparisons with one heading are not two landmarks of one
 // name. A server component. T82 moved the table to `parts.tsx`, which `highlight` shares; the first
 // member draws no pick.
-import { SectionFrame } from "@shopblok/ui/sections/section-frame";
+import { SectionFrame, SectionHeading } from "@shopblok/ui/sections/section-frame";
 import { ComparisonTable, type ComparisonSectionProps } from "./parts";
 
 function ComparisonStandard(props: ComparisonSectionProps) {
-  const { settings, className } = props;
+  const { settings, heading, className } = props;
   return (
     <SectionFrame
       data-variant="standard"
       settings={settings}
       slot="comparison-section"
       className={className}
+      innerClassName="flex flex-col gap-6"
     >
-      <ComparisonTable {...props} pick={undefined} />
+      <SectionHeading>{heading}</SectionHeading>
+      <ComparisonTable {...props} pick={undefined} captionClassName="sr-only" />
     </SectionFrame>
   );
 }

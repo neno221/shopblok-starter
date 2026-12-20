@@ -197,7 +197,69 @@ describe("Stepper", () => {
       expect(tab?.getAttribute("role")).toBe("tab");
       expect(tab?.getAttribute("aria-controls")).toBe(panel.id);
     }
+    // Inactive unmounted panels do not leave dangling aria-controls on their triggers.
+    expect(screen.getByRole("tab", { name: /Delivery/ }).hasAttribute("aria-controls")).toBe(false);
     expect(screen.getByRole("tabpanel", { name: /Size/ }).textContent).toBe("Panel 1");
+  });
+
+  it("renders StepperTitle as a span (never a heading inside a button)", () => {
+    render(<Steps />);
+    const title = screen.getByText("Address");
+    expect(title.tagName).toBe("SPAN");
+    expect(title.className).toContain("text-sm");
+    expect(title.className).toContain("font-medium");
+    expect(document.querySelector("button h3")).toBeNull();
+  });
+
+  it("places role=tablist and aria-orientation on StepperNav (as a div), not the outer root", () => {
+    const { container } = render(<Steps orientation="vertical" />);
+    const root = container.querySelector("[data-slot=stepper]");
+    const tablist = screen.getByRole("tablist");
+    expect(root?.hasAttribute("role")).toBe(false);
+    expect(root?.hasAttribute("aria-orientation")).toBe(false);
+    expect(tablist.getAttribute("data-slot")).toBe("stepper-nav");
+    expect(tablist.tagName).toBe("DIV");
+    expect(tablist.getAttribute("aria-orientation")).toBe("vertical");
+    expect(tablist.contains(screen.getByRole("tabpanel"))).toBe(false);
+  });
+
+  it("assigns tabIndex=0 to the first enabled step when the active step is disabled", async () => {
+    const user = userEvent.setup();
+    render(<Steps defaultValue={1} disabledStep={1} />);
+    const [address, delivery, payment] = screen.getAllByRole("tab");
+    expect(address?.getAttribute("tabindex")).toBe("-1");
+    expect(delivery?.getAttribute("tabindex")).toBe("0");
+    expect(payment?.getAttribute("tabindex")).toBe("-1");
+    await user.tab();
+    expect(document.activeElement).toBe(delivery);
+  });
+
+  it("does not preventDefault on Enter when StepperTrigger renders an anchor", async () => {
+    const user = userEvent.setup();
+    let prevented: boolean | undefined;
+    render(
+      <Stepper defaultValue={1}>
+        <StepperNav>
+          <StepperItem step={1}>
+            <StepperTrigger
+              render={<a href="#step-1" />}
+              onKeyDown={(e) => {
+                prevented = e.defaultPrevented;
+              }}
+            >
+              Step 1
+            </StepperTrigger>
+          </StepperItem>
+        </StepperNav>
+      </Stepper>,
+    );
+    const link = screen.getByRole("tab", { name: "Step 1" });
+    link.addEventListener("keydown", (event) => {
+      prevented = event.defaultPrevented;
+    });
+    link.focus();
+    await user.keyboard("{Enter}");
+    expect(prevented).toBe(false);
   });
 
   it("counts its steps however deep the items sit", () => {

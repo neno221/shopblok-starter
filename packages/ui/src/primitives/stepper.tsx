@@ -25,6 +25,7 @@ import {
   isValidElement,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -61,6 +62,14 @@ interface StepperContextValue {
   focusPrev: (current: HTMLElement) => void;
   focusFirst: () => void;
   focusLast: () => void;
+  /** Whether the stepper is in tablist mode (default) rather than navigation mode. */
+  isTablist: boolean;
+  /** The step whose trigger carries `tabIndex={0}` (first enabled step if active is disabled). */
+  tabbableStep: number;
+  /** Panel values currently mounted in the DOM, so triggers omit dangling `aria-controls`. */
+  mountedPanels: ReadonlySet<number>;
+  registerPanel: (value: number) => void;
+  unregisterPanel: (value: number) => void;
   indicators: StepIndicators;
 }
 
@@ -103,14 +112,34 @@ function Stepper({
   children,
   indicators = {},
   dir,
-  role = "tablist",
+  role,
   ...props
 }: StepperProps) {
+  const isTablist = role === undefined || role === "tablist";
   const contextDirection = useDirection();
   const rtl = (dir === "rtl" || dir === "ltr" ? dir : contextDirection) === "rtl";
   const [activeStep, setActiveStep] = useState(defaultValue);
+  const [mountedPanels, setMountedPanels] = useState<ReadonlySet<number>>(() => new Set());
   const baseId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
+
+  const registerPanel = useCallback((panelValue: number) => {
+    setMountedPanels((prev) => {
+      if (prev.has(panelValue)) return prev;
+      const next = new Set(prev);
+      next.add(panelValue);
+      return next;
+    });
+  }, []);
+
+  const unregisterPanel = useCallback((panelValue: number) => {
+    setMountedPanels((prev) => {
+      if (!prev.has(panelValue)) return prev;
+      const next = new Set(prev);
+      next.delete(panelValue);
+      return next;
+    });
+  }, []);
 
   // Read from the DOM on each key press: always in order, without disabled or unmounted triggers.
   const getTriggers = useCallback(() => {
@@ -132,6 +161,11 @@ function Stepper({
   );
 
   const currentStep = value ?? activeStep;
+  const items = collectItems(children);
+  const activeItem = items.find((item) => item.step === currentStep);
+  const tabbableStep = activeItem?.disabled
+    ? (items.find((item) => !item.disabled)?.step ?? currentStep)
+    : currentStep;
 
   // Keyboard navigation logic
   const focusBy = useCallback(
@@ -160,7 +194,7 @@ function Stepper({
     () => ({
       activeStep: currentStep,
       setActiveStep: handleSetActiveStep,
-      stepsCount: countItems(children),
+      stepsCount: items.length,
       orientation,
       rtl,
       baseId,
@@ -169,12 +203,17 @@ function Stepper({
       focusPrev,
       focusFirst,
       focusLast,
+      isTablist,
+      tabbableStep,
+      mountedPanels,
+      registerPanel,
+      unregisterPanel,
       indicators,
     }),
     [
       currentStep,
       handleSetActiveStep,
-      children,
+      items.length,
       orientation,
       rtl,
       baseId,
@@ -183,6 +222,11 @@ function Stepper({
       focusPrev,
       focusFirst,
       focusLast,
+      isTablist,
+      tabbableStep,
+      mountedPanels,
+      registerPanel,
+      unregisterPanel,
       indicators,
     ],
   );
@@ -191,8 +235,7 @@ function Stepper({
     <StepperContext.Provider value={contextValue}>
       <div
         ref={rootRef}
-        role={role}
-        aria-orientation={role === "tablist" ? orientation : undefined}
+        role={isTablist ? undefined : role}
         data-slot="stepper"
         className={cn("w-full", className)}
         data-orientation={orientation}
@@ -206,12 +249,19 @@ function Stepper({
 }
 
 /** The StepperItems among `children`, however deep (inside a StepperNav, a fragment, a wrapper). */
-function countItems(children: ReactNode): number {
-  return Children.toArray(children).reduce<number>((count, child) => {
-    if (!isValidElement<{ children?: ReactNode }>(child)) return count;
-    if (child.type === StepperItem) return count + 1;
-    return count + countItems(child.props.children);
-  }, 0);
+function collectItems(children: ReactNode): Array<{ step: number; disabled: boolean }> {
+  const items: Array<{ step: number; disabled: boolean }> = [];
+  for (const child of Children.toArray(children)) {
+    if (!isValidElement<{ children?: ReactNode; step?: number; disabled?: boolean }>(child)) {
+      continue;
+    }
+    if (child.type === StepperItem && typeof child.props.step === "number") {
+      items.push({ step: child.props.step, disabled: Boolean(child.props.disabled) });
+    } else if (child.props.children !== undefined) {
+      items.push(...collectItems(child.props.children));
+    }
+  }
+  return items;
 }
 
 type StepperItemProps = useRender.ComponentProps<"div"> & {
@@ -277,11 +327,15 @@ function StepperTrigger({ className, children, tabIndex, render, ...props }: Ste
     focusLast,
     orientation,
     rtl,
+    tabbableStep,
+    mountedPanels,
   } = stepperCtx;
   const { step, isDisabled } = useStepItem();
   const isSelected = activeStep === step;
+  const isTabbable = !isDisabled && step === tabbableStep;
   const id = `${baseId}-tab-${step}`;
   const panelId = `${baseId}-panel-${step}`;
+  const hasPanel = mountedPanels.has(step);
 
   // The horizontal arrow that leads on to the next step: the right one, the left in right-to-left.
   const nextArrow = orientation === "horizontal" && rtl ? "ArrowLeft" : "ArrowRight";
@@ -308,6 +362,11 @@ function StepperTrigger({ className, children, tabIndex, render, ...props }: Ste
         focusLast();
         break;
       case "Enter":
+        if (e.currentTarget.tagName !== "A") {
+          e.preventDefault();
+        }
+        setActiveStep(step);
+        break;
       case " ":
         e.preventDefault();
         setActiveStep(step);
@@ -319,8 +378,8 @@ function StepperTrigger({ className, children, tabIndex, render, ...props }: Ste
     role: "tab",
     id,
     "aria-selected": isSelected,
-    "aria-controls": panelId,
-    tabIndex: typeof tabIndex === "number" ? tabIndex : isSelected ? 0 : -1,
+    "aria-controls": hasPanel ? panelId : undefined,
+    tabIndex: typeof tabIndex === "number" ? tabIndex : isTabbable ? 0 : -1,
     "data-slot": "stepper-trigger",
     "data-state": state,
     "data-loading": isLoading,
@@ -387,17 +446,18 @@ function StepperSeparator({ className }: React.ComponentProps<"div">) {
   );
 }
 
-function StepperTitle({ children, className }: React.ComponentProps<"h3">) {
+function StepperTitle({ children, className, ...props }: React.ComponentProps<"span">) {
   const { state } = useStepItem();
 
   return (
-    <h3
+    <span
       data-slot="stepper-title"
       data-state={state}
       className={cn("text-sm leading-snug font-medium", className)}
+      {...props}
     >
       {children}
-    </h3>
+    </span>
   );
 }
 
@@ -416,17 +476,34 @@ function StepperDescription({ children, className }: React.ComponentProps<"div">
 }
 
 function StepperNav({ children, className, ...props }: HTMLAttributes<HTMLElement>) {
-  const { activeStep, orientation } = useStepper();
+  const { activeStep, orientation, isTablist } = useStepper();
+  const navClassName = cn(
+    "group/stepper-nav inline-flex data-[orientation=horizontal]:w-full data-[orientation=horizontal]:flex-row data-[orientation=vertical]:flex-col",
+    className,
+  );
+
+  if (isTablist) {
+    return (
+      <div
+        role="tablist"
+        aria-orientation={orientation}
+        data-slot="stepper-nav"
+        data-state={activeStep}
+        data-orientation={orientation}
+        className={navClassName}
+        {...props}
+      >
+        {children}
+      </div>
+    );
+  }
 
   return (
     <nav
       data-slot="stepper-nav"
       data-state={activeStep}
       data-orientation={orientation}
-      className={cn(
-        "group/stepper-nav inline-flex data-[orientation=horizontal]:w-full data-[orientation=horizontal]:flex-row data-[orientation=vertical]:flex-col",
-        className,
-      )}
+      className={navClassName}
       {...props}
     >
       {children}
@@ -450,10 +527,17 @@ interface StepperContentProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 function StepperContent({ value, forceMount, children, className, ...props }: StepperContentProps) {
-  const { activeStep, baseId } = useStepper();
+  const { activeStep, baseId, registerPanel, unregisterPanel } = useStepper();
   const isActive = value === activeStep;
+  const shouldRender = Boolean(forceMount || isActive);
 
-  if (!forceMount && !isActive) {
+  useEffect(() => {
+    if (!shouldRender) return;
+    registerPanel(value);
+    return () => unregisterPanel(value);
+  }, [shouldRender, value, registerPanel, unregisterPanel]);
+
+  if (!shouldRender) {
     return null;
   }
 
