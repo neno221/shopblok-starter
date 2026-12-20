@@ -116,10 +116,12 @@ export const TimeZonePicker = ({
   const renderOption = (option: Option) => {
     const selected = option.value === value;
     return (
+      // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard navigation and Enter selection are handled by the owning combobox input via aria-activedescendant
       <div
         key={option.value === "" ? "__none__" : option.value}
         id={optionId(option.index)}
         role="option"
+        tabIndex={-1}
         aria-selected={selected}
         data-index={option.index}
         className={clx(
@@ -207,6 +209,7 @@ export const TimeZonePicker = ({
           ref={listRef}
           id={listId}
           role="listbox"
+          tabIndex={-1}
           aria-label={t("drawer.timeZone")}
           className="bg-ui-bg-component shadow-elevation-flyout absolute inset-x-0 top-full z-50 mt-1 max-h-[280px] overflow-y-auto rounded-lg p-1"
           // A press on the list's scrollbar must not blur the input either.

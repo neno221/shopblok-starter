@@ -111,7 +111,6 @@ function RatingInput({
                 defaultChecked={initial === stars}
                 required={required}
                 disabled={disabled}
-                aria-invalid={invalid || undefined}
                 aria-describedby={describedBy}
                 onChange={onValueChange === undefined ? undefined : () => onValueChange(stars)}
                 className="sr-only"

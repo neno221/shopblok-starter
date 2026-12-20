@@ -91,6 +91,7 @@ function drawerParts(lines: { id: string; title: string }[]) {
         </div>
       ) : (
         <div data-slot="empty-state">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- standalone Vitest fixture without Next router */}
           <a href="/us/store">Continue shopping</a>
         </div>
       ),

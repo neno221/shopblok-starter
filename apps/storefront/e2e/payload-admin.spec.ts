@@ -59,6 +59,16 @@ const marked = (page: Page) =>
  */
 const field = (page: Page, name: "title" | "slug") => page.locator(`input[name="${name}"]:visible`);
 
+const WCAG_AA_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/** Owned custom Payload Admin components scanned with full WCAG 2.2 AA rules whenever present. */
+const OWNED_ADMIN_COMPONENTS = [
+  ".variant-picker",
+  ".translation-status",
+  ".not-translated",
+  ".integrations-status",
+] as const;
+
 /**
  * axe's contrast check on the screen (T90, D108: Medusa Admin's colours on Payload's screens). Only
  * `color-contrast`: the rest of axe's rules judge Payload's own markup (its react-select inputs
@@ -74,6 +84,27 @@ async function contrastViolations(page: Page): Promise<string[]> {
     .analyze();
   return violations.flatMap((violation) =>
     violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
+  );
+}
+
+/**
+ * Full WCAG 2.2 AA axe scan scoped to Shopblok's own custom Payload Admin components whenever
+ * any of them is rendered on the current view (G3).
+ */
+async function ownedComponentViolations(page: Page): Promise<string[]> {
+  const present: string[] = [];
+  for (const selector of OWNED_ADMIN_COMPONENTS) {
+    if ((await page.locator(selector).count()) > 0) present.push(selector);
+  }
+  if (present.length === 0) return [];
+  await finishAnimations(page);
+  let builder = new AxeBuilder({ page }).withTags(WCAG_AA_TAGS);
+  for (const selector of present) builder = builder.include(selector);
+  const { violations } = await builder.analyze();
+  return violations.flatMap((violation) =>
+    violation.nodes.map(
+      (node) => `${violation.id} (${node.target.join(" ")}): ${node.failureSummary ?? ""}`,
+    ),
   );
 }
 
@@ -665,6 +696,11 @@ test.describe("the admin bootstrap made", () => {
         url: "/admin/globals/header?locale=en",
         ready: page.getByRole("radiogroup", { name: "Design" }).getByRole("radio").first(),
       },
+      {
+        name: "the ui-strings list",
+        url: "/admin/collections/ui-strings?locale=en",
+        ready: page.locator(".not-translated"),
+      },
     ];
     try {
       for (const width of [1440, 375]) {
@@ -673,6 +709,10 @@ test.describe("the admin bootstrap made", () => {
           await page.goto(screen.url);
           await expect(screen.ready).toBeAttached();
           expect(await contrastViolations(page), `${screen.name} at ${width} px`).toEqual([]);
+          expect(
+            await ownedComponentViolations(page),
+            `owned admin components on ${screen.name} at ${width} px`,
+          ).toEqual([]);
         }
       }
     } finally {

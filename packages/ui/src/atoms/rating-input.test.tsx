@@ -74,7 +74,7 @@ describe("RatingInput", () => {
     expect(described.split(" ")).toEqual([errorParagraph?.id, hint.id]);
     expect(errorParagraph?.closest("[aria-live]")?.getAttribute("aria-live")).toBe("polite");
     for (const radio of screen.getAllByRole("radio")) {
-      expect(radio.getAttribute("aria-invalid")).toBe("true");
+      expect(radio.getAttribute("aria-invalid")).toBeNull();
       expect(radio.getAttribute("aria-describedby")).toBe(described);
     }
   });

@@ -1,5 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { z } from "zod";
+import { z } from "@medusajs/framework/zod";
 
 import { processLimiter } from "../../../lib/rate-limit/limiter";
 import { clientOf } from "../../../lib/rate-limit/middleware";
@@ -39,9 +39,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     address: client.address,
     key: parsed.data.key,
   });
-  res.status(200).json(
-    verdict.allowed
-      ? { allowed: true, retryAfter: 0 }
-      : { allowed: false, retryAfter: verdict.retryAfterSeconds },
-  );
+  res
+    .status(200)
+    .json(
+      verdict.allowed
+        ? { allowed: true, retryAfter: 0 }
+        : { allowed: false, retryAfter: verdict.retryAfterSeconds },
+    );
 }

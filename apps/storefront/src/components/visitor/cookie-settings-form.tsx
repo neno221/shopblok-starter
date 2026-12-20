@@ -60,9 +60,12 @@ export function CookieSettingsForm({ market, words }: { market: string; words: W
               aria-describedby="cookie-analytics"
               className={box}
             />
-            <span className="min-w-0 wrap-break-word">
-              <span className="font-medium">{words.analytics}</span>
-              <span id="cookie-analytics" className="block text-sm text-muted-foreground">
+            <span className="min-w-0 font-medium wrap-break-word">
+              {words.analytics}
+              <span
+                id="cookie-analytics"
+                className="block text-sm font-normal text-muted-foreground"
+              >
                 {words.analyticsDescription}
               </span>
             </span>
@@ -74,9 +77,12 @@ export function CookieSettingsForm({ market, words }: { market: string; words: W
               aria-describedby="cookie-marketing"
               className={box}
             />
-            <span className="min-w-0 wrap-break-word">
-              <span className="font-medium">{words.marketing}</span>
-              <span id="cookie-marketing" className="block text-sm text-muted-foreground">
+            <span className="min-w-0 font-medium wrap-break-word">
+              {words.marketing}
+              <span
+                id="cookie-marketing"
+                className="block text-sm font-normal text-muted-foreground"
+              >
                 {words.marketingDescription}
               </span>
             </span>

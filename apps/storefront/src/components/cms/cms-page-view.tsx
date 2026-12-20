@@ -56,6 +56,7 @@ export async function CmsPageView({
     market,
     map: shell.map,
     paths: shellPaths(shell.categories, shell.pages ?? paths),
+    newTabLabel: messages.atoms.link.newTab,
     ...(commerce === undefined ? {} : { commerce }),
     ...(reviews === undefined ? {} : { reviews }),
     // T66: the journal's posts for the editorial lists, as this page reads (Draft Mode included).

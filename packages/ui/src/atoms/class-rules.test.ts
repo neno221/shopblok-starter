@@ -10,7 +10,7 @@ const atomFiles = readdirSync(atomsDir).filter(
 
 // D42: the rules hold in the folders of components (the sections too, D70). A folder that does not
 // exist yet has nothing to scan.
-const folders = ["atoms", "primitives", "molecules", "organisms", "sections"] as const;
+const folders = ["atoms", "primitives", "molecules", "organisms", "sections", "templates"] as const;
 const srcDir = path.join(atomsDir, "..");
 
 function componentFiles(dir: string): string[] {
@@ -86,7 +86,7 @@ describe("every file in src/atoms/", () => {
   });
 });
 
-describe("every component file in src/{atoms,primitives,molecules,organisms}/", () => {
+describe("every component file in src/{atoms,primitives,molecules,organisms,sections,templates}/", () => {
   it("includes the primitives (T31, D47)", () => {
     expect(scanned.filter((file) => file.startsWith("primitives/")).length).toBeGreaterThan(0);
   });

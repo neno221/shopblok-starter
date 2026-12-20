@@ -24,6 +24,7 @@ export function deployEnv(env: Env): DeployEnv | undefined {
   const named = (env.DEPLOY_ENV ?? "").trim();
   if (named === "staging" || named === "production") return named;
   if (named !== "")
+    // eslint-disable-next-line @medusajs/use-medusa-error-not-generic-error -- startup config validation, not an HTTP request handler
     throw new Error(
       `DEPLOY_ENV must be staging or production, or unset outside a deployment (it is "${named}").`,
     );

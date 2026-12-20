@@ -61,7 +61,11 @@ function newsletterProps(
         prefetch={SHELL_PREFETCH}
         fieldName={signup.fieldName}
         hiddenFields={<FormHoneypot label={messages.sections.form.honeypot} />}
-        challenge={challengeFor(market.htmlLang, messages.molecules.newsletterForm.noScript)}
+        challenge={challengeFor(
+          market.htmlLang,
+          messages.molecules.newsletterForm.noScript,
+          messages.molecules.turnstile,
+        )}
         submit={subscribeNewsletter.bind(null, { market: market.key, form: signup.formId })}
         formId="footer-newsletter"
         permalink={`${homeHref}#footer-newsletter`}

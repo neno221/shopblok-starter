@@ -30,7 +30,7 @@
     "dev": "node scripts/dev.mjs",
     "db:generate": "medusa plugin:db:generate",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p src/admin",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --silent --runInBand --forceExit"
   },
   "dependencies": {
@@ -47,6 +47,7 @@
     "@medusajs/medusa": "2.23.2",
     "@medusajs/test-utils": "2.23.2",
     "@medusajs/ui": "4.3.2",
+    "@shopblok/config": "workspace:*",
     "@shopblok/fixtures": "workspace:*",
     "@swc/core": "1.16.13",
     "@swc/jest": "0.2.39",

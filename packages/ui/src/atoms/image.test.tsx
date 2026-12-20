@@ -93,8 +93,10 @@ describe("Image", () => {
   });
 
   it("requires alt", () => {
+    /* eslint-disable jsx-a11y/alt-text -- deliberately omitting alt to verify TypeScript rejects it */
     // @ts-expect-error -- `alt` is required: an image needs a description, or an empty one on purpose.
     render(<Image src={sampleImage.src} sizes="320px" />);
+    /* eslint-enable jsx-a11y/alt-text */
   });
 
   it("requires sizes, so a card cannot fetch a full-width source by leaving it out", () => {

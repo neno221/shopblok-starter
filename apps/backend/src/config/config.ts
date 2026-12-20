@@ -33,6 +33,7 @@ export function workerMode(env: Env): WorkerMode {
   const value = (env.MEDUSA_WORKER_MODE ?? "").trim();
   if (value === "") return "shared";
   if ((WORKER_MODES as readonly string[]).includes(value)) return value as WorkerMode;
+  // eslint-disable-next-line @medusajs/use-medusa-error-not-generic-error -- startup config validation, not an HTTP request handler
   throw new Error(
     `MEDUSA_WORKER_MODE must be shared, worker or server, or unset (it is "${value}").`,
   );

@@ -3,7 +3,6 @@ import {
   type JSXConverters,
   type JSXConvertersFunction,
 } from "@payloadcms/richtext-lexical/react";
-import { catalogs, isLocale } from "@shopblok/i18n";
 import { NewTabNote } from "@shopblok/ui/atoms/link";
 import type { ReactNode } from "react";
 import { resolveLink, type LinkValue } from "../../lib/cms/link";
@@ -89,12 +88,7 @@ export function CmsRichText({
   newTabLabel?: string;
   minHeadingLevel?: 2 | 3;
 }) {
-  const resolvedNewTabLabel =
-    newTabLabel ??
-    context.newTabLabel ??
-    (isLocale(context.market.language)
-      ? catalogs[context.market.language].atoms.link.newTab
-      : catalogs.en.atoms.link.newTab);
+  const resolvedNewTabLabel = newTabLabel ?? context.newTabLabel ?? "Opens in a new tab";
   return (
     <RichText
       data={data as never}

@@ -49,6 +49,7 @@ function VideoStandard({
       {heading === undefined ? null : <SectionHeading>{heading}</SectionHeading>}
       <figure className="flex min-w-0 flex-col gap-2">
         {source.kind === "file" ? (
+          // eslint-disable-next-line jsx-a11y/media-has-caption -- caption <track kind="captions"> elements are rendered from source.tracks below
           <video
             controls
             preload="none"

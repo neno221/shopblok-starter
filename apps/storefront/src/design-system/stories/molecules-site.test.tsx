@@ -99,7 +99,7 @@ describe("MarketSwitcher's stories", () => {
       expect(markup).toContain("md:hidden");
       const { trigger } = catalogs[locale].molecules.marketSwitcher;
       const lead = plain(trigger.split("{")[0] ?? "").trim();
-      expect(plain(markup)).toContain(`aria-label="${lead}`);
+      expect(plain(markup)).toContain(`>${lead}<`);
       // A popup is not in the markup before it is opened.
       expect(markup).not.toContain('data-slot="market-switcher-popup"');
       expect(count(markup, /aria-expanded="true"/g)).toBe(0);

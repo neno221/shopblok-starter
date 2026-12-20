@@ -122,6 +122,7 @@ export default async function PostRoute({ params }: Props) {
     market,
     map: shell.map,
     paths: shellPaths(shell.categories, shell.pages),
+    newTabLabel: messages.atoms.link.newTab,
   };
   return (
     <>

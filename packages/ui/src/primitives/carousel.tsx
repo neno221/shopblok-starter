@@ -161,6 +161,7 @@ function Carousel({
         canScrollNext,
       }}
     >
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- delegates ArrowLeft/ArrowRight from focused controls inside the carousel region */}
       <div
         onKeyDown={handleKeyDown}
         className={cn("relative", className)}

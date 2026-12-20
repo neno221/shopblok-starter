@@ -48,6 +48,8 @@ export type BlockEnv = {
   heroTitle: boolean;
   /** Present when `features.wishlist` is on, so `productCollection` cards show hearts (D164). */
   wishlistCopy?: Messages["molecules"]["wishlistToggle"];
+  /** Localized Turnstile status announcements (M8). */
+  turnstileCopy?: Messages["molecules"]["turnstile"];
 };
 
 export function blockEnv(
@@ -63,6 +65,7 @@ export function blockEnv(
     timeZone: context.market.timeZone,
     prefetch: SHELL_PREFETCH,
     heroTitle,
+    turnstileCopy: messages.molecules.turnstile,
     ...(wishlist ? { wishlistCopy: messages.molecules.wishlistToggle } : {}),
   };
 }
@@ -74,7 +77,7 @@ export function blockEnv(
 export function sectionBlock(
   block: ResolvedBlock,
   index: number,
-  { context, copy, locale, timeZone, prefetch, heroTitle, wishlistCopy }: BlockEnv,
+  { context, copy, locale, timeZone, prefetch, heroTitle, wishlistCopy, turnstileCopy }: BlockEnv,
 ): React.ReactNode {
   switch (block.blockType) {
     case "richText":
@@ -238,7 +241,7 @@ export function sectionBlock(
           locale={locale}
           fieldName={block.form.fieldName}
           hiddenFields={<FormHoneypot label={copy.form.honeypot} />}
-          challenge={challengeFor(locale, copy.newsletter.noScript)}
+          challenge={challengeFor(locale, copy.newsletter.noScript, turnstileCopy)}
           submit={subscribeNewsletter.bind(null, {
             market: context.market.key,
             form: block.form.id,
@@ -265,7 +268,7 @@ export function sectionBlock(
             )
           }
           hiddenFields={<FormHoneypot label={copy.form.honeypot} />}
-          challenge={challengeFor(locale, copy.form.noScript)}
+          challenge={challengeFor(locale, copy.form.noScript, turnstileCopy)}
           submit={submitForm.bind(null, {
             market: context.market.key,
             form: block.section.form.id,

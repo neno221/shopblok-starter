@@ -87,6 +87,7 @@ function CartLineQuantity({
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- delegates Enter from the nested quantity <input>
     <div
       ref={wrapper}
       data-slot="cart-line-quantity"

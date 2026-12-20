@@ -160,7 +160,11 @@ export default async function WriteReviewPage({ params, searchParams }: Props) {
       deleteAction={deleteReviewForm.bind(null, market.key, detail.handle)}
       errors={reviewErrorsOf(flash)}
       deleted={flash === null && param(query.deleted) === "1"}
-      challenge={challengeFor(context.market.htmlLang, messages.organisms.reviewForm.noScript)}
+      challenge={challengeFor(
+        context.market.htmlLang,
+        messages.organisms.reviewForm.noScript,
+        messages.molecules.turnstile,
+      )}
       prefetch={SHELL_PREFETCH}
     />
   );

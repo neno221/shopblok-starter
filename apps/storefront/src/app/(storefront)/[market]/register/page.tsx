@@ -44,7 +44,11 @@ export default async function RegisterPage({ searchParams }: Props) {
       action={signUp.bind(null, market.key)}
       errors={authErrorsOf(flash)}
       {...(flash === null || flashKey === undefined ? {} : { focusKey: flashKey })}
-      challenge={challengeFor(market.htmlLang, messages.templates.auth.register.noScript)}
+      challenge={challengeFor(
+        market.htmlLang,
+        messages.templates.auth.register.noScript,
+        messages.molecules.turnstile,
+      )}
       prefetch={SHELL_PREFETCH}
     />
   );

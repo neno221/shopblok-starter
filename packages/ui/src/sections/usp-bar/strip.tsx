@@ -21,6 +21,7 @@ function UspBarStrip({ settings, items, copy, className }: UspBarSectionProps) {
         data-slot="usp-strip"
         aria-label={copy.uspBar.label}
         // A scrolling list the keyboard can reach, named (axe's scrollable-region-focusable).
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard-scrollable horizontal strip (WCAG 2.1.1 / axe scrollable-region-focusable)
         tabIndex={0}
         className={cn(
           "-mx-1 flex snap-x items-center gap-x-8 overflow-x-auto rounded-md px-1 py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring",

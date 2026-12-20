@@ -12,6 +12,7 @@ describe("Badge", () => {
   });
 
   it("renders as a link when given one, with the hover and the full-strength ring", () => {
+    // eslint-disable-next-line jsx-a11y/anchor-has-content -- Base UI render prop receives children from Badge
     render(<Badge render={<a href="/sale" />}>Sale</Badge>);
     const link = screen.getByRole("link", { name: "Sale" });
     expect(link.getAttribute("href")).toBe("/sale");

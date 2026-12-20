@@ -77,7 +77,10 @@ describe("CmsRichText (S14)", () => {
     expect(enHtml).toContain('<a href="/us/about">About</a>');
 
     const elHtml = renderToStaticMarkup(
-      <CmsRichText data={data} context={{ market: cy, map: seeded }} />,
+      <CmsRichText
+        data={data}
+        context={{ market: cy, map: seeded, newTabLabel: "Ανοίγει σε νέα καρτέλα" }}
+      />,
     );
     expect(elHtml).toContain("(Ανοίγει σε νέα καρτέλα)");
 

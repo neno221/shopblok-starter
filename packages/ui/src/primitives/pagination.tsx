@@ -53,7 +53,13 @@ type PaginationLinkProps = {
 } & Pick<VariantProps<typeof buttonVariants>, "size"> &
   React.ComponentProps<"a">;
 
-function PaginationLink({ className, isActive, size = "icon", ...props }: PaginationLinkProps) {
+function PaginationLink({
+  className,
+  isActive,
+  size = "icon",
+  children,
+  ...props
+}: PaginationLinkProps) {
   return (
     <a
       aria-current={isActive ? "page" : undefined}
@@ -61,7 +67,9 @@ function PaginationLink({ className, isActive, size = "icon", ...props }: Pagina
       data-active={isActive}
       className={cn(buttonVariants({ variant: isActive ? "default" : "ghost", size }), className)}
       {...props}
-    />
+    >
+      {children}
+    </a>
   );
 }
 

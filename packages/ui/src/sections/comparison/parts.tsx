@@ -105,7 +105,7 @@ function ComparisonTable({
   return (
     <div
       data-slot="table-container"
-      role="group"
+      role="region"
       tabIndex={0}
       aria-labelledby={captionId}
       className="@container relative w-full overflow-x-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"

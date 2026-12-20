@@ -242,6 +242,7 @@ describe("Stepper", () => {
         <StepperNav>
           <StepperItem step={1}>
             <StepperTrigger
+              // eslint-disable-next-line jsx-a11y/anchor-has-content -- Base UI render prop receives children from StepperTrigger
               render={<a href="#step-1" />}
               onKeyDown={(e) => {
                 prevented = e.defaultPrevented;

@@ -134,10 +134,19 @@ const readListingPage = cache(
 );
 
 /** The introduction, its links resolved in this market (a category's to its whole path). */
-async function introText(intro: NonNullable<ListingContent["intro"]>, context: MarketContext) {
+async function introText(
+  intro: NonNullable<ListingContent["intro"]>,
+  context: MarketContext,
+  newTabLabel: string,
+) {
   const { categories, pages } = await getShellData();
   const paths = shellPaths(categories, pages);
-  return <CmsRichText data={intro} context={{ market: context.market, map: context.map, paths }} />;
+  return (
+    <CmsRichText
+      data={intro}
+      context={{ market: context.market, map: context.map, paths, newTabLabel }}
+    />
+  );
 }
 
 /**
@@ -206,7 +215,9 @@ export async function ListingPage({
   const { market } = context;
   const base = context.url(resolved.path);
   const [intro, sections] = await Promise.all([
-    content?.intro == null ? undefined : introText(content.intro, context),
+    content?.intro == null
+      ? undefined
+      : introText(content.intro, context, messages.atoms.link.newTab),
     scopeSections(data),
   ]);
   // D101: the `templates` global's filter layout, read in the shell like the header (T79).

@@ -52,6 +52,7 @@ export async function catalogSections({
     market,
     map: context.map,
     paths: shellPaths(shell.categories, shell.pages),
+    newTabLabel: messages.atoms.link.newTab,
     commerce: await commerceContext(context, messages),
     ...(shell.features.reviews
       ? { reviews: reviewsContext(context, messages, shell.reviewsPolicy) }

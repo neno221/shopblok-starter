@@ -37,6 +37,7 @@ describe("Button", () => {
 
   it("keeps the full-strength ring on the destructive variant and when invalid (D35)", () => {
     render(
+      // eslint-disable-next-line jsx-a11y/role-supports-aria-props -- verifying Button's aria-invalid class styling contract
       <Button variant="destructive" aria-invalid>
         Remove
       </Button>,
@@ -66,6 +67,7 @@ describe("Button", () => {
   });
 
   it("marks an invalid state with the destructive border", () => {
+    // eslint-disable-next-line jsx-a11y/role-supports-aria-props -- verifying Button's aria-invalid class styling contract
     render(<Button aria-invalid="true">Pay</Button>);
     expect(screen.getByRole("button").className).toContain("aria-invalid:border-destructive");
   });

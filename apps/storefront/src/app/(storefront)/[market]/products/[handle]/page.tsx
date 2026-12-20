@@ -224,7 +224,12 @@ export default async function ProductPage({ params }: Props) {
     ...(reviewsSection === undefined ? {} : { reviews: reviewsSection }),
   });
   // The rich texts' links resolve in this market, a category's to its whole path (`shellPaths`).
-  const rich = { market, map: context.map, paths: shellPaths(categories, pages) };
+  const rich = {
+    market,
+    map: context.map,
+    paths: shellPaths(categories, pages),
+    newTabLabel: messages.atoms.link.newTab,
+  };
   const richText = {
     ...(description === null
       ? {}
