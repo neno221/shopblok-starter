@@ -19,6 +19,7 @@ import type { AuthPage } from "@shopblok/registry/contracts";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
+import { FormErrorSummary, type FormErrorItem } from "@shopblok/ui/molecules/form-error-summary";
 import {
   VerificationNotice,
   type VerificationStatus,
@@ -35,6 +36,7 @@ type FormAction = React.ComponentProps<"form">["action"];
 type AuthCopy = {
   page: Messages["templates"]["auth"];
   verification: Messages["molecules"]["verificationNotice"];
+  errorSummary?: Messages["molecules"]["formErrorSummary"];
 };
 
 /** The auth pages' words from a whole catalog: their own and VerificationNotice's. */
@@ -42,6 +44,7 @@ function authCopy(messages: Messages): AuthCopy {
   return {
     page: messages.templates.auth,
     verification: messages.molecules.verificationNotice,
+    errorSummary: messages.molecules.formErrorSummary,
   };
 }
 
@@ -69,6 +72,8 @@ type AuthTemplateProps = AuthPage & {
   /** Where the resend is (VerificationNotice's states). */
   verificationStatus?: VerificationStatus;
   errors?: AuthErrors;
+  /** Flash token from `?f=` so repeated invalid submits with identical errors still focus the summary. */
+  focusKey?: string;
   /**
    * M7 D143: the shop's Turnstile widget, drawn in the registration form above its button (the shop
    * passes it only when Turnstile's keys are set).
@@ -97,6 +102,7 @@ function AuthTemplate({
   resendAction,
   verificationStatus,
   errors = {},
+  focusKey,
   challenge,
   prefetch,
   mainId = "main",
@@ -119,6 +125,28 @@ function AuthTemplate({
     if (kind === "pattern") return formatMessage(words.errors.pattern, {}, locale);
     if (kind === "short") return formatMessage(words.errors.short, { min: PASSWORD_MIN }, locale);
     return formatMessage(words.errors[kind], { field: labels[field] }, locale);
+  };
+  const fieldIds: Record<AuthField, string> = {
+    email: id("email"),
+    password: id("password"),
+    firstName: id("first-name"),
+    lastName: id("last-name"),
+    phone: id("phone"),
+  };
+  const summaryHeading = copy.errorSummary?.heading ?? "Please fix the following:";
+  const errorSummaryFor = (order: readonly AuthField[]) => {
+    const items: FormErrorItem[] = order.flatMap((field) => {
+      const message = errorOf(field);
+      return message === undefined ? [] : [{ id: fieldIds[field], message }];
+    });
+    return (
+      <FormErrorSummary
+        heading={summaryHeading}
+        errors={items}
+        focusKey={focusKey}
+        autoFocus="flash"
+      />
+    );
   };
   const passwordHint = formatMessage(fields.passwordHint, { min: PASSWORD_MIN }, locale);
   const titles = {
@@ -214,6 +242,7 @@ function AuthTemplate({
             <FormStatus slot="auth-notice">{words.login.notices[screen.notice]}</FormStatus>
           )}
           {alert}
+          {errorSummaryFor(["email", "password"])}
           <form
             action={action}
             method={typeof action === "function" ? undefined : "post"}
@@ -263,6 +292,7 @@ function AuthTemplate({
       ) : screen.kind === "register" ? (
         <>
           {alert}
+          {errorSummaryFor(["email", "password", "firstName", "lastName", "phone"])}
           <form
             action={action}
             method={typeof action === "function" ? undefined : "post"}
@@ -343,6 +373,7 @@ function AuthTemplate({
         ) : (
           <>
             {alert}
+            {errorSummaryFor(["email"])}
             <form
               action={action}
               method={typeof action === "function" ? undefined : "post"}
@@ -361,6 +392,7 @@ function AuthTemplate({
       ) : screen.kind === "reset" ? (
         <>
           {alert}
+          {errorSummaryFor(["password"])}
           <form
             action={action}
             method={typeof action === "function" ? undefined : "post"}

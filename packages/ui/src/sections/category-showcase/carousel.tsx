@@ -10,6 +10,7 @@
 // component; the carousel primitive is its island.
 import { formatMessage } from "@shopblok/i18n";
 import { Image } from "@shopblok/ui/atoms/image";
+import { CarouselStatus } from "@shopblok/ui/organisms/product-carousel-client";
 import {
   Carousel,
   CarouselContent,
@@ -127,6 +128,11 @@ function CategoryShowcaseCarousel({
             </CarouselItem>
           ))}
         </CarouselContent>
+        <CarouselStatus
+          message={copy.categoryShowcase.showing ?? words.showing}
+          count={tiles.length}
+          locale={locale}
+        />
       </Carousel>
       <CategoryShowcaseLink link={link} copy={copy} prefetch={prefetch} />
     </SectionFrame>

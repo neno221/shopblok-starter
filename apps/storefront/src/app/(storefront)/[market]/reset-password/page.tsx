@@ -29,7 +29,8 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
   const [query, page] = await Promise.all([searchParams, authPageContext()]);
   const { market, messages, context, hrefs } = page;
   const path = context.url("/reset-password");
-  const flash = await readFlash(path, param(query.f));
+  const flashKey = param(query.f);
+  const flash = await readFlash(path, flashKey);
   const shared = { copy: authCopy(messages), locale: market.htmlLang, prefetch: SHELL_PREFETCH };
   const parsed = link.safeParse({ token: param(query.token), email: param(query.email) });
   if (param(query.expired) === "1" || !parsed.success)
@@ -46,6 +47,7 @@ export default async function ResetPasswordPage({ searchParams }: Props) {
       screen={{ kind: "reset", ...parsed.data, loginHref: hrefs.login }}
       action={saveNewPassword.bind(null, market.key)}
       errors={authErrorsOf(flash)}
+      {...(flash === null || flashKey === undefined ? {} : { focusKey: flashKey })}
       {...shared}
     />
   );

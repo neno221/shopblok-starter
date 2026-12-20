@@ -16,6 +16,7 @@
 // of its own split the listings' and the product page's first-load chunks, 150 and 570 bytes more.
 "use client";
 
+import { formatMessage } from "@shopblok/i18n/format";
 import type { ProductCard, ProductCollectionTab } from "@shopblok/registry/contracts";
 import { Button } from "@shopblok/ui/atoms/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@shopblok/ui/primitives/tabs";
@@ -35,7 +36,7 @@ type ProductCollectionTabsPanelsProps = {
   cardActions?: (product: ProductCard) => React.ReactNode;
   /** The section heading's id: the tab list's name. */
   labelledBy: string;
-  copy: { products: SectionProductsCopy; tabs: SectionsCopy["tabs"] };
+  copy: { products: SectionProductsCopy; tabs: SectionsCopy["tabs"]; loaded?: string };
   locale: string;
   /** next/link's `prefetch`; the design system passes `false`. */
   prefetch?: boolean | null;
@@ -69,12 +70,15 @@ function ProductCollectionTabsPanels({
   const contextCardActions = useProductCardActions();
   const effectiveCardActions = cardActions ?? contextCardActions;
   const [active, setActive] = useState(0);
+  const [interacted, setInteracted] = useState(false);
   // The fetched answers, by endpoint. What the page gives (the first tab's products, and each
   // tab's in Draft Mode) is read from the props on every render, so a refreshed page (live
   // preview's `router.refresh()` after a save) draws its new tabs and products at once.
   const [fetched, setFetched] = useState<Partial<Record<string, Loaded>>>({});
   // A tab taken away while it was shown: the last one is shown instead.
   const shown = Math.min(active, tabs.length - 1);
+  // Manual activation when any tab fetches asynchronously from an endpoint (WAI-ARIA APG Tabs).
+  const activateOnFocus = tabs.every((tab, index) => index === 0 || tab.products !== undefined);
 
   // The fetches on their way, stopped if the section goes before they answer.
   const pending = useRef(new Set<AbortController>());
@@ -99,6 +103,7 @@ function ProductCollectionTabsPanels({
   function load(index: number) {
     const endpoint = tabs[index]?.endpoint;
     if (endpoint === undefined) return;
+    setInteracted(true);
     const controller = new AbortController();
     pending.current.add(controller);
     setFetched((all) => ({ ...all, [endpoint]: { state: "loading" } }));
@@ -124,9 +129,20 @@ function ProductCollectionTabsPanels({
   /** A tab chosen for the first time asks for its products. */
   function choose(value: unknown) {
     const index = Number(value);
+    setInteracted(true);
     setActive(index);
     if (stateOf(index) === undefined) load(index);
   }
+
+  const activeTab = tabs[shown];
+  const activeState = stateOf(shown);
+  const statusText = !interacted
+    ? ""
+    : activeState === undefined || activeState.state === "loading"
+      ? copy.tabs.loading
+      : activeState.state === "done" && activeTab !== undefined
+        ? formatMessage(copy.loaded ?? "Showing {tab}.", { tab: activeTab.label }, locale)
+        : "";
 
   return (
     <Tabs
@@ -137,7 +153,7 @@ function ProductCollectionTabsPanels({
     >
       <TabsList
         aria-labelledby={labelledBy}
-        activateOnFocus
+        activateOnFocus={activateOnFocus}
         variant="line"
         className="w-full flex-wrap justify-start"
       >
@@ -192,13 +208,19 @@ function ProductCollectionTabsPanels({
                 </Button>
               </div>
             ) : (
-              <p role="status" className="py-8 text-base text-muted-foreground">
-                {copy.tabs.loading}
-              </p>
+              <p className="py-8 text-base text-muted-foreground">{copy.tabs.loading}</p>
             )}
           </TabsContent>
         );
       })}
+      <p
+        role="status"
+        aria-live="polite"
+        data-slot="product-collection-tabs-status"
+        className="sr-only"
+      >
+        {statusText}
+      </p>
     </Tabs>
   );
 }

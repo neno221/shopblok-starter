@@ -103,28 +103,39 @@ describe("checkFields: the admin's check on save (T67)", () => {
     expect(checkFields(undefined)).toBe(true);
   });
 
-  it("refuses a bad name, the spam trap's and a name used twice", () => {
-    expect(checkFields([{ blockType: "text", name: "first name" }])).toMatch(/cannot be/);
-    expect(checkFields([{ blockType: "text", name: HONEYPOT_FIELD }])).toMatch(/spam trap/);
+  it("refuses a bad name, the spam trap's, a name used twice, and a missing or blank label", () => {
+    expect(checkFields([{ blockType: "text", name: "first name", label: "First" }])).toMatch(
+      /cannot be/,
+    );
+    expect(checkFields([{ blockType: "text", name: HONEYPOT_FIELD, label: "Web" }])).toMatch(
+      /spam trap/,
+    );
     expect(
       checkFields([
-        { blockType: "text", name: "a" },
-        { blockType: "email", name: "a" },
+        { blockType: "text", name: "a", label: "A" },
+        { blockType: "email", name: "a", label: "Email" },
       ]),
     ).toMatch(/used twice/);
+    expect(checkFields([{ blockType: "text", name: "city" }])).toMatch(/label/);
+    expect(checkFields([{ blockType: "email", name: "email", label: "   " }])).toMatch(/label/);
+    expect(checkFields([{ blockType: "message", message: { root: {} } }])).toBe(true);
   });
 
   it("refuses a default longer than the answer the server takes, which no post could keep", () => {
     expect(
-      checkFields([{ blockType: "text", name: "city", defaultValue: "x".repeat(201) }]),
+      checkFields([
+        { blockType: "text", name: "city", label: "City", defaultValue: "x".repeat(201) },
+      ]),
     ).toMatch(/keep it to 200 characters/);
     expect(
-      checkFields([{ blockType: "textarea", name: "note", defaultValue: "x".repeat(4001) }]),
+      checkFields([
+        { blockType: "textarea", name: "note", label: "Note", defaultValue: "x".repeat(4001) },
+      ]),
     ).toMatch(/keep it to 4000 characters/);
     expect(
       checkFields([
-        { blockType: "text", name: "city", defaultValue: `${"x".repeat(200)}  ` },
-        { blockType: "textarea", name: "note", defaultValue: "x".repeat(4000) },
+        { blockType: "text", name: "city", label: "City", defaultValue: `${"x".repeat(200)}  ` },
+        { blockType: "textarea", name: "note", label: "Note", defaultValue: "x".repeat(4000) },
       ]),
     ).toBe(true);
   });

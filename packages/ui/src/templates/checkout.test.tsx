@@ -143,8 +143,11 @@ describe("CheckoutTemplate", () => {
       expect(slot("address-form")?.getAttribute("action")).toBe("/checkout/contact");
     });
 
-    it("says an email's error beside it, and marks the field invalid", () => {
-      renderCheckout("en", "contact", { errors: { email: "pattern" } });
+    it("says an email's error beside it, marks the field invalid, and renders FormErrorSummary", () => {
+      renderCheckout("en", "contact", {
+        errors: { email: "pattern" },
+        focusKey: "flash-contact-1",
+      });
       const ids = checkoutIds("main");
       const email = document.getElementById(ids.email) as HTMLElement;
       expect(email.getAttribute("aria-invalid")).toBe("true");
@@ -152,6 +155,14 @@ describe("CheckoutTemplate", () => {
       const error = document.getElementById(ids.emailError) as HTMLElement;
       expect(error.textContent).toBe(catalogs.en.templates.checkout.contact.errors.pattern);
       expect(slot("checkout-email-error")).toBe(error);
+
+      const summary = slot("form-error-summary") as HTMLElement;
+      expect(summary).toBeTruthy();
+      expect(summary.getAttribute("role")).toBe("alert");
+      expect(document.activeElement).toBe(summary);
+      const link = within(summary).getByRole("link");
+      expect(link.getAttribute("href")).toBe(`#${ids.email}`);
+      expect(link.textContent).toBe(catalogs.en.templates.checkout.contact.errors.pattern);
     });
   });
 
@@ -243,8 +254,11 @@ describe("CheckoutTemplate", () => {
       expect(radios()).toHaveLength(0);
     });
 
-    it("says a missing shipping choice by the fieldset, and marks it invalid", () => {
-      renderCheckout("en", "delivery", { errors: { shipping: "required" } });
+    it("says a missing shipping choice by the fieldset, marks it invalid, and renders FormErrorSummary", () => {
+      renderCheckout("en", "delivery", {
+        errors: { shipping: "required" },
+        focusKey: "flash-delivery-1",
+      });
       const ids = checkoutIds("main");
       const fieldset = slot("checkout-shipping") as HTMLElement;
       expect(fieldset.getAttribute("aria-invalid")).toBe("true");
@@ -252,6 +266,15 @@ describe("CheckoutTemplate", () => {
       expect(document.getElementById(ids.shippingError)?.textContent).toBe(
         catalogs.en.templates.checkout.delivery.required,
       );
+
+      const summary = slot("form-error-summary") as HTMLElement;
+      expect(summary).toBeTruthy();
+      expect(summary.getAttribute("role")).toBe("alert");
+      expect(document.activeElement).toBe(summary);
+      const link = within(summary).getByRole("link");
+      expect(link.getAttribute("href")).toBe(`#${fieldset.id}`);
+      expect(link.textContent).toBe(catalogs.en.templates.checkout.delivery.required);
+      expect(fieldset.tabIndex).toBe(-1);
     });
   });
 

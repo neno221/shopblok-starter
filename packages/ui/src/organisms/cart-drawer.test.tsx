@@ -462,8 +462,35 @@ describe("CartDrawer: drawer-picks (T85)", () => {
     expect(miniCartParts({ ...base, variant: "drawer-picks" }).variant).toBe("drawer-picks");
     expect(miniCartParts({ ...base, variant: "drawer" }).variant).toBe("drawer");
     expect(miniCartParts(base).variant).toBe("drawer");
-    expect(
-      miniCartParts({ ...base, variant: "split" as unknown as "drawer" }).variant,
-    ).toBe("drawer");
+    expect(miniCartParts({ ...base, variant: "split" as unknown as "drawer" }).variant).toBe(
+      "drawer",
+    );
+  });
+
+  it("sets aria-busy on the drawer body and renders a persistent polite status live region", async () => {
+    const parts = cartDrawerParts({
+      ...drawerOf("en"),
+      copy: copyOf("en"),
+      locale: "en-US",
+      prefetch: false,
+    });
+    const { rerender } = render(
+      <CartDrawerClient
+        {...parts}
+        open
+        busy
+        status={{ text: "Removed Heritage Hoodie from your cart.", seq: 1 }}
+      />,
+    );
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    expect(slot("cart-drawer-body")?.getAttribute("aria-busy")).toBe("true");
+    const status = slot("cart-drawer-status") as HTMLElement;
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+    expect(status.textContent).toBe("Removed Heritage Hoodie from your cart.");
+
+    rerender(<CartDrawerClient {...parts} open busy={false} />);
+    expect(slot("cart-drawer-body")?.getAttribute("aria-busy")).toBeNull();
+    expect(slot("cart-drawer-status")).toBe(status);
   });
 });

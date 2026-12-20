@@ -282,19 +282,31 @@ describe("PromoCodeField", () => {
       expect(slot("promo-code-apply").contains(slot("promo-code-remove"))).toBe(false);
     });
 
-    it("keeps its list in a polite region that reports additions, and is there with no codes", () => {
+    it("keeps the applied-codes form outside live regions and announces apply/remove in a separate text-only status region", () => {
       const copy = catalogs.en.molecules.promoCodeField;
       const { rerender } = setup();
-      const region = slot("promo-code-applied");
+      const applied = slot("promo-code-applied");
+      expect(applied.getAttribute("role")).toBeNull();
+      expect(applied.getAttribute("aria-live")).toBeNull();
+      const region = slot("promo-code-applied-status");
+      expect(region.tagName).toBe("P");
       expect(region.getAttribute("role")).toBe("status");
       expect(region.getAttribute("aria-live")).toBe("polite");
-      expect(region.getAttribute("aria-relevant")).toBe("additions text");
-      expect(region.getAttribute("aria-atomic")).toBe("false");
+      expect(region.className).toContain("sr-only");
       expect(region.textContent).toBe("");
+
       rerender(<PromoCodeField entry={promo("en").applied} copy={copy} locale="en-US" />);
-      // The same element: a code added to it is announced, not the whole page.
-      expect(slot("promo-code-applied")).toBe(region);
-      expect(plain(region.textContent)).toContain("WELCOME10");
+      expect(slot("promo-code-applied-status")).toBe(region);
+      expect(region.contains(slot("promo-code-remove"))).toBe(false);
+      expect(region.textContent).toBe("Promotion code WELCOME10 applied.");
+      // Vertical gap prevents negative-margin 44px remove buttons from overlapping on wrapped rows.
+      expect(screen.getByRole("list", { name: copy.appliedList }).className).toContain(
+        "gap-x-2 gap-y-3",
+      );
+
+      rerender(<PromoCodeField entry={promo("en").empty} copy={copy} locale="en-US" />);
+      expect(slot("promo-code-applied-status")).toBe(region);
+      expect(region.textContent).toBe("Promotion code WELCOME10 removed.");
     });
 
     it("keys a chip by its code, so one removed leaves the other where it was", () => {

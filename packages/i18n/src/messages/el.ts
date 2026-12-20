@@ -201,6 +201,8 @@ export const el: Messages = {
       appliedList: "Κωδικοί προσφοράς που έχουν εφαρμοστεί",
       saves: "Εξοικονομείτε {amount}",
       remove: "Αφαίρεση κωδικού προσφοράς {code}",
+      applied: "Ο κωδικός προσφοράς {code} εφαρμόστηκε.",
+      removed: "Ο κωδικός προσφοράς {code} αφαιρέθηκε.",
       errors: {
         invalid: "Αυτός ο κωδικός δεν είναι έγκυρος. Ελέγξτε τον και δοκιμάστε ξανά.",
         expired: "Αυτός ο κωδικός έχει λήξει.",
@@ -382,6 +384,13 @@ export const el: Messages = {
       busy: "Ενημέρωση αγαπημένων…",
       full: "Η λίστα αγαπημένων είναι πλήρης (έως {max, number})",
       error: "Δεν ήταν δυνατή η ενημέρωση των αγαπημένων",
+    },
+    formErrorSummary: {
+      heading: "Διορθώστε τα παρακάτω:",
+    },
+    turnstile: {
+      verifying: "Γίνεται επαλήθευση του αιτήματός σας…",
+      interactive: "Ολοκληρώστε τον έλεγχο ασφαλείας παρακάτω.",
     },
   },
   organisms: {
@@ -633,6 +642,8 @@ export const el: Messages = {
       pickAdd: "Προσθήκη",
       pickAddLabel: "Προσθήκη στο καλάθι: {product}",
       pickChoice: "Επιλογές για {product}",
+      removed: "Αφαιρέθηκε το {title} από το καλάθι σας.",
+      error: "Δεν μπορέσαμε να ενημερώσουμε το καλάθι σας. Δοκιμάστε ξανά.",
     },
     quickCartDropdown: {
       open: "Καλάθι",
@@ -678,6 +689,7 @@ export const el: Messages = {
       systemText: "Ολοκληρώστε την παραγγελία τώρα· το κατάστημα θα σας πει πώς να πληρώσετε.",
       submit: "Συνέχεια στον έλεγχο",
       submitting: "Αποθήκευση…",
+      loadingWait: "Η φόρμα πληρωμής φορτώνει ακόμη. Περιμένετε μια στιγμή.",
       errors: {
         declined: "Η πληρωμή σας δεν ολοκληρώθηκε: {reason}",
         unpaid: "Η πληρωμή σας δεν ολοκληρώθηκε. Δοκιμάστε ξανά ή επιλέξτε άλλον τρόπο πληρωμής.",
@@ -796,6 +808,7 @@ export const el: Messages = {
       playLabel: "Αναπαραγωγή βίντεο",
       play: "Αναπαραγωγή βίντεο: {title}",
       provider: "Παίζει από το {provider}, που μπορεί να αποθηκεύσει cookies.",
+      transcript: "Απομαγνητοφώνηση",
     },
     productCollection: {
       emptyTitle: "Τίποτα εδώ ακόμη",
@@ -803,6 +816,7 @@ export const el: Messages = {
       emptyAction: "Όλα τα προϊόντα",
       // T81: the ranked collection's number, read before each product's name.
       rank: "Αριθμός {rank, number}",
+      loaded: "Εμφάνιση: {tab}.",
     },
     // T81: the category showcase's name, when it has no heading (the circles' row that scrolls,
     // the carousel), and the carousel's buttons; the bundle list's sum of its prices.
@@ -810,6 +824,7 @@ export const el: Messages = {
       label: "Αγορές ανά κατηγορία",
       previous: "Προηγούμενες κατηγορίες",
       next: "Επόμενες κατηγορίες",
+      showing: "Εμφάνιση {from, number} έως {to, number} από {count, number}",
     },
     bundle: { total: "Όλα μαζί" },
     featuredProduct: { view: "Δείτε το προϊόν" },
@@ -820,6 +835,7 @@ export const el: Messages = {
       label: "Τι λένε οι πελάτες μας",
       previous: "Προηγούμενες κριτικές",
       next: "Επόμενες κριτικές",
+      showing: "Εμφάνιση {from, number} έως {to, number} από {count, number}",
       verifiedRole: "Επιβεβαιωμένη αγορά · {product}",
       verifiedFallback: "Επιβεβαιωμένη αγορά",
       policyNotice:
@@ -1342,6 +1358,9 @@ export const el: Messages = {
       guestNoScript:
         "Η λίστα επιθυμιών σας αποθηκεύεται σε αυτό το πρόγραμμα περιήγησης. Ενεργοποιήστε τη JavaScript για να τη δείτε εδώ ή συνδεθείτε για πρόσβαση από όλες τις συσκευές σας.",
       guestSignIn: "Σύνδεση",
+      loading: "Φόρτωση λίστας επιθυμιών…",
+      removed: "Αφαιρέθηκε το {title} από τη λίστα επιθυμιών σας.",
+      error: "Δεν μπορέσαμε να ενημερώσουμε τη λίστα επιθυμιών σας. Δοκιμάστε ξανά.",
     },
   },
 };

@@ -221,6 +221,8 @@ export const en = {
       appliedList: "Applied promotion codes",
       saves: "Saves {amount}",
       remove: "Remove promotion code {code}",
+      applied: "Promotion code {code} applied.",
+      removed: "Promotion code {code} removed.",
       errors: {
         invalid: "This code is not valid. Check it and try again.",
         expired: "This code has expired.",
@@ -413,6 +415,13 @@ export const en = {
       busy: "Updating wishlist…",
       full: "Wishlist is full ({max, number} max)",
       error: "Could not update wishlist",
+    },
+    formErrorSummary: {
+      heading: "Please fix the following:",
+    },
+    turnstile: {
+      verifying: "Verifying your request…",
+      interactive: "Please complete the security check below.",
     },
   },
   // T35: navigation and the headers. A component takes its part (`organisms.megaMenu`) as `copy`.
@@ -712,6 +721,8 @@ export const en = {
       pickAdd: "Add",
       pickAddLabel: "Add {product} to your cart",
       pickChoice: "Options for {product}",
+      removed: "Removed {title} from your cart.",
+      error: "We could not update your cart. Please try again.",
     },
     quickCartDropdown: {
       open: "Cart",
@@ -765,6 +776,7 @@ export const en = {
       systemText: "Place your order now; the store will tell you how to pay.",
       submit: "Continue to review",
       submitting: "Saving…",
+      loadingWait: "Payment form is still loading. Please wait a moment.",
       errors: {
         // A payment Stripe refused, with Stripe's own reason (already in the market's language).
         declined: "Your payment did not go through: {reason}",
@@ -888,6 +900,7 @@ export const en = {
       playLabel: "Play video",
       play: "Play video: {title}",
       provider: "Plays from {provider}, which may set cookies.",
+      transcript: "Transcript",
     },
     productCollection: {
       emptyTitle: "Nothing here yet",
@@ -895,6 +908,7 @@ export const en = {
       emptyAction: "Shop all products",
       // T81: the ranked collection's number, read before each product's name.
       rank: "Number {rank, number}",
+      loaded: "Showing {tab}.",
     },
     // T81: the category showcase's name, when it has no heading (the circles' row that scrolls,
     // the carousel), and the carousel's buttons; the bundle list's sum of its prices.
@@ -902,6 +916,7 @@ export const en = {
       label: "Shop by category",
       previous: "Previous categories",
       next: "Next categories",
+      showing: "Showing {from, number} to {to, number} of {count, number}",
     },
     bundle: { total: "Together" },
     featuredProduct: { view: "View product" },
@@ -912,6 +927,7 @@ export const en = {
       label: "What our customers say",
       previous: "Previous quotes",
       next: "Next quotes",
+      showing: "Showing {from, number} to {to, number} of {count, number}",
       verifiedRole: "Verified purchase · {product}",
       verifiedFallback: "Verified purchase",
       policyNotice:
@@ -1455,6 +1471,9 @@ export const en = {
       guestNoScript:
         "Your wishlist is saved in this browser. Turn on JavaScript to view it here, or sign in to access your saved wishlist across devices.",
       guestSignIn: "Sign in",
+      loading: "Loading your wishlist…",
+      removed: "Removed {title} from your wishlist.",
+      error: "We could not update your wishlist. Please try again.",
     },
   },
 };

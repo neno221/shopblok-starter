@@ -1,6 +1,7 @@
 import { safeLink, type EmailForm, type RichTextDocument } from "@shopblok/emails";
 import type { BeforeEmail, FormattedEmail } from "@payloadcms/plugin-form-builder/types";
 import type { ArrayField, Field, TextFieldSingleValidation } from "payload";
+import { sectionEditor } from "./fields/section-editor";
 import { renderEmail } from "./send-email";
 
 // A form's e-mails to the shop (T99, D122). Form-builder sends them after a submission: its
@@ -93,6 +94,7 @@ export const formEmailsField: ArrayField = {
       name: "message",
       type: "richText",
       localized: true,
+      editor: sectionEditor,
       admin: { description: "Empty: the shop's own line. The answers are listed under it." },
     },
   ] satisfies Field[],

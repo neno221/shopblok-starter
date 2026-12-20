@@ -71,35 +71,40 @@ function WishlistToggle({
   onToggle,
   className,
 }: WishlistToggleProps) {
-  const [announcement, setAnnouncement] = useState<string>(() =>
-    initialStatus === undefined ? "" : statusMessage(initialStatus, copy, max, locale),
-  );
+  const [announcement, setAnnouncement] = useState<{ text: string; seq: number }>(() => ({
+    text: initialStatus === undefined ? "" : statusMessage(initialStatus, copy, max, locale),
+    seq: 0,
+  }));
+
+  function announce(text: string) {
+    setAnnouncement((prev) => ({ text, seq: prev.seq + 1 }));
+  }
 
   function applyResult(result: WishlistToggleResult | void) {
     if (result === undefined) {
-      setAnnouncement(pressed ? copy.removed : copy.added);
+      announce(pressed ? copy.removed : copy.added);
       return;
     }
     if (result.ok) {
       const action = result.action ?? (pressed ? "removed" : "added");
-      setAnnouncement(action === "removed" ? copy.removed : copy.added);
+      announce(action === "removed" ? copy.removed : copy.added);
       return;
     }
     if (result.reason === "busy") {
       return;
     }
     if (result.reason === "full") {
-      setAnnouncement(formatMessage(copy.full, { max }, locale));
+      announce(formatMessage(copy.full, { max }, locale));
       return;
     }
-    setAnnouncement(copy.error);
+    announce(copy.error);
   }
 
   function handleClick() {
     if (busy) return;
     const outcome = onToggle?.();
     if (outcome instanceof Promise) {
-      void outcome.then(applyResult, () => setAnnouncement(copy.error));
+      void outcome.then(applyResult, () => announce(copy.error));
       return;
     }
     applyResult(outcome);
@@ -121,11 +126,7 @@ function WishlistToggle({
           disabled={busy}
           focusableWhenDisabled={busy}
           aria-busy={busy || undefined}
-          aria-label={formatMessage(
-            pressed ? copy.removeLabel : copy.saveLabel,
-            { title: productTitle },
-            locale,
-          )}
+          aria-label={formatMessage(copy.saveLabel, { title: productTitle }, locale)}
           data-slot="wishlist-toggle-button"
           onClick={handleClick}
           className={cn(
@@ -148,14 +149,12 @@ function WishlistToggle({
           className="max-w-full wrap-anywhere aria-disabled:pointer-events-none aria-disabled:opacity-60"
         >
           <HeartIcon aria-hidden="true" className={cn("size-4", pressed && "fill-current")} />
-          <span data-slot="wishlist-toggle-label">
-            {busy ? copy.busy : pressed ? copy.saved : copy.save}
-          </span>
+          <span data-slot="wishlist-toggle-label">{busy ? copy.busy : copy.save}</span>
           <VisuallyHidden>, {productTitle}</VisuallyHidden>
         </Button>
       )}
       <span role="status" aria-live="polite" data-slot="wishlist-toggle-status" className="sr-only">
-        {announcement}
+        {announcement.text ? <span key={announcement.seq}>{announcement.text}</span> : null}
       </span>
     </div>
   );

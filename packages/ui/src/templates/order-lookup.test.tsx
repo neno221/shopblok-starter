@@ -161,6 +161,29 @@ describe("OrderLookupTemplate", () => {
       expect(input("number")?.hasAttribute("aria-invalid")).toBe(false);
       expect(input("email")?.hasAttribute("aria-invalid")).toBe(false);
       expect(screen.queryByRole("alert")).toBeNull();
+      expect(slot("form-error-summary")).toBeNull();
+    });
+
+    it("renders FormErrorSummary linking to invalid lookup fields and focuses it on focusKey", () => {
+      renderLookup("en", pages.lookup, {
+        errors: { number: "invalid", email: "pattern" },
+        focusKey: "flash-lookup-1",
+      });
+      const summary = slot("form-error-summary") as HTMLElement;
+      expect(summary).toBeTruthy();
+      expect(summary.getAttribute("role")).toBe("alert");
+      expect(document.activeElement).toBe(summary);
+      expect(
+        within(summary).getByText(catalogs.en.molecules.formErrorSummary.heading),
+      ).toBeTruthy();
+      const links = within(summary).getAllByRole("link");
+      expect(links.map((link) => [link.getAttribute("href"), link.textContent])).toEqual([
+        ["#main-number", words.errors.number],
+        ["#main-email", words.errors.pattern],
+      ]);
+      for (const link of links) {
+        expect(document.getElementById(link.getAttribute("href")?.slice(1) ?? "")).toBeTruthy();
+      }
     });
 
     it.each(["mine", "rejected", "unavailable"] as const)(

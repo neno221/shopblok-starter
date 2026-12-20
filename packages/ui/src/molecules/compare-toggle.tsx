@@ -68,30 +68,35 @@ function CompareToggle({
   onToggle,
   className,
 }: CompareToggleProps) {
-  const [announcement, setAnnouncement] = useState<string>(() =>
-    initialStatus === undefined ? "" : statusMessage(initialStatus, copy, count, max, locale),
-  );
+  const [announcement, setAnnouncement] = useState<{ text: string; seq: number }>(() => ({
+    text: initialStatus === undefined ? "" : statusMessage(initialStatus, copy, count, max, locale),
+    seq: 0,
+  }));
+
+  function announce(text: string) {
+    setAnnouncement((prev) => ({ text, seq: prev.seq + 1 }));
+  }
 
   function handleClick() {
     const result = onToggle?.();
     if (result !== undefined) {
       if (result.ok) {
-        setAnnouncement(
+        announce(
           pressed
             ? copy.removed
             : formatMessage(copy.added, { count: result.count ?? count + 1, max }, locale),
         );
       } else if (result.reason === "full") {
-        setAnnouncement(formatMessage(copy.full, { max }, locale));
+        announce(formatMessage(copy.full, { max }, locale));
       }
       return;
     }
     if (!pressed && full) {
-      setAnnouncement(formatMessage(copy.full, { max }, locale));
+      announce(formatMessage(copy.full, { max }, locale));
     } else if (pressed) {
-      setAnnouncement(copy.removed);
+      announce(copy.removed);
     } else {
-      setAnnouncement(formatMessage(copy.added, { count: Math.min(count + 1, max), max }, locale));
+      announce(formatMessage(copy.added, { count: Math.min(count + 1, max), max }, locale));
     }
   }
 
@@ -108,11 +113,7 @@ function CompareToggle({
           variant={pressed ? "default" : "outline"}
           size="icon"
           aria-pressed={pressed}
-          aria-label={formatMessage(
-            pressed ? copy.removeLabel : copy.addLabel,
-            { title: productTitle },
-            locale,
-          )}
+          aria-label={formatMessage(copy.addLabel, { title: productTitle }, locale)}
           data-slot="compare-toggle-button"
           onClick={handleClick}
           className={cn("rounded-full shadow-xs", !pressed && "bg-background hover:bg-muted")}
@@ -129,12 +130,12 @@ function CompareToggle({
           className="max-w-full wrap-anywhere"
         >
           <ScaleIcon aria-hidden="true" className="size-4" />
-          <span data-slot="compare-toggle-label">{pressed ? copy.comparing : copy.add}</span>
+          <span data-slot="compare-toggle-label">{copy.add}</span>
           <VisuallyHidden>, {productTitle}</VisuallyHidden>
         </Button>
       )}
       <span role="status" aria-live="polite" data-slot="compare-toggle-status" className="sr-only">
-        {announcement}
+        {announcement.text ? <span key={announcement.seq}>{announcement.text}</span> : null}
       </span>
     </div>
   );

@@ -189,6 +189,14 @@ export const VideoSource = z.discriminatedUnion("kind", [
         (tracks) => new Set(tracks.map((track) => track.srclang)).size === tracks.length,
         "one captions track per language",
       ),
+    /** WCAG 1.2.3 / 1.2.5: optional WebVTT audio descriptions, at most one track per language. */
+    descriptions: z
+      .array(VideoTrack)
+      .refine(
+        (tracks) => new Set(tracks.map((track) => track.srclang)).size === tracks.length,
+        "one descriptions track per language",
+      )
+      .optional(),
   }),
   z.object({
     kind: z.literal("embed"),
@@ -213,6 +221,8 @@ export const VideoSection = z.object({
   /** What the video is: the player's accessible name and the play button's. */
   title: z.string().min(1),
   caption: z.string().min(1).optional(),
+  /** Optional text transcript rendered in a collapsible disclosure below the video. */
+  transcript: z.string().min(1).optional(),
   poster: Image.optional(),
   source: VideoSource,
 });

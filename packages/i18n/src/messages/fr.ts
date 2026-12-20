@@ -206,6 +206,8 @@ export const fr: Messages = {
       appliedList: "Codes promo appliqués",
       saves: "Économie de {amount}",
       remove: "Retirer le code promo {code}",
+      applied: "Code promo {code} appliqué.",
+      removed: "Code promo {code} retiré.",
       errors: {
         invalid: "Ce code n’est pas valide. Vérifiez-le et réessayez.",
         expired: "Ce code a expiré.",
@@ -377,6 +379,13 @@ export const fr: Messages = {
       busy: "Mise à jour des favoris…",
       full: "La liste d’envies est pleine ({max, number} max.)",
       error: "Impossible de mettre à jour les favoris",
+    },
+    formErrorSummary: {
+      heading: "Veuillez corriger les erreurs suivantes :",
+    },
+    turnstile: {
+      verifying: "Vérification de votre demande…",
+      interactive: "Veuillez effectuer la vérification de sécurité ci-dessous.",
     },
   },
   organisms: {
@@ -629,6 +638,8 @@ export const fr: Messages = {
       pickAdd: "Ajouter",
       pickAddLabel: "Ajouter {product} au panier",
       pickChoice: "Options de {product}",
+      removed: "{title} retiré de votre panier.",
+      error: "Nous n’avons pas pu mettre à jour votre panier. Veuillez réessayer.",
     },
     quickCartDropdown: {
       open: "Panier",
@@ -674,6 +685,7 @@ export const fr: Messages = {
       systemText: "Passez votre commande maintenant ; la boutique vous indiquera comment payer.",
       submit: "Continuer vers la vérification",
       submitting: "Enregistrement…",
+      loadingWait: "Le formulaire de paiement est encore en cours de chargement. Veuillez patienter.",
       errors: {
         declined: "Votre paiement n’a pas abouti : {reason}",
         unpaid:
@@ -793,6 +805,7 @@ export const fr: Messages = {
       playLabel: "Lire la vidéo",
       play: "Lire la vidéo : {title}",
       provider: "Lue depuis {provider}, qui peut déposer des cookies.",
+      transcript: "Transcription",
     },
     productCollection: {
       emptyTitle: "Rien ici pour l’instant",
@@ -800,6 +813,7 @@ export const fr: Messages = {
       emptyAction: "Voir tous les produits",
       // T81: the ranked collection's number, read before each product's name.
       rank: "Numéro {rank, number}",
+      loaded: "Affichage : {tab}.",
     },
     // T81: the category showcase's name, when it has no heading (the circles' row that scrolls,
     // the carousel), and the carousel's buttons; the bundle list's sum of its prices.
@@ -807,6 +821,7 @@ export const fr: Messages = {
       label: "Acheter par catégorie",
       previous: "Catégories précédentes",
       next: "Catégories suivantes",
+      showing: "Affichage de {from, number} à {to, number} sur {count, number}",
     },
     bundle: { total: "Total du lot" },
     featuredProduct: { view: "Voir le produit" },
@@ -817,6 +832,7 @@ export const fr: Messages = {
       label: "Ce que disent nos clients",
       previous: "Avis précédents",
       next: "Avis suivants",
+      showing: "Affichage de {from, number} à {to, number} sur {count, number}",
       verifiedRole: "Achat vérifié · {product}",
       verifiedFallback: "Achat vérifié",
       policyNotice:
@@ -1337,6 +1353,9 @@ export const fr: Messages = {
       guestNoScript:
         "Votre liste d’envies est enregistrée dans ce navigateur. Activez JavaScript pour l’afficher ici, ou connectez-vous pour la retrouver sur tous vos appareils.",
       guestSignIn: "Se connecter",
+      loading: "Chargement de votre liste d’envies…",
+      removed: "{title} retiré de votre liste d’envies.",
+      error: "Nous n’avons pas pu mettre à jour votre liste d’envies. Veuillez réessayer.",
     },
   },
 };

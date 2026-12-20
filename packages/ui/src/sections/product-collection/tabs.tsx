@@ -71,7 +71,11 @@ function ProductCollectionTabs(props: ProductCollectionSectionProps) {
             first={products}
             {...(cardActions === undefined ? {} : { firstActions: products.map(cardActions) })}
             labelledBy={headingId}
-            copy={{ products: copy.products, tabs: copy.tabs }}
+            copy={{
+              products: copy.products,
+              tabs: copy.tabs,
+              loaded: copy.productCollection.loaded,
+            }}
             locale={locale}
             prefetch={prefetch}
           />

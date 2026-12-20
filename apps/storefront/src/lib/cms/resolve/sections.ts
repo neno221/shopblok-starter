@@ -88,6 +88,8 @@ export type ResolveContext = {
    * their products come with the page instead.
    */
   document?: SectionsDocument;
+  /** Screen-reader label appended to `target="_blank"` links in CMS rich text (`atoms.link.newTab`). */
+  newTabLabel?: string;
 };
 
 /** A block resolved for its section; `key` is the block's id, for React's list. */
@@ -132,17 +134,13 @@ function fileOf(
   return url !== undefined && types.includes(type) ? { url: mediaSrc(url), type } : undefined;
 }
 
-function videoSource(block: Extract<LayoutBlock, { blockType: "video" }>): VideoSource | undefined {
-  if (block.source === "embed") {
-    const parsed = parseVideoUrl(block.url ?? "");
-    return parsed === null ? undefined : { kind: "embed", ...parsed };
-  }
-  const file = fileOf(block.file, ["video/mp4", "video/webm"]);
-  if (file === undefined) return undefined;
+function vttTracks(
+  rows: readonly { language: string; file: unknown }[] | null | undefined,
+): { src: string; srclang: string; label: string }[] {
   // One track per language, the first of a language a draft holds twice (the block refuses it on
   // save, PR 95 review item 6).
   const seen = new Set<string>();
-  const tracks = (block.captions ?? []).flatMap((row) => {
+  return (rows ?? []).flatMap((row) => {
     const vtt = fileOf(row.file, ["text/vtt"]);
     if (vtt === undefined || seen.has(row.language)) return [];
     seen.add(row.language);
@@ -154,11 +152,23 @@ function videoSource(block: Extract<LayoutBlock, { blockType: "video" }>): Video
       },
     ];
   });
+}
+
+function videoSource(block: Extract<LayoutBlock, { blockType: "video" }>): VideoSource | undefined {
+  if (block.source === "embed") {
+    const parsed = parseVideoUrl(block.url ?? "");
+    return parsed === null ? undefined : { kind: "embed", ...parsed };
+  }
+  const file = fileOf(block.file, ["video/mp4", "video/webm"]);
+  if (file === undefined) return undefined;
+  const tracks = vttTracks(block.captions);
+  const descriptions = vttTracks(block.descriptions);
   return {
     kind: "file",
     src: file.url,
     type: file.type as "video/mp4" | "video/webm",
     tracks,
+    ...(descriptions.length > 0 ? { descriptions } : {}),
   };
 }
 
@@ -263,6 +273,7 @@ export function resolveBlock(block: LayoutBlock, context: ResolveContext): Resol
         heading: text(block.heading),
         title: block.title,
         caption: text(block.caption),
+        transcript: text(block.transcript),
         poster: mediaImage(block.poster),
         source: videoSource(block),
       });

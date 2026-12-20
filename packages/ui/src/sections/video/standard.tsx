@@ -26,6 +26,7 @@ function VideoStandard({
   heading,
   title,
   caption,
+  transcript,
   poster,
   source,
   copy,
@@ -68,6 +69,15 @@ function VideoStandard({
                 default={track === defaultTrack}
               />
             ))}
+            {(source.descriptions ?? []).map((track) => (
+              <track
+                key={`descriptions:${track.srclang}:${track.src}`}
+                kind="descriptions"
+                src={track.src}
+                srcLang={track.srclang}
+                label={track.label}
+              />
+            ))}
           </video>
         ) : (
           <VideoEmbed
@@ -91,6 +101,16 @@ function VideoStandard({
           <figcaption className="text-sm text-muted-foreground wrap-anywhere">{caption}</figcaption>
         )}
       </figure>
+      {transcript === undefined ? null : (
+        <details className="mt-3 rounded-md border border-border px-4 py-3 text-sm">
+          <summary className="cursor-pointer font-medium outline-hidden focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring">
+            {copy.video.transcript}
+          </summary>
+          <div className="mt-2 whitespace-pre-line text-muted-foreground wrap-anywhere">
+            {transcript}
+          </div>
+        </details>
+      )}
     </SectionFrame>
   );
 }

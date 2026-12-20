@@ -105,8 +105,9 @@ const DEFAULT_LIMITS: Partial<Record<string, number>> = {
 
 /**
  * Why a form's fields cannot be saved, or `true` (the admin's check on the plugin's `fields`): each
- * a field name (letters, digits, `-` and `_`, from a letter), none the spam trap's, each once, and
- * no default longer than the answer the server takes, which would refuse every post that keeps it.
+ * a field name (letters, digits, `-` and `_`, from a letter), none the spam trap's, each once, a
+ * non-empty label (so a machine name is never exposed as the storefront `<label>`), and no default
+ * longer than the answer the server takes, which would refuse every post that keeps it.
  */
 export function checkFields(fields: readonly StoredFormField[] | null | undefined): string | true {
   const seen = new Set<string>();
@@ -119,6 +120,8 @@ export function checkFields(fields: readonly StoredFormField[] | null | undefine
       return `“${HONEYPOT_FIELD}” is the spam trap's name: give this field another.`;
     if (seen.has(name)) return `Each field needs a name of its own: “${name}” is used twice.`;
     seen.add(name);
+    if (text(field.label) === undefined)
+      return `Give “${name}” a label so visitors see a readable field name.`;
     const limit = DEFAULT_LIMITS[field.blockType];
     if (
       limit !== undefined &&

@@ -128,4 +128,48 @@ describe("VideoSection", () => {
       "https://player.vimeo.com/video/76979871?autoplay=1&dnt=1",
     );
   });
+
+  it("renders audio description tracks and a collapsible transcript for uploads and embeds", () => {
+    const { file, embed } = sectionFixtures.en.video;
+    if (file.source.kind !== "file") throw new Error("not a file");
+    const { container } = render(
+      <VideoSection
+        {...file}
+        source={{
+          ...file.source,
+          descriptions: [{ srclang: "en", label: "English", src: "/media/desc-en.vtt" }],
+        }}
+        transcript={"Line one.\nLine two."}
+        copy={{ video: catalogs.en.sections.video }}
+        locale="en-US"
+      />,
+    );
+    const descTracks = [...container.querySelectorAll('track[kind="descriptions"]')];
+    expect(descTracks).toHaveLength(1);
+    expect(descTracks[0]?.getAttribute("src")).toBe("/media/desc-en.vtt");
+    expect(descTracks[0]?.getAttribute("srclang")).toBe("en");
+    expect(descTracks[0]?.getAttribute("label")).toBe("English");
+
+    const details = container.querySelector("details");
+    expect(details).not.toBeNull();
+    expect(details?.querySelector("summary")?.textContent).toBe(
+      catalogs.en.sections.video.transcript,
+    );
+    expect(details?.textContent).toContain("Line one.\nLine two.");
+
+    const embedRender = render(
+      <VideoSection
+        {...embed}
+        transcript="Embed transcript text."
+        copy={{ video: catalogs.de.sections.video }}
+        locale="de-DE"
+      />,
+    );
+    expect(embedRender.container.querySelector("details summary")?.textContent).toBe(
+      catalogs.de.sections.video.transcript,
+    );
+    expect(embedRender.container.querySelector("details")?.textContent).toContain(
+      "Embed transcript text.",
+    );
+  });
 });

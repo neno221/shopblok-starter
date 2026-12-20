@@ -6,6 +6,7 @@ import { formTags } from "../lib/cms/tags";
 import { checkFields, type StoredFormField } from "../lib/forms/fields";
 import { formEmailsField, formMessages } from "./form-emails";
 import { isAdmin, isStaff } from "./access/roles";
+import { textEditor } from "./fields/section-editor";
 import { seedKey } from "./fields/seed-key";
 import { revalidateOnPublish } from "./hooks/revalidate-on-publish";
 
@@ -23,6 +24,8 @@ export const FORM_FIELD_BLOCKS = {
   payment: false,
   upload: false,
 } as const;
+
+const formTextEditor = textEditor(["h3", "h4"]);
 
 const named = (field: Field, name: string) => "name" in field && field.name === name;
 
@@ -63,21 +66,36 @@ export const keepFormWithSubmissions: CollectionBeforeDeleteHook = async ({ id, 
 function formFields({ defaultFields }: { defaultFields: Field[] }): Field[] {
   return [
     ...defaultFields.flatMap((field): Field[] => {
-      if (named(field, "fields"))
+      if (named(field, "fields")) {
+        const blocksField = field as BlocksField;
         return [
           {
-            ...(field as BlocksField),
+            ...blocksField,
+            blocks: blocksField.blocks.map((block) =>
+              block.slug === "message"
+                ? {
+                    ...block,
+                    fields: block.fields.map((blockField) =>
+                      named(blockField, "message")
+                        ? ({ ...blockField, editor: formTextEditor } as Field)
+                        : blockField,
+                    ),
+                  }
+                : block,
+            ),
             required: true,
             minRows: 1,
             maxRows: FORM_LIMITS.fields,
             validate: validateFields,
           },
         ];
+      }
       if (named(field, "confirmationMessage"))
         return [
           {
             ...field,
             required: false,
+            editor: formTextEditor,
             admin: { description: "Shown when the form is sent. Empty: the shop's thank-you." },
           } as Field,
         ];

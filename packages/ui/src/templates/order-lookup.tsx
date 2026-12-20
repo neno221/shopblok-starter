@@ -12,6 +12,7 @@ import { formatMessage, type Messages } from "@shopblok/i18n";
 import type { OrderLookupPage } from "@shopblok/registry/contracts";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { cn } from "@shopblok/ui/lib/utils";
+import { FormErrorSummary, type FormErrorItem } from "@shopblok/ui/molecules/form-error-summary";
 import NextLink from "next/link";
 import type * as React from "react";
 import { FormAlert, FormStatus, TextField } from "./form-parts";
@@ -21,11 +22,16 @@ type LinkHref = React.ComponentProps<typeof NextLink>["href"];
 
 type FormAction = React.ComponentProps<"form">["action"];
 
-type OrderLookupCopy = Messages["templates"]["orderLookup"];
+type OrderLookupCopy = Messages["templates"]["orderLookup"] & {
+  errorSummary?: Messages["molecules"]["formErrorSummary"];
+};
 
 /** The claim's words from a whole catalog. */
 function orderLookupCopy(messages: Messages): OrderLookupCopy {
-  return messages.templates.orderLookup;
+  return {
+    ...messages.templates.orderLookup,
+    errorSummary: messages.molecules.formErrorSummary,
+  };
 }
 
 /** What the claim's action answered: the form's error, and each field's. */
@@ -42,6 +48,8 @@ type OrderLookupTemplateProps = OrderLookupPage & {
   /** The lookup's action, or the transfer's (it reads `decision`: `accept` or `decline`). */
   action?: FormAction;
   errors?: OrderLookupErrors;
+  /** Flash token from `?f=` so repeated invalid submits with identical errors still focus the summary. */
+  focusKey?: string;
   /** next/link's `prefetch` for every link; the design system passes `false`. */
   prefetch?: boolean | null;
   /** The element's id, the skip link's target. `main` unless given. */
@@ -63,6 +71,7 @@ function OrderLookupTemplate({
   locale,
   action,
   errors = {},
+  focusKey,
   prefetch,
   mainId = "main",
   as: Root = "main",
@@ -84,6 +93,10 @@ function OrderLookupTemplate({
       : errors.email === "required"
         ? formatMessage(copy.errors.required, { field: copy.email }, locale)
         : copy.errors.pattern;
+  const summaryErrors: FormErrorItem[] = [
+    ...(numberError === undefined ? [] : [{ id: `${mainId}-number`, message: numberError }]),
+    ...(emailError === undefined ? [] : [{ id: `${mainId}-email`, message: emailError }]),
+  ];
   return (
     <Root
       id={mainId}
@@ -105,6 +118,12 @@ function OrderLookupTemplate({
         <>
           <p className="text-muted-foreground wrap-break-word">{copy.lead}</p>
           {screen.sent ? <FormStatus slot="order-lookup-sent">{copy.sent}</FormStatus> : null}
+          <FormErrorSummary
+            heading={copy.errorSummary?.heading ?? "Please fix the following:"}
+            errors={summaryErrors}
+            focusKey={focusKey}
+            autoFocus="flash"
+          />
           <form
             action={action}
             method={typeof action === "function" ? undefined : "post"}

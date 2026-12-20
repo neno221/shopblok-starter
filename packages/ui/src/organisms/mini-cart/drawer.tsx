@@ -162,6 +162,8 @@ function cartDrawerParts({
       note: words.note,
       checkout: words.checkout,
       viewCart: words.viewCart,
+      removed: words.removed,
+      error: words.error,
     },
     badge,
     body,

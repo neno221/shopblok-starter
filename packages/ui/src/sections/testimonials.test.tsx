@@ -54,4 +54,19 @@ describe("TestimonialsSection", () => {
     const avatar = document.querySelector("figcaption img");
     expect(avatar?.getAttribute("alt")).toBe("");
   });
+
+  it("mounts a polite carousel status live region in the carousel variant", () => {
+    const { section } = sectionFixtures.en.testimonials;
+    const { container } = render(
+      <TestimonialsSection
+        {...section}
+        variant="carousel"
+        copy={sectionsCopy(catalogs.en)}
+        locale="en-US"
+      />,
+    );
+    const region = container.querySelector('[data-slot="testimonials-carousel"]');
+    const status = region?.querySelector('[role="status"]');
+    expect(status?.getAttribute("aria-live")).toBe("polite");
+  });
 });

@@ -25,6 +25,7 @@ import { Spinner } from "@shopblok/ui/atoms/spinner";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
 import { cn } from "@shopblok/ui/lib/utils";
 import { PromoCodeDisclosure } from "@shopblok/ui/molecules/promo-code-disclosure";
+import { PromoCodeStatus } from "@shopblok/ui/molecules/promo-code-status";
 import { Field, FieldLabel } from "@shopblok/ui/primitives/field";
 import { CircleAlertIcon, XIcon } from "lucide-react";
 import { useId } from "react";
@@ -88,6 +89,11 @@ function PromoCodeField({
   const removing = pending === "remove";
   // A URL is posted; a function is left to React, which posts it as a server action.
   const method = (action: FormAction) => (typeof action === "function" ? undefined : "post");
+  const statusItems = entry.applied.map(({ code }) => ({
+    code,
+    appliedMessage: formatMessage(copy.applied, { code }, locale),
+    removedMessage: formatMessage(copy.removed, { code }, locale),
+  }));
   return (
     <div
       data-slot="promo-code-field"
@@ -96,19 +102,13 @@ function PromoCodeField({
       className={cn("flex min-w-0 flex-col", className)}
       {...props}
     >
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="false"
-        aria-relevant="additions text"
-        data-slot="promo-code-applied"
-      >
+      <div data-slot="promo-code-applied">
         {entry.applied.length > 0 ? (
           <form action={removeAction} method={method(removeAction)} data-slot="promo-code-remove">
             <ul
               role="list"
               aria-label={copy.appliedList}
-              className="mb-3 flex min-w-0 flex-wrap gap-2"
+              className="mb-3 flex min-w-0 flex-wrap gap-x-2 gap-y-3"
             >
               {entry.applied.map(({ code, discount }) => (
                 <li key={code} data-slot="promo-code-chip" className="max-w-full">
@@ -154,6 +154,7 @@ function PromoCodeField({
           </p>
         ) : null}
       </div>
+      <PromoCodeStatus items={statusItems} removing={removing} removingText={copy.removing} />
       <PromoCodeDisclosure
         summary={copy.toggle}
         needsOpen={error !== undefined || entry.code !== ""}

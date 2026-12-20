@@ -108,7 +108,10 @@ function ShippingOptionCard({ option, copy, locale, disabled, ...props }: Shippi
             {formatMessage(copy.pickup, { location: pickup.locationName }, locale)}
           </span>
           {pickup.address === undefined ? null : (
-            <span className="wrap-break-word">{addressLine(pickup.address, locale)}</span>
+            <>
+              {" "}
+              <span className="wrap-break-word">{addressLine(pickup.address, locale)}</span>
+            </>
           )}
         </span>
       )}

@@ -450,9 +450,13 @@ export interface MediaWithTextBlock {
 export interface Media {
   id: number;
   /**
+   * Purely decorative image: leaves alternative text empty (alt="") so screen readers skip it.
+   */
+  decorative?: boolean | null;
+  /**
    * What the picture shows; for a video or captions file, what it is.
    */
-  alt: string;
+  alt?: string | null;
   caption?: string | null;
   seedKey?: string | null;
   prefix?: string | null;
@@ -875,10 +879,67 @@ export interface VideoBlock {
       }[]
     | null;
   /**
+   * Optional WebVTT audio descriptions per language (WCAG 1.2.3 / 1.2.5).
+   */
+  descriptions?:
+    | {
+        language:
+          | "en"
+          | "bg"
+          | "hr"
+          | "cs"
+          | "da"
+          | "nl"
+          | "et"
+          | "fi"
+          | "fr"
+          | "de"
+          | "el"
+          | "hu"
+          | "ga"
+          | "it"
+          | "lv"
+          | "lt"
+          | "mt"
+          | "pl"
+          | "pt"
+          | "ro"
+          | "sk"
+          | "sl"
+          | "es"
+          | "sv"
+          | "nb"
+          | "tr"
+          | "ru"
+          | "uk"
+          | "ar"
+          | "he"
+          | "fa"
+          | "hi"
+          | "bn"
+          | "th"
+          | "vi"
+          | "id"
+          | "ms"
+          | "tl"
+          | "zh"
+          | "ja"
+          | "ko"
+          | "ka"
+          | "mn";
+        file: number | Media;
+        id?: string | null;
+      }[]
+    | null;
+  /**
    * Shown until the video plays.
    */
   poster?: (number | null) | Media;
   caption?: string | null;
+  /**
+   * Optional text transcript shown in a collapsible disclosure below the video.
+   */
+  transcript?: string | null;
   sectionSettings?: {
     anchor?: string | null;
     spacing?: ("none" | "small" | "medium" | "large") | null;
@@ -2481,6 +2542,7 @@ export interface IntegrationsSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  decorative?: T;
   alt?: T;
   caption?: T;
   seedKey?: T;
@@ -2784,8 +2846,16 @@ export interface VideoBlockSelect<T extends boolean = true> {
         file?: T;
         id?: T;
       };
+  descriptions?:
+    | T
+    | {
+        language?: T;
+        file?: T;
+        id?: T;
+      };
   poster?: T;
   caption?: T;
+  transcript?: T;
   sectionSettings?:
     | T
     | {

@@ -27,9 +27,11 @@ export type PaymentElementIslandProps = {
   selected?: string;
   /** M6 D119: "Save this card for next time" as the page drew it. */
   saving?: boolean;
-  /** PaymentStep's words: the notice without scripts and the sentence for a failed token. */
-  words: { noScript: string; failed: string };
+  /** PaymentStep's words: the notice without scripts, the failed token sentence, and loading wait. */
+  words: { noScript: string; failed: string; loadingWait?: string };
 };
+
+const DEFAULT_LOADING_WAIT = "Payment form is still loading. Please wait a moment.";
 
 /** Stripe's way to pay, the radio whose box holds the Element (a saved method's radio has its `pm_…` id). */
 const STRIPE_PROVIDER = "pp_stripe_stripe";
@@ -56,9 +58,9 @@ function amountFor(form: HTMLFormElement | null, props: PaymentElementIslandProp
 export function PaymentElementIsland(props: PaymentElementIslandProps) {
   const host = useRef<HTMLDivElement>(null);
   const token = useRef<HTMLInputElement>(null);
-  // `server`: what the HTML says (the notice); `loading` once a script runs; `ready` with the Element.
-  const [phase, setPhase] = useState<"server" | "loading" | "ready">("server");
-  const [error, setError] = useState<string | null>(null);
+  // `server`: what the HTML says (the notice); `loading` once a script runs; `ready` with the Element; `error` on load failure.
+  const [phase, setPhase] = useState<"server" | "loading" | "ready" | "error">("server");
+  const [error, setError] = useState<{ text: string; seq: number } | null>(null);
   // The props are read once: the island mounts the Element once per page.
   const initial = useRef(props);
 
@@ -70,6 +72,8 @@ export function PaymentElementIsland(props: PaymentElementIslandProps) {
     let mounted: MountedElement | null = null;
     let gone = false;
     let busy = false;
+    let failedToLoad = false;
+    const reportError = (text: string) => setError((prev) => ({ text, seq: (prev?.seq ?? 0) + 1 }));
     setPhase("loading");
 
     const onChange = (event: Event) => {
@@ -84,7 +88,13 @@ export function PaymentElementIsland(props: PaymentElementIslandProps) {
       // Caught before React's form action, which then does nothing (`defaultPrevented`).
       event.preventDefault();
       event.stopPropagation();
-      if (busy || mounted === null) return;
+      if (busy) return;
+      if (mounted === null) {
+        reportError(
+          failedToLoad ? props.words.failed : (props.words.loadingWait ?? DEFAULT_LOADING_WAIT),
+        );
+        return;
+      }
       busy = true;
       setError(null);
       const submitter = event.submitter;
@@ -94,9 +104,9 @@ export function PaymentElementIsland(props: PaymentElementIslandProps) {
           if ("token" in made) {
             field.value = made.token;
             form.requestSubmit(submitter instanceof HTMLElement ? submitter : undefined);
-          } else if (made.error !== null) setError(made.error);
+          } else if (made.error !== null) reportError(made.error);
         })
-        .catch(() => setError(props.words.failed))
+        .catch(() => reportError(props.words.failed))
         .finally(() => {
           busy = false;
         });
@@ -113,14 +123,22 @@ export function PaymentElementIsland(props: PaymentElementIslandProps) {
           currency: props.currency,
           host: element,
           saving: savingIn(form, props.saving ?? false),
-          onReady: () => setPhase("ready"),
+          onReady: () => {
+            if (!gone) setPhase("ready");
+          },
         }),
       )
       .then((made) => {
         if (gone) made.destroy();
         else mounted = made;
       })
-      .catch(() => setError(props.words.failed));
+      .catch(() => {
+        failedToLoad = true;
+        if (!gone) {
+          setPhase("error");
+          reportError(props.words.failed);
+        }
+      });
 
     return () => {
       gone = true;
@@ -139,8 +157,12 @@ export function PaymentElementIsland(props: PaymentElementIslandProps) {
         </p>
       )}
       <div ref={host} aria-busy={phase === "loading"} className="min-h-11 min-w-0" />
-      <p role="status" className="text-sm font-medium text-destructive empty:hidden">
-        {error}
+      <p
+        role="status"
+        aria-live="polite"
+        className="text-sm font-medium text-destructive empty:hidden"
+      >
+        {error ? <span key={error.seq}>{error.text}</span> : null}
       </p>
     </div>
   );

@@ -223,7 +223,11 @@ export default async function CheckoutStepPage({ params, searchParams }: Props) 
                   )}
                   {...(content.selected === undefined ? {} : { selected: content.selected })}
                   saving={content.payment.saveForLater}
-                  words={{ noScript: messages.organisms.paymentStep.noScript, failed: unpaid }}
+                  words={{
+                    noScript: messages.organisms.paymentStep.noScript,
+                    failed: unpaid,
+                    loadingWait: messages.organisms.paymentStep.loadingWait,
+                  }}
                 />
               ),
             }
@@ -268,6 +272,7 @@ export default async function CheckoutStepPage({ params, searchParams }: Props) 
         }}
       />
       <CheckoutTemplate
+        key={variant === "one-page" && flash !== null ? key : undefined}
         variant={variant}
         checkout={checkout}
         step={content}
@@ -277,6 +282,7 @@ export default async function CheckoutStepPage({ params, searchParams }: Props) 
         now={now}
         action={action.bind(null, market.key)}
         errors={errors}
+        {...(flash === null || key === undefined ? {} : { focusKey: key })}
         {...(slots === undefined ? {} : { slots })}
         prefetch={SHELL_PREFETCH}
       />

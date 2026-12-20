@@ -1,5 +1,5 @@
 import { catalogs } from "@shopblok/i18n";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { longLabels } from "../test-support/long-labels";
 import { ReviewForm, reviewFormCopy } from "./review-form";
@@ -41,25 +41,44 @@ describe("ReviewForm", () => {
     expect(screen.getByRole("button", { name: "Submit review" })).toBeTruthy();
   });
 
-  it("preserves flash values, field errors, and form-level rate-limit error", () => {
-    render(
+  it("preserves flash values, field errors, form error summary, and form-level rate-limit error", () => {
+    const { container } = render(
       <ReviewForm
         productId="prod_1"
+        fieldIdPrefix="rev"
         values={{ rating: 4, title: "Too brief", body: "Short" }}
         errors={{
           form: "too-many",
           retryAfter: 125,
           fields: { rating: "required", title: "long", body: "short" },
         }}
+        focusKey="flash-review-1"
         copy={copy}
         locale="en-US"
       />,
     );
 
-    expect(screen.getByRole("alert").textContent).toContain("3 minutes");
-    expect(screen.getByText("Choose a rating from 1 to 5 stars.")).toBeTruthy();
-    expect(screen.getByText("Use at most 120 characters.")).toBeTruthy();
-    expect(screen.getByText("Use at least 20 characters.")).toBeTruthy();
+    const formAlert = container.querySelector('[data-slot="review-form-error"]') as HTMLElement;
+    expect(formAlert.getAttribute("role")).toBe("alert");
+    expect(formAlert.textContent).toContain("3 minutes");
+
+    const summary = container.querySelector('[data-slot="form-error-summary"]') as HTMLElement;
+    expect(summary.getAttribute("role")).toBe("alert");
+    expect(document.activeElement).toBe(summary);
+    expect(within(summary).getByText(catalogs.en.molecules.formErrorSummary.heading)).toBeTruthy();
+    const summaryLinks = within(summary).getAllByRole("link");
+    expect(summaryLinks.map((link) => [link.getAttribute("href"), link.textContent])).toEqual([
+      ["#rev-rating-1", "Choose a rating from 1 to 5 stars."],
+      ["#rev-title", "Use at most 120 characters."],
+      ["#rev-body", "Use at least 20 characters."],
+    ]);
+    for (const link of summaryLinks) {
+      expect(document.getElementById(link.getAttribute("href")?.slice(1) ?? "")).toBeTruthy();
+    }
+
+    expect(container.querySelector('[data-slot="rating-input-error"]')?.textContent).toBe(
+      "Choose a rating from 1 to 5 stars.",
+    );
     expect((screen.getByRole("radio", { name: "4 stars" }) as HTMLInputElement).checked).toBe(true);
     expect((screen.getByLabelText(/Review title/) as HTMLInputElement).value).toBe("Too brief");
     expect((screen.getByLabelText("Your review") as HTMLTextAreaElement).value).toBe("Short");

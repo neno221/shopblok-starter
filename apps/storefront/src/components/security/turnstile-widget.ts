@@ -32,6 +32,8 @@ type TurnstileOptions = {
   "error-callback": () => boolean;
   "expired-callback": () => void;
   "unsupported-callback": () => void;
+  "before-interactive-callback"?: () => void;
+  "after-interactive-callback"?: () => void;
 };
 
 type TurnstileApi = {
@@ -69,12 +71,16 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return loading;
 }
 
+export type TurnstileState = "idle" | "verifying" | "interactive";
+
 export type TurnstileSettings = {
   siteKey: string;
   /** The market's language (`el`, `de`): the widget's own words. */
   language: string;
   /** A press the island held before this module loaded: held here too, and the widget starts. */
   press?: { submitter: HTMLElement | null } | undefined;
+  /** Called as Turnstile holds a submit or presents an interactive challenge. */
+  onStateChange?: (state: TurnstileState) => void;
 };
 
 /**
@@ -83,7 +89,7 @@ export type TurnstileSettings = {
  */
 export function attachTurnstile(
   element: HTMLElement,
-  { siteKey, language, press }: TurnstileSettings,
+  { siteKey, language, press, onStateChange }: TurnstileSettings,
 ): () => void {
   const form = element.closest("form");
   if (form === null) return () => undefined;
@@ -94,7 +100,13 @@ export function attachTurnstile(
   let held: HTMLElement | null | undefined;
   let stopped = false;
 
+  const setBusy = (busy: boolean) => {
+    if (busy) form.setAttribute("aria-busy", "true");
+    else form.removeAttribute("aria-busy");
+  };
   const release = () => {
+    setBusy(false);
+    onStateChange?.("idle");
     if (held === undefined) return;
     const submitter = held;
     held = undefined;
@@ -135,6 +147,17 @@ export function attachTurnstile(
               token = "";
             },
             "unsupported-callback": fail,
+            "before-interactive-callback": () => {
+              if (stopped) return;
+              onStateChange?.("interactive");
+              element.scrollIntoView?.({ block: "nearest" });
+              const target = element.querySelector<HTMLElement>("iframe") ?? element;
+              target.focus?.();
+            },
+            "after-interactive-callback": () => {
+              if (stopped) return;
+              onStateChange?.(held !== undefined ? "verifying" : "idle");
+            },
           }) ?? undefined;
         if (widget === undefined) fail();
       })
@@ -146,6 +169,8 @@ export function attachTurnstile(
       event.preventDefault();
       event.stopImmediatePropagation();
       held = event.submitter;
+      setBusy(true);
+      onStateChange?.("verifying");
       start();
       return;
     }
@@ -160,10 +185,13 @@ export function attachTurnstile(
   element.dataset.ready = TURNSTILE_MARKER;
   if (press !== undefined) {
     held = press.submitter;
+    setBusy(true);
+    onStateChange?.("verifying");
     start();
   }
   return () => {
     stopped = true;
+    setBusy(false);
     form.removeEventListener("focusin", start);
     form.removeEventListener("pointerdown", start);
     form.removeEventListener("submit", submitted);

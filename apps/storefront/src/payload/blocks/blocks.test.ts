@@ -141,6 +141,7 @@ describe("the blocks and the registry (D70)", () => {
       "video.heading",
       "video.title",
       "video.caption",
+      "video.transcript",
       "hero.eyebrow",
       "hero.heading",
       "hero.subheading",
@@ -271,6 +272,33 @@ describe("the video block's captions (PR 95 review, item 6)", () => {
         } as never,
       ),
     ).toBe("Each language once: one captions file per language.");
+  });
+
+  it("validates optional audio descriptions with one file per language (S16)", () => {
+    const descriptions = VideoBlock.fields.find(
+      (each) => "name" in each && each.name === "descriptions",
+    ) as ArrayField;
+    expect(descriptions.required).toBe(false);
+    expect(
+      descriptions.validate?.(
+        [{ language: "en" }, { language: "de" }] as never,
+        {
+          required: false,
+          siblingData: { descriptions: [{ language: "en" }, { language: "de" }] },
+          req: { t: (key: string) => key },
+        } as never,
+      ),
+    ).toBe(true);
+    expect(
+      descriptions.validate?.(
+        2 as never,
+        {
+          required: false,
+          siblingData: { descriptions: [{ language: "en" }, { language: "en" }] },
+          req: { t: (key: string) => key },
+        } as never,
+      ),
+    ).toBe("Each language once: one audio descriptions file per language.");
   });
 });
 

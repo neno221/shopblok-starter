@@ -39,11 +39,15 @@ function PriceBlock({
   const [before = "", after = ""] = varies
     ? formatMessage(copy.from, { price: PRICE_SLOT }, locale).split(PRICE_SLOT)
     : [];
-  const from = (text: string) =>
+  const from = (text: string, position: "before" | "after") =>
     text.trim() === "" ? null : (
-      <span data-slot="price-from" className={cn("text-muted-foreground", fromSizes[size])}>
-        {text.trim()}
-      </span>
+      <>
+        {position === "after" ? " " : null}
+        <span data-slot="price-from" className={cn("text-muted-foreground", fromSizes[size])}>
+          {text.trim()}
+        </span>
+        {position === "before" ? " " : null}
+      </>
     );
   return (
     <div
@@ -54,7 +58,7 @@ function PriceBlock({
       {...props}
     >
       <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-        {from(before)}
+        {from(before, "before")}
         {compareAt === undefined ? (
           <Price amount={price.amount} currency={price.currencyCode} locale={locale} size={size} />
         ) : (
@@ -68,7 +72,7 @@ function PriceBlock({
             originalLabel={copy.original}
           />
         )}
-        {from(after)}
+        {from(after, "after")}
       </div>
       {tax === undefined ? null : (
         <p data-slot="price-tax" className="text-xs text-muted-foreground">

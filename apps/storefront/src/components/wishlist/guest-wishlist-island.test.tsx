@@ -157,4 +157,75 @@ describe("GuestWishlistIsland (M8 T126)", () => {
     const alert = host.querySelector('[data-slot="wishlist-error"]');
     expect(alert?.textContent).toBe(copy.cartErrors.rejected);
   });
+
+  it("announces loading, item removal, and error in a persistent polite live region and moves focus on removal", async () => {
+    const second: WishlistEntry = {
+      ...ENTRY,
+      id: "prod_2",
+      title: "Canvas Tote",
+      href: "/us/products/canvas-tote",
+      chosenVariantId: "var_2",
+    };
+
+    // 1. While fetching, announces copy.wishlist.loading and marks aria-busy.
+    let resolveFetch!: (answer: { variant: "grid"; items: WishlistEntry[] }) => void;
+    useGuestWishlist.mockReturnValue([{ productId: "prod_1" }, { productId: "prod_2" }]);
+    renderGuestWishlist.mockReturnValue(
+      new Promise((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+
+    act(() => {
+      root.render(islandElement());
+    });
+    const status = host.querySelector('[data-slot="wishlist-status"]') as HTMLElement;
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+    expect(status.textContent).toBe(copy.wishlist.loading);
+
+    // 2. Resolve with 2 items, remove the first -> announces removal and focuses next remove button.
+    await act(async () => {
+      resolveFetch({ variant: "grid", items: [ENTRY, second] });
+      await Promise.resolve();
+    });
+    await flush();
+
+    toggleGuestWishlist.mockReturnValueOnce({ ok: true, productIds: ["prod_2"] });
+    const firstRemoveForm = host.querySelectorAll(
+      '[data-slot="wishlist-remove-form"]',
+    )[0] as HTMLFormElement;
+    useGuestWishlist.mockReturnValue([{ productId: "prod_2" }]);
+    renderGuestWishlist.mockResolvedValue({ variant: "grid", items: [second] });
+
+    await act(async () => {
+      firstRemoveForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      root.render(islandElement());
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(host.querySelector('[data-slot="wishlist-status"]')).toBe(status);
+    expect(status.textContent).toBe("Removed Heritage Hoodie from your wishlist.");
+    const remainingRemove = host.querySelector('[data-slot="wishlist-remove"]');
+    expect(document.activeElement).toBe(remainingRemove);
+
+    // 3. Remove the last item -> focuses empty-state CTA and announces removal.
+    toggleGuestWishlist.mockReturnValueOnce({ ok: true, productIds: [] });
+    const lastRemoveForm = host.querySelector(
+      '[data-slot="wishlist-remove-form"]',
+    ) as HTMLFormElement;
+    useGuestWishlist.mockReturnValue([]);
+
+    await act(async () => {
+      lastRemoveForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      root.render(islandElement());
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(status.textContent).toBe("Removed Canvas Tote from your wishlist.");
+    const emptyLink = host.querySelector('[data-slot="wishlist-empty"] a');
+    expect(document.activeElement).toBe(emptyLink);
+  });
 });

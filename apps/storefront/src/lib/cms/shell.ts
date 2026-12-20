@@ -115,12 +115,19 @@ export const isSaved = (global: Saved): boolean =>
 /** An upload as an image the shell can draw: `undefined` for an id, a missing file or no size. */
 export function mediaImage(value: unknown): Image | undefined {
   if (value === null || typeof value !== "object") return undefined;
-  const media = value as { url?: unknown; alt?: unknown; width?: unknown; height?: unknown };
+  const media = value as {
+    url?: unknown;
+    alt?: unknown;
+    decorative?: unknown;
+    width?: unknown;
+    height?: unknown;
+  };
   const { url, width, height } = media;
   if (typeof url !== "string" || url === "") return undefined;
   if (typeof width !== "number" || typeof height !== "number" || width <= 0 || height <= 0)
     return undefined;
-  return { src: mediaSrc(url), alt: typeof media.alt === "string" ? media.alt : "", width, height };
+  const alt = media.decorative === true ? "" : typeof media.alt === "string" ? media.alt : "";
+  return { src: mediaSrc(url), alt, width, height };
 }
 
 /**

@@ -10,6 +10,7 @@ import { RatingInput } from "@shopblok/ui/atoms/rating-input";
 import { Textarea } from "@shopblok/ui/atoms/textarea";
 import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
+import { FormErrorSummary, type FormErrorItem } from "@shopblok/ui/molecules/form-error-summary";
 import { FormAlert, TextField } from "@shopblok/ui/templates/form-parts";
 import { CircleAlertIcon } from "lucide-react";
 import { useId } from "react";
@@ -34,6 +35,7 @@ type ReviewFormCopy = {
   ratingInput: Messages["atoms"]["ratingInput"];
   reviewsSection: Pick<Messages["organisms"]["reviewsSection"], "policyNotice" | "policyLink">;
   link?: Pick<Messages["atoms"]["link"], "newTab">;
+  errorSummary?: Messages["molecules"]["formErrorSummary"];
 };
 
 type LinkHref = React.ComponentProps<typeof Link>["href"];
@@ -46,6 +48,8 @@ type ReviewFormProps = Omit<React.ComponentProps<"form">, "children" | "action" 
     /** Server action or endpoint URL. */
     action?: React.ComponentProps<"form">["action"];
     errors?: ReviewFormErrors;
+    /** Flash token from `?f=` so repeated invalid submits with identical errors still focus the summary. */
+    focusKey?: string;
     status?: "idle" | "pending";
     /** Optional Turnstile challenge slot (M7 D143). */
     challenge?: React.ReactNode;
@@ -64,6 +68,7 @@ function reviewFormCopy(messages: Messages): ReviewFormCopy {
       policyLink: messages.organisms.reviewsSection.policyLink,
     },
     link: { newTab: messages.atoms.link.newTab },
+    errorSummary: messages.molecules.formErrorSummary,
   };
 }
 
@@ -93,6 +98,7 @@ function ReviewForm({
   locale,
   action,
   errors = {},
+  focusKey,
   status = "idle",
   challenge,
   prefetch,
@@ -129,6 +135,11 @@ function ReviewForm({
   const bodyDescribed = [bodyError === undefined ? null : bodyErrorId, bodyHintId]
     .filter((each) => each !== null)
     .join(" ");
+  const summaryErrors: FormErrorItem[] = [
+    ...(ratingError === undefined ? [] : [{ id: `${baseId}-rating-1`, message: ratingError }]),
+    ...(titleError === undefined ? [] : [{ id: `${baseId}-title`, message: titleError }]),
+    ...(bodyError === undefined ? [] : [{ id: bodyId, message: bodyError }]),
+  ];
 
   return (
     <form
@@ -142,6 +153,12 @@ function ReviewForm({
       {pending ? <button type="submit" disabled hidden tabIndex={-1} aria-hidden="true" /> : null}
       <input type="hidden" name="productId" value={productId} />
       {formError === undefined ? null : <FormAlert slot="review-form-error">{formError}</FormAlert>}
+      <FormErrorSummary
+        heading={copy.errorSummary?.heading ?? "Please fix the following:"}
+        errors={summaryErrors}
+        focusKey={focusKey}
+        autoFocus="flash"
+      />
       <RatingInput
         id={`${baseId}-rating`}
         name={fieldIdPrefix === undefined ? "rating" : `${fieldIdPrefix}-rating`}

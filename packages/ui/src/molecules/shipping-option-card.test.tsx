@@ -192,10 +192,14 @@ describe("ShippingOptionCard", () => {
   });
 
   describe("a pickup", () => {
-    it("says where from, and the address in the country's order", () => {
+    it("says where from, and the address in the country's order with a space separator", () => {
       const { container } = setup(option("so_pickup"));
       expect(screen.getByText("Collect from Shopblok Store, Williamsburg")).toBeTruthy();
       expect(plain(container.textContent)).toContain("118 Wythe Avenue, Brooklyn, NY 11249");
+      const pickupNode = container.querySelector("[id$=-pickup]");
+      expect(pickupNode?.textContent).toContain(
+        "Collect from Shopblok Store, Williamsburg 118 Wythe Avenue, Brooklyn, NY 11249",
+      );
       expect(
         screen.getByRole("radio", { name: "Pick up in store", description: /Collect from/ }),
       ).toBeTruthy();

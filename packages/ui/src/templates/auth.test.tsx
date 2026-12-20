@@ -215,6 +215,26 @@ describe("AuthTemplate", () => {
       renderAuth("en", pageFixtures.en.auth.login);
       expect(input("email")?.hasAttribute("aria-invalid")).toBe(false);
       expect(input("email")?.hasAttribute("aria-describedby")).toBe(false);
+      expect(slot("form-error-summary")).toBeNull();
+    });
+
+    it("renders FormErrorSummary linking to invalid login fields and focuses it on focusKey", () => {
+      renderAuth("en", pageFixtures.en.auth.login, {
+        errors: { fields: { email: "pattern", password: "required" } },
+        focusKey: "flash-login-1",
+      });
+      const summary = slot("form-error-summary") as HTMLElement;
+      expect(summary).toBeTruthy();
+      expect(summary.getAttribute("role")).toBe("alert");
+      expect(document.activeElement).toBe(summary);
+      expect(
+        within(summary).getByText(catalogs.en.molecules.formErrorSummary.heading),
+      ).toBeTruthy();
+      const links = within(summary).getAllByRole("link");
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        `#${input("email")?.id}`,
+        `#${input("password")?.id}`,
+      ]);
     });
   });
 
@@ -296,6 +316,23 @@ describe("AuthTemplate", () => {
       renderAuth("en", pageFixtures.en.auth.register, { errors: { form: "exists" } });
       expect(screen.getByRole("alert").textContent).toBe(words.formErrors.exists);
     });
+
+    it("renders FormErrorSummary linking to exact register field ids including hyphenated names", () => {
+      renderAuth("en", pageFixtures.en.auth.register, {
+        errors: { fields: { email: "required", firstName: "required", lastName: "invalid" } },
+      });
+      const summary = slot("form-error-summary") as HTMLElement;
+      const links = within(summary).getAllByRole("link");
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        "#main-email",
+        "#main-first-name",
+        "#main-last-name",
+      ]);
+      for (const link of links) {
+        const targetId = link.getAttribute("href")?.slice(1) ?? "";
+        expect(document.getElementById(targetId)).toBeTruthy();
+      }
+    });
   });
 
   describe("check your email", () => {
@@ -357,6 +394,14 @@ describe("AuthTemplate", () => {
       renderAuth("en", pageFixtures.en.auth.forgot, { errors: { form: "unavailable" } });
       expect(screen.getByRole("alert").textContent).toBe(words.formErrors.unavailable);
     });
+
+    it("renders FormErrorSummary linking to forgot email input", () => {
+      renderAuth("en", pageFixtures.en.auth.forgot, {
+        errors: { fields: { email: "pattern" } },
+      });
+      const summary = slot("form-error-summary") as HTMLElement;
+      expect(within(summary).getByRole("link").getAttribute("href")).toBe("#main-email");
+    });
   });
 
   describe("reset", () => {
@@ -392,6 +437,14 @@ describe("AuthTemplate", () => {
       expect(username?.hidden).toBe(true);
       expect(username?.readOnly).toBe(true);
       expect(screen.queryByRole("textbox")).toBeNull();
+    });
+
+    it("renders FormErrorSummary linking to reset password input", () => {
+      renderAuth("en", pageFixtures.en.auth.reset, {
+        errors: { fields: { password: "short" } },
+      });
+      const summary = slot("form-error-summary") as HTMLElement;
+      expect(within(summary).getByRole("link").getAttribute("href")).toBe("#main-password");
     });
   });
 

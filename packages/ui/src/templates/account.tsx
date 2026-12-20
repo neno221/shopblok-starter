@@ -28,6 +28,7 @@ import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
 import { AddressCard } from "@shopblok/ui/molecules/address-card";
 import { AddressForm, type AddressFormErrors } from "@shopblok/ui/molecules/address-form";
+import { FormErrorSummary, type FormErrorItem } from "@shopblok/ui/molecules/form-error-summary";
 import { Pagination } from "@shopblok/ui/molecules/pagination";
 import { AccountNav } from "@shopblok/ui/organisms/account-nav";
 import { AddressBook } from "@shopblok/ui/organisms/address-book";
@@ -75,6 +76,7 @@ type AccountCopy = {
   receipt: OrderConfirmationCopy;
   /** The wishlist's words, for `/account/wishlist` (M8 T126). */
   wishlist: WishlistCopy;
+  errorSummary?: Messages["molecules"]["formErrorSummary"];
 };
 
 /** The account's words from a whole catalog: its own and its organisms' and molecules'. */
@@ -101,6 +103,7 @@ function accountCopy(messages: Messages): AccountCopy {
     fieldErrors: templates.auth.errors,
     receipt: orderConfirmationCopy(messages),
     wishlist: wishlistCopy(messages),
+    errorSummary: molecules.formErrorSummary,
   };
 }
 
@@ -139,6 +142,8 @@ type AccountTemplateProps = AccountPage & {
   now: string;
   actions?: AccountActions;
   errors?: AccountErrors;
+  /** Flash token from `?f=` so repeated invalid submits with identical errors still focus the summary. */
+  focusKey?: string;
   /**
    * M6 D119: what the page draws in a screen's place for a provider's own part: Stripe's Payment
    * Element in setup mode on "Add a payment method" (without it, the notice that adding needs
@@ -172,6 +177,7 @@ function AccountTemplate({
   now,
   actions = {},
   errors = {},
+  focusKey,
   slots = {},
   prefetch,
   mainId = "main",
@@ -500,6 +506,7 @@ function AccountTemplate({
               locale={locale}
               action={actions.saveProfile}
               errors={errors.profile}
+              focusKey={focusKey}
               mainId={mainId}
             />
           </>
@@ -698,6 +705,7 @@ function ProfileForm({
   locale,
   action,
   errors = {},
+  focusKey,
   mainId,
 }: {
   screen: Screen<"profile">;
@@ -705,6 +713,7 @@ function ProfileForm({
   locale: string;
   action?: FormAction;
   errors?: AccountErrors["profile"];
+  focusKey?: string;
   mainId: string;
 }) {
   const words = copy.page.profile;
@@ -720,6 +729,17 @@ function ProfileForm({
       ? undefined
       : formatMessage(copy.fieldErrors[kind], { field: labels[field] }, locale);
   };
+  const fieldIds = {
+    firstName: `${mainId}-first-name`,
+    lastName: `${mainId}-last-name`,
+    phone: `${mainId}-phone`,
+  } as const;
+  const summaryErrors: FormErrorItem[] = (["firstName", "lastName", "phone"] as const).flatMap(
+    (field) => {
+      const message = errorOf(field);
+      return message === undefined ? [] : [{ id: fieldIds[field], message }];
+    },
+  );
   return (
     <form
       action={action}
@@ -728,6 +748,12 @@ function ProfileForm({
       aria-label={words.title}
       className="flex w-full max-w-xl min-w-0 flex-col gap-4"
     >
+      <FormErrorSummary
+        heading={copy.errorSummary?.heading ?? "Please fix the following:"}
+        errors={summaryErrors}
+        focusKey={focusKey}
+        autoFocus="flash"
+      />
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-sm leading-snug font-medium">{words.email}</p>
         <p data-slot="account-profile-email" className="wrap-anywhere">

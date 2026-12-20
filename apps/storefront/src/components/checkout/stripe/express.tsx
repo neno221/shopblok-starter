@@ -1,7 +1,7 @@
 "use client";
 
 import { formatMessage } from "@shopblok/i18n/format";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   expressAddress,
   expressCancel,
@@ -96,6 +96,8 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
   const mountedRef = useRef<MountedExpress | null>(null);
   const latest = useRef(props);
   const placement = props.placement ?? "checkout";
+  const titleId = useId();
+  const hasTitle = placement !== "checkout" && Boolean(props.words.title);
 
   useEffect(() => {
     latest.current = props;
@@ -246,10 +248,13 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
       data-placement={placement}
       data-express={state}
       data-methods={methods}
+      role={hasTitle ? "group" : undefined}
+      aria-labelledby={hasTitle ? titleId : undefined}
       className="flex min-w-0 flex-col gap-2"
     >
-      {placement !== "checkout" && props.words.title ? (
+      {hasTitle ? (
         <p
+          id={titleId}
           data-slot="express-checkout-title"
           className="text-xs font-medium tracking-wide text-muted-foreground uppercase wrap-anywhere"
         >
@@ -257,7 +262,11 @@ export function ExpressCheckoutIsland(props: ExpressCheckoutIslandProps) {
         </p>
       ) : null}
       <div ref={host} className="min-h-11 min-w-0" />
-      <p role="status" className="text-sm font-medium text-destructive empty:hidden">
+      <p
+        role="status"
+        aria-live="polite"
+        className="text-sm font-medium text-destructive empty:hidden"
+      >
         {error}
       </p>
     </div>

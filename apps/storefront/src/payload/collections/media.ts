@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { CollectionConfig } from "payload";
+import type { CollectionConfig, TextFieldSingleValidation } from "payload";
+import { text } from "payload/shared";
 import { linkedTags } from "../../lib/cms/tags";
 import { isStaff } from "../access/roles";
 import { seedKey } from "../fields/seed-key";
@@ -44,6 +45,22 @@ export const IMAGE_SIZES = [
   },
 ] satisfies NonNullable<Exclude<CollectionConfig["upload"], boolean | undefined>["imageSizes"]>;
 
+const isImageMedia = (data: Record<string, unknown>, sibling: Record<string, unknown>) => {
+  const mimeType = sibling?.["mimeType"] ?? data?.["mimeType"];
+  return typeof mimeType === "string" && mimeType.startsWith("image/");
+};
+
+/** Non-decorative uploads require a non-empty alternative text; decorative images emit `alt=""`. */
+export const validateMediaAlt: TextFieldSingleValidation = (value, options) => {
+  const sibling = options.siblingData as { decorative?: unknown } | undefined;
+  if (sibling?.decorative === true) return true;
+  const base = text(value, { ...options, required: false });
+  if (base !== true) return base;
+  return typeof value === "string" && value.trim() !== ""
+    ? true
+    : "Describe what the picture shows, or mark it as decorative.";
+};
+
 export const Media: CollectionConfig = {
   slug: "media",
   admin: { useAsTitle: "filename" },
@@ -57,7 +74,7 @@ export const Media: CollectionConfig = {
   // and alt text (a logo, a block's picture or video, a category's banner): a replaced file or a
   // new alt text refreshes them (T61, T63, T69).
   hooks: revalidateWhenChanged({
-    fields: ["filename", "url", "alt", "width", "height", "mimeType"],
+    fields: ["filename", "url", "alt", "decorative", "width", "height", "mimeType"],
     tags: linkedTags,
   }),
   upload: {
@@ -72,11 +89,25 @@ export const Media: CollectionConfig = {
   },
   fields: [
     {
+      name: "decorative",
+      type: "checkbox",
+      defaultValue: false,
+      admin: {
+        condition: isImageMedia,
+        description:
+          'Purely decorative image: leaves alternative text empty (alt="") so screen readers skip it.',
+      },
+    },
+    {
       name: "alt",
       type: "text",
       localized: true,
-      required: true,
-      admin: { description: "What the picture shows; for a video or captions file, what it is." },
+      required: false,
+      validate: validateMediaAlt,
+      admin: {
+        condition: (_, sibling) => sibling?.decorative !== true,
+        description: "What the picture shows; for a video or captions file, what it is.",
+      },
     },
     { name: "caption", type: "textarea", localized: true },
     // The seeded Home's hero picture (T65) is found again by its key.

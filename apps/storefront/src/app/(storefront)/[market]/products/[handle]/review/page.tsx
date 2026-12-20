@@ -100,10 +100,8 @@ export default async function WriteReviewPage({ params, searchParams }: Props) {
 
   const { product, detail } = read;
   const reviewPath = context.url(`/products/${encodeURIComponent(detail.handle)}/review`);
-  const [flash, customer] = await Promise.all([
-    readFlash(reviewPath, param(query.f)),
-    getCustomer(),
-  ]);
+  const flashKey = param(query.f);
+  const [flash, customer] = await Promise.all([readFlash(reviewPath, flashKey), getCustomer()]);
 
   let screen: WriteReviewScreen;
   if (customer === null) {
@@ -153,6 +151,7 @@ export default async function WriteReviewPage({ params, searchParams }: Props) {
 
   return (
     <WriteReviewTemplate
+      key={flash === null ? undefined : flashKey}
       product={productStub}
       screen={screen}
       copy={writeReviewCopy(messages)}

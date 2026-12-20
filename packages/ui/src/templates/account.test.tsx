@@ -652,6 +652,28 @@ describe("AccountTemplate", () => {
       expect(screen.getByRole("alert").textContent).toBe(words.formErrors.unauthorized);
     });
 
+    it("renders FormErrorSummary linking to invalid profile inputs and focuses it on focusKey", () => {
+      renderAccount("en", pages.profile, {
+        errors: { profile: { firstName: "required", phone: "invalid" } },
+        focusKey: "flash-profile-1",
+      });
+      const summary = slot("form-error-summary") as HTMLElement;
+      expect(summary).toBeTruthy();
+      expect(summary.getAttribute("role")).toBe("alert");
+      expect(document.activeElement).toBe(summary);
+      expect(
+        within(summary).getByText(catalogs.en.molecules.formErrorSummary.heading),
+      ).toBeTruthy();
+      const links = within(summary).getAllByRole("link");
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        "#main-first-name",
+        "#main-phone",
+      ]);
+      for (const link of links) {
+        expect(document.getElementById(link.getAttribute("href")?.slice(1) ?? "")).toBeTruthy();
+      }
+    });
+
     it("posts to the action it was given", () => {
       renderAccount("en", pages.profile, { actions: { saveProfile: "/profile" } });
       const form = slot("account-profile-form") as HTMLFormElement;

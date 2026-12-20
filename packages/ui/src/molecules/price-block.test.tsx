@@ -47,10 +47,10 @@ describe("PriceBlock", () => {
     expect(original?.className).toContain("text-price-original");
   });
 
-  it('puts "From {price}" before a price that varies, with the price still its own element', () => {
+  it('puts "From {price}" before a price that varies, with a space separator and the price still its own element', () => {
     view(from);
     const block = screen.getByTestId("block");
-    expect(plain(block.textContent)).toBe("From$42.00");
+    expect(plain(block.textContent)).toBe("From $42.00");
     expect(block.querySelector("[data-slot=price-from]")?.textContent).toBe("From");
     expect(plain(block.querySelector("[data-slot=price]")?.textContent)).toBe("$42.00");
     expect(block.getAttribute("data-varies")).toBe("");
@@ -73,12 +73,13 @@ describe("PriceBlock", () => {
       .filter((slot) => slot === "price-from" || slot === "price");
     expect(slots).toEqual(["price", "price-from"]);
     expect(block.querySelector("[data-slot=price-from]")?.textContent).toBe("onwards");
+    expect(plain(block.textContent)).toBe("$42.00 onwards");
   });
 
   it("shows a sale that varies: the word, the sale price and the original", () => {
     view({ ...sale, varies: true });
     expect(plain(screen.getByTestId("block").textContent)).toBe(
-      "FromSale price $49.00Original price $69.00",
+      "From Sale price $49.00Original price $69.00",
     );
   });
 

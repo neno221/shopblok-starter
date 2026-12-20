@@ -67,7 +67,8 @@ export default async function OrderLookupPage({ searchParams }: Props) {
         screen={{ kind: "sign-in", loginHref: hrefs.login, registerHref: hrefs.register }}
       />
     );
-  const flash = await readFlash(context.url("/order/lookup"), param(query.f));
+  const flashKey = param(query.f);
+  const flash = await readFlash(context.url("/order/lookup"), flashKey);
   return (
     <OrderLookupTemplate
       {...shared}
@@ -79,6 +80,7 @@ export default async function OrderLookupPage({ searchParams }: Props) {
       }}
       action={claimGuestOrder.bind(null, market.key)}
       errors={errorsOf(flash)}
+      {...(flash === null || flashKey === undefined ? {} : { focusKey: flashKey })}
     />
   );
 }

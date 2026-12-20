@@ -95,6 +95,22 @@ describe("mediaImage", () => {
     };
     expect(mediaImage(media)?.src).toBe("/api/media/file/hero.webp");
   });
+
+  it("resolves decorative media to an empty alt string even if stored alt text exists (S16)", () => {
+    const media = {
+      url: "/api/media/file/accent.webp",
+      alt: "Previous alt text",
+      decorative: true,
+      width: 800,
+      height: 600,
+    };
+    expect(mediaImage(media)).toEqual({
+      src: "/api/media/file/accent.webp",
+      alt: "",
+      width: 800,
+      height: 600,
+    });
+  });
 });
 
 describe("mediaSrc", () => {

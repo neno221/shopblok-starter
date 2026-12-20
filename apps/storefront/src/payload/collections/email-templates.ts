@@ -1,6 +1,7 @@
 import emailCopy from "@shopblok/fixtures/email/templates.json";
 import type { CollectionConfig } from "payload";
 import { isAdmin, isStaff, staffOrMedusaSync } from "../access/roles";
+import { sectionEditor } from "../fields/section-editor";
 import { seedKey } from "../fields/seed-key";
 
 /**
@@ -89,7 +90,7 @@ export const EmailTemplates: CollectionConfig = {
       admin: { description: "The line inboxes show after the subject." },
     },
     { name: "heading", type: "text", localized: true, required: true },
-    { name: "body", type: "richText", localized: true, required: true },
+    { name: "body", type: "richText", localized: true, required: true, editor: sectionEditor },
     {
       name: "cta",
       label: "Button label",

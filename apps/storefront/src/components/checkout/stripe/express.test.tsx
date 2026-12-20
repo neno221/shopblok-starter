@@ -172,4 +172,30 @@ describe("ExpressCheckoutIsland (M8 T121)", () => {
       lineItems: updatedLineItems,
     });
   });
+
+  it("wraps cart and buy-box placements in role='group' labelled by the title, and omits group on checkout", async () => {
+    mountMock.mountExpressCheckout.mockResolvedValue({ update: vi.fn(), destroy: vi.fn() });
+
+    for (const placement of ["buy-box", "cart"] as const) {
+      await act(async () => {
+        root.render(<ExpressCheckoutIsland {...baseProps} placement={placement} />);
+        await Promise.resolve();
+      });
+      const wrapper = container.querySelector('[data-slot="express-checkout"]') as HTMLElement;
+      const title = container.querySelector('[data-slot="express-checkout-title"]') as HTMLElement;
+      expect(wrapper.getAttribute("role")).toBe("group");
+      expect(title.id).toBeTruthy();
+      expect(wrapper.getAttribute("aria-labelledby")).toBe(title.id);
+    }
+
+    await act(async () => {
+      root.render(<ExpressCheckoutIsland {...baseProps} placement="checkout" />);
+      await Promise.resolve();
+    });
+    const checkoutWrapper = container.querySelector(
+      '[data-slot="express-checkout"]',
+    ) as HTMLElement;
+    expect(checkoutWrapper.getAttribute("role")).toBeNull();
+    expect(checkoutWrapper.getAttribute("aria-labelledby")).toBeNull();
+  });
 });

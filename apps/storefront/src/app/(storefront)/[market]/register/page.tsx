@@ -23,7 +23,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RegisterPage({ searchParams }: Props) {
   const [query, page] = await Promise.all([searchParams, authPageContext()]);
   const { market, messages, hrefs } = page;
-  const flash = await readFlash(hrefs.register, param(query.f));
+  const flashKey = param(query.f);
+  const flash = await readFlash(hrefs.register, flashKey);
   const typed = flash?.values ?? {};
   return (
     <AuthTemplate
@@ -42,6 +43,7 @@ export default async function RegisterPage({ searchParams }: Props) {
       locale={market.htmlLang}
       action={signUp.bind(null, market.key)}
       errors={authErrorsOf(flash)}
+      {...(flash === null || flashKey === undefined ? {} : { focusKey: flashKey })}
       challenge={challengeFor(market.htmlLang, messages.templates.auth.register.noScript)}
       prefetch={SHELL_PREFETCH}
     />

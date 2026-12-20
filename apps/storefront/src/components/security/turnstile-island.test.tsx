@@ -20,6 +20,8 @@ type Options = {
   "error-callback": () => boolean;
   "expired-callback": () => void;
   "unsupported-callback": () => void;
+  "before-interactive-callback"?: () => void;
+  "after-interactive-callback"?: () => void;
 };
 
 const roots: Root[] = [];
@@ -91,7 +93,9 @@ async function mountGated(gate: Promise<void>) {
 /** Presses the button as a browser does: a `submit` event naming it, cancelable. */
 function press(form: HTMLFormElement, button: HTMLButtonElement): SubmitEvent {
   const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: button });
-  form.dispatchEvent(event);
+  act(() => {
+    form.dispatchEvent(event);
+  });
   return event;
 }
 
@@ -223,5 +227,37 @@ describe("TurnstileIsland", () => {
     for (const root of roots.splice(0)) act(() => root.unmount());
     expect(api.remove).toHaveBeenCalledWith("widget-1");
     expect(press(form, button).defaultPrevented).toBe(false);
+  });
+
+  it("sets aria-busy and announces verifying while holding a submit, and handles interactive callbacks", async () => {
+    const { form, button, submit } = await mount();
+    const status = form.querySelector('[data-slot="turnstile-status"]') as HTMLElement;
+    const box = form.querySelector('[data-slot="turnstile-box"]') as HTMLElement;
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+    expect(status.textContent).toBe("");
+
+    const scrollSpy = vi.fn();
+    box.scrollIntoView = scrollSpy;
+
+    act(() => {
+      press(form, button);
+    });
+    expect(form.getAttribute("aria-busy")).toBe("true");
+    expect(status.textContent).toBe("Verifying your request…");
+    await settle();
+
+    act(() => rendered[0]?.["before-interactive-callback"]?.());
+    expect(status.textContent).toBe("Please complete the security check below.");
+    expect(scrollSpy).toHaveBeenCalled();
+    expect(document.activeElement).toBe(box);
+
+    act(() => rendered[0]?.["after-interactive-callback"]?.());
+    expect(status.textContent).toBe("Verifying your request…");
+
+    act(() => rendered[0]?.callback("token-2"));
+    expect(form.getAttribute("aria-busy")).toBeNull();
+    expect(status.textContent).toBe("");
+    expect(submit).toHaveBeenCalledWith(button);
   });
 });

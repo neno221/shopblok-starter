@@ -199,6 +199,8 @@ export const de: Messages = {
       appliedList: "Eingelöste Aktionscodes",
       saves: "Sie sparen {amount}",
       remove: "Aktionscode {code} entfernen",
+      applied: "Aktionscode {code} eingelöst.",
+      removed: "Aktionscode {code} entfernt.",
       errors: {
         invalid: "Dieser Code ist ungültig. Prüfen Sie ihn und versuchen Sie es erneut.",
         expired: "Dieser Code ist abgelaufen.",
@@ -369,6 +371,13 @@ export const de: Messages = {
       busy: "Wunschliste wird aktualisiert…",
       full: "Wunschliste ist voll (max. {max, number})",
       error: "Wunschliste konnte nicht aktualisiert werden",
+    },
+    formErrorSummary: {
+      heading: "Bitte korrigieren Sie Folgendes:",
+    },
+    turnstile: {
+      verifying: "Ihre Anfrage wird überprüft…",
+      interactive: "Bitte schließen Sie die Sicherheitsprüfung unten ab.",
     },
   },
   organisms: {
@@ -623,6 +632,8 @@ export const de: Messages = {
       pickAdd: "Hinzufügen",
       pickAddLabel: "{product} in den Warenkorb legen",
       pickChoice: "Ausführung von {product}",
+      removed: "{title} aus dem Warenkorb entfernt.",
+      error: "Ihr Warenkorb konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
     },
     quickCartDropdown: {
       open: "Warenkorb",
@@ -669,6 +680,7 @@ export const de: Messages = {
       systemText: "Bestellen Sie jetzt; der Shop teilt Ihnen mit, wie Sie bezahlen.",
       submit: "Weiter zur Überprüfung",
       submitting: "Wird gespeichert…",
+      loadingWait: "Das Zahlungsformular wird noch geladen. Bitte warten Sie einen Moment.",
       errors: {
         declined: "Ihre Zahlung wurde nicht ausgeführt: {reason}",
         unpaid:
@@ -790,6 +802,7 @@ export const de: Messages = {
       playLabel: "Video abspielen",
       play: "Video abspielen: {title}",
       provider: "Wird von {provider} abgespielt, das Cookies setzen kann.",
+      transcript: "Transkript",
     },
     productCollection: {
       emptyTitle: "Hier ist noch nichts",
@@ -797,6 +810,7 @@ export const de: Messages = {
       emptyAction: "Alle Produkte ansehen",
       // T81: the ranked collection's number, read before each product's name.
       rank: "Platz {rank, number}",
+      loaded: "Angezeigt: {tab}.",
     },
     // T81: the category showcase's name, when it has no heading (the circles' row that scrolls,
     // the carousel), and the carousel's buttons; the bundle list's sum of its prices.
@@ -804,6 +818,7 @@ export const de: Messages = {
       label: "Nach Kategorie einkaufen",
       previous: "Vorherige Kategorien",
       next: "Nächste Kategorien",
+      showing: "Zeige {from, number} bis {to, number} von {count, number}",
     },
     bundle: { total: "Zusammen" },
     featuredProduct: { view: "Produkt ansehen" },
@@ -814,6 +829,7 @@ export const de: Messages = {
       label: "Was unsere Kundschaft sagt",
       previous: "Vorherige Stimmen",
       next: "Nächste Stimmen",
+      showing: "Zeige {from, number} bis {to, number} von {count, number}",
       verifiedRole: "Verifizierter Kauf · {product}",
       verifiedFallback: "Verifizierter Kauf",
       policyNotice:
@@ -1346,6 +1362,9 @@ export const de: Messages = {
       guestNoScript:
         "Ihre Wunschliste wird in diesem Browser gespeichert. Aktivieren Sie JavaScript, um sie hier anzuzeigen, oder melden Sie sich an, um geräteübergreifend darauf zuzugreifen.",
       guestSignIn: "Anmelden",
+      loading: "Wunschliste wird geladen…",
+      removed: "{title} aus Ihrer Wunschliste entfernt.",
+      error: "Ihre Wunschliste konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
     },
   },
 };

@@ -21,6 +21,7 @@ import { Input } from "@shopblok/ui/atoms/input";
 import { cn } from "@shopblok/ui/lib/utils";
 import { AddressCard } from "@shopblok/ui/molecules/address-card";
 import { AddressForm, type AddressFormErrors } from "@shopblok/ui/molecules/address-form";
+import { FormErrorSummary, type FormErrorItem } from "@shopblok/ui/molecules/form-error-summary";
 import { ShippingOptionCard } from "@shopblok/ui/molecules/shipping-option-card";
 import type { CheckoutSteps } from "@shopblok/ui/organisms/checkout-steps";
 import { PaymentStep } from "@shopblok/ui/organisms/payment-step";
@@ -48,6 +49,7 @@ type CheckoutCopy = {
   addressCard: Messages["molecules"]["addressCard"];
   shipping: Messages["molecules"]["shippingOptionCard"];
   payment: React.ComponentProps<typeof PaymentStep>["copy"];
+  errorSummary?: Messages["molecules"]["formErrorSummary"];
 };
 
 /** The checkout's words from a whole catalog: its own, the frame's and the steps' molecules'. */
@@ -69,6 +71,7 @@ function checkoutCopy(messages: Messages): CheckoutCopy {
       method: molecules.paymentMethodCard,
       brands: atoms.payment,
     },
+    errorSummary: molecules.formErrorSummary,
   };
 }
 
@@ -97,6 +100,8 @@ type CheckoutTemplateProps = CheckoutPage & {
   /** The step's form's action: the contact step's, the delivery step's or the order's. */
   action?: FormAction;
   errors?: CheckoutErrors;
+  /** Flash token from `?f=` so repeated invalid submits with identical errors still focus the summary. */
+  focusKey?: string;
   /**
    * The parts a provider fills (D42's per-visitor parts): `express`, the `express-rail` layout's
    * buttons above the first step (M6's Stripe, T102; without Stripe none, so the rail is not drawn);
@@ -180,16 +185,27 @@ type StepProps<Kind extends CheckoutStepKind> = {
   now: string;
   action?: FormAction;
   errors: CheckoutErrors;
+  focusKey?: string;
   prefetch?: boolean | null;
   ids: ReturnType<typeof checkoutIds>;
   slots?: CheckoutTemplateProps["slots"];
 };
 
 /** The first step: the email, in the address's form, and AddressForm. */
-function ContactStep({ step, copy, locale, action, errors, ids }: StepProps<"contact">) {
+function ContactStep({ step, copy, locale, action, errors, focusKey, ids }: StepProps<"contact">) {
   const words = copy.page;
+  const summaryErrors: FormErrorItem[] =
+    errors.email === undefined
+      ? []
+      : [{ id: ids.email, message: words.contact.errors[errors.email] }];
   return (
     <div data-slot="checkout-contact" className="flex min-w-0 flex-col gap-4">
+      <FormErrorSummary
+        heading={copy.errorSummary?.heading ?? "Please fix the following:"}
+        errors={summaryErrors}
+        focusKey={focusKey}
+        autoFocus="flash"
+      />
       <div className="flex min-w-0 flex-col gap-1.5">
         <label htmlFor={ids.email} className="text-sm leading-snug font-medium">
           {words.contact.email}
@@ -248,6 +264,7 @@ function DeliveryStep({
   now,
   action,
   errors,
+  focusKey,
   prefetch,
   ids,
   slots,
@@ -270,13 +287,24 @@ function DeliveryStep({
         </NextLink>
       </div>
     );
+  const shippingId = `${ids.shippingError}-fieldset`;
+  const summaryErrors: FormErrorItem[] =
+    errors.shipping === undefined ? [] : [{ id: shippingId, message: words.delivery.required }];
   return (
     <div data-slot="checkout-delivery" className="flex min-w-0 flex-col gap-6">
+      <FormErrorSummary
+        heading={copy.errorSummary?.heading ?? "Please fix the following:"}
+        errors={summaryErrors}
+        focusKey={focusKey}
+        autoFocus="flash"
+      />
       <fieldset
+        id={shippingId}
+        tabIndex={-1}
         data-slot="checkout-shipping"
         aria-describedby={errors.shipping === undefined ? undefined : ids.shippingError}
         aria-invalid={errors.shipping === undefined ? undefined : true}
-        className="flex min-w-0 flex-col gap-2"
+        className="flex min-w-0 flex-col gap-2 outline-hidden focus-visible:rounded-xl focus-visible:ring-3 focus-visible:ring-ring"
       >
         <legend className="mb-3 text-base leading-snug font-semibold wrap-anywhere">
           {words.delivery.legend}
@@ -419,14 +447,34 @@ function CheckoutStepContent({
   now,
   action,
   errors = {},
+  focusKey,
   prefetch,
   mainId = "main",
   slots,
 }: Pick<
   CheckoutTemplateProps,
-  "step" | "copy" | "locale" | "now" | "action" | "errors" | "prefetch" | "mainId" | "slots"
+  | "step"
+  | "copy"
+  | "locale"
+  | "now"
+  | "action"
+  | "errors"
+  | "focusKey"
+  | "prefetch"
+  | "mainId"
+  | "slots"
 >) {
-  const props = { copy, locale, now, action, errors, prefetch, ids: checkoutIds(mainId), slots };
+  const props = {
+    copy,
+    locale,
+    now,
+    action,
+    errors,
+    focusKey,
+    prefetch,
+    ids: checkoutIds(mainId),
+    slots,
+  };
   return (
     <>
       <CheckoutFormError error={errors.form} words={copy.page} />

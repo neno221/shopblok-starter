@@ -246,6 +246,52 @@ describe("resolveBlock (T63)", () => {
     expect(resolveBlock(block([]), context)).toBeNull();
   });
 
+  it("resolves optional video audio descriptions and localized transcript on uploads and embeds (S16)", () => {
+    const upload = resolveBlock(
+      {
+        blockType: "video",
+        variant: "standard",
+        title: "Workshop tour",
+        source: "upload",
+        file: media(5, "video/mp4"),
+        captions: [{ language: "en", file: media(7, "text/vtt") }],
+        descriptions: [
+          { language: "en", file: media(10, "text/vtt") },
+          { language: "en", file: media(11, "text/vtt") },
+          { language: "de", file: media(12, "image/png") },
+        ],
+        transcript: "Welcome to the workshop.",
+      } as unknown as LayoutBlock,
+      context,
+    );
+    expect(upload?.blockType).toBe("video");
+    if (upload?.blockType === "video") {
+      expect(upload.section.transcript).toBe("Welcome to the workshop.");
+      expect(upload.section.source).toEqual({
+        kind: "file",
+        src: "/api/media/file/5",
+        type: "video/mp4",
+        tracks: [{ src: "/api/media/file/7", srclang: "en", label: "English" }],
+        descriptions: [{ src: "/api/media/file/10", srclang: "en", label: "English" }],
+      });
+    }
+
+    const embed = resolveBlock(
+      {
+        blockType: "video",
+        variant: "standard",
+        title: "Atelier story",
+        source: "embed",
+        url: "https://youtu.be/aqz-KE-bpKQ",
+        transcript: "Full spoken transcript.",
+      } as unknown as LayoutBlock,
+      context,
+    );
+    expect(embed?.blockType === "video" && embed.section.transcript).toBe(
+      "Full spoken transcript.",
+    );
+  });
+
   it("keeps the testimonials' optional parts optional", () => {
     const resolved = resolveBlock(
       {

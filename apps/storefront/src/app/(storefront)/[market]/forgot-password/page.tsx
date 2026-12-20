@@ -21,7 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ForgotPasswordPage({ searchParams }: Props) {
   const [query, page] = await Promise.all([searchParams, authPageContext()]);
   const { market, messages, hrefs } = page;
-  const flash = await readFlash(hrefs.forgot, param(query.f));
+  const flashKey = param(query.f);
+  const flash = await readFlash(hrefs.forgot, flashKey);
   return (
     <AuthTemplate
       variant="default"
@@ -35,6 +36,7 @@ export default async function ForgotPasswordPage({ searchParams }: Props) {
       locale={market.htmlLang}
       action={askPasswordReset.bind(null, market.key)}
       errors={authErrorsOf(flash)}
+      {...(flash === null || flashKey === undefined ? {} : { focusKey: flashKey })}
       prefetch={SHELL_PREFETCH}
     />
   );

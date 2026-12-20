@@ -36,6 +36,21 @@ describe("CategoryShowcaseSection", () => {
     render(<CategoryShowcaseSection {...edited} copy={sectionsCopy(catalogs.en)} locale="en" />);
     expect(screen.getByRole("link", { name: edited.tiles[2]?.label })).toBeTruthy();
   });
+
+  it("mounts a polite carousel status live region in the carousel variant", () => {
+    const { section } = sectionFixtures.en.categoryShowcase;
+    const { container } = render(
+      <CategoryShowcaseSection
+        {...section}
+        variant="carousel"
+        copy={sectionsCopy(catalogs.en)}
+        locale="en-US"
+      />,
+    );
+    const region = container.querySelector('[data-slot="category-carousel"]');
+    const status = region?.querySelector('[role="status"]');
+    expect(status?.getAttribute("aria-live")).toBe("polite");
+  });
 });
 
 describe("circlesPerRow (W7 review item 10)", () => {

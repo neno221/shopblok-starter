@@ -10,6 +10,7 @@
 // island.
 import { formatMessage } from "@shopblok/i18n";
 import { cn } from "@shopblok/ui/lib/utils";
+import { CarouselStatus } from "@shopblok/ui/organisms/product-carousel-client";
 import {
   Carousel,
   CarouselContent,
@@ -99,6 +100,11 @@ function TestimonialsCarousel({
             </CarouselItem>
           ))}
         </CarouselContent>
+        <CarouselStatus
+          message={copy.testimonials.showing ?? words.showing}
+          count={quotes.length}
+          locale={locale}
+        />
       </Carousel>
       <TestimonialsPolicyNote
         note={note}

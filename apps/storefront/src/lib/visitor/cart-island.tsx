@@ -15,10 +15,12 @@
 // they are, and sends a pick's form to it like the drawer's other forms.
 "use client";
 
+import { formatMessage } from "@shopblok/i18n/format";
 import type { CartDrawerClientProps } from "@shopblok/ui/organisms/cart-drawer-client";
 import type { QuickCartDropdownClientProps } from "@shopblok/ui/organisms/quick-cart-dropdown-client";
 import {
   useEffect,
+  useRef,
   useState,
   type ComponentType,
   type FormEvent,
@@ -30,6 +32,9 @@ import { track } from "../analytics/track";
 import { onAdded } from "./cart-events";
 import { setCartCount } from "./store";
 import { DRAWER_FORMS, MINI_CART_PAGE } from "../cms/template-options";
+
+const DEFAULT_REMOVED = "Removed {title} from your cart.";
+const DEFAULT_ERROR = "We could not update your cart. Please try again.";
 
 export type CartIslandProps = VisitorCartButtonProps & {
   /** The market's key, for the actions. */
@@ -56,18 +61,28 @@ type Shown =
       parts: QuickParts;
     };
 
+type PendingFocus = { kind: "line"; index: number } | { kind: "promo"; index: number };
+
 const plain = (event: ReactMouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslandProps) {
   const [shown, setShown] = useState<Shown>({ kind: "link" });
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ text: string; seq: number }>({ text: "", seq: 0 });
+  const pendingFocus = useRef<PendingFocus | null>(null);
   const drawer = miniCart !== MINI_CART_PAGE;
+
+  const announce = (text: string) => {
+    setStatus((prev) => ({ text, seq: text === "" ? prev.seq : prev.seq + 1 }));
+  };
 
   useEffect(
     () =>
       quickCart === "off"
         ? undefined
         : onAdded((lineId) => {
+            if (document.querySelector('[aria-modal="true"]') !== null) return;
             Promise.all([
               import("@shopblok/ui/organisms/quick-cart-dropdown-client").then(
                 (mod) => mod.QuickCartDropdownClient,
@@ -75,13 +90,49 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
               import("../actions/cart-islands").then((mod) => mod.renderQuickCart(market, lineId)),
             ]).then(
               ([Component, parts]) => {
-                if (parts !== null) setShown({ kind: "quick", Component, parts });
+                if (parts !== null && document.querySelector('[aria-modal="true"]') === null) {
+                  setShown({ kind: "quick", Component, parts });
+                }
               },
               () => undefined,
             );
           }),
     [market, quickCart],
   );
+
+  useEffect(() => {
+    if (shown.kind !== "drawer" || !shown.open || pendingFocus.current === null) return;
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    const sheet = document.querySelector<HTMLElement>('[data-slot="cart-drawer"]');
+    if (sheet === null) return;
+    if (target.kind === "line") {
+      const buttons = sheet.querySelectorAll<HTMLButtonElement>(
+        '[data-slot="cart-line-item-remove"] button',
+      );
+      if (buttons.length > 0) {
+        buttons[Math.min(target.index, buttons.length - 1)]?.focus();
+        return;
+      }
+      const fallback =
+        sheet.querySelector<HTMLElement>(
+          '[data-slot="empty-state"] a, [data-slot="empty-state"] button',
+        ) ?? sheet.querySelector<HTMLElement>('[data-slot="cart-drawer-close"]');
+      fallback?.focus();
+      return;
+    }
+    const promoButtons = sheet.querySelectorAll<HTMLButtonElement>(
+      '[data-slot="promo-code-remove-button"]',
+    );
+    if (promoButtons.length > 0) {
+      promoButtons[Math.min(target.index, promoButtons.length - 1)]?.focus();
+      return;
+    }
+    const fallback =
+      sheet.querySelector<HTMLElement>('[data-slot="promo-code-summary"]') ??
+      sheet.querySelector<HTMLElement>('[data-slot="cart-drawer-close"]');
+    fallback?.focus();
+  }, [shown]);
 
   /** The drawer, read again and drawn open; the cart page when it cannot be read. */
   const showDrawer = () => {
@@ -92,6 +143,7 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
     ]).then(([Component, answer]) => {
       if (answer === null) toCartPage();
       else {
+        announce("");
         setShown({ kind: "drawer", Component, parts: answer.parts, open: true });
         // D124: only with a PostHog key and the visitor's consent (`track`); the literal guard
         // leaves the call out of a keyless build.
@@ -112,7 +164,11 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
   /** The drawer stays once closed, its button in the link's place, so focus goes back to it. */
   const drawerOpenChange = (open: boolean) => {
     if (open) showDrawer();
-    else setShown((current) => (current.kind === "drawer" ? { ...current, open: false } : current));
+    else {
+      pendingFocus.current = null;
+      announce("");
+      setShown((current) => (current.kind === "drawer" ? { ...current, open: false } : current));
+    }
   };
 
   /** The quick cart closed: the link again; focus goes back to what had it before the add. */
@@ -131,19 +187,55 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
     if (!(DRAWER_FORMS as readonly (string | undefined)[]).includes(intent)) return;
     // Caught before React's own handling of the form's action, which then leaves it.
     event.preventDefault();
+    const sheet = form.closest<HTMLElement>('[data-slot="cart-drawer"]');
+    let removedTitle: string | undefined;
+    if (intent === "cart-line-item-remove" && sheet !== null) {
+      const removeForms = [...sheet.querySelectorAll('[data-slot="cart-line-item-remove"]')];
+      const index = removeForms.indexOf(form);
+      if (index >= 0) pendingFocus.current = { kind: "line", index };
+      removedTitle =
+        form
+          .closest('[data-slot="cart-line-item"]')
+          ?.querySelector('[data-slot="cart-line-item-title"]')
+          ?.textContent?.trim() || undefined;
+    } else if (intent === "promo-code-remove" && sheet !== null) {
+      const promoButtons = [...sheet.querySelectorAll('[data-slot="promo-code-remove-button"]')];
+      const submitter = submit.submitter;
+      const index = submitter instanceof Element ? promoButtons.indexOf(submitter) : -1;
+      if (index >= 0) pendingFocus.current = { kind: "promo", index };
+    }
+    const fallbackError = shown.parts.copy.error ?? DEFAULT_ERROR;
     const data = new FormData(form, submit.submitter);
+    setBusy(true);
     import("../actions/cart-islands")
       .then((mod) => mod.changeCartInDrawer(market, intent, data))
       .then(
         (answer) => {
-          if (answer === null) return;
+          if (answer === null) {
+            pendingFocus.current = null;
+            announce(fallbackError);
+            return;
+          }
           setShown((current) =>
             current.kind === "drawer" ? { ...current, parts: answer.parts } : current,
           );
           setCartCount(answer.count);
+          if (intent === "cart-line-item-remove" && removedTitle !== undefined) {
+            announce(
+              formatMessage(
+                answer.parts.copy.removed ?? DEFAULT_REMOVED,
+                { title: removedTitle },
+                button.locale,
+              ),
+            );
+          }
         },
-        () => undefined,
-      );
+        () => {
+          pendingFocus.current = null;
+          announce(fallbackError);
+        },
+      )
+      .finally(() => setBusy(false));
   };
 
   return (
@@ -154,7 +246,13 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
       onSubmitCapture={change}
     >
       {shown.kind === "drawer" ? (
-        <shown.Component {...shown.parts} open={shown.open} onOpenChange={drawerOpenChange} />
+        <shown.Component
+          {...shown.parts}
+          open={shown.open}
+          onOpenChange={drawerOpenChange}
+          busy={busy}
+          {...(status.text === "" ? {} : { status })}
+        />
       ) : shown.kind === "quick" ? (
         <shown.Component {...shown.parts} open onOpenChange={quickOpenChange} />
       ) : (

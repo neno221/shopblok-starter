@@ -85,7 +85,7 @@ describe("the tabs product collection's island (T81)", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it("says it is loading, then that it could not, and tries again", async () => {
+  it("says it is loading in a persistent live region, then announces errors or loaded tab, and tries again", async () => {
     let fail = true;
     let release: () => void = () => {};
     const fetcher = vi.fn<typeof fetch>(
@@ -95,27 +95,67 @@ describe("the tabs product collection's island (T81)", () => {
         }),
     );
     draw(fetcher);
+    const status = document.querySelector(
+      '[data-slot="product-collection-tabs-status"]',
+    ) as HTMLElement;
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+    expect(status.textContent).toBe("");
+
     const user = userEvent.setup();
     await user.click(screen.getByRole("tab", { name: second!.label }));
-    expect(within(screen.getByRole("tabpanel")).getByRole("status").textContent).toBe(
-      copy.tabs.loading,
-    );
+    expect(status.textContent).toBe(copy.tabs.loading);
     release();
     const alert = await within(screen.getByRole("tabpanel")).findByRole("alert");
     expect(alert.textContent).toContain(copy.tabs.failed.title);
     fail = false;
     await user.click(within(alert).getByRole("button", { name: copy.tabs.failed.retry }));
+    expect(status.textContent).toBe(copy.tabs.loading);
     release();
     await waitFor(() =>
       expect(within(screen.getByRole("tabpanel")).getAllByRole("article")).toHaveLength(
         sold.length,
       ),
     );
+    expect(status.textContent).toBe(`Showing ${second!.label}.`);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  it("the arrow keys move to the next tab and show it (automatic activation)", async () => {
-    draw(vi.fn<typeof fetch>(async () => answer(sold)));
+  it("uses manual activation with arrow keys when tabs fetch asynchronously", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => answer(sold));
+    draw(fetcher);
+    const user = userEvent.setup();
+    const [one, two] = screen.getAllByRole("tab");
+    one!.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(two).toBe(document.activeElement);
+    expect(two!.getAttribute("aria-selected")).toBe("false");
+    expect(fetcher).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    expect(two!.getAttribute("aria-selected")).toBe("true");
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it("uses automatic activation with arrow keys when every tab already has preloaded products", async () => {
+    const preloaded = [
+      first!,
+      { label: second!.label, href: second!.href, products: sold },
+      third!,
+    ];
+    render(
+      <>
+        <h2 id="collection-heading">{section.heading}</h2>
+        <ProductCollectionTabsPanels
+          tabs={preloaded}
+          first={section.products}
+          labelledBy="collection-heading"
+          copy={{ products: copy.products, tabs: copy.tabs, loaded: copy.productCollection.loaded }}
+          locale={locale}
+          prefetch={false}
+          fetcher={vi.fn<typeof fetch>()}
+        />
+      </>,
+    );
     const user = userEvent.setup();
     const [one, two] = screen.getAllByRole("tab");
     one!.focus();

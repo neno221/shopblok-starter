@@ -54,6 +54,10 @@ type CartDrawerClientProps = {
     note: string;
     checkout: string;
     viewCart: string;
+    /** Announced politely when a line is removed from the drawer (ICU `{title}`). */
+    removed?: string;
+    /** Announced politely when a drawer update fails. */
+    error?: string;
   };
   /** The badge's digits; none for an empty cart. */
   badge?: string;
@@ -68,6 +72,10 @@ type CartDrawerClientProps = {
   /** Controlled: M3's header island opens it when the cart button is clicked. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** True while a cart mutation is in flight in the drawer (`aria-busy` on the body). */
+  busy?: boolean;
+  /** Polite status message announced inside the drawer (removals, errors). */
+  status?: { text: string; seq: number };
   modal?: boolean;
   triggerClassName?: string;
   popupClassName?: string;
@@ -89,6 +97,8 @@ function CartDrawerClient({
   defaultOpen,
   open: openProp,
   onOpenChange,
+  busy = false,
+  status,
   modal,
   triggerClassName,
   popupClassName,
@@ -151,10 +161,14 @@ function CartDrawerClient({
         </div>
         <div
           data-slot="cart-drawer-body"
+          aria-busy={busy || undefined}
           className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
         >
           {body}
         </div>
+        <p role="status" aria-live="polite" data-slot="cart-drawer-status" className="sr-only">
+          {status?.text ? <span key={status.seq}>{status.text}</span> : null}
+        </p>
         {summary === undefined ? null : (
           <div
             data-slot="cart-drawer-foot"

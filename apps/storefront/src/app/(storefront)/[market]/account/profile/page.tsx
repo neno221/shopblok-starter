@@ -27,9 +27,10 @@ export default async function ProfilePage({ searchParams }: Props) {
   const [query, page] = await Promise.all([searchParams, accountPageContext()]);
   const { customer, context, market } = page;
   if (customer === null) return <SignInFirst page={page} path="/account/profile" />;
+  const flashKey = param(query.f);
   const [{ signOut, ...common }, flash] = await Promise.all([
     accountProps(page, "profile"),
-    readFlash(context.url("/account/profile"), param(query.f)),
+    readFlash(context.url("/account/profile"), flashKey),
   ]);
   const typed = flash?.values ?? {};
   return (
@@ -47,6 +48,7 @@ export default async function ProfilePage({ searchParams }: Props) {
       }}
       actions={{ signOut, saveProfile: saveProfile.bind(null, market.key) }}
       errors={accountErrorsOf(flash, "profile")}
+      {...(flash === null || flashKey === undefined ? {} : { focusKey: flashKey })}
     />
   );
 }

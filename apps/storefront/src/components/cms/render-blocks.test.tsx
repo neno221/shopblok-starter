@@ -126,7 +126,7 @@ describe("RenderBlocks (T63)", () => {
     ] as unknown as LayoutBlock[]);
     expect(html).toContain('<a href="/us/products/heritage-hoodie">the hoodie</a>');
     expect(html).toContain(
-      '<a href="/us/sale" target="_blank" rel="noopener noreferrer">the sale</a>',
+      '<a href="/us/sale" target="_blank" rel="noopener noreferrer">the sale<span data-slot="visually-hidden" class="sr-only"> (Opens in a new tab)</span></a>',
     );
     expect(html).not.toContain("javascript:");
     expect(html).toContain("nothing");

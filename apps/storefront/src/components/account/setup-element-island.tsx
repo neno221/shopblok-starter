@@ -28,7 +28,7 @@ export type SetupElementIslandProps = {
 export function SetupElementIsland(props: SetupElementIslandProps) {
   const host = useRef<HTMLDivElement>(null);
   const mounted = useRef<MountedSetup | null>(null);
-  const [phase, setPhase] = useState<"server" | "loading" | "ready" | "saving">("server");
+  const [phase, setPhase] = useState<"server" | "loading" | "ready" | "saving" | "error">("server");
   const [error, setError] = useState<string | null>(null);
   const initial = useRef(props);
 
@@ -47,12 +47,17 @@ export function SetupElementIsland(props: SetupElementIslandProps) {
         locale: props.locale,
         clientSecret: started.data.clientSecret,
         host: element,
-        onReady: () => setPhase("ready"),
+        onReady: () => {
+          if (!gone) setPhase("ready");
+        },
       });
       if (gone) made.destroy();
       else mounted.current = made;
     })().catch(() => {
-      if (!gone) setError(props.words.failed);
+      if (!gone) {
+        setPhase("error");
+        setError(props.words.failed);
+      }
     });
     return () => {
       gone = true;

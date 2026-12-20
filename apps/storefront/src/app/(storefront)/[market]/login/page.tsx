@@ -25,7 +25,8 @@ const NOTICES = new Set(["signed-out", "password-reset"] as const);
 export default async function LoginPage({ searchParams }: Props) {
   const [query, page] = await Promise.all([searchParams, authPageContext()]);
   const { market, messages, hrefs } = page;
-  const flash = await readFlash(hrefs.login, param(query.f));
+  const flashKey = param(query.f);
+  const flash = await readFlash(hrefs.login, flashKey);
   const notice = param(query.notice) as "signed-out" | "password-reset" | undefined;
   const next = safeNext(flash?.values?.next ?? param(query.next), "");
   return (
@@ -43,6 +44,7 @@ export default async function LoginPage({ searchParams }: Props) {
       locale={market.htmlLang}
       action={signIn.bind(null, market.key)}
       errors={authErrorsOf(flash)}
+      {...(flash === null || flashKey === undefined ? {} : { focusKey: flashKey })}
       prefetch={SHELL_PREFETCH}
     />
   );
