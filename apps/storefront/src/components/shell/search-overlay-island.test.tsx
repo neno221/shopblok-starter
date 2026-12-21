@@ -69,7 +69,22 @@ async function mount(fetcher: typeof fetch, extra: { wide?: boolean } = {}) {
   );
 }
 
-async function openTrigger() {
+async function waitUntil(check: () => void) {
+  const deadline = Date.now() + 5000;
+  for (;;) {
+    try {
+      check();
+      return;
+    } catch (error) {
+      if (Date.now() >= deadline) throw error;
+      await act(async () => {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      });
+    }
+  }
+}
+
+async function clickTrigger() {
   const link = container.querySelector<HTMLAnchorElement>('[data-slot="search-overlay-trigger"]');
   expect(link).not.toBeNull();
   await act(async () => {
@@ -79,13 +94,20 @@ async function openTrigger() {
   });
 }
 
+async function openTrigger() {
+  await clickTrigger();
+  await waitUntil(() => {
+    expect(overlay.props).toBeDefined();
+  });
+}
+
 const props = () => overlay.props ?? {};
 const type = (query: string) =>
   act(async () => (props()["onQueryChange"] as (query: string) => void)(query));
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   window.localStorage.clear();
   resetRecentSearches();
   overlay.props = undefined;
@@ -139,11 +161,11 @@ describe("SearchOverlayIsland SSR link & lazy panel (T113, C4)", () => {
     // Focus/hover preloads once (React synthesizes onFocus from focusin / focus()).
     await act(async () => {
       link!.focus();
-      await Promise.resolve();
-      await Promise.resolve();
     });
-    expect(overlay.panelLoads).toBe(1);
-    expect(overlay.frameLoads).toBe(1);
+    await waitUntil(() => {
+      expect(overlay.panelLoads).toBe(1);
+      expect(overlay.frameLoads).toBe(1);
+    });
 
     // Plain left-click opens the overlay frame with the loaded panel.
     await openTrigger();
@@ -183,9 +205,10 @@ describe("SearchOverlayIsland SSR link & lazy panel (T113, C4)", () => {
         />,
       ),
     );
-    await openTrigger();
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-    expect(assign).toHaveBeenCalledWith("/us/search");
+    await clickTrigger();
+    await waitUntil(() => {
+      expect(assign).toHaveBeenCalledWith("/us/search");
+    });
   });
 });
 

@@ -273,6 +273,20 @@ export const keptOut: readonly KeptOut[] = [
     marker: "shopblok:wishlist-button-live",
     label: "the header wishlist badge (T126)",
   },
+  // Post-interaction runtime for SearchOverlayIsland (frame, panel, recent searches, live query),
+  // loaded lazily on hover/focus preload or plain click so `[market]/layout.tsx` stays lean.
+  {
+    module: "src/components/shell/search-overlay-runtime.tsx",
+    marker: "shopblok:search-overlay-runtime",
+    label: "the search overlay runtime",
+  },
+  // Post-interaction drawer shell for CartIsland (CartDrawerClient, submit interception, busy/status
+  // announcements, post-removal focus restoration), loaded lazily on plain click of the cart link.
+  {
+    module: "src/lib/visitor/cart-drawer-shell.tsx",
+    marker: "shopblok:cart-drawer-shell",
+    label: "the cart drawer shell",
+  },
 ];
 
 export type StatsRow = {

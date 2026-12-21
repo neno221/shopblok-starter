@@ -143,6 +143,8 @@ describe("CartIsland (S5, m8-cart)", () => {
     const link = container.querySelector('a[data-slot="cart-button"]') as HTMLAnchorElement;
     await act(async () => {
       link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+      await import("./cart-drawer-shell");
+      await Promise.resolve();
       await Promise.resolve();
     });
     await flush();
