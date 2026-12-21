@@ -61,7 +61,7 @@ function AccordionContent({ className, children, ...props }: AccordionPrimitive.
   return (
     <AccordionPrimitive.Panel
       data-slot="accordion-content"
-      className="overflow-hidden text-sm motion-reduce:animate-none motion-reduce:transition-none motion-reduce:duration-0 data-open:animate-accordion-down data-closed:animate-accordion-up"
+      className="overflow-hidden text-sm motion-reduce:animate-none data-open:animate-accordion-down data-closed:animate-accordion-up"
       {...props}
     >
       <div

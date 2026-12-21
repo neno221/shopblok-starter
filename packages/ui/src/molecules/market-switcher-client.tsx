@@ -115,7 +115,7 @@ function TriggerFace({
       <span aria-hidden="true" className="shrink-0">
         {current.flag}
       </span>
-      <span className={cn("min-w-0 text-start wrap-anywhere", compact && "max-lg:hidden")}>
+      <span className={cn("relative min-w-0 text-start wrap-anywhere", compact && "max-lg:hidden")}>
         {compact ? null : <VisuallyHidden>{prefix}</VisuallyHidden>}
         <span className="font-medium">{current.country}</span> <span aria-hidden="true">·</span>{" "}
         <span lang={current.htmlLang}>{current.language}</span> <span aria-hidden="true">·</span>{" "}
@@ -137,7 +137,7 @@ function Countries({
       aria-label={listLabel}
       data-slot="market-switcher-list"
       className={cn(
-        "m-0 flex min-h-0 list-none flex-col gap-4 overflow-y-auto overscroll-contain p-1",
+        "relative m-0 flex min-h-0 list-none flex-col gap-4 overflow-y-auto overscroll-contain p-1",
         listMaxHeight,
       )}
     >
@@ -164,7 +164,7 @@ function Countries({
                     data-slot="market-switcher-link"
                     className={cn(
                       buttonVariants({ variant: language.current ? "default" : "outline" }),
-                      "max-w-full wrap-anywhere",
+                      "relative max-w-full wrap-anywhere",
                     )}
                   >
                     {language.current ? <Icon icon={CheckIcon} data-icon="inline-start" /> : null}

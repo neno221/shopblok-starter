@@ -166,8 +166,8 @@
    `[data-starting-style]`, `[data-ending-style]`). */
 @media (prefers-reduced-motion: reduce) {
   :is([data-open], [data-closed], [data-starting-style], [data-ending-style]) {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
   }
 }
 

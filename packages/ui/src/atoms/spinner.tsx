@@ -21,7 +21,7 @@ function Spinner({ className, label, "aria-hidden": ariaHidden, ...props }: Spin
     );
   }
   return (
-    <span data-slot="spinner" role="status" className="inline-flex items-center">
+    <span data-slot="spinner" role="status" className="relative inline-flex items-center">
       <Loader2Icon aria-hidden="true" className={iconClassName} {...props} />
       <VisuallyHidden>{label}</VisuallyHidden>
     </span>
