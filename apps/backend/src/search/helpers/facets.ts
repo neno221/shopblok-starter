@@ -7,7 +7,7 @@
 export type FacetRow = {
   categories?: ({ id?: string | null } | null)[] | null;
   tags?: ({ id?: string | null } | null)[] | null;
-  collection_id?: string | null;
+  collection?: { id?: string | null } | null;
   options?: ({
     values?: ({ id?: string | null } | null)[] | null;
   } | null)[] | null;
@@ -24,7 +24,7 @@ const ids = (values: (string | null | undefined)[]) => [...new Set(trimmed(value
 export function toFacetIds(row: FacetRow) {
   return {
     category_ids: ids((row.categories ?? []).map((category) => category?.id)),
-    collection_ids: ids([row.collection_id]),
+    collection_ids: ids([row.collection?.id]),
     tag_ids: ids((row.tags ?? []).map((tag) => tag?.id)),
     option_value_ids: ids(
       (row.options ?? []).flatMap((option) =>

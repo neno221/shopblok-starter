@@ -25,7 +25,8 @@ const PRODUCT_GRAPH_FIELDS = [
   "thumbnail",
   "status",
   "created_at",
-  "collection_id",
+  // Through the relation: a deleted collection leaves its id on the product.
+  "collection.id",
   "sales_channels.id",
   "categories.id",
   "categories.name",
@@ -45,7 +46,7 @@ type ProductRow = {
   status?: string | null;
   created_at?: string | Date | null;
   deleted_at?: string | Date | null;
-  collection_id?: string | null;
+  collection?: { id?: string | null } | null;
   sales_channels?: ({ id?: string | null } | null)[] | null;
   categories?: ({ id?: string | null; name?: string | null } | null)[] | null;
   tags?: ({ id?: string | null; value?: string | null } | null)[] | null;

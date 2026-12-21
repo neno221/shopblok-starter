@@ -17,6 +17,7 @@ import { ContainerRegistrationKeys, Modules, PriceListStatus } from "@medusajs/f
 import {
   batchPriceListPricesWorkflow,
   createPriceListsWorkflow,
+  deleteCollectionsWorkflow,
   deletePriceListsWorkflow,
   deleteTranslationsWorkflow,
 } from "@medusajs/medusa/core-flows";
@@ -520,6 +521,33 @@ medusaIntegrationTestRunner({
               .catch(() => undefined);
             throw error;
           }
+        });
+      });
+
+      describe("a deleted collection leaves the index", () => {
+        it("empties collection_ids of the products it held", async () => {
+          const container = getContainer();
+          const doomedId = await createCollection(container, "Doomed");
+          const productId = await createProduct(container, seeded, {
+            handle: "doomed-shirt",
+            text: LINEN_SHIRT,
+            categoryId: shirtsId,
+            collectionId: doomedId,
+          });
+          const collectionIds = async () => {
+            const response = await search({ entity: "product", filters: { id: [productId] } });
+            expect(response.status).toBe(200);
+            return (response.data.results[0].hits as Hit[])[0]?.document.collection_ids;
+          };
+
+          await until(async () => ((await collectionIds()) as string[] | undefined)?.length === 1, {
+            what: "the new product to be indexed with its collection",
+          });
+          await deleteCollectionsWorkflow(container).run({ input: { ids: [doomedId] } });
+
+          await until(async () => ((await collectionIds()) as string[] | undefined)?.length === 0, {
+            what: "product-collection.deleted to clear collection_ids",
+          });
         });
       });
     });

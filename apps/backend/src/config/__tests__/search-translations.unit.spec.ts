@@ -60,7 +60,7 @@ describe("toFacetIds", () => {
     expect(
       toFacetIds({
         categories: [{ id: "pcat_1" }, { id: "pcat_1" }, null, { id: " " }],
-        collection_id: "pcol_1",
+        collection: { id: "pcol_1" },
         tags: [{ id: "ptag_1" }, { id: null }],
         options: [{ values: [{ id: "optval_s" }, { id: "optval_m" }] }, { values: null }, null],
       }),

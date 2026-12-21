@@ -25,7 +25,11 @@ export async function GET(
       pagination: {
         skip: pagination.skip ?? 0,
         take: pagination.take ?? 20,
-        order: pagination.order ?? { created_at: "DESC" },
+        // `id` breaks ties, so no review repeats or is skipped from one page to the next.
+        order: {
+          ...(pagination.order ?? { created_at: "DESC" }),
+          id: pagination.order?.id ?? "DESC",
+        },
       },
     }),
     productId
