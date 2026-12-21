@@ -70,14 +70,15 @@ export default defineMiddlewares({
       middlewares: [securityHeaders],
     },
     // M7 D142 (T108): the rate limits (`lib/rate-limit/rules.ts` has the numbers), before the routes
-    // they guard. The customer's five auth routes (SETUP T44's list), Medusa Admin's sign-in and
-    // reset, cart completion per cart, and the rest of `/store/*`. Each keys on the address the
+    // they guard. The customer's five auth routes (SETUP T44's list), Medusa Admin's sign-in,
+    // register and reset, cart completion per cart, and the rest of `/store/*`. Each keys on the address the
     // storefront signed (`x-shopblok-client`), or on the caller's own; an e-mail is hashed first.
-    // The sign-ins, the customer's register and the resets sit on Medusa's own parameterised paths
+    // The sign-ins, the registers and the resets sit on Medusa's own parameterised paths
     // and pick their rule from the decoded `actor_type` (`authRateLimit`), so a percent-encoded path
     // such as `/auth/customer/%65mailpass` is counted too (the review of PR 153).
     {
-      method: ["POST"],
+      // Medusa signs in on GET too, with a JSON body; Express's GET also matches HEAD.
+      method: ["GET", "POST"],
       matcher: "/auth/:actor_type/:auth_provider",
       middlewares: [authRateLimit("login")],
     },

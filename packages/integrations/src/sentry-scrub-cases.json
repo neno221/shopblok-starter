@@ -24,6 +24,12 @@
       "/checkout?phone=%2B35799000000&first_name=Ann",
       "/checkout?phone=[Filtered]&first_name=[Filtered]"
     ],
+    ["/gr/order/order_01/transfer/TOKEN123?a=1", "/gr/order/order_01/transfer/[Filtered]?a=1"],
+    [
+      "https://shop.example/order/order_01/transfer/eyJ0.eyJp.sig/",
+      "https://shop.example/order/order_01/transfer/[Filtered]/"
+    ],
+    ["/store/orders/order_01/transfer/preview", "/store/orders/order_01/transfer/preview"],
     ["", ""]
   ],
   "text": [
@@ -62,6 +68,10 @@
     [
       "postgres://app:mysecretpw123@db.example:5432/shop failed",
       "postgres://app:[Filtered]@db.example:5432/shop failed"
+    ],
+    [
+      "GET /order/order_01/transfer/TOKEN123 failed",
+      "GET /order/order_01/transfer/[Filtered] failed"
     ],
     ["Plain message", "Plain message"]
   ]

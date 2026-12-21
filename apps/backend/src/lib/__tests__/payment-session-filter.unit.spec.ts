@@ -4,7 +4,9 @@ import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusaj
 import {
   ACCESS_FIELD,
   canReadOrder,
+  filterBody,
   guardOrderRead,
+  ownerOf,
   ownerOfRow,
   paymentSessionFilter,
   targetOf,
@@ -54,6 +56,40 @@ describe("targetOf (D144)", () => {
       kind: "order",
       id: "order_1",
     });
+  });
+});
+
+describe("filterBody and a cart's metadata", () => {
+  const metadata = {
+    stripe_confirmation_token: "ctoken_1",
+    stripe_payment_method: "pm_1",
+    note: "gift",
+  };
+
+  it("drops the Stripe token and method, wherever the metadata sits, not in place", () => {
+    const body = { cart: { metadata }, parent: { metadata }, other: { metadata: null } };
+    expect(filterBody(body)).toEqual({
+      cart: { metadata: { note: "gift" } },
+      parent: { metadata: { note: "gift" } },
+      other: { metadata: null },
+    });
+    expect(body.cart.metadata).toHaveProperty("stripe_payment_method", "pm_1");
+  });
+});
+
+describe("a payment collection's owner", () => {
+  const registered = { customer_id: "cus_1", customer: { has_account: true } };
+  const guest = { customer_id: "cus_guest", customer: { has_account: false } };
+  const owner = (row: object) =>
+    ownerOf({ resolve: () => ({ graph: async () => ({ data: [row] }) }) } as never, {
+      kind: "collection",
+      id: "pay_col_1",
+    });
+
+  it("is the order's customer before the cart's, and the cart's without an order", async () => {
+    expect(await owner({ order: registered })).toEqual({ owner: "cus_1" });
+    expect(await owner({ cart: guest, order: registered })).toEqual({ owner: "cus_1" });
+    expect(await owner({ cart: registered, order: null })).toEqual({ owner: "cus_1" });
   });
 });
 

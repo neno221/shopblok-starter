@@ -104,13 +104,15 @@ type CollectionRow = {
   id: string;
   amount: unknown;
   cart?: { id: string; customer_id?: string | null } | null;
+  /** The order, once there is one: an order edit's or an exchange's collection has no cart. */
+  order?: { id: string; customer_id?: string | null } | null;
 };
 
 async function readCollection(req: MedusaRequest, id: string): Promise<CollectionRow> {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY);
   const { data } = (await query.graph({
     entity: "payment_collection",
-    fields: ["id", "amount", "cart.id", "cart.customer_id"],
+    fields: ["id", "amount", "cart.id", "cart.customer_id", "order.id", "order.customer_id"],
     filters: { id },
   })) as { data: CollectionRow[] };
   const collection = data[0];
@@ -154,7 +156,7 @@ export async function guardPaymentSession(
     typeof body.data === "object" && body.data !== null && "payment_method" in body.data;
   const verdict = checkSessionData(providerId, body.data, {
     ...(caller === undefined ? {} : { caller }),
-    owner: collection.cart?.customer_id ?? null,
+    owner: (collection.order ?? collection.cart)?.customer_id ?? null,
     savedMethods:
       wantsSaved && caller !== undefined
         ? (await listSavedMethods(req.scope, caller)).map((method) => method.id)

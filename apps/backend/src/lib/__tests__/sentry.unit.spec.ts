@@ -121,6 +121,12 @@ describe("the scrubber (the shared cases)", () => {
       attributes: {
         "http.url": "/reset?token=s3cr3t-token",
         "query.fields": "id,title",
+        "x-forwarded-for": "203.0.113.42",
+        "x-real-ip": "203.0.113.42",
+        "cf-connecting-ip": "203.0.113.42",
+        "true-client-ip": "203.0.113.42",
+        forwarded: "for=203.0.113.42",
+        "http.request.header.x-vercel-forwarded-for": "203.0.113.42",
         "http.client_ip": "203.0.113.42",
         "customer.first_name": "Anna",
         "customer.phone": "+35799000000",
@@ -142,6 +148,7 @@ describe("the scrubber (the shared cases)", () => {
     scrubOtelSpan(span);
     expect(leaks(span)).toEqual([]);
     expect(span.attributes["query.fields"]).toBe("id,title");
+    expect(JSON.stringify(span.attributes)).not.toContain("203.0.113.42");
     expect(span.attributes["http.client_ip"]).toBe(FILTERED);
     expect(span.attributes["customer.first_name"]).toBe(FILTERED);
     expect(span.attributes["customer.phone"]).toBe(FILTERED);

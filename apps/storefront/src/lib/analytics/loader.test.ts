@@ -60,6 +60,22 @@ describe("the PostHog loader (D124)", () => {
     );
   });
 
+  it("sends no order transfer token, in any property", async () => {
+    const { posthogOptions } = await import("./loader");
+    const page = "https://shop.example/gr/order/order_01/transfer/TOKEN123";
+    const sent = posthogOptions(context).before_send({
+      uuid: "u",
+      event: "$pageview",
+      properties: { $current_url: page, $pathname: "/gr/order/order_01/transfer/TOKEN123" },
+      $set_once: { $initial_current_url: page },
+    });
+    expect(JSON.stringify(sent)).not.toContain("TOKEN123");
+    expect(sent?.properties.$current_url).toBe(
+      "https://shop.example/gr/order/order_01/transfer/[Filtered]",
+    );
+    expect(posthogOptions(context).before_send(null)).toBeNull();
+  });
+
   it("starts once: market and locale on every event, opted in, the queue sent", async () => {
     const { track } = await import("./track");
     const { startAnalytics, LOADER_MARKER } = await import("./loader");

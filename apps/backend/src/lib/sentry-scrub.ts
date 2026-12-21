@@ -13,11 +13,17 @@ import type { Breadcrumb, ErrorEvent, Event } from "@sentry/node";
 export const FILTERED = "[Filtered]";
 export const EMAIL = "[email]";
 
+// The headers a proxy puts a visitor's address in; Medusa's instrumentation copies every header
+// that is not a credential onto its spans.
+const VISITOR_ADDRESS_HEADER =
+  /(?:^|\.)(?:(?:x-(?:vercel-)?)?forwarded-for|forwarded|x-real-ip|cf-connecting-ip|true-client-ip)$/;
+
 /** A parameter or attribute name whose value is never sent (secrets, credentials, customer PII). */
 export function sensitiveName(name: string): boolean {
   const lower = name.toLowerCase();
   return (
     lower === "code" ||
+    VISITOR_ADDRESS_HEADER.test(lower) ||
     /token|e-?mail|secret|passw|auth|key|signature|session|cookie|shopblok-client/.test(lower) ||
     /(?:^|[._-])(?:first_?name|last_?name|full_?name|given_?name|family_?name|customer_?name|phone|mobile|telephone|(?:client|peer|customer|billing|shipping|street|home|postal|mail(?:ing)?)[._-]?address|address_?[12]|address_?line\d*|street|postal_?code|zip(?:_?code)?|city|ip_?address|client_?ip|remote_?ip|tax_?id|vat(?:_?number)?|card_?number|cv[cv]|iban)(?:$|[._-])/.test(
       lower,
@@ -28,6 +34,8 @@ export function sensitiveName(name: string): boolean {
 
 // `name=value` in a URL, a query string or a message: the name is a word (brackets for `a[b]`).
 const PAIR = /([A-Za-z0-9_.\-[\]]+)=([^&#\s"'<>]*)/g;
+// The order transfer page's token is a path segment, not a parameter.
+const TRANSFER_PATH = /(\/order\/[^/?#\s"'<>]+\/transfer\/)[^/?#\s"'<>]+/g;
 // An e-mail address, raw or percent-encoded (`%40`), as it can sit in a path or a value.
 const ADDRESS = /[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gi;
 
@@ -48,6 +56,7 @@ export function scrubText(text: string): string {
     .replace(AUTH_SCHEME_TOKEN, `$1 ${FILTERED}`)
     .replace(RAW_SECRET_TOKENS, FILTERED)
     .replace(URI_CREDENTIALS, `$1${FILTERED}$2`)
+    .replace(TRANSFER_PATH, `$1${FILTERED}`)
     .replace(PAIR, (pair: string, name: string) =>
       sensitiveName(name.replace(/\[.*$/, "")) ? `${name}=${FILTERED}` : pair,
     )

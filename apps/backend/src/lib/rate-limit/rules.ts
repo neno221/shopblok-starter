@@ -1,6 +1,6 @@
 /**
  * M7 D142 (T108): the one table of limits. Every counter the shop keeps lives here: Medusa's own
- * routes (the customer's and Medusa Admin's sign-ins and resets, cart completion, the rest of
+ * routes (the customer's and Medusa Admin's sign-ins, registers and resets, cart completion, the rest of
  * `/store/*`) and the storefront's, which its server consumes through `POST /shopblok/rate-limit`
  * (the forms, the newsletter, the consent record, Payload's sign-in and reset, and Turnstile's
  * no-script path). Each counter is a fixed window; a rule is refused when any of its counters is
@@ -94,6 +94,11 @@ export const RULES = {
   },
   "admin-login": signIn("admin-login"),
   "admin-reset": resetRequest("admin-reset"),
+  // Only an invite's acceptance needs it; the same as the customer's register.
+  "admin-register": {
+    counters: [counter("admin-register:address", 5, HOUR, "address")],
+    storefront: false,
+  },
   // D146: Medusa Admin's two-factor code check, 5 per 15 minutes per user and 30 per address;
   // fails closed (503) during a Redis outage (`SEC-06`).
   "admin-code-check": {

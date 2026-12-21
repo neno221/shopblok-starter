@@ -2,6 +2,8 @@ import { buildConfig, getSecret } from "../config";
 import { buildModules, type Env } from "../modules";
 
 const REDIS_URL = "redis://localhost:6380";
+/** What any deployment has to set besides. */
+const SECRETS = { JWT_SECRET: "jwt", COOKIE_SECRET: "cookie" };
 
 const http = (env: Env) => buildConfig(env).projectConfig?.http;
 
@@ -73,14 +75,23 @@ describe("buildConfig", () => {
         jwtSecret: "a",
         cookieSecret: "b",
       });
-      expect(http({ NODE_ENV: "staging", JWT_SECRET: "", COOKIE_SECRET: "" })).toMatchObject({
-        jwtSecret: "",
-        cookieSecret: "",
-      });
-      expect(http({ DEPLOY_ENV: "production", NODE_ENV: "development", REDIS_URL })).toMatchObject({
-        jwtSecret: "",
-        cookieSecret: "",
-      });
+    });
+
+    it("refuses to start a deployment with a blank secret, naming it", () => {
+      for (const env of [
+        { NODE_ENV: "staging" },
+        { NODE_ENV: "production", REDIS_URL },
+        { DEPLOY_ENV: "production", NODE_ENV: "development", REDIS_URL },
+        { DEPLOY_ENV: "staging", REDIS_URL },
+      ]) {
+        expect(() => buildConfig({ ...env, ...SECRETS, COOKIE_SECRET: " " })).toThrow(
+          "COOKIE_SECRET must be set",
+        );
+        expect(() => buildConfig({ ...env, ...SECRETS, JWT_SECRET: undefined })).toThrow(
+          "JWT_SECRET must be set",
+        );
+        expect(() => buildConfig({ ...env, ...SECRETS })).not.toThrow();
+      }
     });
 
     it("runs shared by default, and as the server or the worker by MEDUSA_WORKER_MODE (M7 D135)", () => {
@@ -108,7 +119,7 @@ describe("buildConfig", () => {
   });
 
   it("requires e-mail verification of customers who sign up with a password, always (D64)", () => {
-    for (const env of [{}, { NODE_ENV: "production", REDIS_URL }]) {
+    for (const env of [{}, { NODE_ENV: "production", REDIS_URL, ...SECRETS }]) {
       expect(buildConfig(env).projectConfig?.http?.authVerificationsPerActor).toEqual({
         customer: [{ entity_type: "email", auth_provider: "emailpass" }],
       });
@@ -129,7 +140,7 @@ describe("buildConfig", () => {
   });
 
   it("registers the markets plugin, without options (M4b, D89)", () => {
-    for (const env of [{}, { NODE_ENV: "production", REDIS_URL }]) {
+    for (const env of [{}, { NODE_ENV: "production", REDIS_URL, ...SECRETS }]) {
       expect(buildConfig(env).plugins).toEqual([
         { resolve: "@shopblok/medusa-markets", options: {} },
       ]);
@@ -138,8 +149,8 @@ describe("buildConfig", () => {
 
   it("refuses an invalid DEPLOY_ENV, takes staging and production with REDIS_URL, and forbids E2E_TEST_ROUTES in production (M7 D133, M9 T130)", () => {
     expect(() => buildConfig({ DEPLOY_ENV: "prod" })).toThrow('(it is "prod")');
-    expect(() => buildConfig({ DEPLOY_ENV: "staging", REDIS_URL })).not.toThrow();
-    expect(() => buildConfig({ DEPLOY_ENV: "production", REDIS_URL })).not.toThrow();
+    expect(() => buildConfig({ DEPLOY_ENV: "staging", REDIS_URL, ...SECRETS })).not.toThrow();
+    expect(() => buildConfig({ DEPLOY_ENV: "production", REDIS_URL, ...SECRETS })).not.toThrow();
     expect(() =>
       buildConfig({ DEPLOY_ENV: "production", REDIS_URL, E2E_TEST_ROUTES: "true" }),
     ).toThrow(/E2E_TEST_ROUTES/);
@@ -147,7 +158,7 @@ describe("buildConfig", () => {
       buildConfig({ NODE_ENV: "production", REDIS_URL, E2E_TEST_ROUTES: "true" }),
     ).toThrow(/E2E_TEST_ROUTES/);
     expect(() =>
-      buildConfig({ DEPLOY_ENV: "staging", REDIS_URL, E2E_TEST_ROUTES: "true" }),
+      buildConfig({ DEPLOY_ENV: "staging", REDIS_URL, ...SECRETS, E2E_TEST_ROUTES: "true" }),
     ).not.toThrow();
   });
 
