@@ -1,7 +1,9 @@
 import { safeLink, type EmailForm, type RichTextDocument } from "@shopblok/emails";
 import type { BeforeEmail, FormattedEmail } from "@payloadcms/plugin-form-builder/types";
-import type { ArrayField, Field, TextFieldSingleValidation } from "payload";
+import type { ArrayField, Field, PayloadRequest, TextFieldSingleValidation } from "payload";
 import { emailEditor } from "./fields/section-editor";
+import { keepingRequest } from "./keeping-request";
+import { DEFAULT_LOCALE } from "./locales";
 import { renderEmail } from "./send-email";
 
 // A form's e-mails to the shop (T99, D122). Form-builder sends them after a submission: its
@@ -59,6 +61,9 @@ const replyTo: TextFieldSingleValidation = (value) => {
   return trimmed === "" || FIELD.test(trimmed) || isSingleAddress(trimmed) ? true : NOT_A_REPLY_TO;
 };
 
+/** An e-mail's subject until the shop writes its own. */
+export const DEFAULT_SUBJECT = "New answer to {{form}}";
+
 /**
  * The form's `emails` (form-builder's array) as D122 keeps it: to, cc and bcc are addresses as
  * written; reply-to an address or one answer (`{{email}}`, so the shop answers the visitor); no
@@ -105,7 +110,7 @@ export const formEmailsField: ArrayField = {
       type: "text",
       localized: true,
       required: true,
-      defaultValue: "New answer to {{form}}",
+      defaultValue: DEFAULT_SUBJECT,
       admin: { description: "{{form}} is the form's title." },
     },
     {
@@ -120,6 +125,7 @@ export const formEmailsField: ArrayField = {
 
 type StoredField = { blockType?: string; name?: string; label?: string | null };
 type StoredEmail = {
+  id?: string | null;
   emailTo?: string | null;
   cc?: string | null;
   bcc?: string | null;
@@ -171,6 +177,32 @@ export function submissionLink(serverURL: string, id: string | number): string |
 }
 
 /**
+ * The form's e-mails as written in English, or none when they cannot be read: the mail must still
+ * go. On a copy of the request, so its language stays the visitor's.
+ */
+async function englishEmails(req: PayloadRequest, formId: number): Promise<StoredEmail[]> {
+  try {
+    const form = (await keepingRequest(req, (req) =>
+      req.payload.findByID({
+        collection: "forms",
+        id: formId,
+        depth: 0,
+        locale: DEFAULT_LOCALE,
+        overrideAccess: true,
+        req,
+      }),
+    )) as unknown as { emails?: StoredEmail[] };
+    return form.emails ?? [];
+  } catch (error) {
+    req.payload.logger.warn({
+      err: error,
+      msg: `form: the English e-mails of form ${String(formId)} could not be read; stored subjects kept`,
+    });
+    return [];
+  }
+}
+
+/**
  * form-builder's `beforeEmail`: each e-mail the form has, made again as `form-message` (above).
  * An e-mail whose recipients are not addresses as written (a form saved before T99's check) is
  * dropped, logged without its addresses.
@@ -203,12 +235,21 @@ export const formMessages: BeforeEmail = async (emails, params) => {
     payload.config.serverURL || process.env["NEXT_PUBLIC_BASE_URL"] || "",
     submission.id,
   );
-  const language = typeof req.locale === "string" ? req.locale : "en";
+  const language = typeof req.locale === "string" ? req.locale : DEFAULT_LOCALE;
   // Every e-mail goes from the adapter's sender (no "from" on the form, D122).
   const from = `${payload.email.defaultFromName} <${payload.email.defaultFromAddress}>`;
 
+  const rows = (form.emails ?? []).slice(0, emails.length);
+  // PR 197 review, item 3: Payload stores the default as a language's subject as soon as the form is
+  // saved in it, so there it says nothing the shop wrote and English's subject is the one to send.
+  const isDefault = (row: StoredEmail) => row.subject?.trim() === DEFAULT_SUBJECT;
+  const english =
+    language !== DEFAULT_LOCALE && rows.some(isDefault)
+      ? await englishEmails(req, formId as number)
+      : [];
+
   const rebuilt = await Promise.all(
-    (form.emails ?? []).slice(0, emails.length).map(async (written, index) => {
+    rows.map(async (written, index) => {
       const rawFields = [written.emailTo, written.cc, written.bcc];
       const to = written.emailTo?.trim() || payload.email.defaultFromAddress;
       const cc = written.cc?.trim() || undefined;
@@ -223,6 +264,8 @@ export const formMessages: BeforeEmail = async (emails, params) => {
         );
         return [];
       }
+      const englishRow = written.id ? english.find((row) => row.id === written.id) : english[index];
+      const subject = (isDefault(written) && englishRow?.subject?.trim()) || written.subject;
       const rendered = await renderEmail(payload, {
         type: "form-message",
         language,
@@ -231,7 +274,7 @@ export const formMessages: BeforeEmail = async (emails, params) => {
         form: {
           title,
           answers,
-          ...(written.subject?.trim() ? { subject: written.subject } : {}),
+          ...(subject?.trim() ? { subject } : {}),
           ...(written.message ? { message: written.message as RichTextDocument } : {}),
         },
       });

@@ -12,6 +12,7 @@ import {
 import { relationship } from "payload/shared";
 import { MAX_PAGE_DEPTH, pageIdOf, pagePath } from "../lib/cms/page-path";
 import { siblingSlugTaken, slugProblem } from "./fields/slug";
+import { RESAVING } from "./internal-saves";
 import { keepingRequest } from "./keeping-request";
 import { LANGUAGES, languageLabel } from "./locales";
 
@@ -22,9 +23,6 @@ import { LANGUAGES, languageLabel } from "./locales";
 // English breadcrumb rows, which the database then refuses as duplicates). These hooks work out the
 // breadcrumbs in every language from the slugs as each language reads them (its own, or English's
 // where it has none) and save nothing but the breadcrumbs.
-
-/** Set on the saves these hooks make themselves, so they do not start another round. */
-const RESAVING = "resavingBreadcrumbs";
 
 type Id = number;
 type PageRef = { id?: Id; slug?: unknown; title?: unknown; parent?: unknown };

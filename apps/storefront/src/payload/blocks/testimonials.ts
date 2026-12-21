@@ -15,6 +15,9 @@ const wholeInRange =
       ? true
       : `A whole number from ${min} to ${max}.`;
 
+const DEFAULT_MIN_RATING = 4;
+const DEFAULT_LIMIT = 6;
+
 /** `testimonials` (SPEC §7.4, M8 D163): manual quotes or featured approved reviews from Medusa. */
 export const TestimonialsBlock = sectionBlock({
   slug: "testimonials",
@@ -97,7 +100,10 @@ export const TestimonialsBlock = sectionBlock({
       required: true,
       min: 1,
       max: 5,
-      defaultValue: 4,
+      defaultValue: DEFAULT_MIN_RATING,
+      // PR 197 review, item 2: blocks stored with an empty number before the check would otherwise
+      // make the Medusa sync and every publish fail.
+      hooks: { beforeValidate: [({ value }) => value ?? DEFAULT_MIN_RATING] },
       validate: wholeInRange(1, 5, { required: true }),
       admin: {
         step: 1,
@@ -111,7 +117,10 @@ export const TestimonialsBlock = sectionBlock({
       required: true,
       min: 1,
       max: 12,
-      defaultValue: 6,
+      defaultValue: DEFAULT_LIMIT,
+      // PR 197 review, item 2: blocks stored with an empty number before the check would otherwise
+      // make the Medusa sync and every publish fail.
+      hooks: { beforeValidate: [({ value }) => value ?? DEFAULT_LIMIT] },
       validate: wholeInRange(1, 12, { required: true }),
       admin: {
         step: 1,

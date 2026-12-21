@@ -197,6 +197,17 @@ describe("validateSlug", () => {
     ]);
     expect(await validateSlug("offers", options({}, 2))).toBe(true);
   });
+
+  it("skips the read on the hooks' own saves, which change no slug (PR 197 review, item 1)", async () => {
+    for (const key of ["resavingBreadcrumbs", "copyingLayoutPerLanguage"]) {
+      const { req, find, options } = setup([{ id: 1, slug: { el: "team" } }]);
+      Object.assign(req, { context: { [key]: true } });
+      expect(await validateSlug("team", options({}, 2)), key).toBe(true);
+      expect(find, key).not.toHaveBeenCalled();
+      // The format is still checked.
+      expect(await validateSlug("us", options({}, 2)), key).toMatch(/market's address/);
+    }
+  });
 });
 
 describe("postSlugProblem (T66)", () => {

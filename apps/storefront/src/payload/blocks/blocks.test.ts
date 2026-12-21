@@ -8,6 +8,7 @@ import type {
   Block,
   DateField,
   GroupField,
+  NumberField,
   RelationshipField,
   SelectField,
   UploadField,
@@ -448,6 +449,21 @@ describe("testimonials' numbers (bug audit 2026-12-19, L7)", () => {
       }
       expect(validate(named(name), 1)).toBe(true);
       expect(validate(named(name), max)).toBe(true);
+    }
+  });
+
+  it("fills an empty value with the default before the check (PR 197 review, item 2)", async () => {
+    for (const [name, fallback] of [
+      ["minRating", 4],
+      ["limit", 6],
+    ] as const) {
+      const hook = (named(name) as NumberField | undefined)?.hooks?.beforeValidate?.[0];
+      const filled = (value: unknown) => hook?.({ value } as never);
+      expect(await filled(null)).toBe(fallback);
+      expect(await filled(undefined)).toBe(fallback);
+      expect(await filled(3)).toBe(3);
+      expect(await filled(0)).toBe(0);
+      expect(validate(named(name), 0)).not.toBe(true);
     }
   });
 

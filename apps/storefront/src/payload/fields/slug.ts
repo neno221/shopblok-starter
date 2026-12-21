@@ -1,6 +1,7 @@
 import type { PayloadRequest, TextField, TextFieldSingleValidation, Where } from "payload";
 import { text } from "payload/shared";
 import { pageIdOf } from "../../lib/cms/page-path";
+import { COPYING, RESAVING } from "../internal-saves";
 import { keepingRequest } from "../keeping-request";
 import { DEFAULT_LOCALE } from "../locales";
 
@@ -85,6 +86,9 @@ export const validateSlug: TextFieldSingleValidation = async (value, options) =>
   const problem = slugProblem(value, { topLevel: parent === null });
   if (problem !== null) return problem;
   const { req, id } = options;
+  // PR 197 review, item 1: the hooks' own saves change no slug, so a clash already stored between
+  // two pages must not refuse the publish of the page above them.
+  if (req.context?.[RESAVING] === true || req.context?.[COPYING] === true) return true;
   const taken = await siblingSlugTaken(req, {
     slug: value,
     parent,

@@ -80,6 +80,8 @@ export const submitFormAction = action(FormPost, async ({ market, form, answers 
     // (`payload/db-env.ts`) while it waited for another, then mailed the built-in English copy.
     // Without a transaction the submission is stored first and holds none. Not `req` on those reads
     // instead: a failed read would then roll the submission back.
+    // PR 197 review, item 4: a database error between the submission's row and its answers leaves a
+    // row without answers, which is rare and better than lost posts.
     await payload.create({
       collection: "form-submissions",
       data: { form: read.id, submissionData: submissionData(read.fields, parsed.data) },

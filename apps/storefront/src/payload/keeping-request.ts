@@ -14,6 +14,9 @@ import { isolateObjectProperty, type PayloadRequest } from "payload";
  * all fields' validators, at the same time on one request, so two runs would save each other's
  * temporary `"all"` and leave it on the request (bug audit 2026-12-19, M24). What `run` puts in the
  * copy's `context` is lost with it: write anything to keep on the outer request after the call.
+ *
+ * A call must pass `depth: 0` (PR 197 review, item 5): the data loader that fills in relations is
+ * bound to the outer request and would set its locale.
  */
 export async function keepingRequest<T>(
   req: PayloadRequest,
