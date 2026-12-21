@@ -313,10 +313,16 @@ export const transferAction = action(
   transferSchema,
   async ({ market, orderId, token, decision }) => {
     await contextFor(market);
-    const done =
-      decision === "accept"
-        ? await acceptOrderTransfer(orderId, token)
-        : await declineOrderTransfer(orderId, token);
+    let done: boolean;
+    try {
+      done =
+        decision === "accept"
+          ? await acceptOrderTransfer(orderId, token)
+          : await declineOrderTransfer(orderId, token);
+    } catch (error) {
+      if (error instanceof MedusaRequestError) throwIfNotAnswered(error);
+      throw error;
+    }
     return {
       outcome: done ? (decision === "accept" ? "accepted" : "declined") : "failed",
     } as const;

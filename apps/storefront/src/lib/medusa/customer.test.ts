@@ -164,3 +164,16 @@ describe("logout and what the browser kept (bug audit 2026-12-19, H8)", () => {
     },
   );
 });
+
+describe("moving the guest cart at sign-in (PR 199 review, 3)", () => {
+  it.each([
+    [429, true],
+    [500, true],
+    [404, false],
+  ])("after a %i keeps the cart cookie: %s", async (status, kept) => {
+    medusa({ status, body: { message: "no" } });
+    const { login } = await import("./customer");
+    expect(await login("anna@example.com", "secret", PRIMARY)).toEqual({ state: "signed-in" });
+    expect(jar.values.has("_medusa_cart_id")).toBe(kept);
+  });
+});

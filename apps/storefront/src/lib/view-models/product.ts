@@ -167,8 +167,11 @@ export function toProductDetail(
   const media = toImages(product);
   // A listing resolves a category by its whole path (`/categories/apparel/tops`), so each step
   // links to its own (bug audit 2026-12-19, H20).
-  const [category] = product.categories;
-  const chain = category === undefined ? [] : categoryChain(categories, category.id);
+  // The first category the tree has: it holds active ones only, and a product can name others.
+  const chain =
+    product.categories
+      .map((category) => categoryChain(categories, category.id))
+      .find((each) => each.length > 0) ?? [];
   return {
     id: product.id,
     handle: product.handle,

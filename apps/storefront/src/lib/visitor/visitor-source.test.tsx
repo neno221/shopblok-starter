@@ -66,7 +66,8 @@ describe("VisitorSource", () => {
         JSON.stringify(ids.map((productId) => ({ productId, addedAt: 1 }))),
       );
       await act(async () => {
-        window.dispatchEvent(new StorageEvent("storage", { key: eventKey }));
+        const newValue = eventKey === null ? null : window.localStorage.getItem(key);
+        window.dispatchEvent(new StorageEvent("storage", { key: eventKey, newValue }));
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
     };
@@ -80,9 +81,14 @@ describe("VisitorSource", () => {
     // Another key is not the wishlist's.
     await change(["prod_A", "prod_B"], "shopblok:compare:en-us");
     expect(wishlist()).toEqual(["prod_A"]);
-    // Storage cleared: a null key.
-    await change([], null);
-    expect(wishlist()).toEqual([]);
+    // Storage cleared (a null key): the server is asked who the visitor is now.
+    loadVisitor.mockClear();
+    window.localStorage.clear();
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(loadVisitor).toHaveBeenCalledWith("en-us", window.location.pathname);
     setVisitor({
       cartCount: 0,
       consent: null,
@@ -97,6 +103,49 @@ describe("VisitorSource", () => {
     await change(["prod_D"]);
     expect(wishlist()).toEqual([]);
     window.localStorage.clear();
+    resetGuestWishlistStore();
+    resetVisitor();
+  });
+});
+
+// PR 199 review, 1: the other tab removes the list both when it is emptied and when a sign-in there
+// merged it, so this tab asks the server which it was. `loadVisitor` is the real one here.
+describe("a guest's list removed in another tab", () => {
+  const key = "shopblok:wishlist";
+  const guest = ["prod_A", "prod_B", "prod_C"];
+
+  it.each([
+    ["merged at a sign-in", { firstName: "A" }, guest],
+    ["emptied", null, []],
+  ])("asks the server again when it was %s", async (_, customer, ids) => {
+    const real = await vi.importActual<typeof Source>("./source");
+    loadVisitor.mockImplementation(real.loadVisitor as () => Promise<boolean>);
+    const fetcher = vi.fn(async () =>
+      Response.json({
+        cartCount: 0,
+        customer,
+        suggestion: null,
+        wishlist: customer === null ? null : ids,
+      }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const { VisitorSource } = await import("./visitor-source");
+    const root = createRoot(document.createElement("div"));
+    // The first ask is not this test's: the guest and their three products are set by hand.
+    loadVisitor.mockImplementationOnce(async () => true);
+    await act(async () => root.render(<VisitorSource market="en-us" />));
+    setVisitor({ cartCount: 0, consent: null, wishlist: guest });
+    window.localStorage.removeItem(key);
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent("storage", { key, newValue: null }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await vi.waitFor(() => expect(getSnapshot()).toMatchObject({ customer, wishlist: ids }));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await act(async () => root.unmount());
+    loadVisitor.mockReset();
+    loadVisitor.mockResolvedValue(true);
+    vi.unstubAllGlobals();
     resetGuestWishlistStore();
     resetVisitor();
   });

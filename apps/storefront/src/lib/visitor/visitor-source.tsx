@@ -34,18 +34,22 @@ export function VisitorSource({ market }: { market: string }) {
     if (process.env.NEXT_PUBLIC_POSTHOG_KEY) void asking.then(trackSignedUp);
   }, [market, pathname]);
   // A guest's list changed in another tab: the header's count follows, as the hearts do (bug audit
-  // 2026-12-19, M17). A customer's list is the server's.
+  // 2026-12-19, M17). A customer's list is the server's. A removed list (or cleared storage) may be
+  // emptied, or merged into the account by a sign-in there: this tab cannot tell which, so it asks
+  // the server who the visitor is now.
   useEffect(() => {
     let mounted = true;
     const onStorage = (event: StorageEvent) => {
       // A `null` key: storage was cleared.
       if ((event.key !== null && event.key !== GUEST_WISHLIST_KEY) || !isGuest()) return;
+      const removed = event.key === null || event.newValue === null;
       void import("./wishlist")
         .then(({ readGuestWishlistIds, resetGuestWishlistStore }) => {
           if (!mounted || !isGuest()) return;
           // Its cache may be from before the change: it hears storage only while subscribed.
           resetGuestWishlistStore();
-          setWishlist(readGuestWishlistIds());
+          if (removed) void loadVisitor(market, window.location.pathname);
+          else setWishlist(readGuestWishlistIds());
         })
         .catch(() => undefined);
     };
@@ -54,6 +58,6 @@ export function VisitorSource({ market }: { market: string }) {
       mounted = false;
       window.removeEventListener("storage", onStorage);
     };
-  }, []);
+  }, [market]);
   return null;
 }

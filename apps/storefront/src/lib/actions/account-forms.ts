@@ -117,5 +117,8 @@ export async function transferForm(
     `/order/${encodeURIComponent(orderId)}/transfer/${encodeURIComponent(token)}`,
   );
   const result = await transferAction({ market, orderId, token, decision: data.get("decision") });
+  // The link may still be good: the same page says why, and its buttons can be pressed again.
+  if (!result.ok && (result.form === "too-many" || result.form === "unavailable"))
+    await failed(path, result);
   go(`${path}?done=${result.ok ? result.data.outcome : "failed"}`);
 }

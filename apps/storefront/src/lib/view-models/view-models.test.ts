@@ -140,6 +140,26 @@ describe("toProductDetail", () => {
     expect(toProductDetail(hoodie, { hrefs, home })?.breadcrumbs).toEqual([home]);
   });
 
+  it("steps down the first category the tree has, past an inactive one", () => {
+    const product = toProductDto({
+      ...wireHoodie,
+      categories: [
+        { id: "pcat_hidden", handle: "hidden", name: "Hidden" },
+        { id: "pcat_tops", handle: "tops", name: "Μπλούζες" },
+      ],
+    });
+    const detail = toProductDetail(product, {
+      hrefs,
+      home: { label: "Home", href: "/" },
+      categories: toCategoryTree(wireCategories),
+    });
+    expect(detail?.breadcrumbs.map((crumb) => crumb.href)).toEqual([
+      "/",
+      "/categories/apparel",
+      "/categories/apparel/tops",
+    ]);
+  });
+
   it("drops a variant that does not name every option, rather than failing the page", () => {
     const broken = toProductDto({
       ...wireHoodie,
