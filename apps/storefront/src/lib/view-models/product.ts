@@ -9,7 +9,9 @@ import type {
   ProductVariant,
   Stock,
 } from "@shopblok/registry/contracts";
+import type { CategoryNode } from "../medusa/categories";
 import type { ProductDto, ProductOptionDto, ProductVariantDto } from "../medusa/products";
+import { categoryChain } from "./category";
 import { PLACEHOLDER_IMAGE, toMoney, toProductImage, type Hrefs } from "./common";
 
 // A product DTO as ProductCard (D46) and ProductDetail (D61) take it.
@@ -62,13 +64,13 @@ export function toProductStock(variants: readonly ProductVariantDto[]): Stock {
 const toBadges = (summary: PriceSummary): ProductBadge[] =>
   summary.compareAt === undefined ? [] : [{ kind: "sale" }];
 
-function toSwatches(product: ProductDto): ColorSwatch[] {
+function toSwatches(product: ProductDto, variants: readonly ProductVariantDto[]): ColorSwatch[] {
   const colour = product.options.find((option) => optionKind(option.title) === "color");
   if (colour === undefined) return [];
   return colour.values.map((value) => ({
     id: value.id,
     label: value.value,
-    available: product.variants.some(
+    available: variants.some(
       (variant) => variant.available && variant.options[colour.id] === value.id,
     ),
   }));
@@ -99,10 +101,12 @@ export function toProductCard(
     images: images.length > 0 ? images : [{ ...PLACEHOLDER_IMAGE }],
     price,
     badges: toBadges(price),
-    swatches: toSwatches(product),
+    // A variant with no price here cannot be bought here, so its stock does not count (bug audit
+    // 2026-12-19, M15).
+    swatches: toSwatches(product, variants),
     variantCount: variants.length,
     ...(variants.length === 1 && only !== undefined ? { variantId: only.id } : {}),
-    stock: toProductStock(product.variants),
+    stock: toProductStock(variants),
   };
 }
 
@@ -121,16 +125,18 @@ export type ProductDetailContext = {
   hrefs: Pick<Hrefs, "product" | "category">;
   /** The trail before the product: the home page, at least. */
   home: Link;
+  /** The category tree, for the trail's category steps; without it the trail has none. */
+  categories?: readonly CategoryNode[];
 };
 
 /**
  * A product page's data (D61): every priced variant that names one value of each option, the
  * gallery (the placeholder when Medusa has no picture), and breadcrumbs through the first
- * category. `null` when no variant can be shown, which the page answers with a 404.
+ * category and its parents. `null` when no variant can be shown, which the page answers with a 404.
  */
 export function toProductDetail(
   product: ProductDto,
-  { hrefs, home }: ProductDetailContext,
+  { hrefs, home, categories = [] }: ProductDetailContext,
 ): ProductDetail | null {
   const options = toOptions(product.options);
   const valueIds = new Map(
@@ -159,7 +165,10 @@ export function toProductDetail(
   );
   if (variants.length === 0 || price === null) return null;
   const media = toImages(product);
+  // A listing resolves a category by its whole path (`/categories/apparel/tops`), so each step
+  // links to its own (bug audit 2026-12-19, H20).
   const [category] = product.categories;
+  const chain = category === undefined ? [] : categoryChain(categories, category.id);
   return {
     id: product.id,
     handle: product.handle,
@@ -168,9 +177,15 @@ export function toProductDetail(
     href: hrefs.product(product.handle),
     breadcrumbs: [
       home,
-      ...(category === undefined
-        ? []
-        : [{ label: category.name, href: hrefs.category(category.handle) }]),
+      ...chain.map((node, index) => ({
+        label: node.name,
+        href: hrefs.category(
+          chain
+            .slice(0, index + 1)
+            .map((each) => each.handle)
+            .join("/"),
+        ),
+      })),
     ],
     media: media.length > 0 ? media : [{ ...PLACEHOLDER_IMAGE }],
     options,

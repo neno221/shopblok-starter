@@ -10,6 +10,7 @@ import {
   setAuthToken,
   setPendingCustomer,
   type PendingCustomer,
+  removeReceipt,
 } from "./cookies";
 import type { MailTarget } from "../markets/url";
 import type { AddressInput } from "./cart";
@@ -443,6 +444,9 @@ export async function logout(): Promise<void> {
     await removeAuthToken();
     await removeCartId();
     await removeExpressCartId();
+    // Bug audit 2026-12-19, H8: nor the last order's receipt or a registration that was waiting.
+    await removeReceipt();
+    await removePendingCustomer();
   }
 }
 

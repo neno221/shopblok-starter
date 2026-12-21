@@ -142,3 +142,25 @@ describe("logout (M9 LOG-16)", () => {
     expect(jar.values.has("_shopblok_express_cart")).toBe(false);
   });
 });
+
+describe("logout and what the browser kept (bug audit 2026-12-19, H8)", () => {
+  const kept = {
+    _medusa_jwt: "jwt_1",
+    _shopblok_receipt: "order_1.signature",
+    _medusa_pending_customer: "body.signature",
+  };
+
+  it.each([200, 500])(
+    "clears the receipt and the pending registration (Medusa %i)",
+    async (status) => {
+      jar.reset(kept);
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      stubMedusaFetch(() => ({ status, body: {} }));
+      const { logout } = await import("./customer");
+      await logout();
+      expect(jar.values.has("_shopblok_receipt")).toBe(false);
+      expect(jar.values.has("_medusa_pending_customer")).toBe(false);
+      errorSpy.mockRestore();
+    },
+  );
+});

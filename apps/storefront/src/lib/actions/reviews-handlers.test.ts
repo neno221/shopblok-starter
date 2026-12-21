@@ -9,6 +9,7 @@ const {
   deleteOwnReview,
   getMarketContext,
   requireChallenge,
+  features,
 } = vi.hoisted(() => ({
   updateTag: vi.fn(),
   getCustomer: vi.fn(),
@@ -16,7 +17,10 @@ const {
   deleteOwnReview: vi.fn(),
   getMarketContext: vi.fn(),
   requireChallenge: vi.fn(),
+  features: vi.fn(),
 }));
+
+vi.mock("../cms/features", () => ({ features }));
 
 vi.mock("next/cache", () => ({ cacheTag: vi.fn(), cacheLife: vi.fn(), updateTag }));
 vi.mock("../medusa/customer", () => ({ getCustomer }));
@@ -49,6 +53,7 @@ beforeEach(() => {
   getCustomer.mockResolvedValue({ id: "cust_1", email: "buyer@example.com" });
   getMarketContext.mockResolvedValue(context);
   requireChallenge.mockResolvedValue(undefined);
+  features.mockResolvedValue({ reviews: true, wishlist: true, compare: true });
 });
 
 describe("createReviewAction", () => {
@@ -190,5 +195,22 @@ describe("classifyReviewErrors and reviewErrorsOf", () => {
       retryAfter: 90,
       fields: { rating: "required", title: "long", body: "short" },
     });
+  });
+});
+
+describe("reviews switched off (bug audit 2026-12-19, H10)", () => {
+  beforeEach(() => features.mockResolvedValue({ reviews: false, wishlist: true, compare: true }));
+
+  it("creates nothing", async () => {
+    expect(await createReviewAction(validInput)).toMatchObject({ ok: false, form: "not-found" });
+    expect(createCustomerReview).not.toHaveBeenCalled();
+    expect(features).toHaveBeenCalledWith({ market: context.market, draft: false });
+  });
+
+  it("deletes nothing", async () => {
+    const result = await deleteReviewAction({ market: "de-de", handle: "hoodie", reviewId: "r1" });
+    expect(result).toMatchObject({ ok: false, form: "not-found" });
+    expect(deleteOwnReview).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 });

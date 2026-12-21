@@ -503,3 +503,15 @@ describe("transferAction", () => {
     });
   });
 });
+
+describe("claimOrderAction when Medusa did not take the claim (bug audit 2026-12-19, M11)", () => {
+  const claim = { market: "en-de", number: "#1042", email: "anna@example.com" };
+
+  it("does not say sent for a rate limit or an error", async () => {
+    getCustomer.mockResolvedValue({ id: "cus_1" });
+    claimOrder.mockRejectedValue(new MedusaRequestError("limit", "rejected", 429));
+    expect(await claimOrderAction(claim)).toMatchObject({ ok: false, form: "too-many" });
+    claimOrder.mockRejectedValue(new MedusaRequestError("boom", "rejected", 500));
+    expect(await claimOrderAction(claim)).toMatchObject({ ok: false, form: "unavailable" });
+  });
+});

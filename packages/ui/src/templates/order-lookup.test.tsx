@@ -172,6 +172,13 @@ describe("OrderLookupTemplate", () => {
         expect(alert.textContent).toBe(words.formErrors[form]);
       },
     );
+
+    it("says a rate limit's wait in whole minutes (bug audit 2026-12-19, M11)", () => {
+      renderLookup("en", pages.lookup, { errors: { form: "too-many", retryAfter: 150 } });
+      expect(screen.getByRole("alert").textContent).toBe(
+        formatMessage(words.formErrors["too-many"], { minutes: 3 }, "en-US"),
+      );
+    });
   });
 
   describe("sign in", () => {

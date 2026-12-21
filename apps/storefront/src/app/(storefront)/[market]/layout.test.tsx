@@ -5,7 +5,7 @@ import { prerender } from "react-dom/static";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pick, SHELL_MESSAGES } from "../../../i18n/messages";
 import type { MarketMap } from "../../../lib/markets/types";
-import { brazil, mongolia, seeded } from "../../../lib/markets/test-maps";
+import { brazil, mongolia, seeded, singleCountry } from "../../../lib/markets/test-maps";
 
 const state = vi.hoisted(() => ({
   key: "",
@@ -54,6 +54,7 @@ afterEach(() => {
 
 type Props = {
   lang?: string;
+  dir?: string;
   messages?: unknown;
   copy?: unknown;
   children?: ReactNode;
@@ -157,6 +158,19 @@ describe("the market layout (D62)", () => {
       toastRegion: catalogs.de.primitives.toast.region,
       toastClose: catalogs.de.primitives.toast.close,
     });
+  });
+
+  // Bug audit 2026-12-19, M19.
+  it("sets the direction of the market's language on the page and on the providers", async () => {
+    for (const [map, key, dir] of [
+      [singleCountry("eg", [["ar", "ar-EG"]]), "ar-eg", "rtl"],
+      [seeded, "el-cy", "ltr"],
+    ] as const) {
+      const tree = await layoutFor(map, key);
+      expect(tree.props.dir, key).toBe(dir);
+      expect(find(tree, (props) => props.copy !== undefined)?.props.dir, key).toBe(dir);
+      expect(await html(tree), key).toContain(`dir="${dir}"`);
+    }
   });
 
   // PR 70 review, item 1. The root layout is outside every error boundary: a value next-intl cannot

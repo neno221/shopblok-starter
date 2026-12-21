@@ -60,8 +60,13 @@ export async function GET(request: Request): Promise<Response> {
   // 500s so shoppers always land back on the storefront with a clear error banner.
   const medusaFailed = async (error: MedusaRequestError, failurePath: string) => {
     if (expressHandle !== null) return expressFail("rejected");
-    const form = error.kind === "unreachable" ? "unavailable" : "rejected";
-    const flash = await leaveFlash(failurePath, { form, errors: {} });
+    // Bug audit 2026-12-19, M12: a rate limit is said as one, with its wait.
+    const flash = await leaveFlash(
+      failurePath,
+      error.status === 429
+        ? { form: "too-many", errors: {}, retryAfter: error.retryAfter ?? 60 }
+        : { form: error.kind === "unreachable" ? "unavailable" : "rejected", errors: {} },
+    );
     return see(`${failurePath}?f=${flash}`);
   };
 

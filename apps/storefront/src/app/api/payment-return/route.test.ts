@@ -312,3 +312,25 @@ describe("/api/payment-return", () => {
     });
   });
 });
+
+describe("Medusa's rate limit on the return (bug audit 2026-12-19, M12)", () => {
+  it.each([
+    [90, 90],
+    [undefined, 60],
+  ])("is said as too-many, with its wait (%s)", async (retryAfter, wait) => {
+    const { MedusaRequestError } = await import("../../../lib/medusa/sdk");
+    completeCart.mockRejectedValueOnce(
+      new MedusaRequestError(
+        retryAfter === undefined ? "limit" : `limit, retry after ${retryAfter} s.`,
+        "rejected",
+        429,
+      ),
+    );
+    await back(intent);
+    expect(leaveFlash).toHaveBeenCalledWith("/de/en/checkout/review", {
+      form: "too-many",
+      errors: {},
+      retryAfter: wait,
+    });
+  });
+});

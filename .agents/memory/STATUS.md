@@ -40,7 +40,7 @@
 
 - **Keyed First-Load JS (`D168`, `>= 3.0 KB` floor)**: PDP **319.1 / 339 KB** (**19.9 KB** headroom); listings **319.1 / 340 KB** (**20.9 KB** headroom).
 - **DS Screenshot History (`D51`, 200 MB cap)**: **187.24 / 200 MB** (**12.76 MB** left). M9 added **0 MB** (**0 unintended baseline diffs** across `T136`/`T139`/`T142`).
-- **UI Strings Exact Count**: **931** (`e2e/ui-strings.spec.ts` & `payload/seed/ui-strings.test.ts`).
+- **UI Strings Exact Count**: **934** (`e2e/ui-strings.spec.ts` & `payload/seed/ui-strings.test.ts`).
 - **Zero DB Migrations in M9**: **0** DB migrations across `T129`–`T142`.
 - **`pnpm audit --prod --audit-level=high`**: **0** (blocking CI gate).
 - **Supply Chain & Licensing**: Root MIT `LICENSE`, 13/13 `"license": "MIT"` manifests, root `NOTICE.md` (`libaddressinput` Apache-2.0, `monaco-editor@0.55.1` MIT), root `SECURITY.md`, Neon `aws-eu-central-1` Payload Postgres (`sslmode=verify-full`), CodeQL + Trivy + SBOM.

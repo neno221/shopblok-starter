@@ -422,3 +422,12 @@ describe("the express-rail layout's rail (T86; M6 T102)", () => {
     }
   });
 });
+
+describe("CheckoutTemplate over a rate limit (bug audit 2026-12-19, M12)", () => {
+  it.each(["default", "one-page"] as const)("says the wait in whole minutes (%s)", (variant) => {
+    renderCheckout("en", "review", { variant, errors: { form: "too-many", retryAfter: 150 } });
+    expect(screen.getByRole("alert").textContent).toBe(
+      formatMessage(catalogs.en.templates.checkout.errors["too-many"], { minutes: 3 }, "en"),
+    );
+  });
+});

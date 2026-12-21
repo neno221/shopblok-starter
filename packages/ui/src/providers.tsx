@@ -25,7 +25,7 @@ export function Providers({
   children,
 }: {
   copy: ProvidersCopy;
-  /** The page's direction, as `<html dir>` says it; the four store languages are all `ltr`. */
+  /** The page's direction, as `<html dir>` says it. */
   dir?: "ltr" | "rtl";
   children: ReactNode;
 }) {

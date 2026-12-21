@@ -324,3 +324,12 @@ describe("CartTemplate's members (T85)", () => {
     },
   );
 });
+
+describe("CartTemplate over a rate limit (bug audit 2026-12-19, M12)", () => {
+  it("says the wait in whole minutes", () => {
+    renderCart("en", "full", { error: "too-many", errorRetryAfter: 150 });
+    expect(screen.getByRole("alert").textContent).toBe(
+      formatMessage(catalogs.en.templates.cart.errors["too-many"], { minutes: 3 }, "en"),
+    );
+  });
+});

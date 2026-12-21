@@ -3,6 +3,9 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Events from "../analytics/events";
+import type * as Source from "./source";
+import { getSnapshot, resetVisitor, setVisitor } from "./store";
+import { resetGuestWishlistStore } from "./wishlist";
 
 // M6 D124 (T97, PR 138 review): the visitor is asked for once per page load and market, and again
 // on the page an auth action redirected to (its mark), so PostHog follows a sign-in or sign-out
@@ -10,7 +13,10 @@ import type * as Events from "../analytics/events";
 const path = vi.hoisted(() => ({ current: "/us/login" }));
 vi.mock("next/navigation", () => ({ usePathname: () => path.current }));
 const loadVisitor = vi.hoisted(() => vi.fn(async () => true));
-vi.mock("./source", () => ({ loadVisitor }));
+vi.mock("./source", async (actual) => ({
+  ...(await actual<typeof Source>()),
+  loadVisitor,
+}));
 const trackSignedUp = vi.hoisted(() => vi.fn());
 vi.mock("../analytics/events", async (actual) => ({
   ...(await actual<typeof Events>()),
@@ -47,5 +53,51 @@ describe("VisitorSource", () => {
     expect(loadVisitor).toHaveBeenCalledTimes(3);
     await act(async () => root.unmount());
     expect(trackSignedUp).toHaveBeenCalledTimes(3);
+  });
+
+  it("follows a guest's wishlist changed in another tab, not a customer's (M17)", async () => {
+    const { VisitorSource } = await import("./visitor-source");
+    const key = "shopblok:wishlist";
+    const root = createRoot(document.createElement("div"));
+    await act(async () => root.render(<VisitorSource market="en-us" />));
+    const change = async (ids: string[], eventKey: string | null = key) => {
+      window.localStorage.setItem(
+        key,
+        JSON.stringify(ids.map((productId) => ({ productId, addedAt: 1 }))),
+      );
+      await act(async () => {
+        window.dispatchEvent(new StorageEvent("storage", { key: eventKey }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    };
+    const wishlist = () => {
+      const visitor = getSnapshot();
+      return visitor === "unknown" ? visitor : visitor.wishlist;
+    };
+    setVisitor({ cartCount: 0, consent: null });
+    await change(["prod_A"]);
+    await vi.waitFor(() => expect(wishlist()).toEqual(["prod_A"]));
+    // Another key is not the wishlist's.
+    await change(["prod_A", "prod_B"], "shopblok:compare:en-us");
+    expect(wishlist()).toEqual(["prod_A"]);
+    // Storage cleared: a null key.
+    await change([], null);
+    expect(wishlist()).toEqual([]);
+    setVisitor({
+      cartCount: 0,
+      consent: null,
+      customer: { firstName: "A" },
+      wishlist: ["prod_S"],
+    });
+    await change(["prod_C"]);
+    expect(wishlist()).toEqual(["prod_S"]);
+    // Unmounted: nothing listens.
+    setVisitor({ cartCount: 0, consent: null });
+    await act(async () => root.unmount());
+    await change(["prod_D"]);
+    expect(wishlist()).toEqual([]);
+    window.localStorage.clear();
+    resetGuestWishlistStore();
+    resetVisitor();
   });
 });

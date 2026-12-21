@@ -14,7 +14,13 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { takeMark, trackSignedUp } from "../analytics/events";
 import { VISITOR_CHANGED_COOKIE } from "../cookie-names";
-import { loadVisitor } from "./source";
+import { GUEST_WISHLIST_KEY, loadVisitor } from "./source";
+import { getSnapshot, setWishlist } from "./store";
+
+function isGuest(): boolean {
+  const visitor = getSnapshot();
+  return visitor !== "unknown" && visitor.customer === null;
+}
 
 export function VisitorSource({ market }: { market: string }) {
   const pathname = usePathname();
@@ -27,5 +33,27 @@ export function VisitorSource({ market }: { market: string }) {
     // After the store has the customer, so PostHog has identified them first.
     if (process.env.NEXT_PUBLIC_POSTHOG_KEY) void asking.then(trackSignedUp);
   }, [market, pathname]);
+  // A guest's list changed in another tab: the header's count follows, as the hearts do (bug audit
+  // 2026-12-19, M17). A customer's list is the server's.
+  useEffect(() => {
+    let mounted = true;
+    const onStorage = (event: StorageEvent) => {
+      // A `null` key: storage was cleared.
+      if ((event.key !== null && event.key !== GUEST_WISHLIST_KEY) || !isGuest()) return;
+      void import("./wishlist")
+        .then(({ readGuestWishlistIds, resetGuestWishlistStore }) => {
+          if (!mounted || !isGuest()) return;
+          // Its cache may be from before the change: it hears storage only while subscribed.
+          resetGuestWishlistStore();
+          setWishlist(readGuestWishlistIds());
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      mounted = false;
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
   return null;
 }

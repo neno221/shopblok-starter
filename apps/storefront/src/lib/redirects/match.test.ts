@@ -62,6 +62,70 @@ describe("matching", () => {
   });
 });
 
+describe("prefixes are read per host (bug audit 2026-12-19, M18)", () => {
+  // Cyprus on its own domain, with English at `/en` there; Switzerland on another, French at `/fr`.
+  const domains = {
+    ...withDomains,
+    countries: withDomains.countries.map((country) =>
+      country.code === "cy" ? { ...country, languages: ["el", "en"] } : country,
+    ),
+  };
+  const found = (compiled: ReturnType<typeof compileRedirects>, key: string, path: string) =>
+    redirectFor(compiled, market(key, domains), path);
+
+  it("a prefix only a domain has is a path on every other host", () => {
+    const redirect = entry("/en/old-page", to("/new"));
+    const compiled = compileRedirects({ redirects: [redirect] }, domains);
+    expect(found(compiled, "en-cy", "/old-page")).toBe(redirect);
+    // The main host's markets and the other domain's, as written.
+    for (const key of ["en-us", "de-de", "de-ch", "fr-ch"]) {
+      expect(found(compiled, key, "/en/old-page"), key).toBe(redirect);
+      expect(found(compiled, key, "/old-page"), key).toBeUndefined();
+    }
+    // On the prefix's own host the rest of the markets get nothing.
+    expect(found(compiled, "el-cy", "/old-page")).toBeUndefined();
+    expect(found(compiled, "el-cy", "/en/old-page")).toBeUndefined();
+  });
+
+  it("a prefix of the main host stays in its market", () => {
+    const redirect = entry("/de/old", to("/new"));
+    const compiled = compileRedirects({ redirects: [redirect] }, domains);
+    expect(found(compiled, "de-de", "/old")).toBe(redirect);
+    for (const key of ["el-cy", "en-cy", "en-us", "de-ch"]) {
+      expect(found(compiled, key, "/de/old"), key).toBeUndefined();
+      expect(found(compiled, key, "/old"), key).toBeUndefined();
+    }
+  });
+
+  it("a prefix both the main host and a domain have applies to both", () => {
+    const redirect = entry("/fr/x", to("/new"));
+    const compiled = compileRedirects({ redirects: [redirect] }, domains);
+    expect(found(compiled, "fr-fr", "/x")).toBe(redirect);
+    expect(found(compiled, "fr-ch", "/x")).toBe(redirect);
+    expect(found(compiled, "de-ch", "/fr/x")).toBeUndefined();
+  });
+
+  it("a market's own redirect wins over one written as is, in either order", () => {
+    const own = entry("/us/en/old", to("/a"));
+    const asWritten = entry("/en/old", to("/b"));
+    for (const redirects of [
+      [own, asWritten],
+      [asWritten, own],
+    ]) {
+      const compiled = compileRedirects({ redirects }, domains);
+      expect(found(compiled, "en-us", "/en/old")).toBe(own);
+      expect(found(compiled, "de-de", "/en/old")).toBe(asWritten);
+    }
+  });
+
+  it("finds a chain through a path written as is", () => {
+    const others = [entry("/en/old", to("/new"))];
+    expect(loopProblem(entry("/older", to("/en/old")), others, domains)).toMatch(
+      /which redirects too/,
+    );
+  });
+});
+
 describe("where a redirect sends", () => {
   it("a path inside the market, with the market's prefix", () => {
     const redirect = entry("/old", to("/new?ref=1"));

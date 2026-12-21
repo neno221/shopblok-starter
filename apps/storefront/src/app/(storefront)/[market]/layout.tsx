@@ -1,3 +1,4 @@
+import { directionOf } from "@shopblok/i18n/languages";
 import { MarketSuggestionBanner } from "@shopblok/ui/organisms/market-suggestion-banner";
 import { Providers } from "@shopblok/ui/providers";
 import type { Metadata } from "next";
@@ -78,11 +79,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     getShellData(),
   ]);
   const home = shell.url("/");
+  // Arabic, Persian and Hebrew are read right to left (bug audit 2026-12-19, M19). Base UI takes the
+  // direction from `Providers`, not from the document.
+  const dir = directionOf(market.language);
   return (
-    <html lang={market.htmlLang} className={inter.variable}>
+    <html lang={market.htmlLang} dir={dir} className={inter.variable}>
       <body className="flex min-h-svh flex-col">
         <NextIntlClientProvider messages={pickShell(messages, market.locale)}>
-          <Providers copy={{ toastRegion: t("region"), toastClose: t("close") }}>
+          <Providers dir={dir} copy={{ toastRegion: t("region"), toastClose: t("close") }}>
             <VisitorSource market={market.key} />
             <MarketChoiceIsland current={{ key: market.key, home }} markets={shell.homes} />
             <SiteHeader />

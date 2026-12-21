@@ -65,6 +65,7 @@ async function back(
     ...(result.form === undefined ? {} : { form: result.form }),
     errors,
     ...(values === undefined ? {} : { values }),
+    ...(result.retryAfter === undefined ? {} : { retryAfter: result.retryAfter }),
   });
   go(`${path}?f=${key}${anchor}`);
 }

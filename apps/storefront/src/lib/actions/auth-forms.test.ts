@@ -16,14 +16,16 @@ vi.mock("../market-context", () => ({
 }));
 // The sign-in itself is `auth-handlers.test.ts`'s: here the handler answers what the form needs.
 const loginAction = vi.fn();
+const resetAction = vi.fn();
 vi.mock("./auth-handlers", async () => ({
   ...(await vi.importActual<Record<string, unknown>>("./auth-handlers")),
   loginAction,
+  resetAction,
 }));
 vi.mock("./cart-handlers", () => ({}));
 vi.mock("./checkout-handlers", () => ({}));
 
-const { loginForm, safeNext } = await import("./auth-forms");
+const { loginForm, resetForm, safeNext } = await import("./auth-forms");
 
 const signIn = (next?: string) => {
   const data = new FormData();
@@ -120,4 +122,24 @@ describe("loginForm", () => {
       values: { email: "anna@example.com", next: "/us/account/orders" },
     });
   });
+});
+
+describe("resetForm over a limit or an outage (bug audit 2026-12-19, M11)", () => {
+  it.each([{ form: "too-many", retryAfter: 90 }, { form: "unavailable" }])(
+    "keeps the link's token on $form",
+    async (refusal) => {
+      resetAction.mockResolvedValue({ ok: false, errors: {}, ...refusal });
+      const data = new FormData();
+      data.set("token", "tok");
+      data.set("email", "anna@example.com");
+      await expect(resetForm("en-us", data)).rejects.toThrow(
+        "redirect /us/reset-password?token=tok&email=anna%40example.com&f=key",
+      );
+      expect(leaveFlash).toHaveBeenCalledWith("/us/reset-password", {
+        errors: {},
+        values: {},
+        ...refusal,
+      });
+    },
+  );
 });

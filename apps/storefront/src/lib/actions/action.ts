@@ -75,6 +75,17 @@ export class FieldsError extends Error {
   }
 }
 
+/**
+ * A 429 or a 5xx is `rejected` to the data layer but answers nothing about what was asked, so a
+ * handler that reads "rejected" as an answer calls this first (bug audit 2026-12-19, M11): the 429
+ * goes on to `action()` (`too-many`, with its wait), a 5xx is `unavailable`.
+ */
+export function throwIfNotAnswered(error: MedusaRequestError): void {
+  if (error.kind !== "rejected") return;
+  if (error.status === 429) throw error;
+  if ((error.status ?? 0) >= 500) throw new ActionError("unavailable", error.message);
+}
+
 /** Prototype keys never copied out of FormData or Zod issue paths (M9 T133, SEC-19). */
 export const FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
   "__proto__",

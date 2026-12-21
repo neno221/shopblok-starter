@@ -15,7 +15,7 @@ import {
 import { markSignedUp, markVisitorChanged } from "../medusa/cookies";
 import { MedusaRequestError } from "../medusa/sdk";
 import { requireChallenge, TURNSTILE_FIELD } from "../security/turnstile";
-import { action, ActionError, type FormError } from "./action";
+import { action, ActionError, throwIfNotAnswered, type FormError } from "./action";
 import { contextFor, formText as text, marketKey } from "./inputs";
 
 // Signing in and up (D64, T53): the auth forms' actions, on T47's data layer (`medusa/customer.ts`,
@@ -122,11 +122,10 @@ export const forgotAction = action(forgotSchema, async ({ market, email }) => {
     await requestPasswordReset(email, mailOf(context));
   } catch (error) {
     // An outage is said, and so is Medusa's rate limit (M7 D142): neither tells who has an account.
-    if (
-      error instanceof MedusaRequestError &&
-      (error.kind === "unreachable" || error.status === 429)
-    )
-      throw error;
+    if (error instanceof MedusaRequestError) {
+      throwIfNotAnswered(error);
+      if (error.kind === "unreachable") throw error;
+    }
   }
   return { email };
 });
@@ -144,8 +143,12 @@ export const resetAction = action(resetSchema, async ({ market, email, token, pa
   try {
     await resetPassword(email, password, token);
   } catch (error) {
-    if (error instanceof MedusaRequestError && error.kind === "rejected")
-      throw new ActionError("not-found", "the reset link has expired");
+    if (error instanceof MedusaRequestError) {
+      // A rate limit or a 5xx says nothing about the link, which is kept for another try.
+      throwIfNotAnswered(error);
+      if (error.kind === "rejected")
+        throw new ActionError("not-found", "the reset link has expired");
+    }
     throw error;
   }
   return { email };

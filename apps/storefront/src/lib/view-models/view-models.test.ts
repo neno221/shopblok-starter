@@ -69,6 +69,21 @@ describe("toProductCard", () => {
     expect(card?.images).toEqual([PLACEHOLDER_IMAGE]);
   });
 
+  // Bug audit 2026-12-19, M15.
+  it("counts no stock of a variant with no price in the region", () => {
+    const [first, ...rest] = wireHoodie.variants!;
+    const soldOut = { ...first!, manage_inventory: true, inventory_quantity: 0 };
+    const unpriced = rest.map((variant) => ({ ...variant, calculated_price: null }));
+    const card = toProductCard(
+      toProductDto({ ...wireHoodie, variants: [soldOut, ...unpriced] }),
+      hrefs,
+    );
+    expect(card?.stock).toEqual({ status: "out" });
+    expect(card?.swatches.map((swatch) => swatch.available)).toEqual(
+      card?.swatches.map(() => false),
+    );
+  });
+
   it("is null for a product with no price in the region", () => {
     const unpriced = toProductDto({
       ...wireMug,
@@ -80,7 +95,11 @@ describe("toProductCard", () => {
 
 describe("toProductDetail", () => {
   it("parses as ProductDetail, with breadcrumbs through the first category", () => {
-    const detail = toProductDetail(hoodie, { hrefs, home: { label: "Αρχική", href: "/" } });
+    const detail = toProductDetail(hoodie, {
+      hrefs,
+      home: { label: "Αρχική", href: "/" },
+      categories: toCategoryTree(wireCategories),
+    });
     expectContract(ProductDetail, detail);
     expect(detail?.breadcrumbs).toEqual([
       { label: "Αρχική", href: "/" },
@@ -90,6 +109,35 @@ describe("toProductDetail", () => {
     expect(detail?.variants.find((variant) => variant.id === "variant_navy_s")?.available).toBe(
       false,
     );
+  });
+
+  // Bug audit 2026-12-19, H20: a listing resolves a nested category by its whole path only.
+  it("steps down a nested category, each step linking to its whole path", () => {
+    const nested = toProductDto({
+      ...wireHoodie,
+      categories: [{ id: "pcat_tops", handle: "tops", name: "Μπλούζες" }],
+    });
+    const detail = toProductDetail(nested, {
+      hrefs,
+      home: { label: "Home", href: "/" },
+      categories: toCategoryTree(wireCategories),
+    });
+    expect(detail?.breadcrumbs).toEqual([
+      { label: "Home", href: "/" },
+      { label: "Ρούχα", href: "/categories/apparel" },
+      { label: "Μπλούζες", href: "/categories/apparel/tops" },
+    ]);
+  });
+
+  it("has no category step for one the tree does not have, or without a tree", () => {
+    const hidden = toProductDto({
+      ...wireHoodie,
+      categories: [{ id: "pcat_hidden", handle: "hidden", name: "Hidden" }],
+    });
+    const home = { label: "Home", href: "/" };
+    const categories = toCategoryTree(wireCategories);
+    expect(toProductDetail(hidden, { hrefs, home, categories })?.breadcrumbs).toEqual([home]);
+    expect(toProductDetail(hoodie, { hrefs, home })?.breadcrumbs).toEqual([home]);
   });
 
   it("drops a variant that does not name every option, rather than failing the page", () => {

@@ -102,6 +102,22 @@ describe("recently viewed (D61)", () => {
     expect(getRecentlyViewed("en-us").map((each) => each.id)).toEqual([card.id]);
   });
 
+  it("keeps an own-domain market's https link, and no other absolute one (H17)", () => {
+    const own = { ...card, href: "https://shop.example/products/tee" };
+    rememberViewed("de-de", own);
+    resetRecentlyViewed();
+    expect(getRecentlyViewed("de-de")).toEqual([own]);
+    for (const href of [
+      "http://shop.example/products/tee",
+      "javascript:alert(1)",
+      "//shop.example/products/tee",
+      "data:text/html,x",
+      "data:image/png;base64,iVBORw0KGgo=",
+      "https://",
+    ])
+      expect(isStoredCard({ ...card, href }), href).toBe(false);
+  });
+
   it("reads broken storage as nothing", () => {
     window.localStorage.setItem(KEY, "{not json");
     resetRecentlyViewed();

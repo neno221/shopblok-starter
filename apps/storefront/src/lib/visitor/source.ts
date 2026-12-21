@@ -18,7 +18,8 @@ import {
 /** Where the island asks. */
 export const VISITOR_ROUTE = "/next/visitor";
 
-const GUEST_WISHLIST_KEY = "shopblok:wishlist";
+/** `wishlist.ts`' key, repeated so that module stays out of the first load. */
+export const GUEST_WISHLIST_KEY = "shopblok:wishlist";
 
 type VisitorAnswer = Pick<Visitor, "cartCount" | "customer" | "suggestion"> & {
   wishlist?: readonly string[] | null;
@@ -31,7 +32,9 @@ function hasStoredGuestWishlist(): boolean {
   try {
     return window.localStorage.getItem(GUEST_WISHLIST_KEY) !== null;
   } catch {
-    return false;
+    // Blocked storage: the list may be in `wishlist.ts`' memory, and reading it finds out
+    // (bug audit 2026-12-19, M16). An empty one merges nothing.
+    return true;
   }
 }
 

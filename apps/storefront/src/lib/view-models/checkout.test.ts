@@ -4,6 +4,7 @@ import type { CartAddressDto, CartDto } from "../medusa/cart";
 import type { CustomerAddressDto, CustomerDto } from "../medusa/customer";
 import type { OrderDto } from "../medusa/orders";
 import {
+  fitsExpressCheckout,
   savedAddressFor,
   canOpen,
   firstOpenStep,
@@ -479,5 +480,12 @@ describe("toOrderConfirmation", () => {
 
   it("is null for an order without an address", () => {
     expect(toOrderConfirmation({ ...order, shippingAddress: null }, hrefs, names, "/")).toBeNull();
+  });
+});
+
+describe("fitsExpressCheckout (bug audit 2026-12-19, H14)", () => {
+  it("offers the wallets only for a cart in the market's region", () => {
+    expect(fitsExpressCheckout({ regionId: "reg_eu" }, { id: "reg_eu" })).toBe(true);
+    expect(fitsExpressCheckout({ regionId: "reg_us" }, { id: "reg_eu" })).toBe(false);
   });
 });
