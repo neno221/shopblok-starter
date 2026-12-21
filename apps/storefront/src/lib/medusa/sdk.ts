@@ -31,6 +31,20 @@ export class MedusaRequestError extends Error {
   }
 }
 
+/**
+ * Whether Medusa answered about what was asked and said no. A rate limit, a 5xx and an answer with
+ * no status (not JSON) are `rejected` too, but say nothing about the cart or the link asked about.
+ */
+export function isRefusal(error: unknown): boolean {
+  return (
+    error instanceof MedusaRequestError &&
+    error.kind === "rejected" &&
+    error.status !== undefined &&
+    error.status !== 429 &&
+    error.status < 500
+  );
+}
+
 /** The wait Medusa's limiter names (`apps/backend/src/lib/rate-limit/middleware.ts`). */
 export const RETRY_AFTER = /retry after (\d{1,7}) s\.?$/;
 

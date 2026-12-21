@@ -190,3 +190,29 @@ describe("visitor compare store (T123)", () => {
     });
   });
 });
+
+describe("an own-domain market's link (bug audit 2026-12-19, H17)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetCompareStore();
+  });
+
+  it("keeps an https href through a toggle and a re-read", () => {
+    const own = { ...item(1), href: "https://shop.example/products/product-1" };
+    expect(toggleCompareItem("de-de", own)).toEqual({ ok: true, action: "added", count: 1 });
+    resetCompareStore();
+    expect(getCompareItems("de-de")).toEqual([own]);
+  });
+
+  it("still refuses every other absolute href", () => {
+    for (const href of [
+      "http://shop.example/products/tee",
+      "javascript:alert(1)",
+      "//shop.example/products/tee",
+      "data:text/html,x",
+      "data:image/png;base64,iVBORw0KGgo=",
+      "https://",
+    ])
+      expect(isStoredCompareItem({ ...item(1), href }), href).toBe(false);
+  });
+});

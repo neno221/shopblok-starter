@@ -137,6 +137,27 @@ describe("compare query & page builder (T123)", () => {
     ]);
   });
 
+  // Bug audit 2026-12-19, M15.
+  it("is sold out when the only variant in stock has no price in the region", () => {
+    const mixed = dto("prod_1", "one", true, 2);
+    const [first, second] = mixed.variants;
+    const product: ProductDto = {
+      ...mixed,
+      variants: [
+        { ...first!, available: false, stock: { status: "out" } },
+        { ...second!, price: null },
+      ],
+    };
+    const page = buildComparePage({
+      context,
+      messages: catalogs.en,
+      config: COMPARISON_DEFAULTS,
+      products: [product, dto("prod_2", "two")],
+      metadata: {},
+    });
+    expect(page.products.map((column) => column.available)).toEqual([false, true]);
+  });
+
   it("fetches uncached ratings via readProductRatings only when reviewsEnabled and showRating are true (SEC-06)", async () => {
     readComparisonTemplate.mockResolvedValue({
       id: 1,

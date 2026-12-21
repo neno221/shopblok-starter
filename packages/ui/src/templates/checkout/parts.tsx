@@ -19,6 +19,7 @@ import { formatMessage } from "@shopblok/i18n/format";
 import type { CheckoutPage } from "@shopblok/registry/contracts";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { Input } from "@shopblok/ui/atoms/input";
+import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
 import { AddressCard } from "@shopblok/ui/molecules/address-card";
 import { AddressForm, type AddressFormErrors } from "@shopblok/ui/molecules/address-form";
@@ -79,6 +80,8 @@ type CheckoutError = keyof Messages["templates"]["checkout"]["errors"];
 /** What a step's action answered: the form's error, and each field's (T34's kinds). */
 type CheckoutErrors = {
   form?: CheckoutError;
+  /** With `too-many` (M7 D142): the seconds to wait, said in whole minutes. */
+  retryAfter?: number;
   email?: keyof Messages["templates"]["checkout"]["contact"]["errors"];
   address?: AddressFormErrors;
   /** No shipping option chosen. */
@@ -154,10 +157,14 @@ function CheckoutRoot({
 /** A step's failure when no field is to blame: an alert at the top of the step. */
 function CheckoutFormError({
   error,
+  retryAfter,
   words,
+  locale,
 }: {
   error: CheckoutError | undefined;
+  retryAfter?: number;
   words: CheckoutCopy["page"];
+  locale: string;
 }) {
   if (error === undefined) return null;
   return (
@@ -167,7 +174,9 @@ function CheckoutFormError({
       className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm leading-snug text-foreground"
     >
       <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
-      <span className="min-w-0 wrap-break-word">{words.errors[error]}</span>
+      <span className="min-w-0 wrap-break-word">
+        {formatMessage(words.errors[error], { minutes: minutesToWait(retryAfter) }, locale)}
+      </span>
     </p>
   );
 }
@@ -428,7 +437,12 @@ function CheckoutStepContent({
   const props = { copy, locale, now, action, errors, prefetch, ids: checkoutIds(mainId), slots };
   return (
     <>
-      <CheckoutFormError error={errors.form} words={copy.page} />
+      <CheckoutFormError
+        error={errors.form}
+        retryAfter={errors.retryAfter}
+        words={copy.page}
+        locale={locale}
+      />
       {step.kind === "contact" ? (
         <ContactStep step={step} {...props} />
       ) : step.kind === "delivery" ? (

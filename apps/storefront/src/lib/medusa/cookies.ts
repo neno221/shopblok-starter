@@ -189,6 +189,8 @@ export async function setReceipt(orderId: string): Promise<void> {
   await write(COOKIE.receipt, value);
 }
 
+export const removeReceipt = () => clear(COOKIE.receipt);
+
 /** The order the receipt cookie names, when its signature is this server's; `undefined` otherwise. */
 export async function getReceiptOrderId(): Promise<string | undefined> {
   const value = await read(COOKIE.receipt);

@@ -503,3 +503,29 @@ describe("transferAction", () => {
     });
   });
 });
+
+describe("claimOrderAction when Medusa did not take the claim (bug audit 2026-12-19, M11)", () => {
+  const claim = { market: "en-de", number: "#1042", email: "anna@example.com" };
+
+  it("does not say sent for a rate limit or an error", async () => {
+    getCustomer.mockResolvedValue({ id: "cus_1" });
+    claimOrder.mockRejectedValue(new MedusaRequestError("limit", "rejected", 429));
+    expect(await claimOrderAction(claim)).toMatchObject({ ok: false, form: "too-many" });
+    claimOrder.mockRejectedValue(new MedusaRequestError("boom", "rejected", 500));
+    expect(await claimOrderAction(claim)).toMatchObject({ ok: false, form: "unavailable" });
+  });
+});
+
+describe("transferAction when Medusa gave no answer (PR 199 review, 4)", () => {
+  const transfer = { market: "en-de", orderId: "order_1", token: "tok", decision: "accept" };
+
+  it.each([
+    [new MedusaRequestError("limit", "rejected", 429), "too-many"],
+    [new MedusaRequestError("boom", "rejected", 500), "unavailable"],
+    [new MedusaRequestError("not json", "rejected"), "unavailable"],
+    [new MedusaRequestError("down", "unreachable"), "unavailable"],
+  ])("does not say the link is dead (%s)", async (error, form) => {
+    acceptOrderTransfer.mockRejectedValue(error);
+    expect(await transferAction(transfer)).toMatchObject({ ok: false, form });
+  });
+});

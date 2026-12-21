@@ -1038,6 +1038,8 @@ export const en = {
         rejected: "Your cart could not be changed. The item may be sold out.",
         unavailable: "The store could not be reached. Please try again in a moment.",
         invalid: "That quantity cannot be used. Enter a number from 1 to {max}.",
+        "too-many":
+          "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       },
     },
     checkout: {
@@ -1085,6 +1087,8 @@ export const en = {
         rejected: "The store could not accept this step. Check what you entered and try again.",
         unavailable: "The store could not be reached. Please try again in a moment.",
         incomplete: "Complete the steps before this one first.",
+        "too-many":
+          "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       },
       empty: {
         title: "Your cart is empty",
@@ -1368,6 +1372,8 @@ export const en = {
         mine: "This order is already in your account.",
         rejected: "The request could not be sent. Check the details and try again.",
         unavailable: "The store could not be reached. Please try again in a moment.",
+        "too-many":
+          "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
       },
     },
     journal: {

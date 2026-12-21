@@ -45,7 +45,7 @@
 - **Budgets & accepted exceptions**:
   - **Keyed First-Load JS (`D168`, `>= 3.0 KB` floor)**: Post-M9 keyed baseline PDP **319.1 / 339 KB** (**19.9 KB** headroom), listings **319.1 / 340 KB** (**20.9 KB** headroom).
   - **DS Screenshot History (`D51`, 200 MB cap)**: **187.24 / 200 MB** (**12.76 MB** left; M9 added **0 MB** with **0 unintended diffs**).
-  - **UI Strings Exact Count**: **931** (`e2e/ui-strings.spec.ts` and `payload/seed/ui-strings.test.ts`).
+  - **UI Strings Exact Count**: **934** (`e2e/ui-strings.spec.ts` and `payload/seed/ui-strings.test.ts`).
   - **Zero DB Migrations in M9**: **0** DB migrations (all M9 work runs on existing schemas + Redis/`Modules.LOCKING`).
   - **`pnpm audit --prod --audit-level=high`**: **0** (blocking CI gate).
   - **Runtime notes**: Storefront Vitest `testTimeout` 20 s; Next 16 Cache Components `redirect()`/`notFound()` after shell stream is 200; auth/account pages need `await connection()`; DS cell check D32 (`inline-flex min-h-11`).

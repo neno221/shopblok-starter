@@ -118,7 +118,12 @@ function CheckoutOnePage(props: CheckoutTemplateProps) {
                         id={ids.step(kind)}
                         token={`${kind}:${JSON.stringify(errors)}`}
                       />
-                      <CheckoutFormError error={errors.form} words={words} />
+                      <CheckoutFormError
+                        error={errors.form}
+                        retryAfter={errors.retryAfter}
+                        words={words}
+                        locale={locale}
+                      />
                       {step.kind === "contact" ? (
                         <ContactStep step={step} {...stepProps} />
                       ) : step.kind === "delivery" ? (

@@ -33,6 +33,7 @@ import { listSavedMethods } from "../../../../../lib/medusa/payment-methods";
 import { PaymentElementIsland } from "../../../../../components/checkout/stripe/payment-element-island";
 import { PlaceOrderIsland } from "../../../../../components/checkout/stripe/place-order-island";
 import { ExpressCheckoutIsland } from "../../../../../components/checkout/stripe/express";
+import { pathInHost } from "../../../../../lib/safe-redirect";
 import { SHELL_PREFETCH } from "../../../../../lib/site";
 import {
   canOpen,
@@ -49,6 +50,7 @@ import {
   type SavedChoice,
   paymentNames,
   toExpressRates,
+  fitsExpressCheckout,
   toShippingOption,
   withoutKeptPayment,
   type CheckoutStepId,
@@ -87,7 +89,13 @@ export async function generateMetadata(): Promise<Metadata> {
 const isStep = (value: string): value is CheckoutStepId =>
   (CHECKOUT_STEP_IDS as readonly string[]).includes(value);
 
-const FORM_ERRORS = new Set<CheckoutError>(["not-found", "rejected", "unavailable", "incomplete"]);
+const FORM_ERRORS = new Set<CheckoutError>([
+  "not-found",
+  "rejected",
+  "unavailable",
+  "incomplete",
+  "too-many",
+]);
 
 /** A failed step's answer as the template's errors. */
 function errorsOf(flash: Flash | null): CheckoutErrors {
@@ -98,6 +106,7 @@ function errorsOf(flash: Flash | null): CheckoutErrors {
     errors.form = FORM_ERRORS.has(flash.form as CheckoutError)
       ? (flash.form as CheckoutError)
       : "rejected";
+  if (errors.form === "too-many") errors.retryAfter = flash.retryAfter ?? 60;
   const email = fields.email;
   if (email !== undefined)
     errors.email = (flash.values?.email ?? "").trim() === "" ? "required" : "pattern";
@@ -136,7 +145,7 @@ export default async function CheckoutStepPage({ params, searchParams }: Props) 
     return (
       <HeldCart
         words={words.held}
-        signInHref={`${context.url("/login")}?next=${encodeURIComponent(context.url(`/checkout/${requested}`))}`}
+        signInHref={`${context.url("/login")}?next=${encodeURIComponent(pathInHost(context.url(`/checkout/${requested}`)))}`}
       />
     );
   if (read === null || read.cart === null || read.cart.lines.length === 0)
@@ -198,7 +207,11 @@ export default async function CheckoutStepPage({ params, searchParams }: Props) 
   // M6 T102 (D120): the express rail's wallets, with Stripe on, on the contact step of the
   // `express-rail` layout, for a cart with a shipping option a wallet can offer.
   const rates =
-    stripe !== null && variant === "express-rail" && content.kind === "contact"
+    stripe !== null &&
+    variant === "express-rail" &&
+    content.kind === "contact" &&
+    // H14: not for a cart still in another region's currency.
+    fitsExpressCheckout(cart, context.region)
       ? toExpressRates(
           await listShippingOptions(cart.id, cart.currencyCode, market.medusaLocale),
           cart.shippingMethod?.optionId,
@@ -224,6 +237,7 @@ export default async function CheckoutStepPage({ params, searchParams }: Props) 
                     address: words.express.address,
                     changed: words.express.changed,
                     failed: words.express.failed,
+                    tooMany: messages.organisms.expressCheckout.errors.tooMany,
                   }}
                 />
               ),

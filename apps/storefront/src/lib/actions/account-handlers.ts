@@ -21,7 +21,7 @@ import { regionStripeKey } from "../medusa/payment";
 import { listSavedMethods, removeSavedMethod, startSetup } from "../medusa/payment-methods";
 import { MedusaRequestError } from "../medusa/sdk";
 import { toAddressInput } from "../view-models/address";
-import { action, ActionError, FieldsError } from "./action";
+import { action, ActionError, FieldsError, throwIfNotAnswered } from "./action";
 import { contextFor, formText as text, marketKey } from "./inputs";
 import { addressErrors, keepFormatFields } from "./checkout-handlers";
 
@@ -281,9 +281,10 @@ export const claimOrderAction = action(
     try {
       await claimOrder(number, email, mailTarget(context.market, context.map));
     } catch (error) {
+      if (error instanceof MedusaRequestError) throwIfNotAnswered(error);
       // Any other refusal (no such order, another account's, a transfer already open) is "sent"
       // too: an answer of its own would tell that the number and the e-mail match an order.
-      // Only a session that ended and an outage are said.
+      // Only a session that ended, a rate limit and an outage are said.
       if (
         error instanceof MedusaRequestError &&
         error.kind === "rejected" &&
@@ -312,10 +313,16 @@ export const transferAction = action(
   transferSchema,
   async ({ market, orderId, token, decision }) => {
     await contextFor(market);
-    const done =
-      decision === "accept"
-        ? await acceptOrderTransfer(orderId, token)
-        : await declineOrderTransfer(orderId, token);
+    let done: boolean;
+    try {
+      done =
+        decision === "accept"
+          ? await acceptOrderTransfer(orderId, token)
+          : await declineOrderTransfer(orderId, token);
+    } catch (error) {
+      if (error instanceof MedusaRequestError) throwIfNotAnswered(error);
+      throw error;
+    }
     return {
       outcome: done ? (decision === "accept" ? "accepted" : "declined") : "failed",
     } as const;

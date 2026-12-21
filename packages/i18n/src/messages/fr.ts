@@ -940,6 +940,8 @@ export const fr: Messages = {
         rejected: "Votre panier n’a pas pu être modifié. L’article est peut-être épuisé.",
         unavailable: "La boutique est injoignable pour le moment. Réessayez dans un instant.",
         invalid: "Cette quantité n’est pas possible. Saisissez un nombre de 1 à {max}.",
+        "too-many":
+          "Trop de tentatives. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
       },
     },
     checkout: {
@@ -984,6 +986,8 @@ export const fr: Messages = {
           "La boutique n’a pas pu accepter cette étape. Vérifiez vos informations et réessayez.",
         unavailable: "La boutique est injoignable pour le moment. Réessayez dans un instant.",
         incomplete: "Terminez d’abord les étapes précédentes.",
+        "too-many":
+          "Trop de tentatives. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
       },
       empty: {
         title: "Votre panier est vide",
@@ -1253,6 +1257,8 @@ export const fr: Messages = {
         mine: "Cette commande est déjà dans votre compte.",
         rejected: "La demande n’a pas pu être envoyée. Vérifiez les informations et réessayez.",
         unavailable: "La boutique est injoignable pour le moment. Réessayez dans un instant.",
+        "too-many":
+          "Trop de tentatives. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",
       },
     },
     journal: {
