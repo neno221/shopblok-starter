@@ -591,7 +591,7 @@ test.describe("the admin bootstrap made", () => {
     await page.goto(`/admin/collections/pages/${created.id}?locale=en`);
     const greekStatus = page.locator('.translation-status [data-language="el"]');
     await expect(greekStatus).toContainText("1 to translate");
-    const link = greekStatus.getByRole("link", { name: /Promo banner 1 › Heading$/ });
+    const link = greekStatus.getByRole("link", { name: /Promo banner 1 › Heading \(Ελληνικά\)$/ });
     await expect(link).toHaveAttribute("href", "?locale=el#field-layout__0__heading");
 
     // The list's column, from one read of the list page in every language.
