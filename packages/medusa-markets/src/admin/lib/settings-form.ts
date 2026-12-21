@@ -1,4 +1,6 @@
-import { localesOfLanguage } from "./format";
+import supportedLanguages from "@shopblok/i18n/languages.json";
+
+import { localesOfLanguage, storeLanguages } from "./format";
 import type { MarketsOverview, SettingsBody } from "./types";
 
 // What the Store drawer starts from and what it sends. A save carries only what the admin changed
@@ -23,20 +25,39 @@ export const showsLocale = (overview: MarketsOverview, code: string): boolean =>
   localesOfLanguage(overview.locales, code).length >= 2 || localeIsGone(overview, code);
 
 /**
+ * The languages the Store panel and its drawer list: those of the countries, then those the store
+ * has two or more locales of, whose locale has to be chosen here before a country can take them.
+ * Only supported content languages are added: the server refuses a whole save for any other.
+ */
+export const panelLanguages = (overview: MarketsOverview): string[] => [
+  ...new Set([
+    ...overview.countries.flatMap((country) => country.languages),
+    ...storeLanguages(overview.locales).filter(
+      (code) =>
+        (supportedLanguages as string[]).includes(code) &&
+        localesOfLanguage(overview.locales, code).length >= 2,
+    ),
+  ]),
+];
+
+/**
  * The locale a language's form starts from: the saved one while it is still one of the store's,
- * else the first store locale of that language, or "" when the store has none.
+ * else the first store locale of that language, or "" when the store has none. A language with no
+ * saved row and two or more locales starts at "", so an unrelated save never picks one.
  */
 export const startLocale = (overview: MarketsOverview, code: string): string => {
   const saved = rowOf(overview, code)?.medusa_locale;
   if (saved !== undefined && overview.locales.includes(saved)) return saved;
-  return localesOfLanguage(overview.locales, code)[0] ?? "";
+  const choices = localesOfLanguage(overview.locales, code);
+  if (saved === undefined && choices.length > 1) return "";
+  return choices[0] ?? "";
 };
 
 /** The form's values. */
 export type SettingsForm = {
   primary: string;
   fallback: string;
-  /** Per language in use: the `<html lang>` text and the chosen store locale. */
+  /** Per listed language: the `<html lang>` text and the chosen store locale. */
   htmlLang: Record<string, string>;
   locale: Record<string, string>;
   /** Send the primary country although it is unchanged, so the default region follows it. */
@@ -46,11 +67,11 @@ export type SettingsForm = {
 /** The body of the save: only the fields whose value differs from what is saved. */
 export const settingsBody = (
   overview: MarketsOverview,
-  languagesInUse: string[],
+  listedLanguages: string[],
   form: SettingsForm,
 ): SettingsBody => {
   const { settings } = overview;
-  const languages = languagesInUse
+  const languages = listedLanguages
     .filter((code) => form.locale[code] !== "")
     .filter((code) => {
       const row = rowOf(overview, code);

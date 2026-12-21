@@ -63,6 +63,19 @@ function markets(container: MedusaContainer) {
   }>("markets");
 }
 
+/** Deletes the module's rows of the named kinds, as a seed that never got to write them left it. */
+async function deleteRows(
+  container: MedusaContainer,
+  kinds: ("MarketCountries" | "MarketLanguages" | "MarketSettings")[],
+) {
+  const service =
+    container.resolve<Record<string, (arg?: unknown) => Promise<{ id: string }[]>>>("markets");
+  for (const kind of kinds) {
+    const rows = await service[`list${kind}`]!();
+    await service[`delete${kind}`]!(rows.map((row) => row.id));
+  }
+}
+
 async function storeDefaultRegion(container: MedusaContainer): Promise<string | null> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY);
   const { data } = await query.graph({ entity: "store", fields: ["default_region_id"] });
@@ -145,6 +158,65 @@ medusaIntegrationTestRunner({
           (await markets(container).readCountries()).find((c) => c.code === "ch")?.time_zone,
         ).toBe("Europe/Berlin");
         expect(await markets(container).readCountries()).toHaveLength(6);
+      });
+
+      it("finishes a seed that stopped before the settings, and leaves an edited country alone", async () => {
+        const container = getContainer();
+        await seedStore(container);
+        const region = await storeDefaultRegion(container);
+        const query = container.resolve(ContainerRegistrationKeys.QUERY);
+        const { data: stores } = await query.graph({ entity: "store", fields: ["id"] });
+        await saveCountry("ch", { time_zone: "Europe/Berlin" });
+        await deleteRows(container, ["MarketSettings"]);
+        await updateStoresWorkflow(container).run({
+          input: { selector: { id: stores[0]!.id }, update: { default_region_id: null } },
+        });
+
+        await seedMarkets({ container, args: [] } as never);
+
+        expect(await markets(container).readSettings()).toEqual({
+          primary_country: fixtureMap.primaryCountry,
+          fallback_market: fixtureMap.fallbackMarket,
+        });
+        expect(await storeDefaultRegion(container)).toBe(region);
+        expect(
+          (await markets(container).readCountries()).find((c) => c.code === "ch")?.time_zone,
+        ).toBe("Europe/Berlin");
+      });
+
+      it("leaves no language row behind when the seed cannot write the countries", async () => {
+        const container = getContainer();
+        await seedStore(container);
+        await deleteRows(container, ["MarketCountries", "MarketLanguages", "MarketSettings"]);
+        const service = container.resolve<{
+          createMarketCountries(row: unknown): Promise<unknown>;
+        }>("markets");
+        const failing = jest
+          .spyOn(service, "createMarketCountries")
+          .mockRejectedValue(new Error("countries down"));
+
+        await expect(seedMarkets({ container, args: [] } as never)).rejects.toThrow(
+          "countries down",
+        );
+        expect(failing).toHaveBeenCalled();
+        failing.mockRestore();
+
+        expect(await markets(container).readLanguages()).toEqual([]);
+        expect(await markets(container).readCountries()).toEqual([]);
+      });
+
+      it("lets a country take a language of two store locales once its locale is chosen", async () => {
+        const container = getContainer();
+        await seedStore(container);
+        await addStoreLocales(container, ["pt-BR", "pt-PT"]);
+        const languages = ["de", "fr", "pt"];
+        expect((await saveCountry("ch", { languages })).status).toBe(400);
+
+        const settings = await saveSettings({
+          languages: [{ code: "pt", medusa_locale: "pt-PT", html_lang: null }],
+        });
+        expect(settings.status).toBe(200);
+        expect((await saveCountry("ch", { languages })).status).toBe(200);
       });
 
       it("shows a country added to a region as a closed market until it is saved", async () => {

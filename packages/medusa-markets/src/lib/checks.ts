@@ -213,13 +213,14 @@ export function planCountrySave(state: MarketsState, input: CountrySaveInput): C
   }
 
   // The domain and the time zone.
+  const domainInvalid: Problem = {
+    code: "domain_invalid",
+    path: "domain",
+    message: `"${input.domain}" is not a domain. Use a bare host such as shop.example.cy.`,
+  };
   if (domain !== null) {
     if (!isHostname(domain)) {
-      problems.push({
-        code: "domain_invalid",
-        path: "domain",
-        message: `"${input.domain}" is not a domain. Use a bare host such as shop.example.cy.`,
-      });
+      problems.push(domainInvalid);
     } else {
       const owner = state.countries.find((row) => row.code !== code && row.domain === domain);
       if (owner) {
@@ -230,6 +231,9 @@ export function planCountrySave(state: MarketsState, input: CountrySaveInput): C
         });
       }
     }
+  } else if (input.domain?.trim()) {
+    // Text with no host in it ("https://", ":443") is a typo, not a request to clear the domain.
+    problems.push(domainInvalid);
   }
   if (timeZone !== null && !isTimeZone(timeZone)) {
     problems.push({

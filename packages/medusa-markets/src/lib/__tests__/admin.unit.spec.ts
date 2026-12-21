@@ -10,6 +10,7 @@ import {
 import { failureOf, refusalOnEdit } from "../../admin/lib/refusal";
 import {
   localeIsGone,
+  panelLanguages,
   settingsBody,
   showsLocale,
   startLocale,
@@ -262,6 +263,43 @@ describe("the Store drawer's form", () => {
       expect(settingsBody(gone, inUse, form({ locale: start }))).toEqual({
         languages: [{ code: "de", medusa_locale: "de-AT", html_lang: "de-AT" }],
       });
+    });
+  });
+
+  describe("a language of two store locales that no country uses", () => {
+    const locales = ["en-US", "de-DE", "pt-BR", "pt-PT"];
+    const countries = [{ languages: ["en", "de"] }] as AdminOverview["countries"];
+    const unused = overview({ locales, countries });
+    const listed = panelLanguages(unused);
+    const start = Object.fromEntries(listed.map((code) => [code, startLocale(unused, code)]));
+    const htmlLang = { en: "", de: "de-AT", pt: "" };
+
+    it("is listed, with nothing chosen", () => {
+      expect(listed).toContain("pt");
+      expect(start.pt).toBe("");
+    });
+
+    it("sends no language with an unrelated change", () => {
+      expect(
+        settingsBody(unused, listed, form({ locale: start, htmlLang, fallback: "de-de" })),
+      ).toEqual({ fallback_market: "de-de" });
+    });
+
+    it("sends exactly its row once a locale is chosen", () => {
+      expect(
+        settingsBody(unused, listed, form({ locale: { ...start, pt: "pt-PT" }, htmlLang })),
+      ).toEqual({ languages: [{ code: "pt", medusa_locale: "pt-PT", html_lang: null }] });
+    });
+
+    it("is not listed when Payload has no such content language", () => {
+      expect(panelLanguages(overview({ locales: ["en-US", "is-IS", "is-XX"] }))).not.toContain(
+        "is",
+      );
+    });
+
+    it("lists a language a country uses once", () => {
+      const two = overview({ locales: ["en-US", "de-DE", "de-CH"], countries });
+      expect(panelLanguages(two)).toEqual(["en", "de"]);
     });
   });
 });
