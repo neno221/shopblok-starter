@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return noindexMetadata((templates) => templates.orderLookup.title);
 }
 
-const FORM_ERRORS = new Set(["mine", "rejected", "unavailable"]);
+const FORM_ERRORS = new Set(["mine", "rejected", "unavailable", "too-many"]);
 
 function errorsOf(flash: Flash | null) {
   if (flash === null) return {};
@@ -30,8 +30,10 @@ function errorsOf(flash: Flash | null) {
       ? {}
       : {
           form: (FORM_ERRORS.has(flash.form) ? flash.form : "rejected") as
-            "mine" | "rejected" | "unavailable",
+            "mine" | "rejected" | "unavailable" | "too-many",
         }),
+    // Bug audit 2026-12-19, M11: the claim's rate limit, with its wait.
+    ...(flash.form === "too-many" ? { retryAfter: flash.retryAfter ?? 60 } : {}),
     ...(fields.number === undefined
       ? {}
       : {

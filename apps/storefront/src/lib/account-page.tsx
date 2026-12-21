@@ -10,6 +10,7 @@ import { authPageContext, noindexMetadata, type AuthPageContext } from "./auth-p
 import type { Flash } from "./flash";
 import { getCustomer, type CustomerDto } from "./medusa/customer";
 import { listOrders } from "./medusa/orders";
+import { pathInHost } from "./safe-redirect";
 import { SHELL_PREFETCH } from "./site";
 import { canReturn, toAccountNav, toOrderTable, type AccountSection } from "./view-models/account";
 
@@ -28,12 +29,6 @@ export async function accountPageContext(): Promise<AccountPageContext> {
 export const accountMetadata = (title: (account: Messages["templates"]["account"]) => string) =>
   noindexMetadata((templates) => title(templates.account));
 
-/** A public URL as a path of this host (a market on its own domain has a full URL). */
-const localPath = (url: string) => {
-  const parsed = new URL(url, "http://localhost");
-  return `${parsed.pathname}${parsed.search}`;
-};
-
 /** The sign-in, in an account page's place, coming back to `path` (a path inside the market). */
 export function SignInFirst({ page, path }: { page: AccountPageContext; path: string }) {
   const { market, messages, hrefs, context } = page;
@@ -44,7 +39,7 @@ export function SignInFirst({ page, path }: { page: AccountPageContext; path: st
         kind: "login",
         email: "",
         notice: "sign-in-required",
-        next: localPath(context.url(path)),
+        next: pathInHost(context.url(path)),
         registerHref: hrefs.register,
         forgotHref: hrefs.forgot,
       }}

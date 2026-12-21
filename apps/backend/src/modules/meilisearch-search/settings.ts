@@ -79,6 +79,9 @@ export function retrievablePaths(definition: Definition): string[] {
   ];
 }
 
+/** The most hits one index answers a query with (Meilisearch's `maxTotalHits`). */
+export const MAX_TOTAL_HITS = 10_000;
+
 /**
  * Meilisearch's settings for an index of this definition, in one call (settings first: Meilisearch
  * creates the index with them, ADR 0002 "Found on the way" 6).
@@ -136,7 +139,7 @@ export function indexSettings(definition: Definition, language?: string) {
     },
     distinctAttribute: definition.settings.distinct_attribute ?? null,
     faceting: { maxValuesPerFacet: 200, sortFacetValuesBy: { "*": "count" as const } },
-    pagination: { maxTotalHits: 10_000 },
+    pagination: { maxTotalHits: MAX_TOTAL_HITS },
     localizedAttributes: language ? [{ locales: [language], attributePatterns: ["*"] }] : [],
   };
 }

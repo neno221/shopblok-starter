@@ -6,6 +6,7 @@ import {
   createWorkflow,
 } from "@medusajs/framework/workflows-sdk";
 
+import { isUniqueViolation } from "../../lib/db-errors";
 import {
   NON_BUYER_MESSAGE,
   defaultReviewLanguage,
@@ -149,8 +150,7 @@ const createReviewStep = createStep(
       const created = await reviewsService.createReviews(prepared);
       return new StepResponse(created, created.id);
     } catch (error) {
-      const code = (error as { code?: unknown } | null)?.code;
-      if (code === "23505") {
+      if (isUniqueViolation(error)) {
         throw new MedusaError(
           MedusaError.Types.CONFLICT,
           "You have already reviewed this product.",

@@ -33,10 +33,18 @@ export function isSafeUrl(value: unknown, mode: 0 | 1 | 2): value is string {
   );
 }
 
+/**
+ * A stored link: this site's path, or `https://`, which a market on its own domain has
+ * (bug audit 2026-12-19, H17). Not the data picture that mode 2 also takes.
+ */
+export function isSafeHref(value: unknown): value is string {
+  return isSafeUrl(value, 2) && !value.startsWith("data:");
+}
+
 export function isStoredCompareItem(value: unknown): value is CompareItem {
   if (!isObj(value) || !isStr(value.id) || !value.id || !isStr(value.title) || !value.title)
     return false;
-  if (!isSafeUrl(value.href, 0)) return false;
+  if (!isSafeHref(value.href)) return false;
   const img = value.image;
   return (
     img === undefined ||

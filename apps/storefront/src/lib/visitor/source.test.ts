@@ -8,6 +8,7 @@ import {
   setVisitor,
   setWishlist,
 } from "./store";
+import { clearGuestWishlist, resetGuestWishlistStore, toggleGuestWishlist } from "./wishlist";
 
 afterEach(() => resetVisitor());
 
@@ -85,6 +86,36 @@ describe("loadVisitor (D60: the island's source)", () => {
     );
     expect(await loading).toBe(true);
     expect(getSnapshot()).toMatchObject({ wishlist: ["prod_Live1"] });
+  });
+
+  it("merges a list held in memory because storage is blocked (M16)", async () => {
+    const blocked = () => {
+      throw new Error("SecurityError");
+    };
+    vi.stubGlobal("window", {
+      localStorage: { getItem: blocked, setItem: blocked, removeItem: blocked },
+    });
+    try {
+      toggleGuestWishlist("prod_Mem1");
+      const merge = vi.fn(async () => ({ ok: true, data: { productIds: ["prod_Mem1"] } }));
+      await loadVisitor(
+        "el-cy",
+        "/",
+        answer({
+          cartCount: 0,
+          customer: { firstName: "A" },
+          suggestion: null,
+          wishlist: [],
+        }) as unknown as typeof fetch,
+        merge as never,
+      );
+      expect(merge).toHaveBeenCalledWith({ market: "el-cy", items: [{ productId: "prod_Mem1" }] });
+      expect(getSnapshot()).toMatchObject({ wishlist: ["prod_Mem1"] });
+    } finally {
+      clearGuestWishlist();
+      resetGuestWishlistStore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("leaves the store unknown when the answer is an error or not a visitor", async () => {

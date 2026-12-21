@@ -1,4 +1,4 @@
-import { LANGUAGES } from "@shopblok/i18n/languages";
+import { directionOf, LANGUAGES } from "@shopblok/i18n/languages";
 import type { Locale } from "payload";
 
 // The language lists live in `@shopblok/i18n` (M4b, T73): the markets plugin in Medusa checks a
@@ -6,9 +6,6 @@ import type { Locale } from "payload";
 // that the list only grows, are on `LANGUAGES` there.
 // `DEFAULT_LOCALE` too: `LANGUAGES` starts from it.
 export { DEFAULT_LOCALE, EU_LANGUAGES, EXTRA_LANGUAGES, LANGUAGES } from "@shopblok/i18n/languages";
-
-/** Right-to-left languages among `LANGUAGES`. */
-const RTL_LANGUAGES: ReadonlySet<string> = new Set(["ar", "fa", "he"]);
 
 /** The language's name in itself ("Ελληνικά", "Deutsch"), from the runtime's ICU data. */
 export function languageLabel(code: string): string {
@@ -24,5 +21,5 @@ export function languageLabel(code: string): string {
 export const LOCALES: Locale[] = LANGUAGES.map((code) => ({
   code,
   label: languageLabel(code),
-  ...(RTL_LANGUAGES.has(code) ? { rtl: true } : {}),
+  ...(directionOf(code) === "rtl" ? { rtl: true } : {}),
 }));

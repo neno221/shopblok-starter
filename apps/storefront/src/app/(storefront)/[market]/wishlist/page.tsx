@@ -15,6 +15,7 @@ import { getCustomer } from "../../../../lib/medusa/customer";
 import { getCustomerWishlist } from "../../../../lib/medusa/wishlist";
 import { SHELL_PREFETCH } from "../../../../lib/site";
 import { resolveWishlistEntries } from "../../../../lib/wishlist-page";
+import { pathInHost } from "../../../../lib/safe-redirect";
 
 // Dynamic and blocking (`instant = false`): signed-in wishlists read Medusa per request and
 // guest wishlists hydrate from `localStorage` via `GuestWishlistIsland` (ADR 0004, D164).
@@ -44,7 +45,7 @@ export default async function WishlistPageRoute({ searchParams }: Props) {
 
   const copy = wishlistCopy(messages);
   const continueHref = url("/store");
-  const wishlistPath = new URL(url("/wishlist"), "http://localhost").pathname;
+  const wishlistPath = pathInHost(url("/wishlist"));
   const loginHref = `${url("/login")}?next=${encodeURIComponent(wishlistPath)}`;
 
   if (customer === null) {

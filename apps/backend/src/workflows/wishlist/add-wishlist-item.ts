@@ -6,6 +6,7 @@ import {
   createWorkflow,
 } from "@medusajs/framework/workflows-sdk";
 
+import { isUniqueViolation } from "../../lib/db-errors";
 import {
   WISHLIST_MAX_ITEMS,
   toPublicWishlistItem,
@@ -98,6 +99,22 @@ const validateWishlistProductStep = createStep(
   },
 );
 
+/** The item is already there: it takes the variant this request names, if it names another. */
+async function keepExistingItem(
+  wishlistService: WishlistModuleService,
+  row: WishlistItemRow,
+  variantId: string | null,
+): Promise<{ targetItem: WishlistItemDto; compensation: AddItemCompensation }> {
+  if (variantId === null || row.variant_id === variantId) {
+    return { targetItem: toPublicWishlistItem(row), compensation: { kind: "noop" } };
+  }
+  await wishlistService.updateWishlistItems({ id: row.id, variant_id: variantId });
+  return {
+    targetItem: toPublicWishlistItem({ ...row, variant_id: variantId }),
+    compensation: { kind: "updated", id: row.id, previousVariantId: row.variant_id },
+  };
+}
+
 const addWishlistItemStep = createStep(
   "add-wishlist-item",
   async (input: ValidatedAddInput, { container }) => {
@@ -116,17 +133,11 @@ const addWishlistItemStep = createStep(
     let targetItem: WishlistItemDto;
 
     if (existing[0]) {
-      const row = existing[0] as unknown as WishlistItemRow;
-      if (input.variant_id !== null && row.variant_id !== input.variant_id) {
-        await wishlistService.updateWishlistItems({
-          id: row.id,
-          variant_id: input.variant_id,
-        });
-        compensation = { kind: "updated", id: row.id, previousVariantId: row.variant_id };
-        targetItem = toPublicWishlistItem({ ...row, variant_id: input.variant_id });
-      } else {
-        targetItem = toPublicWishlistItem(row);
-      }
+      ({ targetItem, compensation } = await keepExistingItem(
+        wishlistService,
+        existing[0] as unknown as WishlistItemRow,
+        input.variant_id,
+      ));
     } else {
       const activeItems = await wishlistService.listWishlistItems(
         { wishlist_id: wishlist.id },
@@ -148,14 +159,17 @@ const addWishlistItemStep = createStep(
         compensation = { kind: "created", id: created.id };
         targetItem = toPublicWishlistItem(created as unknown as WishlistItemRow);
       } catch (error) {
-        const code = (error as { code?: unknown } | null)?.code;
-        if (code !== "23505") throw error;
+        if (!isUniqueViolation(error)) throw error;
         const raced = await wishlistService.listWishlistItems(
           { wishlist_id: wishlist.id, product_id: input.product_id },
           { take: 1, select: ["id", "product_id", "variant_id", "created_at"] },
         );
         if (!raced[0]) throw error;
-        targetItem = toPublicWishlistItem(raced[0] as unknown as WishlistItemRow);
+        ({ targetItem, compensation } = await keepExistingItem(
+          wishlistService,
+          raced[0] as unknown as WishlistItemRow,
+          input.variant_id,
+        ));
       }
     }
 

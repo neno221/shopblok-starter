@@ -18,8 +18,15 @@ vi.mock("./cart-handlers", () => ({
   updateLineAction: vi.fn(async () => refused),
 }));
 vi.mock("./checkout-handlers", () => ({}));
+const limited = { ok: false, form: "too-many", errors: {}, retryAfter: 300 };
+vi.mock("./account-handlers", () => ({
+  ADDRESS_FIELDS: [],
+  saveProfileAction: vi.fn(async () => limited),
+}));
 
 const { applyPromoForm, removePromoForm } = await import("./forms");
+const { saveProfileForm } = await import("./account-forms");
+const { removeLineAction } = await import("./cart-handlers");
 
 const code = (value: string) => {
   const data = new FormData();
@@ -50,5 +57,34 @@ describe("the cart page's promotion forms", () => {
       "redirect /us/cart?f=key",
     );
     expect(leaveFlash).toHaveBeenCalledWith("/us/cart", { form: "unavailable", errors: {} });
+  });
+});
+
+// Bug audit 2026-12-19, M12: without the wait in the flash, the page always says one minute.
+describe("a rate limit's wait", () => {
+  it("is kept by a cart form", async () => {
+    vi.mocked(removeLineAction).mockResolvedValueOnce({
+      ok: false,
+      form: "too-many",
+      errors: {},
+      retryAfter: 300,
+    });
+    const { removeLineForm } = await import("./forms");
+    await expect(removeLineForm("en-us", new FormData())).rejects.toThrow("redirect");
+    expect(leaveFlash).toHaveBeenCalledWith("/us/cart", {
+      form: "too-many",
+      errors: {},
+      retryAfter: 300,
+    });
+  });
+
+  it("is kept by an account form", async () => {
+    await expect(saveProfileForm("en-us", new FormData())).rejects.toThrow("redirect");
+    expect(leaveFlash).toHaveBeenCalledWith("/us/account/profile", {
+      form: "too-many",
+      errors: {},
+      values: {},
+      retryAfter: 300,
+    });
   });
 });

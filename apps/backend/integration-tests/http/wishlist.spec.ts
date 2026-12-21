@@ -155,6 +155,124 @@ medusaIntegrationTestRunner({
         expect(mergeRes.status).toBe(401);
       });
 
+      // Each request reads before it writes, so simultaneous ones lose to the unique indexes.
+      async function raceSetup(handle: string, email: string) {
+        const container = getContainer();
+        const categoryId = await createCategory(container, SHIRTS_CATEGORY, `${handle}-cat`);
+        const collectionId = await createCollection(container, `${handle} collection`);
+        const productId = await createProduct(container, seeded, {
+          handle,
+          categoryId,
+          collectionId,
+          text: LINEN_SHIRT,
+        });
+        const customer = await createCustomerWithToken(container, email, "Race", "Wish");
+        const service = container.resolve<WishlistModuleService>(WISHLIST_MODULE);
+        const expectOneItem = async () => {
+          const wishlists = await service.listWishlists({ customer_id: customer.id });
+          expect(wishlists).toHaveLength(1);
+          const items = await service.listWishlistItems({ wishlist_id: wishlists[0]!.id });
+          expect(items.map((item) => item.product_id)).toEqual([productId]);
+        };
+        return { productId, customer, service, expectOneItem };
+      }
+
+      const fire = (token: string, path: string, body: object) =>
+        Promise.all(
+          Array.from({ length: 8 }, () =>
+            api.post(path, body, {
+              headers: customerHeaders(token, "198.51.100.30", "POST", path),
+              ...anyStatus,
+            }),
+          ),
+        );
+
+      it("answers concurrent first adds of one product with one wishlist and one item", async () => {
+        const { productId, customer, expectOneItem } = await raceSetup(
+          "wishlist-race-add",
+          "race-add@example.com",
+        );
+
+        const responses = await fire(customer.token, "/store/customers/me/wishlist/items", {
+          product_id: productId,
+        });
+
+        expect(responses.map((res) => res.status)).toEqual(Array(8).fill(201));
+        for (const res of responses) expect(res.data.product_ids).toEqual([productId]);
+        await expectOneItem();
+      });
+
+      it("answers concurrent merges with one wishlist and one item", async () => {
+        const { productId, customer, expectOneItem } = await raceSetup(
+          "wishlist-race-merge",
+          "race-merge@example.com",
+        );
+
+        const responses = await fire(customer.token, "/store/customers/me/wishlist/merge", {
+          items: [{ product_id: productId }],
+        });
+
+        expect(responses.map((res) => res.status)).toEqual(Array(8).fill(200));
+        for (const res of responses) expect(res.data.product_ids).toEqual([productId]);
+        await expectOneItem();
+      });
+
+      it("returns the existing wishlist when its first read missed it", async () => {
+        const { customer, service } = await raceSetup(
+          "wishlist-race-miss",
+          "race-miss@example.com",
+        );
+        const first = await service.getOrCreateWishlist(customer.id, salesChannelId);
+
+        // The insert now fails on the unique index, and the re-read has to work after it.
+        const read = jest.spyOn(service, "listWishlists").mockResolvedValueOnce([]);
+        try {
+          const second = await service.getOrCreateWishlist(customer.id, salesChannelId);
+          expect(second.id).toBe(first.id);
+          expect(read).toHaveBeenCalledTimes(2);
+        } finally {
+          read.mockRestore();
+        }
+      });
+
+      it("keeps the variant of an add that lost the race for its item", async () => {
+        const { productId, customer, service } = await raceSetup(
+          "wishlist-race-variant",
+          "race-variant@example.com",
+        );
+        const { data: variants } = await getContainer()
+          .resolve(ContainerRegistrationKeys.QUERY)
+          .graph({
+            entity: "product_variant",
+            fields: ["id"],
+            filters: { product_id: productId },
+          });
+        const variantId = variants[0]!.id;
+        const wishlist = await service.getOrCreateWishlist(customer.id, salesChannelId);
+        await service.createWishlistItems({ wishlist_id: wishlist.id, product_id: productId });
+
+        // Only the first read misses the stored item; the later ones are real.
+        const read = jest.spyOn(service, "listWishlistItems").mockResolvedValueOnce([]);
+        try {
+          const path = "/store/customers/me/wishlist/items";
+          const res = await api.post(
+            path,
+            { product_id: productId, variant_id: variantId },
+            {
+              headers: customerHeaders(customer.token, "198.51.100.31", "POST", path),
+              ...anyStatus,
+            },
+          );
+
+          expect(res.status).toBe(201);
+          expect(res.data.item.variant_id).toBe(variantId);
+        } finally {
+          read.mockRestore();
+        }
+        const items = await service.listWishlistItems({ wishlist_id: wishlist.id });
+        expect(items.map((item) => item.variant_id)).toEqual([variantId]);
+      });
+
       it("adds, deduplicates, orders newest-first, removes, and isolates customers", async () => {
         const container = getContainer();
         const categoryId = await createCategory(container, SHIRTS_CATEGORY, "wishlist-shirts");

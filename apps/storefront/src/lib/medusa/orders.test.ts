@@ -253,3 +253,20 @@ describe("getOrderNumber (T53, SEC-03)", () => {
     expect(await getOrderNumber("order_1", "tok_wrong")).toBeNull();
   });
 });
+
+describe("answering an order transfer (PR 199 review, 4)", () => {
+  it.each(["acceptOrderTransfer", "declineOrderTransfer"] as const)(
+    "%s is false for a refusal only",
+    async (name) => {
+      const orders = await import("./orders");
+      stubMedusaFetch(() => ({ status: 400, body: { message: "used" } }));
+      expect(await orders[name]("order_1", "tok")).toBe(false);
+      for (const status of [429, 500]) {
+        stubMedusaFetch(() => ({ status, body: { message: "no" } }));
+        await expect(orders[name]("order_1", "tok")).rejects.toMatchObject({ status });
+      }
+      vi.stubGlobal("fetch", () => Promise.reject(new TypeError("fetch failed")));
+      await expect(orders[name]("order_1", "tok")).rejects.toMatchObject({ kind: "unreachable" });
+    },
+  );
+});

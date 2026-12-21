@@ -448,6 +448,20 @@ medusaIntegrationTestRunner({
             values: [{ value: shirtsId, count: 1 }],
           });
         });
+
+        it("counts a product once in a range facet", async () => {
+          const searchModule = getContainer().resolve(Modules.SEARCH);
+          const answer = await searchModule.search({
+            entity: "product",
+            search_options: {
+              locales: ["el-GR", "en-US"],
+              facets: [{ field: "min_price_eur", type: "range", ranges: [{ from: 49, to: 50 }] }],
+            },
+          });
+
+          // The linen shirt and the wool sweater, each in both locales' indexes.
+          expect(answer.facets?.min_price_eur).toMatchObject({ ranges: [{ count: 2 }] });
+        });
       });
 
       describe("T10: the request's locale reaches the search through the middleware", () => {

@@ -78,7 +78,8 @@ export function buildComparePage({
     const price = toPriceSummary(product.variants);
     if (price === null) return [];
     const priced = product.variants.filter((variant) => variant.price !== null);
-    const available = product.variants.some((variant) => variant.available);
+    // Only what has a price in the region can be bought in it (bug audit 2026-12-19, M15).
+    const available = priced.some((variant) => variant.available);
     const [only] = priced;
     const image = toImages(product)[0];
     return [{ product, price, priced, available, only, image }];

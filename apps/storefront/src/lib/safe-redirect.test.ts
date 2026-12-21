@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { seeded } from "./markets/test-maps";
-import { safeRedirect } from "./safe-redirect";
+import { localPath, pathInHost, safeRedirect } from "./safe-redirect";
 
 const HOST = "shop.example";
 const check = (target: string | null | undefined) => safeRedirect(target, HOST, seeded);
@@ -67,5 +67,14 @@ describe("safeRedirect", () => {
     expect(check(undefined)).toBeNull();
     expect(check(null)).toBeNull();
     expect(check("")).toBeNull();
+  });
+});
+
+describe("pathInHost (bug audit 2026-12-19, H18)", () => {
+  it("keeps a public URL's path and query, which localPath accepts", () => {
+    expect(pathInHost("https://shop.de/cart?x=1")).toBe("/cart?x=1");
+    expect(pathInHost("/de/checkout/contact")).toBe("/de/checkout/contact");
+    expect(localPath("https://shop.de/cart?x=1")).toBeNull();
+    expect(localPath(pathInHost("https://shop.de/cart?x=1"))).not.toBeNull();
   });
 });

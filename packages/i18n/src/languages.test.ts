@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LOCALE,
+  directionOf,
   EU_LANGUAGES,
   EXTRA_LANGUAGES,
   LANGUAGES,
@@ -27,5 +28,18 @@ describe("languages.json", () => {
     expect(EU_LANGUAGES).toHaveLength(24);
     for (const code of [...EU_LANGUAGES, ...EXTRA_LANGUAGES]) expect(LANGUAGES).toContain(code);
     for (const locale of MEDUSA_LOCALES) expect(LANGUAGES).toContain(locale.slice(0, 2));
+  });
+});
+
+describe("directionOf", () => {
+  it("is rtl for the right-to-left languages, whatever the region or case", () => {
+    for (const code of ["ar", "fa", "he", "ur", "ar-EG", "FA_IR"])
+      expect(directionOf(code), code).toBe("rtl");
+    for (const code of ["en", "el", "de-CH", ""]) expect(directionOf(code), code).toBe("ltr");
+    expect(LANGUAGES.filter((code) => directionOf(code) === "rtl").sort()).toEqual([
+      "ar",
+      "fa",
+      "he",
+    ]);
   });
 });

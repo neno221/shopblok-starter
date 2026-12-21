@@ -24,9 +24,9 @@
  * store's return reasons (T53). The currencies, regions and locales come from
  * `src/config/markets.ts`, which explains how to open another market. Last, it fills the markets
  * plugin's module from `@shopblok/i18n/markets.json` (via `@shopblok/medusa-markets/lib/default-markets`:
- * open countries, languages, time zones, primary country, fallback market), only while the module
- * has no row, and sets the store's default region through the plugin's
- * `saveMarketSettingsWorkflow`.
+ * open countries, languages, time zones) only while the module has no row, and, while it has no
+ * primary country, sets that, the fallback market and the store's default region through the
+ * plugin's `saveMarketSettingsWorkflow`.
  */
 import type { ExecArgs, MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils";
@@ -47,7 +47,9 @@ import {
 } from "@medusajs/medusa/core-flows";
 
 import type { MarketMap } from "@shopblok/i18n/markets" with { "resolution-mode": "import" };
+import { isOpen } from "@shopblok/medusa-markets/lib/checks";
 import { DEFAULT_MARKET_MAP } from "@shopblok/medusa-markets/lib/default-markets";
+import { loadState } from "@shopblok/medusa-markets/lib/state";
 import { saveMarketSettingsWorkflow } from "@shopblok/medusa-markets/workflows";
 
 import {
@@ -509,55 +511,74 @@ export default async function seedMarkets({ container }: ExecArgs) {
 /** The parts of the plugin's `markets` module service that the seed calls. */
 type MarketsModule = {
   isEmpty(): Promise<boolean>;
-  createMarketLanguages(rows: unknown[]): Promise<unknown>;
-  createMarketCountries(rows: unknown[]): Promise<unknown>;
+  saveMarkets(rows: { languages: unknown[]; countries: unknown[] }): Promise<unknown>;
+  readSettings(): Promise<{ primary_country: string | null; fallback_market: string | null }>;
 };
 
 /**
  * Fills the `markets` module from `@shopblok/i18n/markets.json` (via
- * `@shopblok/medusa-markets/lib/default-markets`) while the module has no row at all, so a second
- * run, and an admin's edits, are left alone. The countries' and languages' `rank` is their place
- * in that default map, which keeps the map's order (the switcher and hreflang). Called last: the
- * countries are in the regions by now, and the store has the locales the languages map to. The
- * languages and countries are written through the service, not the save workflows, because the
- * checks would refuse a first save that names the primary country before the countries are open;
- * the settings go through `saveMarketSettingsWorkflow`, once they are.
+ * `@shopblok/medusa-markets/lib/default-markets`). The languages and countries are written only
+ * while the module has no row at all, so a second run, and an admin's edits, are left alone, and
+ * in one transaction (`saveMarkets`), so a failed run leaves none behind. Their `rank` is their
+ * place in that default map, which keeps the map's order (the switcher and hreflang). Called last:
+ * the countries are in the regions by now, and the store has the locales the languages map to.
+ * They go through the service, not the save workflows, because the checks would refuse a first
+ * save that names the primary country before the countries are open. The settings go through
+ * `saveMarketSettingsWorkflow`, on any run that finds no primary country (a run that stopped
+ * before this step), once the default one is open.
  */
 async function seedMarketsModule(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
   const markets = container.resolve<MarketsModule>("markets");
+  const map: MarketMap = DEFAULT_MARKET_MAP;
 
-  if (!(await markets.isEmpty())) {
-    logger.info("The markets module has rows already; its seed is skipped");
-    return;
+  if (await markets.isEmpty()) {
+    await markets.saveMarkets({
+      languages: map.languages.map((language, rank) => ({
+        code: language.code,
+        medusa_locale: language.medusaLocale,
+        html_lang: language.htmlLang ?? null,
+        rank,
+      })),
+      countries: map.countries.map((country, rank) => ({
+        code: country.code,
+        enabled: country.enabled,
+        languages: country.languages,
+        domain: country.domain ?? null,
+        time_zone: country.timeZone ?? null,
+        rank,
+      })),
+    });
+    logger.info(
+      `Seeded the markets module: ${map.countries.map((country) => country.code).join(", ")}`,
+    );
+  } else {
+    logger.info("The markets module has rows already; its countries and languages are left alone");
   }
 
-  const map: MarketMap = DEFAULT_MARKET_MAP;
-  await markets.createMarketLanguages(
-    map.languages.map((language, rank) => ({
-      code: language.code,
-      medusa_locale: language.medusaLocale,
-      html_lang: language.htmlLang ?? null,
-      rank,
-    })),
-  );
-  await markets.createMarketCountries(
-    map.countries.map((country, rank) => ({
-      code: country.code,
-      enabled: country.enabled,
-      languages: country.languages,
-      domain: country.domain ?? null,
-      time_zone: country.timeZone ?? null,
-      rank,
-    })),
-  );
-  // The primary country and the fallback market through the plugin's workflow: the countries are
-  // open by now, so its checks pass, it writes the settings row, and it sets the store's
-  // `default_region_id` to the primary country's region (D91) with the plugin's own rule.
+  const settings = await markets.readSettings();
+  if (settings.primary_country !== null) return;
+
+  // Only what the workflow's checks accept: an admin may have closed a default country since.
+  const state = await loadState(container);
+  if (!isOpen(state, map.primaryCountry)) {
+    logger.info(`"${map.primaryCountry}" is not open; no primary country is set`);
+    return;
+  }
+  const [language = "", country = ""] = map.fallbackMarket.split("-");
+  const fallbackIsOpen =
+    isOpen(state, country) &&
+    state.countries.some((row) => row.code === country && row.languages.includes(language));
+  // The primary country and the fallback market through the plugin's workflow: it writes the
+  // settings row and sets the store's `default_region_id` to the primary country's region (D91)
+  // with the plugin's own rule.
   await saveMarketSettingsWorkflow(container).run({
-    input: { primary_country: map.primaryCountry, fallback_market: map.fallbackMarket },
+    input: {
+      primary_country: map.primaryCountry,
+      ...(settings.fallback_market === null && fallbackIsOpen
+        ? { fallback_market: map.fallbackMarket }
+        : {}),
+    },
   });
-  logger.info(
-    `Seeded the markets module: ${map.countries.map((country) => country.code).join(", ")}`,
-  );
+  logger.info(`Set the primary country: ${map.primaryCountry}`);
 }

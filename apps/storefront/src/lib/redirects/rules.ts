@@ -42,13 +42,16 @@ export function normalizePath(path: string): string {
 }
 
 /**
- * The first segments the proxy's matcher skips (`proxy.ts`): Payload, the design system, the
- * `/next` routes, Next's and Vercel's own paths and `/.well-known`. A `from` there never reaches
- * the redirect step.
+ * The first segments the proxy's matcher skips (`proxy.ts`): Payload and its admin's vendor files,
+ * the design system, the `/next` routes, Sentry's tunnel (`/monitoring`) and PostHog's (`/ingest`),
+ * Next's and Vercel's own paths and `/.well-known`. A `from` there never reaches the redirect step.
  */
 const SKIPPED_SEGMENTS = [
   "admin",
+  "admin-vendor",
   "api",
+  "ingest",
+  "monitoring",
   "design-system",
   "next",
   "_next",
@@ -91,7 +94,7 @@ export function fromProblem(from: string, map: MarketMap): string | undefined {
   const path = normalizePath(from);
   const [first = ""] = path.split("/").slice(1);
   if ((SKIPPED_SEGMENTS as readonly string[]).includes(first))
-    return `Paths under /${first} never reach the shop's redirects: Payload, the design system or Next answers them first.`;
+    return `Paths under /${first} never reach the shop's redirects: Payload, the design system, analytics, error reporting or Next answers them first.`;
   // M7 D147 (T110): a file at the root (`/catalog.pdf`) reaches `/next/missing-file`, which looks
   // the redirects up before its 404; a file deeper down (`/us/catalog.pdf`) reaches no redirect.
   if (LOOKS_LIKE_FILE.test(path)) {

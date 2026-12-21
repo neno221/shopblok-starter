@@ -12,6 +12,7 @@ import type { Messages } from "@shopblok/i18n";
 import { formatMessage } from "@shopblok/i18n/format";
 import type { OrderLookupPage } from "@shopblok/registry/contracts";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
+import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
 import NextLink from "next/link";
 import type * as React from "react";
@@ -32,6 +33,8 @@ function orderLookupCopy(messages: Messages): OrderLookupCopy {
 /** What the claim's action answered: the form's error, and each field's. */
 type OrderLookupErrors = {
   form?: keyof OrderLookupCopy["formErrors"];
+  /** With `too-many` (M7 D142): the seconds to wait, said in whole minutes. */
+  retryAfter?: number;
   number?: "required" | "invalid";
   email?: "required" | "pattern";
 };
@@ -98,7 +101,13 @@ function OrderLookupTemplate({
     >
       <h1 className="text-2xl leading-tight font-semibold wrap-break-word md:text-3xl">{title}</h1>
       {errors.form === undefined ? null : (
-        <FormAlert slot="order-lookup-error">{copy.formErrors[errors.form]}</FormAlert>
+        <FormAlert slot="order-lookup-error">
+          {formatMessage(
+            copy.formErrors[errors.form],
+            { minutes: minutesToWait(errors.retryAfter) },
+            locale,
+          )}
+        </FormAlert>
       )}
       {screen.kind === "lookup" ? (
         <>

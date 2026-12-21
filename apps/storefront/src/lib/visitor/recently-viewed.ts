@@ -1,14 +1,15 @@
 import type { ProductCard } from "@shopblok/registry/contracts";
-import { isSafeUrl } from "./compare";
+import { isSafeHref, isSafeUrl } from "./compare";
 
 // The visitor's recently viewed products (D61): a list in `localStorage`, per market (a card's price
 // is in the market's currency), newest first, read through `useSyncExternalStore` as the recent
 // searches are. Functional storage, so no consent is asked (SPEC §11.4). The server snapshot is
 // empty: the list is the visitor's (D44). A card is the one the product page drew when the visitor
 // was there, so its price is as it was then; viewing the product again replaces it. What is read
-// back is checked, because anything can be in storage: a card whose links or picture are not this
-// site's paths (or an https or data picture) is dropped, so a stored `javascript:` link never
-// reaches an `href`. Storage that throws leaves the list empty.
+// back is checked, because anything can be in storage: a card whose link is not this site's path or
+// `https://` (a market on its own domain has absolute links), or whose picture is none of those or
+// a PNG data URL, is dropped, so a stored `javascript:` link never reaches an `href`. Storage that
+// throws leaves the list empty.
 
 const KEY = "shopblok:recently-viewed";
 /** The row shows eight; one more is kept, since the page leaves its own product out. */
@@ -29,7 +30,7 @@ export function isStoredCard(value: unknown): value is ProductCard {
     typeof card.id === "string" &&
     typeof card.handle === "string" &&
     typeof card.title === "string" &&
-    isSafeUrl(card.href, 0) &&
+    isSafeHref(card.href) &&
     Array.isArray(card.images) &&
     card.images.length > 0 &&
     card.images.every((image) => isSafeUrl(image?.src, 2)) &&

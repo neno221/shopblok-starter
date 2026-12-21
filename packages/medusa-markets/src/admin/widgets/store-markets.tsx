@@ -10,7 +10,7 @@ import { PanelError, PanelHeader, PanelLoading, Warnings } from "../components/p
 import { useMarkets } from "../lib/api";
 import { useFocusReturn } from "../lib/focus-return";
 import { languageName, marketName } from "../lib/format";
-import { showsLocale } from "../lib/settings-form";
+import { panelLanguages, showsLocale } from "../lib/settings-form";
 
 const Row = ({ label, value }: { label: string; value: string }) => (
   <div className="text-ui-fg-subtle grid grid-cols-2 items-center px-6 py-4">
@@ -25,7 +25,7 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 
 /**
  * "Markets" on the Store page (D93), beside Medusa's own Locales and Default region: the primary
- * country, the fallback market, the `<html lang>` override of each language in use and the
+ * country, the fallback market, the `<html lang>` override of each listed language and the
  * warnings of what is stored. A language's store locale is listed, and chosen, only when the store
  * has two or more locales of it or the saved one is gone. No locale is added or removed here.
  */
@@ -44,9 +44,7 @@ const StoreMarketsPanel = ({ data: store }: DetailWidgetProps<AdminStore>) => {
   const countryNames = Object.fromEntries(
     (overview?.countries ?? []).map((country) => [country.code, country.name]),
   );
-  const languagesInUse = [
-    ...new Set((overview?.countries ?? []).flatMap((country) => country.languages)),
-  ];
+  const listedLanguages = overview === undefined ? [] : panelLanguages(overview);
   const primary = overview?.settings.primary_country ?? "";
   const fallback = overview?.settings.fallback_market ?? "";
 
@@ -91,7 +89,7 @@ const StoreMarketsPanel = ({ data: store }: DetailWidgetProps<AdminStore>) => {
             label={t("store.fallbackMarket")}
             value={fallback === "" ? t("none") : marketName(fallback, countryNames, i18n.language)}
           />
-          {languagesInUse.map((code) => {
+          {listedLanguages.map((code) => {
             const name = languageName(code, i18n.language);
             const row = overview.languages.find((language) => language.code === code);
             return (
@@ -102,7 +100,7 @@ const StoreMarketsPanel = ({ data: store }: DetailWidgetProps<AdminStore>) => {
               />
             );
           })}
-          {languagesInUse
+          {listedLanguages
             .filter((code) => showsLocale(overview, code))
             .map((code) => (
               <Row
@@ -119,7 +117,7 @@ const StoreMarketsPanel = ({ data: store }: DetailWidgetProps<AdminStore>) => {
           {editing && (
             <SettingsDrawer
               overview={overview}
-              languagesInUse={languagesInUse}
+              listedLanguages={listedLanguages}
               open
               onOpenChange={(open) => !open && setEditing(false)}
             />

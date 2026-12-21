@@ -941,6 +941,8 @@ export const de: Messages = {
         unavailable:
           "Der Shop ist gerade nicht erreichbar. Bitte versuchen Sie es gleich noch einmal.",
         invalid: "Diese Menge ist nicht möglich. Geben Sie eine Zahl von 1 bis {max} ein.",
+        "too-many":
+          "Zu viele Versuche. Versuchen Sie es in {minutes, plural, one {# Minute} other {# Minuten}} erneut.",
       },
     },
     checkout: {
@@ -986,6 +988,8 @@ export const de: Messages = {
         unavailable:
           "Der Shop ist gerade nicht erreichbar. Bitte versuchen Sie es gleich noch einmal.",
         incomplete: "Schließen Sie zuerst die vorherigen Schritte ab.",
+        "too-many":
+          "Zu viele Versuche. Versuchen Sie es in {minutes, plural, one {# Minute} other {# Minuten}} erneut.",
       },
       empty: {
         title: "Ihr Warenkorb ist leer",
@@ -1262,6 +1266,8 @@ export const de: Messages = {
           "Die Anfrage konnte nicht gesendet werden. Prüfen Sie die Angaben und versuchen Sie es erneut.",
         unavailable:
           "Der Shop ist gerade nicht erreichbar. Bitte versuchen Sie es gleich noch einmal.",
+        "too-many":
+          "Zu viele Versuche. Versuchen Sie es in {minutes, plural, one {# Minute} other {# Minuten}} erneut.",
       },
     },
     journal: {

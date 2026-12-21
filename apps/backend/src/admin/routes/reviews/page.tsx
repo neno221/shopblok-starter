@@ -110,6 +110,7 @@ const ReviewsPage = () => {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["admin-reviews"] });
+      void queryClient.invalidateQueries({ queryKey: ["product-reviews-widget"] });
       toast.success(t("messages.updated"));
     },
     onError: (error) => {
@@ -138,6 +139,7 @@ const ReviewsPage = () => {
     onSuccess: (_res, variables) => {
       setRowSelection({});
       void queryClient.invalidateQueries({ queryKey: ["admin-reviews"] });
+      void queryClient.invalidateQueries({ queryKey: ["product-reviews-widget"] });
       toast.success(t("messages.batchUpdated", { count: variables.ids.length }));
     },
     onError: (error) => {
@@ -297,30 +299,31 @@ const ReviewsPage = () => {
     [t],
   );
 
+  // `mutate`, not `mutateAsync`: the command bar does not catch, and `onError` already toasts.
   const commands = useMemo(
     () => [
       commandHelper.command({
         label: t("actions.approve"),
         shortcut: "a",
-        action: async (selection) => {
+        action: (selection) => {
           const ids = Object.keys(selection).filter((id) => selection[id]);
-          if (ids.length > 0) await moderateBatch.mutateAsync({ ids, status: "approved" });
+          if (ids.length > 0) moderateBatch.mutate({ ids, status: "approved" });
         },
       }),
       commandHelper.command({
         label: t("actions.reject"),
         shortcut: "r",
-        action: async (selection) => {
+        action: (selection) => {
           const ids = Object.keys(selection).filter((id) => selection[id]);
-          if (ids.length > 0) await moderateBatch.mutateAsync({ ids, status: "rejected" });
+          if (ids.length > 0) moderateBatch.mutate({ ids, status: "rejected" });
         },
       }),
       commandHelper.command({
         label: t("actions.feature"),
         shortcut: "f",
-        action: async (selection) => {
+        action: (selection) => {
           const ids = Object.keys(selection).filter((id) => selection[id]);
-          if (ids.length > 0) await moderateBatch.mutateAsync({ ids, featured: true });
+          if (ids.length > 0) moderateBatch.mutate({ ids, featured: true });
         },
       }),
     ],

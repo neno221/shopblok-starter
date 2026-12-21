@@ -129,9 +129,13 @@ class ReviewsModuleService extends MedusaService({
       query = query.andWhere("language", filters.language);
     }
 
-    const rows = (await query.orderBy("created_at", "desc").limit(limit)) as Parameters<
-      typeof toPublicReview
-    >[0][];
+    // `id` breaks ties between equal timestamps, so the order is the same on every read.
+    const rows = (await query
+      .orderBy([
+        { column: "created_at", order: "desc" },
+        { column: "id", order: "desc" },
+      ])
+      .limit(limit)) as Parameters<typeof toPublicReview>[0][];
     return rows.map(toPublicReview);
   }
 }
