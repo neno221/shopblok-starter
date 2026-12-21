@@ -77,6 +77,7 @@ DEPLOY_ENV=staging
 SHOPBLOK_REVISION=boot-test-$(secret)
 DATABASE_URL=postgres://postgres:postgres@postgres:5432/medusa_deploy?sslmode=disable
 REDIS_URL=redis://redis:6379/9
+MEDUSA_FF_CACHING=true
 MEILISEARCH_HOST=http://meilisearch:7700
 MEILISEARCH_API_KEY=$meili_key
 MEILISEARCH_INDEX_PREFIX=deploy
@@ -186,7 +187,12 @@ fi
 echo "boot-test: the worker registered its $registered jobs"
 
 echo "boot-test: shopblok doctor (the one-off entry point)"
-run "$IMAGE" doctor
+run "$IMAGE" doctor | tee "$workdir/doctor.log"
+# A warning only here, but the predeploy's --strict fails on it: the image's doctor must see the flag.
+if grep -q "MEDUSA_FF_CACHING is not" "$workdir/doctor.log"; then
+  echo "boot-test: doctor did not read MEDUSA_FF_CACHING" >&2
+  exit 1
+fi
 echo "boot-test: shopblok doctor refuses a shared secret that differs from its fingerprint"
 if run -e CRON_SECRET=stale "$IMAGE" doctor --json >"$workdir/stale.json" 2>&1; then
   echo "boot-test: doctor passed with a stale CRON_SECRET" >&2

@@ -299,15 +299,14 @@ describe("pnpm staging:secrets (D134, D172)", () => {
     // A shared secret is one value in both platforms.
     expect(medusa.CRON_SECRET).toBe(vercelValue("CRON_SECRET")?.value);
     expect(railway.variables.get("meilisearch")!.MEILI_MASTER_KEY).toBe(medusa.MEILISEARCH_API_KEY);
-    // Vercel's types: secrets and keys sensitive; the fingerprints plain, in both environments.
+    // Vercel's types: secrets and keys sensitive; the fingerprints and what the browser's bundle
+    // holds plain, in both environments.
     for (const entry of vercel.envs) {
+      const readable =
+        entry.key === "SHOPBLOK_SECRET_FINGERPRINTS" || entry.key.startsWith("NEXT_PUBLIC_");
       expect(entry.target).toEqual(["production", "preview"]);
-      expect(entry.type).toBe(
-        entry.key === "SHOPBLOK_SECRET_FINGERPRINTS" ? "encrypted" : "sensitive",
-      );
-      expect((entry as { visibility?: string }).visibility).toBe(
-        entry.key === "SHOPBLOK_SECRET_FINGERPRINTS" ? "config" : "secret",
-      );
+      expect(entry.type, entry.key).toBe(readable ? "encrypted" : "sensitive");
+      expect((entry as { visibility?: string }).visibility).toBe(readable ? "config" : "secret");
     }
     // The fingerprints match what was set, the same on both platforms.
     const prints = parseFingerprints(vercelValue("SHOPBLOK_SECRET_FINGERPRINTS")?.value) as Map<
@@ -341,6 +340,64 @@ describe("pnpm staging:secrets (D134, D172)", () => {
     expect(worker.STRIPE_WEBHOOK_SECRET).toBe(stripe.endpoints[0]!.secret);
     expect(output).toMatch(/missing {2}NEXT_PUBLIC_POSTHOG_KEY/);
     expectNoValue(output, world.state);
+  });
+
+  const oldSecret = (): VercelEnv => ({
+    id: "env_old",
+    key: "NEXT_PUBLIC_STRIPE_KEY",
+    type: "sensitive",
+    target: ["production", "preview"],
+    value: "pk_test_old",
+  });
+  /** Vercel's answer when it takes the request and refuses one of its entries. */
+  const refusingEntry: (inner: Fetch) => Fetch = (inner) => async (url, init) => {
+    if (!String(url).startsWith(VERCEL_API) || init?.method !== "POST") return inner(url, init);
+    return new Response(
+      JSON.stringify({
+        created: [],
+        failed: [
+          {
+            error: {
+              code: "ENV_CONFLICT",
+              envVarKey: "NEXT_PUBLIC_STRIPE_KEY",
+              value: session.NEXT_PUBLIC_STRIPE_KEY,
+              message: `refused ${session.NEXT_PUBLIC_STRIPE_KEY}`,
+            },
+          },
+        ],
+      }),
+      { status: 201 },
+    );
+  };
+
+  it("removes a public value saved as a Secret before writing it as Config", async () => {
+    world.state.vercel.envs.push(oldSecret());
+    const { code, output } = await run(world.fetch);
+    expect(code, output).toBe(0);
+    const removed = world.state.writes.indexOf("vercel delete env_old");
+    expect(removed).toBeGreaterThanOrEqual(0);
+    expect(removed).toBeLessThan(world.state.writes.indexOf("vercel"));
+    expect(
+      world.state.vercel.envs.find((each) => each.key === "NEXT_PUBLIC_STRIPE_KEY")?.type,
+    ).toBe("encrypted");
+  });
+
+  it("fails on an entry Vercel refused inside a 201, before the fingerprints, naming no value", async () => {
+    const { code, output } = await run(refusingEntry(world.fetch));
+    expect(code, output).toBe(1);
+    expect(output).toContain("NEXT_PUBLIC_STRIPE_KEY (ENV_CONFLICT)");
+    expect(output).not.toContain("may now be missing");
+    expect(output).not.toContain(session.NEXT_PUBLIC_STRIPE_KEY);
+    expect(world.state.railway.variables.get("medusa")!.SHOPBLOK_SECRET_FINGERPRINTS).toBe(
+      undefined,
+    );
+  });
+
+  it("says which removed entry may be missing when the write after it fails", async () => {
+    world.state.vercel.envs.push(oldSecret());
+    const { code, output } = await run(refusingEntry(world.fetch));
+    expect(code, output).toBe(1);
+    expect(output).toMatch(/NEXT_PUBLIC_STRIPE_KEY had been removed from Vercel and may now be/);
   });
 
   it("keeps everything on a second run: no new secret, no new webhook, and no fingerprint rewrite", async () => {

@@ -22,6 +22,11 @@ fi
 if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
   git fetch --quiet --depth=1 origin "$base" 2>/dev/null || true
 fi
+# turbo also needs the history between the two: without a merge base it takes every file as changed.
+if ! git merge-base "$base" HEAD >/dev/null 2>&1; then
+  git fetch --quiet --filter=blob:none --unshallow origin 2>/dev/null ||
+    git fetch --quiet --deepen=500 origin 2>/dev/null || true
+fi
 if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
   echo "vercel-ignore: the last deployment's commit is not in the clone, so this one builds"
   exit 1

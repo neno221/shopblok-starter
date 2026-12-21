@@ -264,7 +264,11 @@ export function integrationWrites(
   );
   const byName = new Map<string, { targets: Target[]; optional: boolean }>();
   for (const row of rows) {
-    const targets = row.app === "backend" ? railway(RAILWAY_SERVICES.backend) : vercel();
+    // A `NEXT_PUBLIC_` value is written into the browser's bundle: Vercel takes it as Config only.
+    const targets =
+      row.app === "backend"
+        ? railway(RAILWAY_SERVICES.backend)
+        : vercel(!row.name.startsWith("NEXT_PUBLIC_"));
     const prev = byName.get(row.name);
     byName.set(row.name, {
       targets: [...(prev?.targets ?? []), ...targets],
@@ -618,7 +622,7 @@ export class VercelApi {
     entries: { key: string; value: string; sensitive: boolean }[],
     targets: readonly string[] = VERCEL_TARGETS,
   ): Promise<void> {
-    await this.call(
+    const result = await this.call(
       `/v10/projects/${encodeURIComponent(projectId)}/env`,
       {
         method: "POST",
@@ -635,6 +639,16 @@ export class VercelApi {
       },
       { upsert: "true" },
     );
+    // Vercel answers 201 even when it refused some entries. Their errors echo the values sent, so
+    // only the names and codes are repeated.
+    const failed = Array.isArray(result.failed) ? result.failed : [];
+    if (failed.length > 0) {
+      const named = failed.map((each) => {
+        const error = record(record(each).error);
+        return `${String(error.envVarKey ?? error.key ?? "?")} (${String(error.code ?? "?")})`;
+      });
+      throw new Refusal(`Vercel did not set ${named.join(", ")}.`);
+    }
   }
 
   async removeEnv(projectId: string, entryId: string): Promise<void> {
@@ -1301,7 +1315,30 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
         say(`Railway ${service}: ${Object.keys(variables).length} variables set (no redeploy).`);
       }
       if (toVercel.length > 0) {
-        await vercelApi.upsert(wantVercel, toVercel, vercelTargets);
+        // Vercel cannot turn a Secret into Config in place: such an entry goes first.
+        const configKeys = new Set(
+          toVercel.filter((each) => !each.sensitive).map((each) => each.key),
+        );
+        const stale = envs.filter(
+          (entry) =>
+            configKeys.has(entry.key) &&
+            entry.type === "sensitive" &&
+            entry.target.some((target) => vercelTargets.includes(target)),
+        );
+        const removed: string[] = [];
+        try {
+          for (const entry of stale) {
+            await vercelApi.removeEnv(wantVercel, entry.id);
+            removed.push(entry.key);
+            say(`Vercel: ${entry.key} removed, to be written again as Config.`);
+          }
+          await vercelApi.upsert(wantVercel, toVercel, vercelTargets);
+        } catch (error) {
+          if (removed.length === 0) throw error;
+          throw new Refusal(
+            `${error instanceof Error ? error.message : String(error)} ${removed.join(", ")} had been removed from Vercel and may now be missing: run this command again before deploying.`,
+          );
+        }
         say(`Vercel: ${toVercel.length} variables set (${vercelTargets.join(", ")}).`);
       }
 
