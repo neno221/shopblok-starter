@@ -326,4 +326,54 @@ describe("CartLineQuantity", () => {
       expect(onSubmit).toHaveBeenCalledTimes(2);
     });
   });
+
+  // H27: React 19 resets a form after its action, and the drawer's island resets it once its
+  // request settles. happy-dom does not run React's reset, so the test does.
+  describe("a form reset (H27)", () => {
+    const reset = (container: HTMLElement) =>
+      act(() => (container.querySelector("form") as HTMLFormElement).reset());
+
+    it("shows the cart's quantity again after a refused change", () => {
+      const { container } = setup();
+      press(plus());
+      wait(500);
+      reset(container);
+      expect(field().value).toBe("2");
+      expect(posted(container)).toBe("2");
+    });
+
+    it("does so for a number typed and applied with Enter, the field still focused", () => {
+      const { container } = setup();
+      type("7");
+      key("Enter");
+      reset(container);
+      expect(field().value).toBe("2");
+      expect(posted(container)).toBe("2");
+    });
+
+    it("leaves a newer change that still waits, and sends it", () => {
+      const { container, onSubmit } = setup();
+      press(plus());
+      wait(500);
+      press(plus());
+      reset(container);
+      expect(field().value).toBe("4");
+      expect(posted(container)).toBe("4");
+      wait(500);
+      expect(onSubmit).toHaveBeenCalledTimes(2);
+      expect(posted(container)).toBe("4");
+    });
+
+    it("shows the new quantity when the reset comes with the cart's answer", () => {
+      const { container, again } = setup();
+      press(plus());
+      wait(500);
+      act(() => {
+        again({ quantity: 5 });
+        (container.querySelector("form") as HTMLFormElement).reset();
+      });
+      expect(field().value).toBe("5");
+      expect(posted(container)).toBe("5");
+    });
+  });
 });

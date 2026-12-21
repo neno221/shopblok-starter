@@ -16,7 +16,9 @@
 // JavaScript, its fields are in the form whether it is open or closed, a chosen option among them
 // opens it, and the focus stays on the summary when it opens, so the next Tab is the first new option.
 // Long names wrap. A server component: it holds no state; its client parts are the checkboxes, the
-// switch, the swatch and the price range, each given plain strings.
+// switch, the swatch and the price range, each given plain strings. The boxes, swatches and switch are
+// uncontrolled, so each is keyed on its applied state: when the listing's answer unticks one (a chip
+// removed, "Clear all") it is drawn anew, where it would otherwise keep the old tick (audit H25).
 import { formatMessage, formatMoney, formatNumber } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type {
@@ -164,9 +166,10 @@ function OptionList({
     return (
       <ul role="list" className="flex flex-col">
         {options.map((option) =>
+          // A new key when the applied state changes: `defaultChecked` is read only on mount.
           facet.kind === "swatch" ? (
             <SwatchOption
-              key={option.value}
+              key={`${option.value}:${option.selected}`}
               facet={facet}
               option={option}
               copy={copy}
@@ -174,7 +177,7 @@ function OptionList({
             />
           ) : (
             <CheckboxOption
-              key={option.value}
+              key={`${option.value}:${option.selected}`}
               facet={facet}
               option={option}
               copy={copy}
@@ -226,6 +229,8 @@ function ToggleRow({
       <span className="min-w-0 flex-1 wrap-anywhere">{facet.label}</span>
       <Count count={facet.count} copy={copy} locale={locale} />
       <Switch
+        // As the options: drawn anew when the applied state changes.
+        key={String(facet.selected)}
         aria-labelledby={labelId}
         name={facet.id}
         value={TOGGLE_VALUE}

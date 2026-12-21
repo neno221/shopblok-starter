@@ -600,3 +600,60 @@ describe("FilterGroup", () => {
     });
   });
 });
+
+// The controls are uncontrolled, so a new answer has to draw a changed one anew (audit H25).
+describe("FilterGroup: a new applied state", () => {
+  const inForm = (facet: FacetGroup) => (
+    <form method="get" action="#">
+      <FilterGroup {...props(facet)} />
+    </form>
+  );
+  const select = <F extends CheckboxFacet | SwatchFacet>(facet: F, on: boolean): F => ({
+    ...facet,
+    options: facet.options.map((option, index) => ({ ...option, selected: on && index === 0 })),
+  });
+
+  it.each([
+    ["checkbox", facetOf("en", "size", "checkbox")],
+    ["swatch", facetOf("en", "colour", "swatch")],
+  ] as const)("unticks a %s option that is no longer applied", (_kind, facet) => {
+    const { rerender } = render(inForm(select(facet, true)));
+    const box = () => screen.getAllByRole("checkbox")[0]!;
+    expect(box().getAttribute("aria-checked")).toBe("true");
+    expect(sent()).toEqual([`${facet.id}=${facet.options[0]!.value}`]);
+
+    rerender(inForm(select(facet, false)));
+
+    expect(box().getAttribute("aria-checked")).toBe("false");
+    expect(sent()).toEqual([]);
+  });
+
+  it("turns off a switch that is no longer applied", () => {
+    const facet: ToggleFacet = {
+      kind: "toggle",
+      id: "sale",
+      label: "On sale",
+      count: 3,
+      selected: true,
+    };
+    const { rerender } = render(inForm(facet));
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+    expect(sent()).toEqual([`sale=${TOGGLE_VALUE}`]);
+
+    rerender(inForm({ ...facet, selected: false }));
+
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+    expect(sent()).toEqual([]);
+  });
+
+  it("keeps a tick not yet sent when the applied state has not changed", async () => {
+    const facet = select(facetOf("en", "size", "checkbox"), false);
+    const { rerender } = render(inForm(facet));
+    await userEvent.setup().click(screen.getAllByRole("checkbox")[0]!);
+
+    rerender(inForm(select(facet, false)));
+
+    expect(screen.getAllByRole("checkbox")[0]!.getAttribute("aria-checked")).toBe("true");
+    expect(sent()).toEqual([`size=${facet.options[0]!.value}`]);
+  });
+});

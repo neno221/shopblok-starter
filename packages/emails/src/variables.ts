@@ -1,4 +1,4 @@
-const VARIABLE = /\{\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}\}/g;
+const VARIABLE = /\{\{\s*([A-Za-z][A-Za-z0-9_-]*)\s*\}\}/g;
 
 /**
  * `{{name}}` replaced by its value for each name in `allowed`; any other `{{…}}` stays as it is

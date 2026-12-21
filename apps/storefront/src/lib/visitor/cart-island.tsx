@@ -3,7 +3,8 @@
 // opens the cart page. A plain click opens the cart drawer instead: the island asks the server to
 // render it (`renderCartDrawer`, the cookie's cart in the market's language) and draws it open. The
 // drawer's forms post to the cart page's actions; the island catches each submit and sends it to
-// `changeCartInDrawer`, which answers the drawer again, so a change stays in the drawer. After an
+// `changeCartInDrawer`, which answers the drawer again, so a change stays in the drawer; once that
+// settles the island resets a quantity's form, so its field shows what the cart holds (H27). After an
 // add on a product page (`onAdded`) it draws the quick cart, open, on the line just added. Each
 // popup stands in the header's cart link (its button looks the same): the quick cart while it is
 // open, the drawer from its first opening on, so focus goes back to its button when it closes, and
@@ -55,6 +56,12 @@ type Shown =
       Component: ComponentType<QuickCartDropdownClientProps>;
       parts: QuickParts;
     };
+
+/** The drawer's forms that hold a quantity; a promo form keeps a refused code in its field. */
+const QUANTITY_FORMS: readonly string[] = [
+  "cart-line-item-update",
+  "cart-line-item-update-fallback",
+];
 
 const plain = (event: ReactMouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -132,18 +139,21 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
     // Caught before React's own handling of the form's action, which then leaves it.
     event.preventDefault();
     const data = new FormData(form, submit.submitter);
+    // React resets a form after its action; this one never reaches React, so the island does (H27).
+    const settled = () => {
+      if (QUANTITY_FORMS.includes(intent ?? "")) form.reset();
+    };
     import("../actions/cart-islands")
       .then((mod) => mod.changeCartInDrawer(market, intent, data))
-      .then(
-        (answer) => {
-          if (answer === null) return;
+      .then((answer) => {
+        if (answer !== null) {
           setShown((current) =>
             current.kind === "drawer" ? { ...current, parts: answer.parts } : current,
           );
           setCartCount(answer.count);
-        },
-        () => undefined,
-      );
+        }
+        settled();
+      }, settled);
   };
 
   return (

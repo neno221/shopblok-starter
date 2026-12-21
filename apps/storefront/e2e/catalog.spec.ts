@@ -275,6 +275,20 @@ test.describe("the listing pages and the search (T50)", () => {
       page.locator(`${island} [data-slot="active-filter-chips"]`).first(),
     ).toBeAttached();
     await expect(page.getByRole("status").filter({ hasText: /products? found/ })).toBeAttached();
+
+    // Taken off through the island's own "Clear all" (the sidebar's chips at this width), the
+    // server's results come back drawn anew, without the tick made before "Apply" (audit H25).
+    await page
+      .locator(island)
+      .getByRole("link", { name: "Clear all filters" })
+      .filter({ visible: true })
+      .click();
+    await expect(page).toHaveURL(/\/us\/categories\/apparel$/);
+    await expect(page.locator(island)).toHaveCount(0);
+    await expect(sidebar).toBeVisible();
+    await expect(
+      sidebar.locator('input[type="checkbox"][name="collection"]').first(),
+    ).not.toBeChecked();
   });
 
   test("without scripts, /search?q= shows its results", async ({ browser }) => {

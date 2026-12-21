@@ -350,3 +350,28 @@ describe("SortSelect", () => {
     });
   });
 });
+
+// The page stays while the sort in the URL changes, and the select is uncontrolled (audit H25).
+describe("SortSelect: a new sort from the page", () => {
+  it("follows it in the same select, which keeps the focus", () => {
+    const { rerender } = setup();
+    const before = select();
+    before.focus();
+
+    rerender(<SortSelect {...sortProps("en", "price-asc")} />);
+
+    expect(select()).toBe(before);
+    expect(before.value).toBe("price-asc");
+    expect(document.activeElement).toBe(before);
+    expect(requestSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps a pick not yet sent across a rerender with the same sort", () => {
+    const { rerender } = setup();
+    select().value = "price-desc";
+
+    rerender(<SortSelect {...sortProps("en")} />);
+
+    expect(select().value).toBe("price-desc");
+  });
+});

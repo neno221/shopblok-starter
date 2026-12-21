@@ -68,7 +68,9 @@ const anchorFor = (id: string) => `--filter-${id.replace(/[^A-Za-z0-9_-]/g, "")}
 /**
  * Each group a button that opens its values in a popover (T84's `top-bar` and `rail`): one form,
  * every popover's fields its own, and "Apply filters" in each popover. An on/off group is its
- * switch in the row, since a popover over one switch would hide a control behind another.
+ * switch in the row, since a popover over one switch would hide a control behind another. That
+ * switch is outside every popover, so with one there is also an "Apply filters" in the row (audit
+ * H28): a press sends it, never the switch itself (WCAG 3.2.2, D100).
  */
 function PopoverFilters({
   action,
@@ -151,6 +153,11 @@ function PopoverFilters({
           </div>
         );
       })}
+      {groups.some((group) => group.kind === "toggle") ? (
+        <Button type="submit" data-slot="filter-popovers-apply">
+          {copy.sidebar.apply}
+        </Button>
+      ) : null}
     </form>
   );
 }
@@ -199,7 +206,9 @@ function ToggleFilters({ action, groups, params, copy, locale }: FiltersProps) {
               {group.options.map((option) => {
                 const dead = option.count === 0 && !option.selected;
                 return (
-                  <li key={option.value} className="min-w-0">
+                  // The box is uncontrolled: a new key when the applied state changes, so a
+                  // filter taken off elsewhere unticks it.
+                  <li key={`${option.value}:${option.selected}`} className="min-w-0">
                     <label
                       data-slot="filter-toggle"
                       className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-full border border-input px-4 text-sm has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:opacity-50 [&:has(:checked)_span]:text-primary-foreground"

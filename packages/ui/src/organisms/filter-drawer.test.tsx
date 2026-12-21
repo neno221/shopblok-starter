@@ -286,6 +286,22 @@ describe("FilterDrawer: the foot", () => {
     expect(submitted).toHaveBeenCalledTimes(1);
   });
 
+  it("closes on a submit that loads no page, the form still in the page meanwhile", async () => {
+    const { user } = await openSheet();
+    const form = formOf();
+    let connected: boolean | undefined;
+    // As the listing island does: on the document, after React's own listeners.
+    const intercept = (event: Event) => {
+      connected = form.isConnected;
+      event.preventDefault();
+    };
+    document.addEventListener("submit", intercept);
+    await user.click(slot("filter-drawer-submit") as HTMLElement);
+    await waitFor(() => expect(sheet()).toBeNull());
+    document.removeEventListener("submit", intercept);
+    expect(connected).toBe(true);
+  });
+
   it("wraps its two buttons when the room is short, and neither is cut", async () => {
     await openSheet("en");
     const foot = slot("filter-drawer-foot") as HTMLElement;
@@ -314,26 +330,20 @@ describe("FilterDrawer: the keyboard", () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it(
-    "keeps the focus inside while Tab and Shift+Tab go round",
-    async () => {
-      const { user } = await openSheet("en");
-      const inside = () => sheet()?.contains(document.activeElement) === true;
-      const total = stops().length;
-      expect(total).toBeGreaterThan(10);
-      for (let press = 0; press < total + 3; press++) {
-        await user.tab();
-        expect(inside()).toBe(true);
-      }
-      for (let press = 0; press < total + 3; press++) {
-        await user.tab({ shift: true });
-        expect(inside()).toBe(true);
-      }
-    },
-    // Some 60 Tab presses: about 2.3 s here, which passed the 5 s default on the Windows runner
-    // (PR 63 CI, windows-smoke).
-    30_000,
-  );
+  it("keeps the focus inside while Tab and Shift+Tab go round", async () => {
+    const { user } = await openSheet("en");
+    const inside = () => sheet()?.contains(document.activeElement) === true;
+    const total = stops().length;
+    expect(total).toBeGreaterThan(10);
+    for (let press = 0; press < total + 3; press++) {
+      await user.tab();
+      expect(inside()).toBe(true);
+    }
+    for (let press = 0; press < total + 3; press++) {
+      await user.tab({ shift: true });
+      expect(inside()).toBe(true);
+    }
+  }, 30_000); // (PR 63 CI, windows-smoke). // Some 60 Tab presses: about 2.3 s here, which passed the 5 s default on the Windows runner
 
   it("hides the page behind the sheet from assistive technology while it is open", async () => {
     await openSheet("en");

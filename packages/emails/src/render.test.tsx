@@ -301,6 +301,20 @@ describe("the form e-mail (T99, D122)", () => {
     expect(email.html).not.toContain("A visitor sent");
   });
 
+  // M26: a form's field names may have a hyphen.
+  it("fills in a field whose name has a hyphen, in the subject and the body", async () => {
+    const email = await render(
+      "form-message",
+      formInput({
+        answers: [{ name: "first-name", label: "First name", value: "Ana" }],
+        subject: "{{first-name}} wrote",
+        message: paragraphs(["From {{first-name}}."]),
+      }),
+    );
+    expect(email.subject).toBe("Ana wrote");
+    expect(email.html).toContain("From Ana.");
+  });
+
   it("refuses form-message without its form", async () => {
     await expect(render("form-message", input())).rejects.toThrow(/needs the form/);
   });

@@ -16,6 +16,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ListingIsland } from "./listing-island";
+import { ServerResults } from "./server-results";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,22 +30,25 @@ const SCOPE = "category:hoodies";
 let root: Root;
 let container: HTMLElement;
 
-async function mount(fetcher: typeof fetch, url = BASE) {
+async function mount(fetcher: typeof fetch, url = BASE, server?: React.ReactNode) {
   window.history.replaceState(null, "", url);
   await act(async () =>
     root.render(
-      <ListingIsland
-        market="en-us"
-        scope={SCOPE}
-        base={BASE}
-        pathPage={1}
-        action={ACTION}
-        copy={copy}
-        announce={announce}
-        locale="en-US"
-        prefetch={false}
-        fetcher={fetcher}
-      />,
+      <>
+        <ListingIsland
+          market="en-us"
+          scope={SCOPE}
+          base={BASE}
+          pathPage={1}
+          action={ACTION}
+          copy={copy}
+          announce={announce}
+          locale="en-US"
+          prefetch={false}
+          fetcher={fetcher}
+        />
+        {server === undefined ? null : <ServerResults>{server}</ServerResults>}
+      </>,
     ),
   );
 }
@@ -253,6 +257,19 @@ describe("ListingIsland: the forms", () => {
     pushState.mockRestore();
   });
 
+  it("closes the form's popover, which no page load will (audit H26)", async () => {
+    await mount(answering(results));
+    const element = form([["scope", SCOPE]]);
+    const popover = document.createElement("div");
+    popover.setAttribute("popover", "auto");
+    // happy-dom has no popovers.
+    const hidePopover = vi.fn();
+    popover.hidePopover = hidePopover;
+    element.append(popover);
+    await act(async () => void submit(element));
+    expect(hidePopover).toHaveBeenCalledTimes(1);
+  });
+
   it("goes to the listing's address with no query when every field is empty", async () => {
     await mount(answering(results), `${BASE}?sale=1`);
     submit(
@@ -326,5 +343,41 @@ describe("ListingIsland: the forms", () => {
         ]),
       ).defaultPrevented,
     ).toBe(false);
+  });
+});
+
+describe("ListingIsland: the server's results (audit H25)", () => {
+  const server = <input type="checkbox" name="server-box" />;
+  const box = () => container.querySelector<HTMLInputElement>('input[name="server-box"]')!;
+
+  it("are drawn anew when the URL goes back to clean, without the old ticks", async () => {
+    const fetcher = answering(results);
+    await mount(fetcher, BASE, server);
+    const first = box();
+    first.checked = true;
+    await mount(fetcher, `${BASE}?sale=1`, server);
+    expect(box()).toBe(first);
+
+    await mount(fetcher, BASE, server);
+
+    expect(box()).not.toBe(first);
+    expect(box().checked).toBe(false);
+  });
+
+  it("are left alone on the first load of a clean URL", async () => {
+    // What was ticked before the island mounted (before hydration) stays.
+    await act(async () =>
+      root.render(
+        <>
+          {null}
+          <ServerResults>{server}</ServerResults>
+        </>,
+      ),
+    );
+    const first = box();
+    first.checked = true;
+    await mount(answering(results), BASE, server);
+    expect(box()).toBe(first);
+    expect(first.checked).toBe(true);
   });
 });

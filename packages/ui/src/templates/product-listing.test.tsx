@@ -5,6 +5,7 @@
 import { pageFixtures } from "@shopblok/fixtures";
 import { catalogs, LOCALES } from "@shopblok/i18n";
 import { render, screen, within } from "@testing-library/react";
+import { Fragment, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductListingTemplate, productListingCopy } from "./product-listing";
 import { SearchResultsTemplate, searchResultsCopy } from "./search-results";
@@ -168,6 +169,19 @@ describe("ProductListingTemplate", () => {
     expect(island.nextElementSibling).toBe(results);
     expect(results.className.split(/\s+/)).toContain("peer-data-active:hidden");
     expect(slot("product-listing-region")?.contains(island)).toBe(true);
+  });
+
+  it("draws the results inside what `slots.results` gives, still beside the island", () => {
+    const wrap = vi.fn((results: ReactNode) => <Fragment>{results}</Fragment>);
+    renderListing("en", {
+      slots: { island: <div data-slot="test-island" className="peer" />, results: wrap },
+    });
+    const results = slot("listing-results") as HTMLElement;
+    expect(wrap).toHaveBeenCalled();
+    const wrapped = wrap.mock.calls[0]![0] as ReactElement<{ className: string }>;
+    expect(wrapped.props.className).toBe("peer-data-active:hidden");
+    expect((slot("test-island") as HTMLElement).nextElementSibling).toBe(results);
+    expect(results.className.split(/\s+/)).toContain("peer-data-active:hidden");
   });
 
   it("draws the results alone without an island", () => {

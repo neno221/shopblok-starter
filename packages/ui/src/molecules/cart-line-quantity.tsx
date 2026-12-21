@@ -7,7 +7,10 @@
 // once on Enter, so three presses on "+" are one request. Changing a quantity updates the cart in
 // place; it is not a change of context (WCAG 3.2.2). The field shows what the shopper chose until
 // the cart answers: when the cart's quantity changes, or the update ends (`pending` goes from true
-// to false), it shows the cart's again, so a refused change (the stock) does not stay on screen.
+// to false), or when the form is reset, it shows the cart's again, so a refused change (the stock)
+// does not stay on screen. React 19 resets a form after its action, and the cart drawer's island
+// resets it once its own request settles (H27). A reset that comes while a newer change still waits
+// to be sent leaves that change alone.
 // While `pending` the field is read-only: it keeps focus and its value, and changes nothing.
 "use client";
 
@@ -49,29 +52,48 @@ function CartLineQuantity({
 }: CartLineQuantityProps) {
   // `null` while the field is empty, which a shopper passes through on the way to a new number.
   const [value, setValue] = useState<number | null>(quantity);
-  const [seen, setSeen] = useState({ quantity, pending });
+  // How many times the form has been reset.
+  const [resets, setResets] = useState(0);
+  const [seen, setSeen] = useState({ quantity, pending, resets });
   // The cart's answer, taken in while rendering rather than in an effect (the React docs' way of
   // adjusting state when a prop changes): the field follows the cart when it moves, and when an
-  // update ends it goes back to what the cart holds.
-  if (seen.quantity !== quantity || seen.pending !== pending) {
-    setSeen({ quantity, pending });
-    if (seen.quantity !== quantity || (seen.pending && !pending)) setValue(quantity);
+  // update ends or the form is reset it goes back to what the cart holds.
+  if (seen.quantity !== quantity || seen.pending !== pending || seen.resets !== resets) {
+    setSeen({ quantity, pending, resets });
+    if (seen.quantity !== quantity || (seen.pending && !pending) || seen.resets !== resets) {
+      setValue(quantity);
+    }
   }
 
   const wrapper = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // Drops a send that is waiting. `timer` is set only while one waits.
+  function drop() {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+  }
+  // The listener only counts: its closure may hold the quantity from before the cart's answer,
+  // which the render above reads as it is now.
+  useEffect(() => {
+    const form = wrapper.current?.closest("form");
+    const onReset = () => {
+      if (timer.current === undefined) setResets((count) => count + 1);
+    };
+    form?.addEventListener("reset", onReset);
+    return () => form?.removeEventListener("reset", onReset);
+  }, []);
   // `pending` as it is when the timer fires, not when the change was made: a line whose remove was
   // pressed in the meantime sends no quantity (PR 56 review). Becoming pending also drops a send
   // that is waiting.
   const pendingNow = useRef(pending);
   useEffect(() => {
     pendingNow.current = pending;
-    if (pending) clearTimeout(timer.current);
+    if (pending) drop();
   }, [pending]);
 
   function send(next: number | null, now: boolean) {
-    clearTimeout(timer.current);
+    drop();
     if (next === null) {
       // Left empty: the cart's quantity comes back rather than a field that posts nothing.
       setValue(quantity);
@@ -79,6 +101,7 @@ function CartLineQuantity({
     }
     if (pending || next === quantity) return;
     const submit = () => {
+      timer.current = undefined;
       if (pendingNow.current) return;
       wrapper.current?.closest("form")?.requestSubmit();
     };
@@ -97,7 +120,11 @@ function CartLineQuantity({
         // empty field has nothing to apply: leaving it brings the cart's quantity back.
         if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
           event.preventDefault();
-          if (value !== null) send(value, true);
+          if (value === null) return;
+          // Base UI keeps typed text over any later value until the field is left, so a refused
+          // number would stay on screen (H27). Its blur handling ends that; focus does not move.
+          event.target.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+          send(value, true);
         }
       }}
     >

@@ -10,8 +10,10 @@
 //   without any filter, drawn only when filters are chosen) and the submit "Show N results". The
 //   form wraps the body and the foot, so the submit is the form's and its groups are its fields.
 // - A link closes the sheet: "Clear all" goes to the same listing, so the page behind updates in
-//   place and the sheet would stay open over the new results. The submit does not need to: it loads
-//   a new page.
+//   place and the sheet would stay open over the new results. The submit closes it too (audit H26):
+//   on a listing the island catches the submit and no page loads, so nothing else would. It closes
+//   a task later, not inside the submit event: on `/search` the browser submits the form itself,
+//   and taking the form out of the page during that event could cancel it.
 // - "Show N results" stays pressable when N is 0. The count is the listing's as the page was drawn,
 //   not live as boxes are ticked, so a 0 can be the count of the filters already applied; a disabled
 //   submit there would leave the visitor unable to apply the change that fixes it.
@@ -138,7 +140,13 @@ function FilterDrawerClient({
             <span className="sr-only">{copy.close}</span>
           </SheetClose>
         </div>
-        <form action={action} method="get" className="flex min-h-0 flex-1 flex-col">
+        <form
+          action={action}
+          method="get"
+          className="flex min-h-0 flex-1 flex-col"
+          // Deferred, so the form is still in the page while it is being submitted.
+          onSubmit={() => setTimeout(() => setOpen(false))}
+        >
           <div
             data-slot="filter-drawer-body"
             className="min-h-0 flex-1 [contain:paint] overflow-y-auto overscroll-contain px-4"
