@@ -241,6 +241,9 @@ test.describe("the catalog blocks' members (T81)", () => {
       await page.keyboard.press("ArrowRight");
       const second = list.getByRole("tab", { name: TABS[1].label });
       await expect(second).toBeFocused();
+      // Async-fetching tabs use WAI-ARIA APG manual activation so arrows move focus without firing fetches.
+      await expect(second).toHaveAttribute("aria-selected", "false");
+      await page.keyboard.press("Enter");
       await expect(second).toHaveAttribute("aria-selected", "true");
       const response = await answer;
       expect(response.status()).toBe(200);
@@ -258,6 +261,8 @@ test.describe("the catalog blocks' members (T81)", () => {
       }
       // Back to the first: its products, with nothing fetched again.
       await page.keyboard.press("ArrowLeft");
+      await expect(list.getByRole("tab").first()).toBeFocused();
+      await page.keyboard.press("Enter");
       await expect(list.getByRole("tab").first()).toHaveAttribute("aria-selected", "true");
       await expect.poll(async () => (await titles(panel)).length).toBeGreaterThan(2);
     });

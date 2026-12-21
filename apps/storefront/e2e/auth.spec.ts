@@ -313,7 +313,7 @@ test("a customer's cart without its session offers sign-in, and the sign-in brin
   for (const path of ["/cart", "/checkout/contact"]) {
     await page.goto(`${PREFIX}${path}`);
     await expect(held).toBeVisible();
-    await expect(held.getByRole("heading", { level: 2 })).toHaveText(words.title);
+    await expect(held.getByRole("heading", { level: 1 })).toHaveText(words.title);
     await expect(held.getByRole("link", { name: words.signIn })).toHaveAttribute(
       "href",
       `${PREFIX}/login?next=${encodeURIComponent(`${PREFIX}${path}`)}`,

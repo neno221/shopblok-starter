@@ -28,7 +28,7 @@ describe("ComparisonSection", () => {
       expect(screen.getByRole("heading", { level: 2, name: section.heading })).toBeTruthy();
       expect(table.querySelector("caption")?.className).toBe("sr-only");
       // The box that scrolls sideways takes the focus, and is named by the caption.
-      const box = screen.getByRole("group", { name: section.heading });
+      const box = screen.getByRole("region", { name: section.heading });
       expect(box.getAttribute("tabindex")).toBe("0");
     },
   );

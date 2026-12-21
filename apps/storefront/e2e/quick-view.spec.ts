@@ -141,29 +141,27 @@ test.describe("the quick view and the product page's layouts (T83)", () => {
         await first.focus();
         await page.keyboard.press("Space");
       }
-      const add = box.locator('button[type="submit"]').first();
-      await expect(add).not.toHaveAttribute("aria-disabled");
-      await add.focus();
-      await page.keyboard.press("Enter");
-      // The quick cart the shop chose (`dropdown`) opens on the line, as after the product page's
-      // add (PR 120 review, item 2), over the quick view, which stays open on "Added to cart".
-      const quickCart = page.locator('[data-slot="quick-cart"]');
-      await expect(quickCart).toBeVisible({ timeout: 20_000 });
-      await expect(page.locator('header [data-slot="quick-cart-badge"]')).toHaveText("1");
-      const quickView = page.locator('[data-slot="quick-view"]');
-      await expect(quickView.locator('[data-slot="buy-box-status"]')).not.toBeEmpty();
       // "View full details" opens the product's page on the choice.
+      const quickView = page.locator('[data-slot="quick-view"]');
       await expect(quickView.locator('[data-slot="quick-view-details"]')).toHaveAttribute(
         "href",
         new RegExp(`/products/${HANDLE}\\?variant=`),
       );
 
-      // Escape closes the quick cart, then the quick view, and focus is back on the card's button.
+      const add = box.locator('button[type="submit"]').first();
+      await expect(add).not.toHaveAttribute("aria-disabled");
+      await add.focus();
+      await page.keyboard.press("Enter");
+      // QuickView closes before the quick cart opens so no nested [aria-modal="true"] focus trap
+      // competes with QuickCartDropdown.
+      await expect(quickView).toBeHidden();
+      const quickCart = page.locator('[data-slot="quick-cart"]');
+      await expect(quickCart).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('header [data-slot="quick-cart-badge"]')).toHaveText("1");
+
+      // Escape closes the quick cart and focus is back on the card's button.
       await page.keyboard.press("Escape");
       await expect(quickCart).toBeHidden();
-      await expect(quickView).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(quickView).toBeHidden();
       await expect(trigger).toBeFocused();
 
       // Opened again: no add in this opening yet (PR 120 review, item 3).
