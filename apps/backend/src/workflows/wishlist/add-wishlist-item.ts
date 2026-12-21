@@ -6,6 +6,7 @@ import {
   createWorkflow,
 } from "@medusajs/framework/workflows-sdk";
 
+import { isUniqueViolation } from "../../lib/db-errors";
 import {
   WISHLIST_MAX_ITEMS,
   toPublicWishlistItem,
@@ -148,8 +149,7 @@ const addWishlistItemStep = createStep(
         compensation = { kind: "created", id: created.id };
         targetItem = toPublicWishlistItem(created as unknown as WishlistItemRow);
       } catch (error) {
-        const code = (error as { code?: unknown } | null)?.code;
-        if (code !== "23505") throw error;
+        if (!isUniqueViolation(error)) throw error;
         const raced = await wishlistService.listWishlistItems(
           { wishlist_id: wishlist.id, product_id: input.product_id },
           { take: 1, select: ["id", "product_id", "variant_id", "created_at"] },
