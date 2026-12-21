@@ -92,7 +92,13 @@ function CartLineQuantity({
     if (pending) drop();
   }, [pending]);
 
-  function send(next: number | null, now: boolean) {
+  function submit() {
+    timer.current = undefined;
+    if (pendingNow.current) return;
+    wrapper.current?.closest("form")?.requestSubmit();
+  }
+
+  function send(next: number | null) {
     drop();
     if (next === null) {
       // Left empty: the cart's quantity comes back rather than a field that posts nothing.
@@ -100,13 +106,7 @@ function CartLineQuantity({
       return;
     }
     if (pending || next === quantity) return;
-    const submit = () => {
-      timer.current = undefined;
-      if (pendingNow.current) return;
-      wrapper.current?.closest("form")?.requestSubmit();
-    };
-    if (now) submit();
-    else timer.current = setTimeout(submit, SEND_AFTER_MS);
+    timer.current = setTimeout(submit, SEND_AFTER_MS);
   }
 
   return (
@@ -120,11 +120,17 @@ function CartLineQuantity({
         // empty field has nothing to apply: leaving it brings the cart's quantity back.
         if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
           event.preventDefault();
-          if (value === null) return;
+          // What is on screen, not `value`: after an answer the two can differ.
+          if (event.target.value.trim() === "") return;
           // Base UI keeps typed text over any later value until the field is left, so a refused
-          // number would stay on screen (H27). Its blur handling ends that; focus does not move.
+          // number would stay on screen (H27). Its blur handling ends that and commits the text;
+          // focus does not move. `value` here may be the cart's, put back under the typed text,
+          // so nothing is sent from it: the send the commit (or a press) left waiting goes now.
+          // Through a timer, so that React has written the number into the form first.
           event.target.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-          send(value, true);
+          if (timer.current === undefined) return;
+          clearTimeout(timer.current);
+          timer.current = setTimeout(submit, 0);
         }
       }}
     >
@@ -132,7 +138,7 @@ function CartLineQuantity({
         name={name}
         value={value}
         onValueChange={setValue}
-        onValueCommitted={(next) => send(next, false)}
+        onValueCommitted={send}
         min={1}
         max={max}
         locale={locale}

@@ -19,6 +19,7 @@ const read = (file: string) => readFileSync(path.join(import.meta.dirname, file)
 const source = read("filter-group.tsx");
 const rangeSource = read("filter-group-price-range.tsx");
 const swatchSource = read("filter-group-swatch-option.tsx");
+const boxSource = read("filter-group-checkbox.tsx");
 
 type Kind = FacetGroup["kind"];
 
@@ -84,9 +85,9 @@ describe("FilterGroup", () => {
   });
 
   describe("the files", () => {
-    it("is a server component; only the price range and the swatch are client components, and say why", () => {
+    it("is a server component; its own client parts say why they are", () => {
       expect(source).not.toMatch(/^\s*["']use client["']/m);
-      for (const client of [rangeSource, swatchSource]) {
+      for (const client of [rangeSource, swatchSource, boxSource]) {
         expect(client).toMatch(/^"use client";$/m);
         // The header says why, in the comment above the directive.
         const header = client.slice(0, client.indexOf('"use client"')).replace(/^\/\/ ?/gm, "");
@@ -97,13 +98,13 @@ describe("FilterGroup", () => {
     });
 
     it("imports the contracts as types only", () => {
-      for (const file of [source, rangeSource, swatchSource]) {
+      for (const file of [source, rangeSource, swatchSource, boxSource]) {
         expect(file).not.toMatch(/^import (?!type\b)[^;]*@shopblok\/registry/m);
       }
     });
 
     it("has no fetch and builds no URL", () => {
-      for (const file of [source, rangeSource, swatchSource]) {
+      for (const file of [source, rangeSource, swatchSource, boxSource]) {
         expect(file).not.toMatch(/\bfetch\(|URLSearchParams|new URL\(|location\./);
       }
     });
@@ -591,7 +592,7 @@ describe("FilterGroup", () => {
 
   describe("the classes", () => {
     it("uses tokens and logical properties only", () => {
-      for (const file of [source, rangeSource, swatchSource]) {
+      for (const file of [source, rangeSource, swatchSource, boxSource]) {
         expect(file).not.toMatch(/(?:^|[\s"'`:])(?:ml|mr|pl|pr|left|right|text-left|text-right)-/);
         expect(file).not.toMatch(/(?:^|[\s"'`:])dark:/);
         expect(file).not.toMatch(/ring-ring\/\d/);
@@ -601,7 +602,7 @@ describe("FilterGroup", () => {
   });
 });
 
-// The controls are uncontrolled, so a new answer has to draw a changed one anew (audit H25).
+// A new answer has to reach a box that is already drawn (audit H25), and leave the focus on it.
 describe("FilterGroup: a new applied state", () => {
   const inForm = (facet: FacetGroup) => (
     <form method="get" action="#">
@@ -626,6 +627,23 @@ describe("FilterGroup: a new applied state", () => {
 
     expect(box().getAttribute("aria-checked")).toBe("false");
     expect(sent()).toEqual([]);
+  });
+
+  it.each([
+    ["checkbox", facetOf("en", "size", "checkbox")],
+    ["swatch", facetOf("en", "colour", "swatch")],
+  ] as const)("ticks a %s option in place, keeping the focus on it", (_kind, facet) => {
+    const { rerender } = render(inForm(select(facet, false)));
+    const box = () => screen.getAllByRole("checkbox")[0]!;
+    const before = box();
+    before.focus();
+
+    rerender(inForm(select(facet, true)));
+
+    expect(box()).toBe(before);
+    expect(document.activeElement).toBe(before);
+    expect(before.getAttribute("aria-checked")).toBe("true");
+    expect(sent()).toEqual([`${facet.id}=${facet.options[0]!.value}`]);
   });
 
   it("turns off a switch that is no longer applied", () => {

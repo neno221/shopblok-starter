@@ -142,6 +142,7 @@ describe("CartLineQuantity", () => {
       type("4");
       expect(onSubmit).not.toHaveBeenCalled();
       key("Enter");
+      wait(0);
       expect(onSubmit).toHaveBeenCalledTimes(1);
       expect(posted(container)).toBe("4");
       wait(2000);
@@ -218,6 +219,8 @@ describe("CartLineQuantity", () => {
       act(() => field().focus());
       key("ArrowUp");
       key("Enter");
+      wait(0);
+      expect(onSubmit).toHaveBeenCalledTimes(1);
       wait(2000);
       expect(onSubmit).toHaveBeenCalledTimes(1);
     });
@@ -346,6 +349,7 @@ describe("CartLineQuantity", () => {
       const { container } = setup();
       type("7");
       key("Enter");
+      wait(0);
       reset(container);
       expect(field().value).toBe("2");
       expect(posted(container)).toBe("2");
@@ -374,6 +378,51 @@ describe("CartLineQuantity", () => {
       });
       expect(field().value).toBe("5");
       expect(posted(container)).toBe("5");
+    });
+  });
+
+  // PR 201 review, finding 1: the answer puts the value back to the cart's number while the field
+  // keeps what is being typed, so Enter must send what it commits, not the value from before.
+  describe("Enter after an answer that came while typing", () => {
+    it.each([
+      ["accepted", 3],
+      ["refused", 2],
+    ])("posts the typed number once when the change before it is %s", (_, quantity) => {
+      const { container, onSubmit, again } = setup();
+      const posts: unknown[] = [];
+      onSubmit.mockImplementation((event) => {
+        event.preventDefault();
+        posts.push(new FormData(event.target as HTMLFormElement).get("quantity"));
+      });
+      press(plus());
+      wait(500);
+      type("7");
+      act(() => {
+        again({ quantity });
+        (container.querySelector("form") as HTMLFormElement).reset();
+      });
+      expect(field().value).toBe("7");
+      key("Enter");
+      wait(0);
+      expect(posts).toEqual(["3", "7"]);
+      fireEvent.blur(field());
+      wait(2000);
+      expect(posts).toEqual(["3", "7"]);
+    });
+
+    it("sends nothing for a field left empty, and leaving it brings the cart's number back", () => {
+      const { container, onSubmit } = setup();
+      press(plus());
+      wait(500);
+      type("");
+      act(() => (container.querySelector("form") as HTMLFormElement).reset());
+      key("Enter");
+      wait(2000);
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      fireEvent.blur(field());
+      expect(field().value).toBe("2");
+      wait(2000);
+      expect(onSubmit).toHaveBeenCalledTimes(1);
     });
   });
 });

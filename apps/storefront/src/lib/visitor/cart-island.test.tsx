@@ -96,4 +96,24 @@ describe("the cart drawer's island", () => {
     await change("promo-code-apply", "NOPE");
     expect(input("promo-code-apply").value).toBe("NOPE");
   });
+
+  // PR 201 review, finding 4: only the answer to a form's latest request resets it.
+  it("leaves the field when an older request settles, and resets it for the latest", async () => {
+    await openDrawer();
+    const settle: ((ok: boolean) => void)[] = [];
+    actions.changeCartInDrawer.mockImplementation(
+      () =>
+        new Promise((resolve, reject) =>
+          settle.push((ok) => (ok ? resolve(answer) : reject(new Error("offline")))),
+        ),
+    );
+    for (const [sent, value] of ["3", "4"].entries()) {
+      await change("cart-line-item-update", value);
+      await vi.waitFor(() => expect(settle).toHaveLength(sent + 1));
+    }
+    await act(async () => settle[0]?.(false));
+    expect(input("cart-line-item-update").value).toBe("4");
+    await act(async () => settle[1]?.(false));
+    expect(input("cart-line-item-update").value).toBe("2");
+  });
 });

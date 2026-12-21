@@ -8,8 +8,9 @@
 // - Nothing here needs JavaScript (D100): a popover is HTML's own (`popover` and a button's
 //   `popovertarget`: it opens, closes on Escape or a click outside, and takes the focus order after
 //   its button, without a script), a panel is a native `<details>`, and a toggle is a native box in
-//   its label. So the layouts add no client code to a listing's first load (D102): the client parts
-//   they draw (FilterGroup's, FilterDrawer's) are M3's, already there.
+//   its label. The client parts the layouts draw are M3's (FilterGroup's, FilterDrawer's), and one
+//   small one of their own, the toggles' box (`filter-group-toggle-box.tsx`): nothing needs it to
+//   tick or submit, but with scripts it follows the applied state (audit H25).
 // - A popover sits under its button (beside it in the rail) where the browser has CSS anchor
 //   positioning, and in the middle of the window where it has not, as a dialog would.
 // - Server components; `useId` names each popover, so the server's results and the island's, both
@@ -23,6 +24,7 @@ import { Icon } from "@shopblok/ui/atoms/icon";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
 import { cn } from "@shopblok/ui/lib/utils";
 import { FilterGroup } from "@shopblok/ui/molecules/filter-group";
+import { FilterToggleBox } from "@shopblok/ui/molecules/filter-group-toggle-box";
 import { chosenIn, HiddenParams } from "@shopblok/ui/organisms/filter-fields";
 import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
 import NextLink from "next/link";
@@ -206,20 +208,16 @@ function ToggleFilters({ action, groups, params, copy, locale }: FiltersProps) {
               {group.options.map((option) => {
                 const dead = option.count === 0 && !option.selected;
                 return (
-                  // The box is uncontrolled: a new key when the applied state changes, so a
-                  // filter taken off elsewhere unticks it.
-                  <li key={`${option.value}:${option.selected}`} className="min-w-0">
+                  <li key={option.value} className="min-w-0">
                     <label
                       data-slot="filter-toggle"
                       className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-full border border-input px-4 text-sm has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:opacity-50 [&:has(:checked)_span]:text-primary-foreground"
                     >
-                      <input
-                        type="checkbox"
+                      <FilterToggleBox
                         name={group.id}
                         value={option.value}
                         defaultChecked={option.selected}
                         disabled={dead}
-                        className="sr-only"
                       />
                       {group.kind === "swatch" && "hex" in option && option.hex !== undefined ? (
                         <span

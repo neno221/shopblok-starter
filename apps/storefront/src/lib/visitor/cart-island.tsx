@@ -4,8 +4,9 @@
 // render it (`renderCartDrawer`, the cookie's cart in the market's language) and draws it open. The
 // drawer's forms post to the cart page's actions; the island catches each submit and sends it to
 // `changeCartInDrawer`, which answers the drawer again, so a change stays in the drawer; once that
-// settles the island resets a quantity's form, so its field shows what the cart holds (H27). After an
-// add on a product page (`onAdded`) it draws the quick cart, open, on the line just added. Each
+// settles the island resets a quantity's form (for its latest change only), so its field shows what
+// the cart holds (H27). After an add on a product page (`onAdded`) it draws the quick cart, open,
+// on the line just added. Each
 // popup stands in the header's cart link (its button looks the same): the quick cart while it is
 // open, the drawer from its first opening on, so focus goes back to its button when it closes, and
 // the drawer is read again each time it opens. A failed read opens the cart page.
@@ -20,6 +21,7 @@ import type { CartDrawerClientProps } from "@shopblok/ui/organisms/cart-drawer-c
 import type { QuickCartDropdownClientProps } from "@shopblok/ui/organisms/quick-cart-dropdown-client";
 import {
   useEffect,
+  useRef,
   useState,
   type ComponentType,
   type FormEvent,
@@ -69,6 +71,8 @@ const plain = (event: ReactMouseEvent) =>
 export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslandProps) {
   const [shown, setShown] = useState<Shown>({ kind: "link" });
   const drawer = miniCart !== MINI_CART_PAGE;
+  /** How many changes each of the drawer's forms has sent. */
+  const sent = useRef(new WeakMap<HTMLFormElement, number>());
 
   useEffect(
     () =>
@@ -139,9 +143,12 @@ export function CartIsland({ market, miniCart, quickCart, ...button }: CartIslan
     // Caught before React's own handling of the form's action, which then leaves it.
     event.preventDefault();
     const data = new FormData(form, submit.submitter);
+    const turn = (sent.current.get(form) ?? 0) + 1;
+    sent.current.set(form, turn);
     // React resets a form after its action; this one never reaches React, so the island does (H27).
+    // Only for the form's latest change: an older one's answer would put the field back over it.
     const settled = () => {
-      if (QUANTITY_FORMS.includes(intent ?? "")) form.reset();
+      if (QUANTITY_FORMS.includes(intent ?? "") && sent.current.get(form) === turn) form.reset();
     };
     import("../actions/cart-islands")
       .then((mod) => mod.changeCartInDrawer(market, intent, data))

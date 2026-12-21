@@ -187,6 +187,19 @@ describe("the listing's filter layouts (T84)", () => {
     rerender(applied(false));
 
     expect(boxes().some((box) => box.checked)).toBe(false);
+
+    // In place: a reader who ticked one and pressed Enter keeps the focus on it.
+    const first = boxes()[0]!;
+    first.focus();
+    rerender(applied(true));
+    expect(boxes()[0]).toBe(first);
+    expect(document.activeElement).toBe(first);
+    expect(first.checked).toBe(true);
+
+    // A tick not yet sent stays while the applied state stays.
+    first.checked = false;
+    rerender(applied(true));
+    expect(first.checked).toBe(false);
   });
 
   it("two copies of a layout on one page (the server's and the island's) share no popover id", () => {
