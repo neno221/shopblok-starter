@@ -149,6 +149,7 @@ describe("the Store drawer's form", () => {
     ...over,
   });
   const inUse = ["en", "de"];
+  const countries = [{ languages: inUse }] as AdminOverview["countries"];
 
   it("sends nothing when nothing changed", () => {
     expect(settingsBody(overview(), inUse, form())).toEqual({});
@@ -221,7 +222,7 @@ describe("the Store drawer's form", () => {
 
   describe("a language whose saved store locale was removed in Medusa", () => {
     // German used de-DE; Store → Locales now has de-AT instead, so German has one locale left.
-    const gone = overview({ locales: ["en-US", "de-AT", "fr-FR"] });
+    const gone = overview({ locales: ["en-US", "de-AT", "fr-FR"], countries });
 
     it("starts from the locale that is left, not from the saved one", () => {
       expect(localeIsGone(gone, "de")).toBe(true);
@@ -232,12 +233,12 @@ describe("the Store drawer's form", () => {
     });
 
     it("keeps the saved locale while it is still a store locale", () => {
-      const two = overview({ locales: ["en-US", "de-CH", "de-DE"] });
+      const two = overview({ locales: ["en-US", "de-CH", "de-DE"], countries });
       expect(startLocale(two, "de")).toBe("de-DE");
     });
 
     it("starts from nothing when the store has no locale of the language, and sends none", () => {
-      const none = overview({ locales: ["en-US"] });
+      const none = overview({ locales: ["en-US"], countries });
       expect(startLocale(none, "de")).toBe("");
       expect(
         settingsBody(
@@ -268,7 +269,6 @@ describe("the Store drawer's form", () => {
 
   describe("a language of two store locales that no country uses", () => {
     const locales = ["en-US", "de-DE", "pt-BR", "pt-PT"];
-    const countries = [{ languages: ["en", "de"] }] as AdminOverview["countries"];
     const unused = overview({ locales, countries });
     const listed = panelLanguages(unused);
     const start = Object.fromEntries(listed.map((code) => [code, startLocale(unused, code)]));
@@ -302,4 +302,39 @@ describe("the Store drawer's form", () => {
       expect(panelLanguages(two)).toEqual(["en", "de"]);
     });
   });
+
+  describe.each([[["pt-BR"]], [["pt-BR", "pt-AO"]]])(
+    "a language no country uses whose saved locale is gone, the store left with %p",
+    (left) => {
+      const gone = overview({
+        locales: ["en-US", "de-DE", ...left],
+        countries,
+        languages: [
+          ...overview().languages,
+          { code: "pt", medusa_locale: "pt-PT", html_lang: "pt-PT", rank: 2 },
+        ],
+      });
+      const listed = panelLanguages(gone);
+      const start = Object.fromEntries(listed.map((code) => [code, startLocale(gone, code)]));
+      // As the drawer starts it: the saved `<html lang>`, in a field disabled until a choice.
+      const htmlLang = { en: "", de: "de-AT", pt: "pt-PT" };
+
+      it("is listed, with nothing chosen", () => {
+        expect(listed).toEqual(["en", "de", "pt"]);
+        expect(start.pt).toBe("");
+      });
+
+      it("sends no language with an unrelated change", () => {
+        expect(
+          settingsBody(gone, listed, form({ locale: start, htmlLang, fallback: "de-de" })),
+        ).toEqual({ fallback_market: "de-de" });
+      });
+
+      it("sends the chosen locale, with its kept html_lang", () => {
+        expect(
+          settingsBody(gone, listed, form({ locale: { ...start, pt: "pt-BR" }, htmlLang })),
+        ).toEqual({ languages: [{ code: "pt", medusa_locale: "pt-BR", html_lang: "pt-PT" }] });
+      });
+    },
+  );
 });

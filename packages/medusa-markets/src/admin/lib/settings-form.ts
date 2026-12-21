@@ -25,31 +25,31 @@ export const showsLocale = (overview: MarketsOverview, code: string): boolean =>
   localesOfLanguage(overview.locales, code).length >= 2 || localeIsGone(overview, code);
 
 /**
- * The languages the Store panel and its drawer list: those of the countries, then those the store
- * has two or more locales of, whose locale has to be chosen here before a country can take them.
- * Only supported content languages are added: the server refuses a whole save for any other.
+ * The languages the Store panel and its drawer list: those of the countries, then those of the
+ * store whose locale has to be chosen here before a country can take them (`showsLocale`). Only
+ * supported content languages are added: the server refuses a whole save for any other.
  */
 export const panelLanguages = (overview: MarketsOverview): string[] => [
   ...new Set([
     ...overview.countries.flatMap((country) => country.languages),
     ...storeLanguages(overview.locales).filter(
-      (code) =>
-        (supportedLanguages as string[]).includes(code) &&
-        localesOfLanguage(overview.locales, code).length >= 2,
+      (code) => (supportedLanguages as string[]).includes(code) && showsLocale(overview, code),
     ),
   ]),
 ];
 
 /**
  * The locale a language's form starts from: the saved one while it is still one of the store's,
- * else the first store locale of that language, or "" when the store has none. A language with no
- * saved row and two or more locales starts at "", so an unrelated save never picks one.
+ * else the first store locale of that language, or "" when the store has none. It is also "",
+ * so that an unrelated save never picks one, for a language with no saved row and two or more
+ * locales, and for one that no country uses whose saved locale is gone.
  */
 export const startLocale = (overview: MarketsOverview, code: string): string => {
   const saved = rowOf(overview, code)?.medusa_locale;
   if (saved !== undefined && overview.locales.includes(saved)) return saved;
   const choices = localesOfLanguage(overview.locales, code);
-  if (saved === undefined && choices.length > 1) return "";
+  const inUse = overview.countries.some((country) => country.languages.includes(code));
+  if (saved === undefined ? choices.length > 1 : !inUse) return "";
   return choices[0] ?? "";
 };
 
