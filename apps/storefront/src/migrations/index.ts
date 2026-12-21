@@ -37,6 +37,7 @@ import * as migration_20261205_150134_templates_reviews_section from './20261205
 import * as migration_20261205_173350_templates_comparison from './20261205_173350_templates_comparison';
 import * as migration_20261205_194533_testimonials_source from './20261205_194533_testimonials_source';
 import * as migration_20261206_013756_wishlist_template_and_header from './20261206_013756_wishlist_template_and_header';
+import * as migration_20261221_105518_a11y_media_and_video_tracks from './20261221_105518_a11y_media_and_video_tracks';
 
 export const migrations = [
   {
@@ -232,6 +233,11 @@ export const migrations = [
   {
     up: migration_20261206_013756_wishlist_template_and_header.up,
     down: migration_20261206_013756_wishlist_template_and_header.down,
-    name: '20261206_013756_wishlist_template_and_header'
+    name: '20261206_013756_wishlist_template_and_header',
+  },
+  {
+    up: migration_20261221_105518_a11y_media_and_video_tracks.up,
+    down: migration_20261221_105518_a11y_media_and_video_tracks.down,
+    name: '20261221_105518_a11y_media_and_video_tracks'
   },
 ];
