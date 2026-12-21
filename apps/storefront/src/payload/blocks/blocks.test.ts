@@ -21,6 +21,7 @@ import { HeroBlock } from "./hero";
 import { NewsletterBlock } from "./newsletter";
 import { ProductCollectionBlock } from "./product-collection";
 import { PromoBannerBlock } from "./promo-banner";
+import { TestimonialsBlock } from "./testimonials";
 import { VideoBlock } from "./video";
 import { blockDrift } from "./drift";
 
@@ -422,5 +423,37 @@ describe("the catalog designs that need a field (T81)", () => {
       (each) => "name" in each && each.name === "productSource",
     ) as GroupField;
     expect(names(source.fields)).not.toContain("emptyBehavior");
+  });
+});
+
+describe("testimonials' numbers (bug audit 2026-12-19, L7)", () => {
+  const fields = TestimonialsBlock.fields as {
+    name?: string;
+    fields?: unknown[];
+    validate?: (value: unknown, options: never) => unknown;
+  }[];
+  const validate = (field: (typeof fields)[number] | undefined, value: unknown) =>
+    field?.validate?.(value, {} as never);
+  const named = (name: string, list = fields) => list.find((field) => field.name === name);
+
+  it("refuses an empty value, a fraction and one out of range where the field is required", () => {
+    for (const [name, max] of [
+      ["minRating", 5],
+      ["limit", 12],
+    ] as const) {
+      for (const value of [null, undefined, 0, 2.5, max + 1]) {
+        expect(validate(named(name), value), `${name} ${value}`).toBe(
+          `A whole number from 1 to ${max}.`,
+        );
+      }
+      expect(validate(named(name), 1)).toBe(true);
+      expect(validate(named(name), max)).toBe(true);
+    }
+  });
+
+  it("leaves a quote's rating optional", () => {
+    const rating = named("rating", named("quotes")?.fields as typeof fields);
+    expect(validate(rating, null)).toBe(true);
+    expect(validate(rating, 6)).toBe("A whole number from 1 to 5.");
   });
 });

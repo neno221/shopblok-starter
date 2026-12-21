@@ -12,6 +12,8 @@ import type {
 } from "payload";
 import { isAdmin, isAdminRequest } from "./access/roles";
 import { UI_STRINGS } from "./collections/ui-strings";
+import { keepingRequest } from "./keeping-request";
+import { LANGUAGES } from "./locales";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -41,6 +43,18 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 function cellText(cell: unknown): string | null {
   if (cell === undefined || cell === null || cell === "") return null;
   return typeof cell === "string" ? cell : String(cell);
+}
+
+/**
+ * The filled cells under a `value_…` column as `[rest of its name, text]`. The plugin's parser
+ * nests a header with more underscores (`value_pt_br` is `{ pt: { br } }`), so the full name is put
+ * back together. An empty cell holds nothing to lose and is not listed.
+ */
+function columnCells(name: string, cell: unknown): [string, string][] {
+  if (typeof cell === "object" && cell !== null)
+    return Object.entries(cell).flatMap(([rest, each]) => columnCells(`${name}_${rest}`, each));
+  const text = cellText(cell);
+  return text === null ? [] : [[name, text]];
 }
 
 /**
@@ -92,6 +106,9 @@ export function importedText(
  * - **Every language's column.** A file exported in one language has a single `value` column,
  *   which the plugin would save in the default locale, over English (PR 93 review, item 2). Such a
  *   row is refused with the reason.
+ * - **Only the shop's languages.** A filled column for another one (`value_gr`) is reported and
+ *   left out, since the plugin would drop it and say the import was completed (bug audit
+ *   2026-12-19, M21).
  * - **Keys the seed made.** A key that is not stored is reported here and left out (imports update
  *   only, `adminOnly("imports")`; a new key comes from the code), so every row number in the
  *   summary is the file's.
@@ -104,16 +121,19 @@ export const checkImportedStrings: ImportBeforeHook = async ({
 }) => {
   const rows = data as Record<string, unknown>[];
   const keys = rows.flatMap((row) => (typeof row["key"] === "string" ? [row["key"]] : []));
-  const { docs } = await req.payload.find({
-    collection: UI_STRINGS,
-    where: { key: { in: keys } },
-    locale: "all",
-    depth: 0,
-    pagination: false,
-    overrideAccess: true,
-    select: { key: true, value: true, source: true, note: true },
-    req,
-  });
+  // Its `locale: "all"` would otherwise stay on the request the plugin's saves use.
+  const { docs } = await keepingRequest(req, (req) =>
+    req.payload.find({
+      collection: UI_STRINGS,
+      where: { key: { in: keys } },
+      locale: "all",
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+      select: { key: true, value: true, source: true, note: true },
+      req,
+    }),
+  );
   const stored = new Map((docs as unknown as StoredString[]).map((doc) => [doc.key, doc]));
   const problems = (req.context[PROBLEMS] ??= []) as ImportProblem[];
   const report = (index: number, error: string, data: Record<string, unknown>) =>
@@ -142,6 +162,17 @@ export const checkImportedStrings: ImportBeforeHook = async ({
     }
     const changed: Record<string, string | null> = {};
     for (const [locale, cell] of Object.entries(cells ?? {})) {
+      // The plugin drops such a column without a word, so it is never counted as a change (bug
+      // audit 2026-12-19, M21).
+      if (!LANGUAGES.includes(locale) || (typeof cell === "object" && cell !== null)) {
+        for (const [language, value] of columnCells(locale, cell))
+          report(
+            index,
+            `value_${language}: the shop has no language "${language}". Name the column value_<language>, for example value_el.`,
+            { key: doc.key, [`value_${language}`]: value },
+          );
+        continue;
+      }
       const held = doc.value?.[locale] ?? null;
       const next = importedText(cell, held, format);
       if (next === held) continue;

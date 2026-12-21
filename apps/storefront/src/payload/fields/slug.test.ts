@@ -10,7 +10,7 @@ import {
   slugProblem,
   validateSlug,
   validatePostSlug,
-  postSlugTaken,
+  slugTaken,
 } from "./slug";
 
 describe("slugProblem", () => {
@@ -93,46 +93,109 @@ describe("slugProblem", () => {
   });
 });
 
+type SlugPage = { id: number; slug: Record<string, string>; parent?: number };
+
 describe("validateSlug", () => {
-  const count = vi.fn(async (_args: unknown) => ({ totalDocs: 0 }));
-  const options = (data: Record<string, unknown>, id?: number) =>
-    ({
-      id,
-      data,
-      required: true,
-      req: { locale: "el", payload: { config: {}, count }, t: (key: string) => key },
-    }) as unknown as Parameters<typeof validateSlug>[1];
+  /** `pages`, as the check's reads find them: `slug` in any language, under the parent. */
+  const setup = (pages: SlugPage[] = [], locale = "el") => {
+    const req = {
+      locale,
+      fallbackLocale: "en",
+      context: {},
+      t: (key: string) => key,
+    } as unknown as PayloadRequest;
+    type Clause = {
+      slug?: { equals: string };
+      parent?: { equals?: number; exists?: boolean };
+      id?: { equals?: number; not_equals?: number };
+    };
+    const find = vi.fn(
+      async (args: {
+        where: Clause & { and?: Clause[] };
+        locale: string;
+        draft?: boolean;
+        req: PayloadRequest;
+      }) => {
+        args.req.locale = args.locale as PayloadRequest["locale"];
+        const clauses = args.where.and ?? [args.where];
+        const docs = pages.filter((page) =>
+          clauses.every(({ slug, parent, id }) => {
+            if (slug && !Object.values(page.slug).includes(slug.equals)) return false;
+            if (parent?.exists === false && page.parent !== undefined) return false;
+            if (parent?.equals !== undefined && page.parent !== parent.equals) return false;
+            if (id?.equals !== undefined && page.id !== id.equals) return false;
+            return id?.not_equals === undefined || page.id !== id.not_equals;
+          }),
+        );
+        return { docs };
+      },
+    );
+    req.payload = { config: {}, find } as unknown as PayloadRequest["payload"];
+    const options = (data: Record<string, unknown>, id?: number) =>
+      ({ id, data, required: true, req }) as unknown as Parameters<typeof validateSlug>[1];
+    return { req, find, options };
+  };
+  const TAKEN = "Another page here already has this slug.";
 
   it("is the field's check, and Payload's own runs first", async () => {
     expect(slugField()).toMatchObject({ name: "slug", localized: true, required: true });
     expect(slugField().validate).toBe(validateSlug);
-    expect(await validateSlug("", options({}))).toBe("validation:required");
+    expect(await validateSlug("", setup().options({}))).toBe("validation:required");
   });
 
   it("refuses a two-letter or reserved slug without a parent, and takes it under one", async () => {
+    const { options } = setup();
     expect(await validateSlug("us", options({}))).toMatch(/market's address/);
     expect(await validateSlug("cart", options({ parent: null }))).toMatch(/shop's own/);
     expect(await validateSlug("us", options({ parent: 4 }))).toBe(true);
     expect(await validateSlug("cart", options({ parent: { id: 4 } }))).toBe(true);
   });
 
-  it("refuses a slug another page under the same parent has, in the language saved", async () => {
-    count.mockClear();
-    count.mockResolvedValueOnce({ totalDocs: 1 });
-    expect(await validateSlug("team", options({ parent: 4 }, 9))).toMatch(/already has this slug/);
-    const args = count.mock.calls[0]?.[0] as {
-      where: unknown;
-      locale: string;
-      req: PayloadRequest;
-    };
-    expect(args.locale).toBe("el");
-    expect(args.where).toEqual({
-      and: [{ slug: { equals: "team" } }, { parent: { equals: 4 } }, { id: { not_equals: 9 } }],
+  it("looks only at the pages under the same parent, in every language", async () => {
+    const { req, find, options } = setup([{ id: 3, parent: 5, slug: { en: "x", el: "team" } }]);
+    expect(await validateSlug("team", options({ parent: 4 }, 9))).toBe(true);
+    expect(find.mock.calls[0]?.[0]).toMatchObject({
+      collection: "pages",
+      locale: "all",
+      where: {
+        and: [{ slug: { equals: "team" } }, { parent: { equals: 4 } }, { id: { not_equals: 9 } }],
+      },
     });
+    expect(await validateSlug("team", options({ parent: 5 }, 9))).toBe(TAKEN);
     expect(await validateSlug("about", options({}))).toBe(true);
-    expect(count.mock.calls[1]?.[0]).toMatchObject({
+    expect(find.mock.calls.at(-1)?.[0]).toMatchObject({
       where: { and: [{ slug: { equals: "about" } }, { parent: { exists: false } }] },
     });
+    expect(req.locale).toBe("el");
+  });
+
+  // Bug audit 2026-12-19, H24.
+  it("refuses a slug a sibling reads by English's fallback", async () => {
+    const { req, options } = setup([{ id: 1, slug: { en: "offers" } }]);
+    expect(await validateSlug("offers", options({}, 2))).toBe(TAKEN);
+    expect(req.locale).toBe("el");
+  });
+
+  it("refuses an English slug where this page would read it beside a sibling's own", async () => {
+    const sibling = { id: 1, slug: { en: "y", el: "x" } };
+    const without = setup([sibling, { id: 2, slug: { en: "old" } }], "en");
+    expect(await validateSlug("x", without.options({}, 2))).toBe(TAKEN);
+    expect(without.find.mock.calls[1]?.[0]).toMatchObject({
+      where: { id: { equals: 2 } },
+      draft: true,
+      limit: 1,
+    });
+    expect(without.req.locale).toBe("en");
+    const own = setup([sibling, { id: 2, slug: { en: "old", el: "own" } }], "en");
+    expect(await validateSlug("x", own.options({}, 2))).toBe(true);
+  });
+
+  it("takes a sibling's English slug where the sibling has its own in the language saved", async () => {
+    const { options } = setup([
+      { id: 1, slug: { en: "offers", el: "prosfores" } },
+      { id: 2, slug: { en: "deals" } },
+    ]);
+    expect(await validateSlug("offers", options({}, 2))).toBe(true);
   });
 });
 
@@ -148,22 +211,22 @@ describe("postSlugProblem (T66)", () => {
   });
 });
 
-describe("postSlugTaken (PR 100 review, item 2)", () => {
+describe("slugTaken (PR 100 review, item 2)", () => {
   it("meets another post's slug in the language being saved", () => {
-    expect(postSlugTaken("welcome", "el", {}, [{ en: "hello", el: "welcome" }])).toBe(true);
-    expect(postSlugTaken("welcome", "el", {}, [{ en: "hello", el: "other" }])).toBe(false);
+    expect(slugTaken("welcome", "el", {}, [{ en: "hello", el: "welcome" }])).toBe(true);
+    expect(slugTaken("welcome", "el", {}, [{ en: "hello", el: "other" }])).toBe(false);
   });
 
   it("meets an English slug that another post reads in Greek by fallback", () => {
     // Post A has no Greek slug, so the Greek shop reads `welcome` for it.
-    expect(postSlugTaken("welcome", "el", { en: "hi" }, [{ en: "welcome" }])).toBe(true);
-    expect(postSlugTaken("welcome", "el", {}, [{ en: "welcome", el: "kalos" }])).toBe(false);
+    expect(slugTaken("welcome", "el", { en: "hi" }, [{ en: "welcome" }])).toBe(true);
+    expect(slugTaken("welcome", "el", {}, [{ en: "welcome", el: "kalos" }])).toBe(false);
   });
 
   it("meets, when saving English, another post's slug in a language this post has none of its own in", () => {
-    expect(postSlugTaken("welcome", "en", {}, [{ en: "hello", el: "welcome" }])).toBe(true);
+    expect(slugTaken("welcome", "en", {}, [{ en: "hello", el: "welcome" }])).toBe(true);
     // This post has its own Greek slug: its English one is not read there.
-    expect(postSlugTaken("welcome", "en", { el: "kalos" }, [{ en: "hello", el: "welcome" }])).toBe(
+    expect(slugTaken("welcome", "en", { el: "kalos" }, [{ en: "hello", el: "welcome" }])).toBe(
       false,
     );
   });
@@ -180,6 +243,7 @@ describe("validatePostSlug (T66, M9 T138 / ARCH-09)", () => {
     const find = vi.fn(
       async (args: {
         locale: string;
+        req: PayloadRequest;
         where?: {
           slug?: { equals?: string };
           id?: { equals?: number; not_equals?: number };
@@ -189,7 +253,7 @@ describe("validatePostSlug (T66, M9 T138 / ARCH-09)", () => {
           }>;
         };
       }) => {
-        req.locale = args.locale as PayloadRequest["locale"];
+        args.req.locale = args.locale as PayloadRequest["locale"];
         const clauses = args.where?.and ?? (args.where ? [args.where] : []);
         const filtered = docs.filter((doc) =>
           clauses.every((clause) => {

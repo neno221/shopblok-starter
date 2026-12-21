@@ -89,20 +89,31 @@ export const validateSlug: TextFieldSingleValidation = async (value, options) =>
     slug: value,
     parent,
     id: pageIdOf(id),
-    language: req.locale ?? undefined,
+    language: typeof req.locale === "string" ? req.locale : DEFAULT_LOCALE,
   });
   return taken ? "Another page here already has this slug." : true;
 };
 
-/** Whether another page under `parent` (`null`: the top level) has `slug` in `language`. */
-export async function siblingSlugTaken(
+/**
+ * Whether another page under `parent` (`null`: the top level) has `slug` where this one would read
+ * it in `language`, English's fallback included (`slugTaken`; bug audit 2026-12-19, H24). `own` is
+ * the page's slugs by language; left out, the stored ones are read when they matter.
+ */
+export function siblingSlugTaken(
   req: PayloadRequest,
   {
     slug,
     parent,
     id,
     language,
-  }: { slug: string; parent: number | null; id: number | null; language: string | undefined },
+    own,
+  }: {
+    slug: string;
+    parent: number | null;
+    id: number | null;
+    language: string;
+    own?: SlugsByLanguage;
+  },
 ): Promise<boolean> {
   const where: Where = {
     and: [
@@ -111,14 +122,16 @@ export async function siblingSlugTaken(
       ...(id === null ? [] : [{ id: { not_equals: id } }]),
     ],
   };
-  const { totalDocs } = await req.payload.count({
+  // The page's latest version: a publish publishes its slugs.
+  return takenAmong(req, {
     collection: "pages",
     where,
-    locale: language as never,
-    overrideAccess: true,
-    req,
+    value: slug,
+    language,
+    id,
+    own,
+    draft: true,
   });
-  return totalDocs > 0;
 }
 
 /**
@@ -134,7 +147,7 @@ export function postSlugProblem(slug: string): string | null {
     : null;
 }
 
-/** A post's slugs, by language, as a `locale: "all"` read gives them. */
+/** A page's or post's slugs, by language, as a `locale: "all"` read gives them. */
 type SlugsByLanguage = Record<string, string | null | undefined>;
 
 /** The slug a language reads: its own, else the default language's (Payload's fallback). */
@@ -142,13 +155,14 @@ const slugIn = (slugs: SlugsByLanguage, language: string): string | undefined =>
   slugs[language] || slugs[DEFAULT_LOCALE] || undefined;
 
 /**
- * Whether saving `value` as the post's slug in `language` gives it an address another post
- * already reads (PR 100 review, item 2). A language without a slug of its own reads the default
- * language's, as the shop does, and a `where` in one language would not see that: a Greek slug
- * meets another post's English one where that post has no Greek, and an English slug meets the
- * other posts' slugs in each language this post has no slug of its own in.
+ * Whether saving `value` as the slug in `language` gives a page or post an address another one
+ * (`others`: its siblings, or the other posts) already reads (PR 100 review, item 2; bug audit
+ * 2026-12-19, H24). A language without a slug of its own reads the default language's, as the shop
+ * does, and a `where` in one language would not see that: a Greek slug meets another's English one
+ * where that one has no Greek, and an English slug meets the others' slugs in each language this
+ * one has no slug of its own in.
  */
-export function postSlugTaken(
+export function slugTaken(
   value: string,
   language: string,
   own: SlugsByLanguage,
@@ -165,14 +179,69 @@ export function postSlugTaken(
 }
 
 /**
+ * Whether one of the documents `where` finds (those with `slug = value` in any language) is read at
+ * `value` where this one would be (`slugTaken`). This document's own slugs, when not given, are
+ * read by primary key only if a candidate exists and the default language is being saved, the one
+ * case they decide; `draft` reads them from its latest version.
+ */
+function takenAmong(
+  req: PayloadRequest,
+  {
+    collection,
+    where,
+    value,
+    language,
+    id,
+    own,
+    draft,
+  }: {
+    collection: "pages" | "posts";
+    where: Where;
+    value: string;
+    language: string;
+    id: number | null;
+    own?: SlugsByLanguage | undefined;
+    draft?: boolean;
+  },
+): Promise<boolean> {
+  const slugsOf = (doc: { slug?: unknown }): SlugsByLanguage =>
+    doc.slug !== null && typeof doc.slug === "object" ? (doc.slug as SlugsByLanguage) : {};
+  return keepingRequest(req, async (req) => {
+    const read = async (args: { where: Where; limit: number; draft?: boolean }) => {
+      const { docs } = await req.payload.find({
+        ...args,
+        collection,
+        locale: "all",
+        depth: 0,
+        select: { slug: true },
+        pagination: false,
+        overrideAccess: true,
+        req,
+      });
+      return docs;
+    };
+    const others = (await read({ where, limit: 0 })).filter((doc) => doc.id !== id).map(slugsOf);
+    if (others.length === 0) return false;
+    let mine = own;
+    if (mine === undefined && language === DEFAULT_LOCALE && id !== null) {
+      const [self] = await read({
+        where: { id: { equals: id } },
+        limit: 1,
+        ...(draft ? { draft } : {}),
+      });
+      if (self !== undefined) mine = slugsOf(self);
+    }
+    return slugTaken(value, language, mine ?? {}, others);
+  });
+}
+
+/**
  * A post's `slug` check: Payload's own first, then `postSlugProblem`, then that no other post
- * reads this slug in a language where this post would (`postSlugTaken`), so `/journal/<slug>`
- * names one post in every market.
+ * reads this slug in a language where this post would (`slugTaken`), so `/journal/<slug>` names one
+ * post in every market.
  *
  * Queries only candidate posts matching `slug = value` across locales via the indexed
- * `posts_locales.slug` column (M9 T138, ARCH-09) instead of scanning every post; when saving the
- * default locale and a candidate exists, loads only this post's own slugs by primary key so
- * fallback-locale collisions are checked identically without reading unrelated posts.
+ * `posts_locales.slug` column (M9 T138, ARCH-09) instead of scanning every post (`takenAmong`).
  */
 export const validatePostSlug: TextFieldSingleValidation = async (value, options) => {
   const base = text(value, options);
@@ -183,43 +252,11 @@ export const validatePostSlug: TextFieldSingleValidation = async (value, options
   const { req, id } = options;
   const self = pageIdOf(id);
   const language = typeof req.locale === "string" ? req.locale : DEFAULT_LOCALE;
-  const slugsOf = (doc: { slug?: unknown }): SlugsByLanguage =>
-    doc.slug !== null && typeof doc.slug === "object" ? (doc.slug as SlugsByLanguage) : {};
-  const candidateWhere: Where =
+  const where: Where =
     self === null
       ? { slug: { equals: value } }
       : { and: [{ slug: { equals: value } }, { id: { not_equals: self } }] };
-  const taken = await keepingRequest(req, async () => {
-    const { docs } = await req.payload.find({
-      collection: "posts",
-      where: candidateWhere,
-      locale: "all",
-      depth: 0,
-      select: { slug: true },
-      limit: 0,
-      pagination: false,
-      overrideAccess: true,
-      req,
-    });
-    const others = docs.filter((doc) => doc.id !== self).map(slugsOf);
-    if (others.length === 0) return false;
-    let own: SlugsByLanguage = {};
-    if (language === DEFAULT_LOCALE && self !== null) {
-      const { docs: selfDocs } = await req.payload.find({
-        collection: "posts",
-        where: { id: { equals: self } },
-        locale: "all",
-        depth: 0,
-        select: { slug: true },
-        limit: 1,
-        pagination: false,
-        overrideAccess: true,
-        req,
-      });
-      if (selfDocs[0] !== undefined) own = slugsOf(selfDocs[0]);
-    }
-    return postSlugTaken(value, language, own, others);
-  });
+  const taken = await takenAmong(req, { collection: "posts", where, value, language, id: self });
   return taken ? "Another post already has this slug." : true;
 };
 

@@ -145,6 +145,28 @@ describe("GET /next/preview", () => {
   });
 });
 
+describe("behind a proxy: the Host header, not request.url's (bug audit 2026-12-19, M14)", () => {
+  // `/de-ch/…` is a preview path on the admin's host, and no page on `shop.ch`, its own domain.
+  const domains = { ...deps, marketMap: async () => withDomains };
+  const headers = { host: "shop.ch" };
+
+  it("judges the preview's path on the asked host", async () => {
+    const token = encodeURIComponent(tokenFor("/de-ch/about"));
+    const request = new Request(`http://localhost:8000/next/preview?token=${token}`, { headers });
+    expect((await previewResponse(request, domains)).status).toBe(400);
+    expect(enable).not.toHaveBeenCalled();
+  });
+
+  it("judges the exit's path on the asked host", async () => {
+    const request = new Request("http://localhost:8000/next/exit-preview?path=/de-ch/about", {
+      method: "POST",
+      headers,
+    });
+    const response = await exitPreviewResponse(request, domains);
+    expect(response.headers.get("location")).toBe("/");
+  });
+});
+
 describe("POST /next/exit-preview", () => {
   const exit = (body: string) =>
     exitPreviewResponse(

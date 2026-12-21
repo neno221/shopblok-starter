@@ -19,37 +19,35 @@ type Page = {
 };
 
 /**
- * A request whose Local API reads `pages` as Payload does: in `req.locale`, English where the
- * language has none, and it sets `req.locale` (and `req.context`) to the call's, as Payload's
- * `createLocalReq` does on the request it is given.
+ * A request whose Local API reads `pages` as Payload does: in the handed request's locale, English
+ * where the language has none, and it sets that request's `locale` (and `context`) to the call's,
+ * as Payload's `createLocalReq` does.
  */
 function fakeRequest(pages: Page[], locale = "en") {
   const req = { locale, fallbackLocale: "en", context: {} } as unknown as PayloadRequest;
-  const take = (args: { locale?: string; context?: object }) => {
-    if (args.locale !== undefined) req.locale = args.locale as never;
-    if (args.context !== undefined) req.context = { ...req.context, ...args.context };
+  type Call = { locale?: string; context?: object; req: PayloadRequest };
+  const take = (args: Call) => {
+    if (args.locale !== undefined) args.req.locale = args.locale as never;
+    if (args.context !== undefined) args.req.context = { ...args.req.context, ...args.context };
   };
-  const read = (page: Page) => ({
+  const read = (page: Page, language: string) => ({
     id: page.id,
-    slug: page.slug[req.locale!] ?? page.slug["en"],
-    title: page.title[req.locale!] ?? page.title["en"],
+    slug: page.slug[language] ?? page.slug["en"],
+    title: page.title[language] ?? page.title["en"],
     parent: page.parent,
   });
-  const update = vi.fn(async (args: { id: number; locale: string; context: object }) => {
+  const update = vi.fn(async (args: Call & { id: number; locale: string; context: object }) => {
     take(args);
     return {};
   });
   req.payload = {
-    findByID: vi.fn(async (args: { id: number; locale?: string }) => {
+    findByID: vi.fn(async (args: Call & { id: number }) => {
       take(args);
       const page = pages.find((each) => each.id === args.id);
-      return page === undefined ? null : read(page);
+      return page === undefined ? null : read(page, args.req.locale!);
     }),
     find: vi.fn(
-      async (args: {
-        where: Record<string, { equals?: number; in?: number[] }>;
-        locale: string;
-      }) => {
+      async (args: Call & { where: Record<string, { equals?: number; in?: number[] }> }) => {
         take(args);
         const { id, parent } = args.where;
         const docs = pages
@@ -203,6 +201,21 @@ describe("resaveInEveryLanguage", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it("re-saves after a title change alone, which is the breadcrumbs' label (bug audit, L6)", async () => {
+    const { req, update } = fakeRequest(PAGES, "en");
+    await run(req, {
+      operation: "update",
+      doc: { ...published(1, "about", null), title: "About us" },
+      previousDoc: { ...published(1, "about", null), title: "About" },
+    });
+    expect(update.mock.calls.map(([args]) => [args.id, args.locale])).toEqual([
+      [1, "el"],
+      [2, "en"],
+      [3, "en"],
+      [3, "el"],
+    ]);
+  });
+
   it("re-saves after a move, and a new page in its own language for its id", async () => {
     const { req, update } = fakeRequest(PAGES, "en");
     await run(req, {
@@ -240,49 +253,52 @@ function guardRequest(pages: Stored[], locale = "en", context: object = {}) {
     context,
     t: (key: string) => key,
   } as unknown as PayloadRequest;
+  type Clause = Record<string, { equals?: unknown; exists?: boolean; not_equals?: number }>;
+  type Where = Record<string, { equals?: number; in?: number[] }> & { and?: Clause[] };
+  // As Payload's `createLocalReq`: the handed request takes the call's locale at once, and the
+  // answer comes later.
+  const take = async (args: { locale?: string; req: PayloadRequest }) => {
+    if (args.locale !== undefined) args.req.locale = args.locale as never;
+    await Promise.resolve();
+  };
   req.payload = {
     collections: {},
     db: { defaultIDType: "number" },
-    findByID: vi.fn(async (args: { id: number; draft?: boolean }) => {
-      const page = pages.find((each) => each.id === args.id);
-      return page === undefined ? null : { parent: parentIn(page, args.draft === true) };
-    }),
+    findByID: vi.fn(
+      async (args: { id: number; draft?: boolean; locale?: string; req: PayloadRequest }) => {
+        await take(args);
+        const page = pages.find((each) => each.id === args.id);
+        return page === undefined ? null : { parent: parentIn(page, args.draft === true) };
+      },
+    ),
     find: vi.fn(
-      async (args: {
-        where: Record<string, { equals?: number; in?: number[] }>;
-        draft?: boolean;
-      }) => {
-        const { id, parent } = args.where;
+      async (args: { where: Where; draft?: boolean; locale?: string; req: PayloadRequest }) => {
+        await take(args);
+        const { id, parent, and } = args.where;
         const draft = args.draft === true;
+        // A sibling with the slug: `slug` in any language, under the parent, not the page itself.
+        const sibling = (page: Stored) => {
+          const [slug, under, not] = and!;
+          return (
+            Object.values(page.slug).includes(slug!["slug"]!.equals as string) &&
+            (under!["parent"]!.exists === false
+              ? page.parent === null
+              : page.parent === under!["parent"]!.equals) &&
+            page.id !== not?.["id"]?.not_equals
+          );
+        };
         const docs = pages
           .filter((page) =>
-            id
-              ? page.id === id.equals
-              : parent?.in
-                ? parent.in.includes(parentIn(page, draft) ?? -1)
-                : parentIn(page, draft) === parent?.equals,
+            and
+              ? sibling(page)
+              : id
+                ? page.id === id.equals
+                : parent?.in
+                  ? parent.in.includes(parentIn(page, draft) ?? -1)
+                  : parentIn(page, draft) === parent?.equals,
           )
           .map((page) => ({ id: page.id, _status: "published", slug: page.slug }));
         return { docs };
-      },
-    ),
-    count: vi.fn(
-      async (args: {
-        where: {
-          and: Record<string, { equals?: unknown; exists?: boolean; not_equals?: number }>[];
-        };
-        locale: string;
-      }) => {
-        const [slug, parent, id] = args.where.and;
-        const totalDocs = pages.filter(
-          (page) =>
-            page.slug[args.locale] === slug?.["slug"]?.equals &&
-            (parent?.["parent"]?.exists === false
-              ? page.parent === null
-              : page.parent === parent?.["parent"]?.equals) &&
-            page.id !== id?.["id"]?.not_equals,
-        ).length;
-        return { totalDocs };
       },
     ),
   } as unknown as PayloadRequest["payload"];
@@ -298,7 +314,12 @@ describe("validateParent (PR 98 review, items 3 and 5)", () => {
   ];
   const check = (
     value: number | null,
-    { id, previous, req }: { id?: number; previous?: number | null; req: PayloadRequest },
+    {
+      id,
+      previous,
+      req,
+      slug,
+    }: { id?: number; previous?: number | null; req: PayloadRequest; slug?: string },
   ) =>
     validateParent(value, {
       id,
@@ -306,8 +327,8 @@ describe("validateParent (PR 98 review, items 3 and 5)", () => {
       event: "submit",
       relationTo: "pages",
       previousValue: previous,
-      data: {},
-      siblingData: {},
+      data: { slug },
+      siblingData: { slug },
     } as unknown as Parameters<typeof validateParent>[1]);
 
   it("is the parent field's check", () => {
@@ -357,6 +378,22 @@ describe("validateParent (PR 98 review, items 3 and 5)", () => {
     expect(await check(1, { id: 2, previous: 1, req })).toBe(true);
   });
 
+  it("checks the languages that read English by fallback (bug audit 2026-12-19, H24)", async () => {
+    const pages: Stored[] = [
+      { id: 2, slug: { en: "team" }, parent: 1 },
+      { id: 4, slug: { en: "contact" }, parent: null },
+      { id: 5, slug: { en: "x", el: "team" }, parent: 4 },
+    ];
+    const req = guardRequest(pages, "el");
+    expect(await check(4, { id: 2, previous: 1, req })).toMatch(
+      /In English \(en\).*another page's/,
+    );
+    expect(req.locale).toBe("el");
+    // The Greek slug being written ends the fallback.
+    expect(await check(4, { id: 2, previous: 1, req, slug: "omada" })).toBe(true);
+    expect(req.locale).toBe("el");
+  });
+
   it("checks a move saved as a draft when it is published", async () => {
     // The latest version is at the top level already; the published page is under 1.
     const req = guardRequest(TREE);
@@ -391,5 +428,18 @@ describe("keepPageWithChildren (PR 98 review, item 2)", () => {
     await expect(run(guardRequest(pages), 1)).rejects.toThrow(/a page under it/);
     await expect(run(guardRequest(pages), 4)).rejects.toThrow(/a page under it/);
     await expect(run(guardRequest(pages), 5)).resolves.toBeUndefined();
+  });
+
+  it("leaves the request's languages alone when a bulk delete runs it at once (bug audit, M24)", async () => {
+    const req = guardRequest(
+      [
+        { id: 1, slug: { en: "about" }, parent: null },
+        { id: 2, slug: { en: "team" }, parent: null },
+      ],
+      "el",
+    );
+    await Promise.all([run(req, 1), run(req, 2)]);
+    expect(req.locale).toBe("el");
+    expect(req.fallbackLocale).toBe("en");
   });
 });
