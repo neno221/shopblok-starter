@@ -486,6 +486,74 @@ describe("MeilisearchSearchService", () => {
       );
     });
 
+    const ranges = [{ field: "min_price_eur", type: "range" as const, ranges: [{ to: 50 }] }];
+
+    it("counts a range with the query's threshold, distinct and locale", async () => {
+      const { fake, service } = await seeded();
+
+      await service.search(
+        query({
+          search_options: {
+            locales: ["el-GR"],
+            min_score: 0.5,
+            distinct: "title",
+            facets: ranges,
+          },
+        }),
+      );
+
+      expect(fake.searches.find((s) => s.params.hitsPerPage === 0)!.params).toMatchObject({
+        locales: ["el"],
+        rankingScoreThreshold: 0.5,
+        distinct: "title",
+      });
+    });
+
+    it("counts a range over several locales with a limit that covers the hits", async () => {
+      const { fake, service } = await seeded();
+
+      await service.search(
+        query({
+          search_options: { locales: ["el-GR", "en-US"], min_score: 0.5, facets: ranges },
+        }),
+      );
+
+      // `limit: 0` would ignore `distinct` and the threshold.
+      expect(fake.multi.at(-1)).toMatchObject({
+        federation: { limit: 10_000, distinct: "id" },
+        queries: [
+          { locales: ["el"], rankingScoreThreshold: 0.5, attributesToRetrieve: ["id"] },
+          { locales: ["en"], rankingScoreThreshold: 0.5, attributesToRetrieve: ["id"] },
+        ],
+      });
+    });
+
+    it("counts the hits in a stats facet even when the query asks for no count", async () => {
+      const { fake, service } = await seeded();
+      const index = fake.index.bind(fake);
+      fake.index = (uid: string) => ({
+        ...index(uid),
+        search: async () => ({
+          hits: [],
+          estimatedTotalHits: 3,
+          facetStats: { min_price_eur: { min: 10, max: 20 } },
+          processingTimeMs: 1,
+        }),
+      });
+
+      const result = await service.search(
+        query({
+          search_options: {
+            count: "none",
+            facets: [{ field: "min_price_eur", type: "stats" }],
+          },
+        }),
+      );
+
+      expect(result.facets?.min_price_eur).toEqual({ type: "stats", min: 10, max: 20, count: 3 });
+      expect(result.metadata.count).toBeNull();
+    });
+
     it("refuses what it cannot answer exactly", async () => {
       const { service } = await seeded();
 

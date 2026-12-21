@@ -45,7 +45,7 @@ import {
   MEILISEARCH_PROVIDER_ID,
   splitLocaleIndex,
 } from "./locales";
-import { indexOptionsOf, indexSettings, retrievablePaths } from "./settings";
+import { indexOptionsOf, indexSettings, MAX_TOTAL_HITS, retrievablePaths } from "./settings";
 
 type Definition = SearchTypes.ResolvedSearchIndexDefinition;
 type Query = SearchTypes.ProviderSearchQuery;
@@ -74,6 +74,13 @@ const codeOf = (error: unknown): string | undefined =>
   error instanceof Error && error.name === "MeilisearchApiError"
     ? ((error as { cause?: { code?: unknown } }).cause?.code as string | undefined)
     : undefined;
+
+/** The query as one locale's index takes it: with that locale's language, if Meilisearch has one. */
+const withLocale = (params: SearchParams, locale?: string): SearchParams => {
+  const language = locale ? meilisearchLanguage(locale) : undefined;
+
+  return language ? { ...params, locales: [language as Locale] } : params;
+};
 
 /** Medusa's range key when the caller gives none, as `search-postgres` writes it. */
 const rangeKey = (range: RangeRequest["ranges"][number]) =>
@@ -717,19 +724,13 @@ export class MeilisearchSearchService extends AbstractSearchProviderService {
       count,
     }: { primaryKey: string; skip: number; take: number; facets: string[]; count?: string },
   ): Promise<SearchResponse> {
-    const withLocale = (locale?: string): SearchParams => {
-      const language = locale ? meilisearchLanguage(locale) : undefined;
-
-      return language ? { ...params, locales: [language as Locale] } : params;
-    };
-
     if (targets.length === 1) {
       const [{ uid, locale }] = targets as [{ uid: string; locale?: string }];
       const paged = count !== "estimated" && count !== "none" && take > 0 && skip % take === 0;
       const exactZero = take === 0 && count !== "estimated" && count !== "none";
 
       return (await this.client()).index(uid).search(params.q ?? "", {
-        ...withLocale(locale),
+        ...withLocale(params, locale),
         ...(facets.length ? { facets } : {}),
         ...(paged
           ? { page: skip / take + 1, hitsPerPage: take }
@@ -758,7 +759,13 @@ export class MeilisearchSearchService extends AbstractSearchProviderService {
           : {}),
       },
       queries: targets.map(({ uid, locale }) => {
-        const { offset: _o, limit: _l, page: _p, hitsPerPage: _h, ...rest } = withLocale(locale);
+        const {
+          offset: _o,
+          limit: _l,
+          page: _p,
+          hitsPerPage: _h,
+          ...rest
+        } = withLocale(params, locale);
 
         return { indexUid: uid, ...rest } as MultiSearchQuery;
       }),
@@ -824,18 +831,24 @@ export class MeilisearchSearchService extends AbstractSearchProviderService {
       return counts;
     }
 
-    const base = {
+    // Everything that decides which documents count, as in the query itself.
+    const base: SearchParams = {
       q: params.q,
       matchingStrategy: params.matchingStrategy,
       ...(params.attributesToSearchOn ? { attributesToSearchOn: params.attributesToSearchOn } : {}),
+      ...(params.rankingScoreThreshold !== undefined
+        ? { rankingScoreThreshold: params.rankingScoreThreshold }
+        : {}),
     };
     const client = await this.client();
     const totals = await Promise.all(
       asks.map(async ({ filter }) => {
         if (targets.length === 1) {
-          const response = await client.index(targets[0]!.uid).search(base.q ?? "", {
-            ...base,
+          const [{ uid, locale }] = targets as [{ uid: string; locale?: string }];
+          const response = await client.index(uid).search(base.q ?? "", {
+            ...withLocale(base, locale),
             ...(filter ? { filter } : {}),
+            ...(params.distinct ? { distinct: params.distinct } : {}),
             page: 1,
             hitsPerPage: 0,
           });
@@ -843,11 +856,14 @@ export class MeilisearchSearchService extends AbstractSearchProviderService {
           return response.totalHits ?? 0;
         }
 
+        // With `limit: 0` a federated search ignores `distinct` and the score threshold: both
+        // are exact only when the limit covers the hits, so ask for them all, ids alone.
         const response = (await client.multiSearch({
-          federation: { limit: 0, distinct: primaryKey },
-          queries: targets.map(({ uid }) => ({
+          federation: { limit: MAX_TOTAL_HITS, distinct: primaryKey },
+          queries: targets.map(({ uid, locale }) => ({
             indexUid: uid,
-            ...base,
+            ...withLocale(base, locale),
+            attributesToRetrieve: [primaryKey],
             ...(filter ? { filter } : {}),
           })),
         })) as unknown as SearchResponse;
@@ -902,7 +918,8 @@ export class MeilisearchSearchService extends AbstractSearchProviderService {
             type: "stats",
             min: stats.min,
             max: stats.max,
-            count: total ?? 0,
+            // Not `total`: that is null for `count: "none"` (the disjunctive facet queries).
+            count: response.totalHits ?? response.estimatedTotalHits ?? 0,
           };
         }
       } else {
