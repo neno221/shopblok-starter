@@ -379,15 +379,20 @@ medusaIntegrationTestRunner({
         ).toBe(200);
       });
 
-      it("gives a cart's Stripe token and method only to a call that may see its secrets", async () => {
+      it("gives a cart's kept payment only to a call that may see its secrets", async () => {
         const { id } = await readyCart({ email: "guest@example.com", signed: true });
-        const metadata = { stripe_confirmation_token: "ctoken_1", stripe_payment_method: "pm_1" };
+        const metadata = {
+          stripe_confirmation_token: "ctoken_1",
+          stripe_payment_method: "pm_1",
+          payment_preview: { type: "card", brand: "visa", last4: "4242" },
+          stripe_setup_future_usage: "off_session",
+        };
         expect(
           (await call("POST", `/store/carts/${id}`, { signed: true }, { metadata })).status,
         ).toBe(200);
 
         const unsigned = await readCart(id, {});
-        expect(JSON.stringify(unsigned.data)).not.toMatch(/ctoken_1|pm_1/);
+        expect(JSON.stringify(unsigned.data)).not.toMatch(/ctoken_1|pm_1|visa|4242|off_session/);
         const signedRead = await readCart(id, { signed: true });
         expect((signedRead.data.cart as Record<string, unknown>).metadata).toEqual(metadata);
       });

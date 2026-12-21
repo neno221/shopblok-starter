@@ -514,7 +514,14 @@ export class RailwayApi {
   }
 }
 
-export type VercelEnvEntry = { id: string; key: string; type: string; target: string[] };
+export type VercelEnvEntry = {
+  id: string;
+  key: string;
+  type: string;
+  target: string[];
+  gitBranch?: string;
+  customEnvironmentIds?: string[];
+};
 
 export class VercelApi {
   private teamId: string | undefined;
@@ -582,6 +589,10 @@ export class VercelApi {
           key: String(entry.key),
           type: String(entry.type),
           target: Array.isArray(entry.target) ? entry.target.map(String) : [],
+          ...(typeof entry.gitBranch === "string" ? { gitBranch: entry.gitBranch } : {}),
+          ...(Array.isArray(entry.customEnvironmentIds)
+            ? { customEnvironmentIds: entry.customEnvironmentIds.map(String) }
+            : {}),
         });
       }
       const next = record(data.pagination).next;
@@ -891,7 +902,11 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
     for (const service of needed) {
       railwayVars.set(service, await railwayApi.variables(projectScope, services.get(service)!));
     }
-    const envs = await vercelApi.envs(wantVercel);
+    // A git branch's or a custom environment's override is someone's own: it covers no key for a
+    // whole environment, and is never removed.
+    const envs = (await vercelApi.envs(wantVercel)).filter(
+      (entry) => !entry.gitBranch && !entry.customEnvironmentIds?.length,
+    );
     const vercelTargetsMap = new Map<string, Set<string>>();
     for (const entry of envs) {
       const targets = vercelTargetsMap.get(entry.key) ?? new Set<string>();
@@ -1254,6 +1269,30 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
       }
     }
 
+    // Vercel cannot turn a Secret into Config in place: such an entry goes first.
+    const configKeys = new Set(
+      [...secrets.writes, ...previousWrites, ...integrations.writes, ...databaseWrites]
+        .filter((write) =>
+          write.targets.some((target) => target.platform === "vercel" && !target.sensitive),
+        )
+        .map((write) => write.variable),
+    );
+    const stale = envs.filter(
+      (entry) =>
+        configKeys.has(entry.key) &&
+        entry.type === "sensitive" &&
+        entry.target.some((target) => vercelTargets.includes(target)),
+    );
+    const wider = stale.filter((entry) =>
+      entry.target.some((target) => !vercelTargets.includes(target)),
+    );
+    if (wider.length > 0)
+      throw new Refusal(
+        `${wider.map((entry) => entry.key).join(", ")}: a Secret on Vercel for more than ${vercelTargets.join(", ")}. Removing it would lose the rest, and a Secret cannot be read back: nothing was written. Change it in Vercel's dashboard, then run again.`,
+      );
+    for (const entry of stale)
+      say(`  delete   ${entry.key}  (Vercel Secret, to be written again as Config)`);
+
     if (options.dryRun) {
       say("\nstaging:secrets --dry-run: nothing written.");
       return 0;
@@ -1315,16 +1354,6 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
         say(`Railway ${service}: ${Object.keys(variables).length} variables set (no redeploy).`);
       }
       if (toVercel.length > 0) {
-        // Vercel cannot turn a Secret into Config in place: such an entry goes first.
-        const configKeys = new Set(
-          toVercel.filter((each) => !each.sensitive).map((each) => each.key),
-        );
-        const stale = envs.filter(
-          (entry) =>
-            configKeys.has(entry.key) &&
-            entry.type === "sensitive" &&
-            entry.target.some((target) => vercelTargets.includes(target)),
-        );
         const removed: string[] = [];
         try {
           for (const entry of stale) {

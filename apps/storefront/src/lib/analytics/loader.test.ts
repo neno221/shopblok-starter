@@ -76,6 +76,50 @@ describe("the PostHog loader (D124)", () => {
     expect(posthogOptions(context).before_send(null)).toBeNull();
   });
 
+  it("sends no secret or e-mail address from an e-mailed link", async () => {
+    const { posthogOptions } = await import("./loader");
+    const sent = posthogOptions(context).before_send({
+      uuid: "u",
+      event: "$pageview",
+      properties: {
+        $current_url:
+          "https://shop.example/gr/reset-password?token=eyJhbGci.eyJlbnRp.c2ln&email=ada%40example.com",
+        $referrer: "https://shop.example/gr/verify?code=482913",
+        $session_entry_url: "https://shop.example/gr/newsletter/confirm?token=9f8e7d6c5b4a",
+      },
+      $set_once: { $initial_current_url: "https://shop.example/gr/account?e=ada@example.com" },
+    });
+    expect(JSON.stringify(sent)).not.toMatch(/eyJhbGci|ada|482913|9f8e7d6c5b4a/);
+  });
+
+  it("leaves what PostHog and the shop's events need as it is", async () => {
+    const { posthogOptions } = await import("./loader");
+    const properties = {
+      token: "phc_Xk3mP9qLwR2tY7uB4nV8cZ1aS6dF0gHjKlQeWrTyUiO",
+      distinct_id: "cus_01JQ8ZK4M7N2P5R8T1V3X6Y9AB",
+      $session_id: "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
+      $device_id: "0193a1b2-aaaa-7bbb-8ccc-ddddeeeeffff",
+      $lib_version: "1.447.12",
+      $current_url: "https://shop.example/gr/search?q=linen+shirt&page=2&utm_source=news",
+      $pathname: "/gr/products/linen-shirt",
+      market: "gr",
+      locale: "el-GR",
+      product_id: "prod_01JQ8ZK4M7N2P5R8T1V3X6Y9AB",
+      variant_id: "variant_01JQ8ZK4M7N2P5R8T1V3X6Y9AB",
+      query: "linen shirt",
+      results: 12,
+      from: "gr",
+      to: "de",
+    };
+    const sent = posthogOptions(context).before_send({
+      uuid: "u",
+      event: "product_added_to_cart",
+      properties,
+    });
+    expect(sent?.event).toBe("product_added_to_cart");
+    expect(sent?.properties).toEqual(properties);
+  });
+
   it("starts once: market and locale on every event, opted in, the queue sent", async () => {
     const { track } = await import("./track");
     const { startAnalytics, LOADER_MARKER } = await import("./loader");

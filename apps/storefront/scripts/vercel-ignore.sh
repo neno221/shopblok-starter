@@ -7,7 +7,8 @@
 # `@shopblok/scripts` (the build runs `doctor` from there), as turbo's package graph says
 # (`turbo query affected`, the lockfile and the root's files included), compared with the commit
 # of the last deployment of this branch. Any doubt builds: no last deployment, a commit the clone
-# does not have, or turbo failing. A Medusa-only or docs-only push builds nothing here.
+# does not have or HEAD does not descend from, or turbo failing. A Medusa-only or docs-only push
+# builds nothing here.
 set -uo pipefail
 
 TURBO="turbo@2.11.7"
@@ -29,6 +30,11 @@ if ! git merge-base "$base" HEAD >/dev/null 2>&1; then
 fi
 if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
   echo "vercel-ignore: the last deployment's commit is not in the clone, so this one builds"
+  exit 1
+fi
+# turbo compares from the merge base, so what a force-push dropped would not show.
+if ! git merge-base --is-ancestor "$base" HEAD 2>/dev/null; then
+  echo "vercel-ignore: HEAD does not descend from the last deployment's commit, so this one builds"
   exit 1
 fi
 

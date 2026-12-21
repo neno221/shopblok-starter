@@ -20,7 +20,15 @@ const SERVICES = ["medusa", "medusa-worker", "meilisearch", "redis"];
 const NEON_PAYLOAD_URL =
   "postgresql://neondb_owner:pg-password-1234@ep-cool-breeze-1234-pooler.eu-central-1.aws.neon.tech/neondb";
 
-type VercelEnv = { id: string; key: string; type: string; target: string[]; value: string };
+type VercelEnv = {
+  id: string;
+  key: string;
+  type: string;
+  target: string[];
+  value: string;
+  gitBranch?: string;
+  customEnvironmentIds?: string[];
+};
 
 const PROD_RAILWAY_PROJECT = "rw-project-prod";
 const PROD_VERCEL_PROJECT = "prj_production";
@@ -170,7 +178,10 @@ function platforms(opts?: {
       if (path === `/v10/projects/${vercelProject}/env` && method === "POST") {
         expect(parsed.searchParams.get("upsert")).toBe("true");
         for (const entry of JSON.parse(body) as Omit<VercelEnv, "id">[]) {
-          state.vercel.envs = state.vercel.envs.filter((each) => each.key !== entry.key);
+          // The upsert replaces the project-wide entry only, as Vercel matches by branch too.
+          state.vercel.envs = state.vercel.envs.filter(
+            (each) => each.key !== entry.key || each.gitBranch || each.customEnvironmentIds,
+          );
           state.vercel.envs.push({ id: `env_${++ids}`, ...entry });
         }
         state.writes.push("vercel");
@@ -380,6 +391,56 @@ describe("pnpm staging:secrets (D134, D172)", () => {
     expect(
       world.state.vercel.envs.find((each) => each.key === "NEXT_PUBLIC_STRIPE_KEY")?.type,
     ).toBe("encrypted");
+  });
+
+  it("leaves a git branch's and a custom environment's entries alone", async () => {
+    world.state.vercel.envs.push(
+      oldSecret(),
+      { ...oldSecret(), id: "env_branch", target: ["preview"], gitBranch: "feat/x" },
+      { ...oldSecret(), id: "env_custom", target: [], customEnvironmentIds: ["env_qa"] },
+    );
+    const { code, output } = await run(world.fetch);
+    expect(code, output).toBe(0);
+    expect(world.state.writes.filter((each) => each.startsWith("vercel delete"))).toEqual([
+      "vercel delete env_old",
+    ]);
+  });
+
+  it("does not count a git branch's entry as covering an environment", async () => {
+    world.state.vercel.envs.push({
+      id: "env_branch",
+      key: "PAYLOAD_DATABASE_URL",
+      type: "sensitive",
+      target: ["production", "preview"],
+      value: "x",
+      gitBranch: "feat/x",
+    });
+    const env: Record<string, string> = { ...session };
+    delete env.STAGING_PAYLOAD_DATABASE_URL;
+    const { output } = await run(world.fetch, ["--dry-run"], env);
+    expect(output).toMatch(/missing {2}PAYLOAD_DATABASE_URL/);
+  });
+
+  it.each([[[]], [["--dry-run"]]])(
+    "refuses to remove a Secret that reaches further than this run writes (%j)",
+    async (args) => {
+      world.state.vercel.envs.push({
+        ...oldSecret(),
+        target: ["production", "preview", "development"],
+      });
+      const { code, output } = await run(world.fetch, args);
+      expect(code, output).toBe(1);
+      expect(output).toMatch(/NEXT_PUBLIC_STRIPE_KEY: a Secret on Vercel for more than/);
+      expect(world.state.writes).toEqual([]);
+    },
+  );
+
+  it("says on --dry-run which Secret it would remove", async () => {
+    world.state.vercel.envs.push(oldSecret());
+    const { code, output } = await run(world.fetch, ["--dry-run"]);
+    expect(code, output).toBe(0);
+    expect(output).toMatch(/delete {3}NEXT_PUBLIC_STRIPE_KEY/);
+    expect(world.state.writes).toEqual([]);
   });
 
   it("fails on an entry Vercel refused inside a 201, before the fingerprints, naming no value", async () => {

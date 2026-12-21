@@ -63,10 +63,12 @@ describe("filterBody and a cart's metadata", () => {
   const metadata = {
     stripe_confirmation_token: "ctoken_1",
     stripe_payment_method: "pm_1",
+    payment_preview: { type: "card", brand: "visa", last4: "4242" },
+    stripe_setup_future_usage: "off_session",
     note: "gift",
   };
 
-  it("drops the Stripe token and method, wherever the metadata sits, not in place", () => {
+  it("drops the Stripe token, method, card and saving, wherever the metadata sits, not in place", () => {
     const body = { cart: { metadata }, parent: { metadata }, other: { metadata: null } };
     expect(filterBody(body)).toEqual({
       cart: { metadata: { note: "gift" } },

@@ -10,7 +10,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { deployEnv } from "../config/deploy-env";
 import { clientOf } from "./rate-limit/middleware";
 import { requestPath } from "./rate-limit/signature";
-import { METHOD_KEY, TOKEN_KEY } from "./stripe-token";
+import { METHOD_KEY, PREVIEW_KEY, SAVE_KEY, TOKEN_KEY } from "./stripe-token";
 
 // M7 D144 (T109): a cart's payment secrets go only to the cart's owner.
 //
@@ -124,11 +124,13 @@ function filterHeld(value: unknown): unknown {
   return data === filtered.data ? filtered : { ...filtered, data };
 }
 
-/** A `metadata` without the Stripe token and method the `payment-token` route keeps on a cart. */
+/** What the `payment-token` route keeps on a cart: the token, the method, the card and saving. */
+const PAYMENT_KEYS: readonly string[] = [TOKEN_KEY, METHOD_KEY, PREVIEW_KEY, SAVE_KEY];
+
+/** A `metadata` without them. */
 function withoutTokens(value: unknown): unknown {
-  if (!isRecord(value) || !(TOKEN_KEY in value || METHOD_KEY in value)) return value;
-  const { [TOKEN_KEY]: _token, [METHOD_KEY]: _method, ...rest } = value;
-  return rest;
+  if (!isRecord(value) || !PAYMENT_KEYS.some((key) => key in value)) return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !PAYMENT_KEYS.includes(key)));
 }
 
 /**
