@@ -129,3 +129,26 @@ export const EXTRA_LANGUAGES = ["ar", "ja", "nb", "ru", "tr", "uk", "zh"] as con
 export const LANGUAGES: readonly string[] = [
   ...new Set<string>([DEFAULT_LOCALE, ...EU_LANGUAGES, ...MEDUSA_LANGUAGES, ...EXTRA_LANGUAGES]),
 ];
+
+/**
+ * The right-to-left languages among `LANGUAGES` (`ar`, `fa`, `he`), and others a shop may add. The
+ * e-mails keep their own copy (`packages/emails/src/direction.ts`), which this must match.
+ */
+const RTL: ReadonlySet<string> = new Set([
+  "ar",
+  "fa",
+  "he",
+  "ur",
+  "ps",
+  "yi",
+  "dv",
+  "ckb",
+  "sd",
+  "ug",
+]);
+
+/** `rtl` for a right-to-left language (`fa`, `ar-EG`), else `ltr`. */
+export function directionOf(language: string): "ltr" | "rtl" {
+  const base = language.toLowerCase().split(/[-_]/)[0] ?? "";
+  return RTL.has(base) ? "rtl" : "ltr";
+}

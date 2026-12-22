@@ -3,7 +3,9 @@ import type { ReviewFormErrors } from "@shopblok/ui/organisms/review-form";
 import { BODY_MAX, BODY_MIN, TITLE_MAX } from "@shopblok/ui/organisms/review-form";
 import { updateTag } from "next/cache";
 import { z } from "zod";
+import { features } from "../cms/features";
 import type { Flash } from "../flash";
+import { getMarketContext } from "../market-context";
 import { createCustomerReview, deleteOwnReview } from "../medusa/reviews";
 import { MedusaRequestError } from "../medusa/sdk";
 import { requireChallenge, TURNSTILE_FIELD } from "../security/turnstile";
@@ -28,6 +30,20 @@ export const deleteReviewSchema = z.object({
 });
 
 /**
+ * Bug audit 2026-12-19, H10: a tab left open or a replayed post must not write once reviews are
+ * switched off for the market.
+ */
+async function assertReviewsEnabled(market: string): Promise<void> {
+  const context = await getMarketContext(market);
+  const enabled = await features(
+    context === null ? undefined : { market: context.market, draft: false },
+  );
+  if (!enabled.reviews) {
+    throw new ActionError("not-found", "reviews off");
+  }
+}
+
+/**
  * Submits a customer review for a purchased product (D158, D170).
  * Checks Turnstile first (D143), forwards `signedClientHeader` via `medusaRequest`, and maps
  * Medusa 403 (`not-bought`), 409 (`duplicate`), and 429 (`too-many` with `retryAfter`).
@@ -37,6 +53,7 @@ export const createReviewAction = action(
   async ({ market, productId, rating, title, body, [TURNSTILE_FIELD]: token }) => {
     await requireChallenge(token);
     const context = await contextFor(market);
+    await assertReviewsEnabled(market);
     try {
       const review = await createCustomerReview({
         productId,
@@ -63,6 +80,7 @@ export const deleteReviewAction = action(
   deleteReviewSchema,
   async ({ market, handle, reviewId }) => {
     await contextFor(market);
+    await assertReviewsEnabled(market);
     await deleteOwnReview(reviewId);
     updateTag(`product:${handle}`);
     updateTag("reviews");

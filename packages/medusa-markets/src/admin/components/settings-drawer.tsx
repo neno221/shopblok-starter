@@ -11,19 +11,20 @@ import { DrawerHeading, SaveFailure } from "./panel";
 
 /**
  * The drawer of the Store page's panel (D93): the primary country and the fallback market, chosen
- * from what is open, the `<html lang>` override of each language in use, and, only for a language
- * that has two or more store locales (or whose saved one is gone), which locale it uses. It adds
- * or removes no locale: the store's locales are Medusa's own, in the Locales section of the page.
+ * from what is open, the `<html lang>` override of each listed language (`panelLanguages`), and,
+ * only for a language that has two or more store locales (or whose saved one is gone), which locale
+ * it uses. It adds or removes no locale: the store's locales are Medusa's own, in the Locales
+ * section of the page.
  * A save sends only what the admin changed (`settingsBody`).
  */
 export const SettingsDrawer = ({
   overview,
-  languagesInUse,
+  listedLanguages,
   open,
   onOpenChange,
 }: {
   overview: MarketsOverview;
-  languagesInUse: string[];
+  listedLanguages: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) => (
@@ -31,7 +32,7 @@ export const SettingsDrawer = ({
     <Drawer.Content>
       <SettingsForm
         overview={overview}
-        languagesInUse={languagesInUse}
+        listedLanguages={listedLanguages}
         onClose={() => onOpenChange(false)}
       />
     </Drawer.Content>
@@ -40,11 +41,11 @@ export const SettingsDrawer = ({
 
 const SettingsForm = ({
   overview,
-  languagesInUse,
+  listedLanguages,
   onClose,
 }: {
   overview: MarketsOverview;
-  languagesInUse: string[];
+  listedLanguages: string[];
   onClose: () => void;
 }) => {
   const { t, i18n } = useTranslation("markets");
@@ -65,10 +66,10 @@ const SettingsForm = ({
   const [fallback, setFallback] = useField(overview.settings.fallback_market ?? "");
   const rowOf = (code: string) => overview.languages.find((row) => row.code === code);
   const [htmlLang, setHtmlLang] = useField<Record<string, string>>(() =>
-    Object.fromEntries(languagesInUse.map((code) => [code, rowOf(code)?.html_lang ?? ""])),
+    Object.fromEntries(listedLanguages.map((code) => [code, rowOf(code)?.html_lang ?? ""])),
   );
   const [locale, setLocale] = useField<Record<string, string>>(() =>
-    Object.fromEntries(languagesInUse.map((code) => [code, startLocale(overview, code)])),
+    Object.fromEntries(listedLanguages.map((code) => [code, startLocale(overview, code)])),
   );
   // D91's way to follow a default region that differs from the primary country's: save the
   // primary country again, which sets Medusa's default region to its region.
@@ -77,7 +78,7 @@ const SettingsForm = ({
   );
   const [matchDefaultRegion, setMatchDefaultRegion] = useField(false);
 
-  const body = settingsBody(overview, languagesInUse, {
+  const body = settingsBody(overview, listedLanguages, {
     primary,
     fallback,
     htmlLang,
@@ -174,7 +175,7 @@ const SettingsForm = ({
           </Text>
         </div>
 
-        {languagesInUse.map((code) => {
+        {listedLanguages.map((code) => {
           const name = languageName(code, i18n.language);
           const choices = localesOfLanguage(overview.locales, code);
           const gone = localeIsGone(overview, code);
@@ -188,6 +189,8 @@ const SettingsForm = ({
                 size="small"
                 value={htmlLang[code] ?? ""}
                 placeholder={t("store.htmlLangDefault")}
+                // Not saved without a locale (`settingsBody`), so not typed before one is chosen.
+                disabled={(locale[code] ?? "") === ""}
                 onChange={(event) => setHtmlLang({ ...htmlLang, [code]: event.target.value })}
                 autoComplete="off"
                 spellCheck={false}
@@ -221,7 +224,7 @@ const SettingsForm = ({
             </div>
           );
         })}
-        {languagesInUse.length > 0 && (
+        {listedLanguages.length > 0 && (
           <Text size="small" leading="compact" className="text-ui-fg-subtle">
             {t("store.htmlLangHint")}
           </Text>

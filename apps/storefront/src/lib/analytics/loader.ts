@@ -136,6 +136,9 @@ export function syncIdentity(customerId: string | null): void {
     if (posthog.get_distinct_id() !== customerId) posthog.identify(customerId);
   } else if (identified) {
     posthog.reset();
+    // `reset` also forgets the opt-in, and we start opted out: without this nothing more is sent
+    // until a full page load (bug audit 2026-12-19, H19). `running` means consent still holds.
+    posthog.opt_in_capturing({ captureEventName: false });
     posthog.register(superProperties);
   }
 }

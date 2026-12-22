@@ -4,6 +4,7 @@ import { readProductContent } from "./cms/catalog";
 import type { ProductContent } from "./cms/catalog-content";
 import { cmsOrNull } from "./cms/read";
 import type { MarketContext } from "./market-context";
+import { listCategories, type CategoryNode } from "./medusa/categories";
 import { getProduct } from "./medusa/products";
 import { getSaleEnds } from "./medusa/sale-ends";
 import { PLACEHOLDER_HANDLE } from "./prerender";
@@ -34,14 +35,23 @@ export async function readMarketProduct(
 ): Promise<MarketProduct | null> {
   if (handle === "" || handle === PLACEHOLDER_HANDLE) return null;
   const { market } = context;
-  const [product, content] = await Promise.all([
+  const [product, content, categories] = await Promise.all([
     getProduct(handle, { regionId: context.region.id, locale: market.medusaLocale }),
     cmsOrNull(readProductContent({ market, draft }, handle), `${from}: Medusa's text alone`),
+    // As in the shell (`getShellData`), a failed read costs the links to the categories, not the
+    // page. `cached()` keeps nothing of a call that throws, so the next one asks again.
+    listCategories(market.medusaLocale).catch((error: unknown): CategoryNode[] => {
+      console.warn(
+        `${from}: no category breadcrumb for ${handle} (${error instanceof Error ? error.message : String(error)})`,
+      );
+      return [];
+    }),
   ]);
   if (product === null) return null;
   const detail = toProductDetail(product, {
     hrefs: context.hrefs,
     home: { label: messages.templates.productDetail.home, href: context.url("/") },
+    categories,
   });
   if (detail === null) return null;
   return { product, detail: withShopPictures(detail, content?.gallery ?? []), content };

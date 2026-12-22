@@ -121,6 +121,31 @@ describe("planCountrySave", () => {
     expect(planCountrySave(state, { code: "cy", domain: "shop.example.cy" }).problems).toEqual([]);
   });
 
+  it.each(["https://", "/path", ":443", "."])(
+    "refuses %p as a domain instead of clearing the stored one",
+    (domain) => {
+      const state = seededState({
+        countries: seededState().countries.map((row) =>
+          row.code === "cy" ? { ...row, domain: "shop.example.cy" } : row,
+        ),
+      });
+      expect(codes(planCountrySave(state, { code: "cy", domain }).problems)).toEqual([
+        "domain_invalid",
+      ]);
+    },
+  );
+
+  it.each(["", "   ", null])("clears the domain for %p", (domain) => {
+    const state = seededState({
+      countries: seededState().countries.map((row) =>
+        row.code === "cy" ? { ...row, domain: "shop.example.cy" } : row,
+      ),
+    });
+    const plan = planCountrySave(state, { code: "cy", domain });
+    expect(plan.problems).toEqual([]);
+    expect(plan.country.domain).toBeNull();
+  });
+
   it("refuses an invalid time zone", () => {
     expect(
       codes(planCountrySave(seededState(), { code: "de", time_zone: "Mars/Olympus" }).problems),

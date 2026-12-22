@@ -25,9 +25,10 @@ import {
   paysWithStripe,
   stripePublishableKey,
 } from "../../../../lib/medusa/payment";
+import { pathInHost } from "../../../../lib/safe-redirect";
 import { SHELL_PREFETCH } from "../../../../lib/site";
 import { getShellData } from "../../../../components/shell/shell-data";
-import { toExpressRates } from "../../../../lib/view-models/checkout";
+import { fitsExpressCheckout, toExpressRates } from "../../../../lib/view-models/checkout";
 
 // D65 (T52): the cart page. Dynamic and blocking (`instant = false`, no `Suspense`): the cart is
 // the visitor's, read from the cookie (`readCheckoutCart`, `"use cache: private"`), and it is in
@@ -57,11 +58,18 @@ function CartFallback({ messages }: { messages: Messages }) {
   );
 }
 
-const CART_ERRORS = new Set<CartError>(["not-found", "rejected", "unavailable", "invalid"]);
+const CART_ERRORS = new Set<CartError>([
+  "not-found",
+  "rejected",
+  "unavailable",
+  "invalid",
+  "too-many",
+]);
 
 /** A failed change's words: a promotion code's beside its field, any other at the top. */
 function errorsOf(flash: Flash | null): {
   error?: CartError;
+  errorRetryAfter?: number;
   promoError?: PromoCodeError;
   promoCode: string;
 } {
@@ -70,7 +78,12 @@ function errorsOf(flash: Flash | null): {
   if (code !== undefined) return { promoError: promoErrorOf(flash.form), promoCode: code };
   if (flash.errors?.quantity !== undefined) return { error: "invalid", promoCode: "" };
   const form = flash.form as CartError | undefined;
-  return { error: form !== undefined && CART_ERRORS.has(form) ? form : "rejected", promoCode: "" };
+  const error = form !== undefined && CART_ERRORS.has(form) ? form : "rejected";
+  return {
+    error,
+    ...(error === "too-many" ? { errorRetryAfter: flash.retryAfter ?? 60 } : {}),
+    promoCode: "",
+  };
 }
 
 export default async function CartPage({ searchParams }: Props) {
@@ -86,22 +99,27 @@ export default async function CartPage({ searchParams }: Props) {
   const cartHref = context.url("/cart");
   const key = typeof params.f === "string" ? params.f : undefined;
   const flash = await readFlash(cartHref, key);
-  const { error, promoError, promoCode } = errorsOf(flash);
+  const { error, errorRetryAfter, promoError, promoCode } = errorsOf(flash);
   // M7 D144 (T109): a customer's cart this visitor is not signed in as: sign-in, not its lines.
   if (read !== null && read.cart === null && read.held === true)
     return (
       <HeldCart
         words={messages.templates.checkout.held}
-        signInHref={`${context.url("/login")}?next=${encodeURIComponent(cartHref)}`}
+        signInHref={`${context.url("/login")}?next=${encodeURIComponent(pathInHost(cartHref))}`}
       />
     );
   const cart = read?.view ?? emptyCart(context);
   const cartDto = read?.cart ?? null;
   let expressSlot: React.ReactNode;
-  if (templates.cartExpress && cartDto !== null && cartDto.lines.length > 0) {
+  if (
+    templates.cartExpress &&
+    cartDto !== null &&
+    cartDto.lines.length > 0 &&
+    // H14: not for a cart still in another region's currency.
+    fitsExpressCheckout(cartDto, context.region)
+  ) {
     const publishableKey = stripePublishableKey();
-    const providers =
-      publishableKey === null ? [] : await listPaymentProviders(context.region.id);
+    const providers = publishableKey === null ? [] : await listPaymentProviders(context.region.id);
     if (publishableKey !== null && paysWithStripe(providers, cartDto.total.amount)) {
       const rates = toExpressRates(
         await listShippingOptions(cartDto.id, cartDto.currencyCode, market.medusaLocale),
@@ -145,6 +163,7 @@ export default async function CartPage({ searchParams }: Props) {
             address: messages.organisms.expressCheckout.errors.address,
             changed: messages.organisms.expressCheckout.errors.changed,
             failed: messages.organisms.expressCheckout.errors.failed,
+            tooMany: messages.organisms.expressCheckout.errors.tooMany,
           }}
         />
       );
@@ -175,6 +194,7 @@ export default async function CartPage({ searchParams }: Props) {
         applyCodeAction={applyPromoFromCart.bind(null, market.key)}
         removeCodeAction={removePromoFromCart.bind(null, market.key)}
         {...(error === undefined ? {} : { error })}
+        {...(errorRetryAfter === undefined ? {} : { errorRetryAfter })}
         {...(promoError === undefined ? {} : { promoError })}
         {...(expressSlot === undefined ? {} : { slots: { express: expressSlot } })}
         maxQuantity={MAX_LINE_QUANTITY}

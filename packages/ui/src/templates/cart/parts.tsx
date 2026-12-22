@@ -8,6 +8,7 @@ import type { Messages } from "@shopblok/i18n";
 import { formatMessage } from "@shopblok/i18n/format";
 import type { CartPage } from "@shopblok/registry/contracts";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
+import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
 import { CartLineItem } from "@shopblok/ui/molecules/cart-line-item";
 import { EmptyState } from "@shopblok/ui/molecules/empty-state";
@@ -63,6 +64,8 @@ type CartTemplateProps = CartPage & {
   removeCodeAction?: FormAction;
   /** Why the last change failed. */
   error?: CartError;
+  /** With `too-many` (M7 D142): the seconds to wait, said in whole minutes. */
+  errorRetryAfter?: number;
   /** The most a line may hold, for the `invalid` error's words. */
   maxQuantity?: number;
   promoError?: PromoCodeError;
@@ -105,6 +108,7 @@ function CartFrame({
     copy,
     locale,
     error,
+    errorRetryAfter,
     maxQuantity = 99,
     prefetch,
     mainId = "main",
@@ -143,7 +147,11 @@ function CartFrame({
         >
           <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
           <span className="min-w-0 wrap-break-word">
-            {formatMessage(words.errors[error], { max: maxQuantity }, locale)}
+            {formatMessage(
+              words.errors[error],
+              { max: maxQuantity, minutes: minutesToWait(errorRetryAfter) },
+              locale,
+            )}
           </span>
         </p>
       )}

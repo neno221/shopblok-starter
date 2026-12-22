@@ -44,6 +44,15 @@ export function safeRedirect(
 }
 
 /**
+ * A public URL as a path of its host. `context.url()` answers a full URL for a market on its own
+ * domain, which a `?next=` must not carry: `localPath()` refuses it (bug audit 2026-12-19, H18).
+ */
+export function pathInHost(url: string): string {
+  const parsed = new URL(url, "http://localhost");
+  return `${parsed.pathname}${parsed.search}`;
+}
+
+/**
  * `target` parsed as a path on this origin, or `null`: the checks `safeRedirect` makes before it
  * asks the market map (one leading `/`, no backslash, control character or encoded slash or
  * backslash, no `.rsc`/`.segments` flight suffix, the same origin once parsed, and a first segment

@@ -519,3 +519,12 @@ export function toOrderConfirmation(
   };
   return { variant: "default", order: contract, summary, continueHref };
 }
+
+/**
+ * Whether the express wallets may be offered for this cart: only when it is in the market's region
+ * already (bug audit 2026-12-19, H14). The wallet's first address event moves the cart to that
+ * region and so to its currency, while the sheet's currency is fixed when it opens.
+ */
+export function fitsExpressCheckout(cart: { regionId: string }, region: { id: string }): boolean {
+  return cart.regionId === region.id;
+}

@@ -10,11 +10,12 @@ import {
   setAuthToken,
   setPendingCustomer,
   type PendingCustomer,
+  removeReceipt,
 } from "./cookies";
 import type { MailTarget } from "../markets/url";
 import type { AddressInput } from "./cart";
 import { taintObject } from "../security/taint";
-import { medusaRequest, MedusaRequestError } from "./sdk";
+import { isRefusal, medusaRequest, MedusaRequestError } from "./sdk";
 
 // The customer and the auth flow (D64), ported from dtc-starter's `lib/data/customer.ts`. T53 wires
 // the pages and the actions; this file is what they call. The flow: register, then log in, which
@@ -277,9 +278,9 @@ export async function login(
   await removePendingCustomer();
   // The customer is signed in from here on: a guest cart Medusa will not move (completed, gone,
   // another customer's) is dropped, not a failed login (PR 73 review).
-  // During an outage the cookie stays, and the next login moves the cart.
+  // During an outage or over a rate limit the cookie stays, and the next login moves the cart.
   await transferCart().catch(async (error: unknown) => {
-    if (error instanceof MedusaRequestError && error.kind === "rejected") await removeCartId();
+    if (isRefusal(error)) await removeCartId();
   });
   return { state: "signed-in" };
 }
@@ -443,6 +444,9 @@ export async function logout(): Promise<void> {
     await removeAuthToken();
     await removeCartId();
     await removeExpressCartId();
+    // Bug audit 2026-12-19, H8: nor the last order's receipt or a registration that was waiting.
+    await removeReceipt();
+    await removePendingCustomer();
   }
 }
 

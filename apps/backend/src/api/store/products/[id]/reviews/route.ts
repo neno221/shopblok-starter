@@ -56,7 +56,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       pagination: {
         skip,
         take,
-        order: { created_at: "DESC" },
+        // `id` breaks ties, so no review repeats or is skipped from one page to the next.
+        order: { created_at: "DESC", id: "DESC" },
       },
     }),
     reviewsService.summary(productId),

@@ -205,3 +205,25 @@ describe("resetAction", () => {
     expect(resetPassword).not.toHaveBeenCalled();
   });
 });
+
+describe("Medusa's 429 and 5xx are no answer (bug audit 2026-12-19, M11)", () => {
+  const reset = {
+    market: "en-de",
+    email: "a@example.com",
+    token: "tok",
+    password: "a-long-password",
+  };
+  const forgot = { market: "en-de", email: "a@example.com" };
+
+  it("keeps the reset link through a rate limit and an error", async () => {
+    resetPassword.mockRejectedValue(new MedusaRequestError("limit", "rejected", 429));
+    expect(await resetAction(reset)).toMatchObject({ ok: false, form: "too-many", retryAfter: 60 });
+    resetPassword.mockRejectedValue(new MedusaRequestError("boom", "rejected", 500));
+    expect(await resetAction(reset)).toEqual({ ok: false, errors: {}, form: "unavailable" });
+  });
+
+  it("does not say a link was sent when Medusa failed", async () => {
+    requestPasswordReset.mockRejectedValue(new MedusaRequestError("boom", "rejected", 503));
+    expect(await forgotAction(forgot)).toEqual({ ok: false, errors: {}, form: "unavailable" });
+  });
+});

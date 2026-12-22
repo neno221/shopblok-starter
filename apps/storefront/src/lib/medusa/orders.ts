@@ -6,7 +6,7 @@ import type { Money } from "./products";
 import { toAddressDto, type CartAddressDto, type WireAddress } from "./cart";
 import { getAuthHeaders, getReceiptOrderId } from "./cookies";
 import { getCustomer } from "./customer";
-import { localeHeaders, medusaRequest, MedusaRequestError } from "./sdk";
+import { isRefusal, localeHeaders, medusaRequest, MedusaRequestError } from "./sdk";
 
 // A customer's orders (D64), from dtc-starter's `lib/data/orders.ts`. T53 draws them; T52's
 // confirmation page reads one by id. Medusa's `/store/orders` answers the token's own orders only,
@@ -256,18 +256,24 @@ export async function getReceiptOrder(id: string, locale?: string): Promise<Orde
   }
 }
 
+/** `false` for a link Medusa will not take; any other failure says nothing about the link. */
+function refused(error: unknown): false {
+  if (isRefusal(error)) return false;
+  throw error;
+}
+
 export async function acceptOrderTransfer(orderId: string, token: string): Promise<boolean> {
   const headers = await getAuthHeaders();
   return medusaRequest((sdk) => sdk.store.order.acceptTransfer(orderId, { token }, {}, headers))
     .then(() => true)
-    .catch(() => false);
+    .catch(refused);
 }
 
 export async function declineOrderTransfer(orderId: string, token: string): Promise<boolean> {
   const headers = await getAuthHeaders();
   return medusaRequest((sdk) => sdk.store.order.declineTransfer(orderId, { token }, {}, headers))
     .then(() => true)
-    .catch(() => false);
+    .catch(refused);
 }
 
 /**

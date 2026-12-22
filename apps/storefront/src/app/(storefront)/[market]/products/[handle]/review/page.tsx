@@ -18,6 +18,7 @@ import { getCustomer } from "../../../../../../lib/medusa/customer";
 import { getOwnReview } from "../../../../../../lib/medusa/reviews";
 import { readMarketProduct } from "../../../../../../lib/product-read";
 import { withSeo } from "../../../../../../lib/seo/meta";
+import { pathInHost } from "../../../../../../lib/safe-redirect";
 import { SHELL_PREFETCH } from "../../../../../../lib/site";
 import { toOwnReview } from "../../../../../../lib/view-models/reviews";
 
@@ -109,14 +110,14 @@ export default async function WriteReviewPage({ params, searchParams }: Props) {
   if (customer === null) {
     screen = {
       kind: "signed-out",
-      loginHref: context.url(`/login?next=${encodeURIComponent(reviewPath)}`),
+      loginHref: context.url(`/login?next=${encodeURIComponent(pathInHost(reviewPath))}`),
     };
   } else {
     const own = await getOwnReview(product.id);
     if (own === null) {
       screen = {
         kind: "signed-out",
-        loginHref: context.url(`/login?next=${encodeURIComponent(reviewPath)}`),
+        loginHref: context.url(`/login?next=${encodeURIComponent(pathInHost(reviewPath))}`),
       };
     } else if (
       flash === null &&

@@ -6,6 +6,7 @@ import {
   createWorkflow,
 } from "@medusajs/framework/workflows-sdk";
 
+import { isUniqueViolation } from "../../lib/db-errors";
 import {
   WISHLIST_MAX_ITEMS,
   prepareWishlistMergeAdditions,
@@ -140,8 +141,7 @@ const mergeWishlistItemsStep = createStep(
           const [created] = await wishlistService.createWishlistItems(rows);
           if (created) createdIds.push(created.id);
         } catch (error) {
-          const code = (error as { code?: unknown } | null)?.code;
-          if (code !== "23505") throw error;
+          if (!isUniqueViolation(error)) throw error;
         }
       }
     }

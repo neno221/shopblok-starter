@@ -20,3 +20,16 @@ export function toCategories(
     };
   });
 }
+
+/**
+ * The nodes from the top of the tree down to the category `id`, itself last; empty when the tree
+ * does not have it.
+ */
+export function categoryChain(tree: readonly CategoryNode[], id: string): CategoryNode[] {
+  for (const node of tree) {
+    if (node.id === id) return [node];
+    const below = categoryChain(node.children, id);
+    if (below.length > 0) return [node, ...below];
+  }
+  return [];
+}

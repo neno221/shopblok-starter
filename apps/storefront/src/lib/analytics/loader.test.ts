@@ -165,6 +165,13 @@ describe("the PostHog loader (D124)", () => {
     posthog.get_property.mockReturnValue("identified");
     syncIdentity(null);
     expect(posthog.reset).toHaveBeenCalledTimes(1);
+    // `reset` drops the opt-in: opted in again after it, or nothing more is sent (H19).
+    expect(posthog.opt_in_capturing).toHaveBeenCalledTimes(2);
+    expect(posthog.opt_in_capturing).toHaveBeenLastCalledWith({ captureEventName: false });
+    const reset = posthog.reset.mock.invocationCallOrder[0]!;
+    const optIn = posthog.opt_in_capturing.mock.invocationCallOrder[1]!;
+    expect(optIn).toBeGreaterThan(reset);
+    expect(posthog.register.mock.invocationCallOrder.at(-1)).toBeGreaterThan(optIn);
     expect(posthog.register).toHaveBeenLastCalledWith({ market: "en-us", locale: "en-US" });
   });
 });

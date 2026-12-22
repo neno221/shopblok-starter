@@ -2,6 +2,7 @@ import type { EntityManager } from "@medusajs/framework/mikro-orm/postgresql";
 import type { Context } from "@medusajs/framework/types";
 import { InjectManager, MedusaContext, MedusaService } from "@medusajs/framework/utils";
 
+import { isUniqueViolation } from "../../lib/db-errors";
 import {
   sortWishlistItemsNewestFirst,
   toPublicWishlistItem,
@@ -49,8 +50,7 @@ class WishlistModuleService extends MedusaService({
         sharedContext,
       );
     } catch (error) {
-      const code = (error as { code?: unknown } | null)?.code;
-      if (code === "23505") {
+      if (isUniqueViolation(error)) {
         const retried = await this.listWishlists(
           { customer_id: customerId, sales_channel_id: salesChannelId },
           { take: 1 },

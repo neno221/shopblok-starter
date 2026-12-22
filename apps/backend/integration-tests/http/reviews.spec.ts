@@ -496,6 +496,107 @@ medusaIntegrationTestRunner({
         ).toBe(404);
       });
 
+      it("answers concurrent identical submits with one 201 and 409 for the rest", async () => {
+        const container = getContainer();
+        const query = container.resolve(ContainerRegistrationKeys.QUERY);
+        const categoryId = await createCategory(container, SHIRTS_CATEGORY, "rev-race");
+        const collectionId = await createCollection(container, "Rev Race");
+        const productId = await createProduct(
+          container,
+          {
+            salesChannelId,
+            shippingProfileId: (await query.graph({ entity: "shipping_profile", fields: ["id"] }))
+              .data[0]!.id,
+            publishableKey: "",
+            regionId,
+          },
+          { handle: "rev-race-shirt", text: LINEN_SHIRT, categoryId, collectionId },
+        );
+        const { data: variants } = await query.graph({
+          entity: "product_variant",
+          fields: ["id"],
+          filters: { product_id: productId },
+        });
+        const buyer = await createCustomerWithToken(container, "race@example.com", "Race", "Buyer");
+        await placeOrderForVariant(container, buyer.id, "race@example.com", variants[0]!.id);
+
+        // Five: D170's daily review writes. All pass the duplicate pre-check, one insert wins.
+        const responses = await Promise.all(
+          Array.from({ length: 5 }, () =>
+            api.post(
+              "/store/customers/me/reviews",
+              { product_id: productId, rating: 5, body: "Sent twice by a double click." },
+              asStore(buyer.token, signed("198.51.100.40", "POST", "/store/customers/me/reviews")),
+            ),
+          ),
+        );
+
+        expect(responses.map((res) => res.status).sort()).toEqual([201, 409, 409, 409, 409]);
+        const reviews = container.resolve<ReviewsModuleService>(REVIEWS_MODULE);
+        expect(await reviews.listReviews({ customer_id: buyer.id })).toHaveLength(1);
+      });
+
+      it("pages through reviews with one timestamp, each once, in id order", async () => {
+        const container = getContainer();
+        const query = container.resolve(ContainerRegistrationKeys.QUERY);
+        const categoryId = await createCategory(container, SHIRTS_CATEGORY, "rev-ties");
+        const collectionId = await createCollection(container, "Rev Ties");
+        const productId = await createProduct(
+          container,
+          {
+            salesChannelId,
+            shippingProfileId: (await query.graph({ entity: "shipping_profile", fields: ["id"] }))
+              .data[0]!.id,
+            publishableKey: "",
+            regionId,
+          },
+          { handle: "rev-ties-shirt", text: LINEN_SHIRT, categoryId, collectionId },
+        );
+
+        // Inserted out of id order, so the table's own order cannot pass for the tie-breaker.
+        const ids = [3, 7, 1, 5, 2, 6, 4].map((n) => `rev_tie_${n}`);
+        const reviews = container.resolve<ReviewsModuleService>(REVIEWS_MODULE);
+        const createdAt = new Date("2026-06-01T12:00:00.000Z");
+        for (const id of ids) {
+          const row = {
+            id,
+            product_id: productId,
+            customer_id: `cus_${id}`,
+            rating: 5,
+            body: "Every one of these was written at the same moment.",
+            language: "en",
+            author_name: "Tie B.",
+            status: "approved" as const,
+            featured: true,
+            created_at: createdAt,
+          };
+          await reviews.createReviews(row);
+        }
+        const expected = [...ids].sort().reverse();
+
+        const pages = async (path: string, options: ReturnType<typeof asStore>) => {
+          const seen: string[] = [];
+          for (let offset = 0; offset < ids.length; offset += 2) {
+            const res = await api.get(`${path}&limit=2&offset=${offset}`, options);
+            expect(res.status).toBe(200);
+            seen.push(...(res.data.reviews as { id: string }[]).map((review) => review.id));
+          }
+          return seen;
+        };
+
+        expect(await pages(`/store/products/${productId}/reviews?`, asStore())).toEqual(expected);
+        expect(await pages(`/admin/reviews?product_id=${productId}`, asAdmin())).toEqual(expected);
+        // A caller's own order gets the tie-breaker too.
+        expect(
+          await pages(`/admin/reviews?product_id=${productId}&order=-rating`, asAdmin()),
+        ).toEqual(expected);
+
+        const featured = await api.get("/store/reviews?limit=3", asStore());
+        expect((featured.data.reviews as { id: string }[]).map((review) => review.id)).toEqual(
+          expected.slice(0, 3),
+        );
+      });
+
       it("moderates, paginates, computes summary/ratings/featured, revalidates, deletes, and cascades", async () => {
         const container = getContainer();
         const query = container.resolve(ContainerRegistrationKeys.QUERY);

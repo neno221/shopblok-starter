@@ -1,7 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import { getCustomer, type CustomerDto } from "../medusa/customer";
-import { MedusaRequestError } from "../medusa/sdk";
+import { isRefusal, MedusaRequestError } from "../medusa/sdk";
 
 // The server actions' one shape (D48, D60, SPEC §11.1): every input is checked with zod, the
 // customer is read again from the JWT cookie when the action needs one, and the answer is plain
@@ -73,6 +73,18 @@ export class FieldsError extends Error {
   constructor(readonly errors: Partial<Record<string, FieldError>>) {
     super(`fields: ${Object.keys(errors).join(", ")}`);
   }
+}
+
+/**
+ * A 429, a 5xx or an answer with no status is `rejected` to the data layer but answers nothing about
+ * what was asked, so a handler that reads "rejected" as an answer calls this first (bug audit
+ * 2026-12-19, M11): the 429 goes on to `action()` (`too-many`, with its wait), the rest are
+ * `unavailable`.
+ */
+export function throwIfNotAnswered(error: MedusaRequestError): void {
+  if (error.kind !== "rejected" || isRefusal(error)) return;
+  if (error.status === 429) throw error;
+  throw new ActionError("unavailable", error.message);
 }
 
 /** Prototype keys never copied out of FormData or Zod issue paths (M9 T133, SEC-19). */

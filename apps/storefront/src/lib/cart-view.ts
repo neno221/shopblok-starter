@@ -40,7 +40,10 @@ export function emptyCart(context: MarketContext): Cart {
   };
 }
 
-/** A refused code's words beside its field: Medusa unreachable, or a code it does not take. */
+/**
+ * A refused code's words beside its field: Medusa unreachable or over its limit (the code was never
+ * checked, bug audit 2026-12-19, M12), or a code it does not take.
+ */
 export function promoErrorOf(form: string | undefined): PromoCodeError {
-  return form === "unavailable" ? "failed" : "invalid";
+  return form === "unavailable" || form === "too-many" ? "failed" : "invalid";
 }
