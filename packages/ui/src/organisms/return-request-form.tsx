@@ -120,7 +120,10 @@ function ReturnRequestForm({
         <label htmlFor={`${id}-reason`} className="text-sm font-medium wrap-anywhere">
           {copy.reason}
         </label>
+        {/* Keyed: React resets the form after its action, and a select's default is only set
+            when it mounts. */}
         <NativeSelect
+          key={reason ?? ""}
           id={`${id}-reason`}
           name="reason"
           required
@@ -240,7 +243,9 @@ function ReturnLine({
             {copy.quantity}
             <VisuallyHidden>, {name}</VisuallyHidden>
           </label>
+          {/* Keyed for the reset, as the reason's select is. */}
           <NativeSelect
+            key={item.quantityChosen}
             id={`${id}-quantity`}
             name={`items.${item.id}`}
             defaultValue={String(item.quantityChosen)}

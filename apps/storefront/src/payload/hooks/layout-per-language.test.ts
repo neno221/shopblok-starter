@@ -171,11 +171,14 @@ describe("copyLayoutIntoOtherLanguages (D105)", () => {
       const saved = payload.update.mock.calls.map(([call]) => call) as unknown as {
         locale: string;
         draft: boolean;
+        depth: number;
         data: { localizedLayout: { heading: string }[] };
       }[];
       // English first, then German; Greek's copy was part of the save itself.
       expect(saved.map((call) => call.locale)).toEqual(["en", "de"]);
       expect(saved.every((call) => call.draft === draft)).toBe(true);
+      // Relations are not filled in, which would set the outer request's language.
+      expect(saved.every((call) => call.depth === 0)).toBe(true);
       expect(saved.map((call) => call.data.localizedLayout[0]?.heading)).toEqual([
         "Heading en+fallback",
         "Heading de+fallback",

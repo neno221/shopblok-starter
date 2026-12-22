@@ -57,7 +57,7 @@ async function addressesOf(
     found.set(key, paths);
   };
   const read = (collection: "pages" | "posts", select: Record<string, true>) =>
-    keepingRequest(req, () =>
+    keepingRequest(req, (req) =>
       req.payload.find({
         collection,
         locale: "all",
@@ -120,7 +120,7 @@ async function loopOf(
   id: unknown,
   map: MarketMap,
 ): Promise<string | undefined> {
-  const { docs } = await keepingRequest(req, () =>
+  const { docs } = await keepingRequest(req, (req) =>
     req.payload.find({
       collection: "redirects",
       depth: 0,

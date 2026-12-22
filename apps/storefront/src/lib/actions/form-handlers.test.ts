@@ -65,7 +65,16 @@ describe("submitFormAction: a post to a form built in the admin (D81)", () => {
       depth: 0,
       overrideAccess: true,
       user: null,
+      disableTransaction: true,
+      locale: "en",
     });
+  });
+
+  it("stores it in the visitor's language, outside a transaction (bug audit 2026-12-19, H22, H23)", async () => {
+    await submitFormAction({ market: "el-cy", form: "7", answers });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: "el", disableTransaction: true }),
+    );
   });
 
   it("answers a filled spam trap with success and stores nothing, without reading the form", async () => {

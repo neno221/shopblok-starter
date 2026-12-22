@@ -6,10 +6,19 @@ import { FilterGroup } from "./filter-group";
 
 // The design system's stories are server components (RSC), and FilterGroup's client parts get their
 // props across that boundary: a function, a class instance or a Symbol would not survive it. The
-// two client parts are replaced here by stand-ins that keep what they were given.
+// client parts that are ours (not atoms) are replaced here by stand-ins that keep what they were
+// given.
 const given = vi.hoisted(() => ({
   range: [] as Record<string, unknown>[],
   swatch: [] as Record<string, unknown>[],
+  box: [] as Record<string, unknown>[],
+}));
+
+vi.mock("./filter-group-checkbox", () => ({
+  FilterCheckbox: (props: Record<string, unknown>) => {
+    given.box.push(props);
+    return null;
+  },
 }));
 
 vi.mock("./filter-group-price-range", () => ({
@@ -29,6 +38,7 @@ describe("FilterGroup's client parts", () => {
   it.each(LOCALES)("%s: are given plain, JSON-serialisable props only", (locale) => {
     given.range.length = 0;
     given.swatch.length = 0;
+    given.box.length = 0;
     const { facets, market } = commerceFixtures[locale];
     render(
       <form>
@@ -44,7 +54,8 @@ describe("FilterGroup's client parts", () => {
     );
     expect(given.range).toHaveLength(1);
     expect(given.swatch.length).toBeGreaterThan(0);
-    for (const props of [...given.range, ...given.swatch]) {
+    expect(given.box.length).toBeGreaterThan(0);
+    for (const props of [...given.range, ...given.swatch, ...given.box]) {
       expect(JSON.parse(JSON.stringify(props))).toEqual(props);
       for (const value of Object.values(props)) {
         expect(typeof value).not.toBe("function");

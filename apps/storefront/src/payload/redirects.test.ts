@@ -168,10 +168,13 @@ describe("validateFrom", () => {
 
   it("puts back the request's locale after its reads (keepingRequest)", async () => {
     const request = req();
-    find.mockImplementationOnce(async (args: { collection: keyof typeof state }) => {
-      request.locale = "all";
+    find.mockImplementationOnce((async (args: {
+      collection: keyof typeof state;
+      req: PayloadRequest;
+    }) => {
+      args.req.locale = "all";
       return { docs: state[args.collection] };
-    });
+    }) as never);
     await validateFrom("/old", options({ type: "301", to: custom("/new") }, undefined, request));
     expect(request.locale).toBe("en");
   });

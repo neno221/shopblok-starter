@@ -2,6 +2,7 @@ import { sectionFixtures } from "@shopblok/fixtures";
 import { catalogs, LOCALES } from "@shopblok/i18n";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import "../test-support/option-default-selected";
 import { FormBlockSection, type FormBlockSectionProps } from "./form-block";
 
 function setup(
@@ -235,5 +236,23 @@ describe("FormBlockSection", () => {
     const input = container.querySelector<HTMLInputElement>("input[name=constructor]")!;
     expect(input.defaultValue).toBe("");
     expect(container.querySelector("[data-slot=form-block-error]")).toBeNull();
+  });
+
+  // M25: React 19 resets a form after its action; a select's default is only set when it mounts.
+  // happy-dom does not run that reset itself, so the test does.
+  it("keeps a select's answer across the form reset that follows a refusal", () => {
+    const { section } = sectionFixtures.en.formBlock;
+    const element = (values: FormBlockSectionProps["values"]) => (
+      <FormBlockSection
+        {...section}
+        copy={{ form: catalogs.en.sections.form }}
+        locale="en"
+        values={values}
+      />
+    );
+    const { container, rerender } = render(element(undefined));
+    rerender(element({ topic: "returns" }));
+    (container.querySelector("form") as HTMLFormElement).reset();
+    expect((container.querySelector("[name=topic]") as HTMLSelectElement).value).toBe("returns");
   });
 });

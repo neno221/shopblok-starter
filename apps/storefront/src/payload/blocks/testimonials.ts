@@ -6,10 +6,17 @@ const whenManual = (_: unknown, sibling: { source?: unknown } | undefined) =>
 const whenReviews = (_: unknown, sibling: { source?: unknown } | undefined) =>
   sibling?.source === "reviews";
 
-const wholeInRange = (min: number, max: number) => (value: number | null | undefined) =>
-  value == null || (Number.isInteger(value) && value >= min && value <= max)
-    ? true
-    : `A whole number from ${min} to ${max}.`;
+// bug audit 2026-12-19, L7: a custom `validate` replaces Payload's own, `required` with it, so a
+// required field says so here to refuse an empty value.
+const wholeInRange =
+  (min: number, max: number, { required = false } = {}) =>
+  (value: number | null | undefined) =>
+    (value == null ? !required : Number.isInteger(value) && value >= min && value <= max)
+      ? true
+      : `A whole number from ${min} to ${max}.`;
+
+const DEFAULT_MIN_RATING = 4;
+const DEFAULT_LIMIT = 6;
 
 /** `testimonials` (SPEC §7.4, M8 D163): manual quotes or featured approved reviews from Medusa. */
 export const TestimonialsBlock = sectionBlock({
@@ -93,8 +100,11 @@ export const TestimonialsBlock = sectionBlock({
       required: true,
       min: 1,
       max: 5,
-      defaultValue: 4,
-      validate: wholeInRange(1, 5),
+      defaultValue: DEFAULT_MIN_RATING,
+      // PR 197 review, item 2: blocks stored with an empty number before the check would otherwise
+      // make the Medusa sync and every publish fail.
+      hooks: { beforeValidate: [({ value }) => value ?? DEFAULT_MIN_RATING] },
+      validate: wholeInRange(1, 5, { required: true }),
       admin: {
         step: 1,
         condition: whenReviews,
@@ -107,8 +117,11 @@ export const TestimonialsBlock = sectionBlock({
       required: true,
       min: 1,
       max: 12,
-      defaultValue: 6,
-      validate: wholeInRange(1, 12),
+      defaultValue: DEFAULT_LIMIT,
+      // PR 197 review, item 2: blocks stored with an empty number before the check would otherwise
+      // make the Medusa sync and every publish fail.
+      hooks: { beforeValidate: [({ value }) => value ?? DEFAULT_LIMIT] },
+      validate: wholeInRange(1, 12, { required: true }),
       admin: {
         step: 1,
         condition: whenReviews,

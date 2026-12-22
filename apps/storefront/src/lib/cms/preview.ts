@@ -50,7 +50,9 @@ export async function previewResponse(request: Request, deps: PreviewDeps): Prom
   const target = claims.path;
   const map = await deps.marketMap();
   // A market on its own domain is previewed on this host at `/{key}/…` (M7 D148, 3).
-  const path = safeRedirect(target, url.host, map) ?? ownDomainPreviewPath(target, url.host, map);
+  // bug audit 2026-12-19, M14: `request.url` is `localhost:<port>` under `next start` behind a proxy.
+  const host = request.headers.get("host") ?? url.host;
+  const path = safeRedirect(target, host, map) ?? ownDomainPreviewPath(target, host, map);
   if (path === null) return refuse(400, "Not a page of the shop.");
   (await deps.draftMode()).enable();
   return redirectTo(path, 307);
@@ -83,7 +85,8 @@ export async function exitPreviewResponse(
 ): Promise<Response> {
   (await deps.draftMode()).disable();
   const target = await pathOf(request);
-  const host = new URL(request.url).host;
+  // bug audit 2026-12-19, M14: the Host header, as above.
+  const host = request.headers.get("host") ?? new URL(request.url).host;
   const map = await deps.marketMap();
   const path = safeRedirect(target, host, map);
   if (path !== null) return redirectTo(path, 303);

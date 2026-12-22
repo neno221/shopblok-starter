@@ -77,23 +77,24 @@ async function loadPersistedType(
   if (id === undefined || id === null || typeof req?.payload?.findByID !== "function") {
     return undefined;
   }
-  return keepingRequest(req, async () => {
-    try {
-      const doc = await req.payload.findByID({
-        collection: "email-templates",
-        id: id as string | number,
-        depth: 0,
-        select: { type: true },
-        overrideAccess: true,
-        req,
-      });
+  // Remembered on the request itself: what the callback's copy holds is lost with it.
+  return keepingRequest(req, (req) =>
+    req.payload.findByID({
+      collection: "email-templates",
+      id: id as string | number,
+      depth: 0,
+      select: { type: true },
+      overrideAccess: true,
+      req,
+    }),
+  ).then(
+    (doc) => {
       const persisted = typeFromDoc(doc);
       if (persisted !== undefined) rememberType(req, id, persisted);
       return persisted;
-    } catch {
-      return undefined;
-    }
-  });
+    },
+    () => undefined,
+  );
 }
 
 /** Matches any double-braced placeholder `{{...}}` so typos/unknown names are caught before save. */

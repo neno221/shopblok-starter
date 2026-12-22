@@ -588,7 +588,10 @@ export default async function seedDemoCatalog({ container, args }: ExecArgs) {
     existingReviews.map((review) => `${review.product_id}|${review.customer_id}`),
   );
 
-  const reviewsToCreate = DEMO_REVIEWS.flatMap((spec) => {
+  // One minute apart, the first of the list newest. One insert would give them all the same time, and
+  // the random ids would then decide which reviews are on a product's first page.
+  const seededAt = Date.now();
+  const reviewsToCreate = DEMO_REVIEWS.flatMap((spec, index) => {
     const reviewer = required(
       reviewerByEmail.get(spec.reviewerEmail),
       `Demo reviewer "${spec.reviewerEmail}"`,
@@ -611,6 +614,7 @@ export default async function seedDemoCatalog({ container, args }: ExecArgs) {
         verified_purchase: true,
         status: spec.status,
         featured: spec.featured,
+        created_at: new Date(seededAt - index * 60_000),
       },
     ];
   });

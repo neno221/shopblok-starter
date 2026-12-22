@@ -1512,7 +1512,7 @@ export interface Form {
     [k: string]: unknown;
   } | null;
   /**
-   * E-mails to the shop when the form is sent, in the shop's frame with the answers listed. In the subject and the message, {{field}} is the answer to that field, written as text.
+   * E-mails to the shop when the form is sent, in the shop's frame with the answers listed. In the subject and the message, {{field}} is the answer to that field, written as text. The e-mail is in the language of the shop the visitor used, English where it has no text.
    */
   emails?:
     | {

@@ -40,6 +40,7 @@ import { clientHeader } from "../../src/lib/rate-limit/signature";
 import { MemoryStore } from "../../src/lib/rate-limit/store";
 import { hasPurchasedProduct, type OrderForPurchaseCheck } from "../../src/lib/reviews";
 import { REVIEWS_MODULE, type ReviewsModuleService } from "../../src/modules/reviews";
+import { DEMO_REVIEWS } from "../../src/scripts/lib/demo-reviews";
 import seedDemoCatalog from "../../src/scripts/seed-demo-catalog";
 import {
   LINEN_SHIRT,
@@ -944,6 +945,13 @@ medusaIntegrationTestRunner({
 
         const allReviews = await reviewsService.listReviews({}, { take: null });
         expect(allReviews.length).toBeGreaterThanOrEqual(20);
+
+        // Newest first is the list's own order, so a product's first page is the same on every seed.
+        const seeded = await reviewsService.listReviews(
+          { body: DEMO_REVIEWS.map((spec) => spec.body) },
+          { take: null, order: { created_at: "DESC", id: "DESC" } },
+        );
+        expect(seeded.map((review) => review.body)).toEqual(DEMO_REVIEWS.map((spec) => spec.body));
 
         const customerIds = [...new Set(allReviews.map((r) => r.customer_id))];
         const productIds = [...new Set(allReviews.map((r) => r.product_id))];

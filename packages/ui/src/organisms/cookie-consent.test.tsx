@@ -794,6 +794,32 @@ describe("CookieConsent's dialog", () => {
     });
   });
 
+  describe("following the policy link from the dialog (M27)", () => {
+    const openPolicy = async (modifiers: Record<string, boolean> = {}) => {
+      const user = userEvent.setup();
+      const onChoose = vi.fn();
+      setup("en", { onChoose });
+      await openDialog(user);
+      const link = slot("cookie-consent-policy") as HTMLElement;
+      // The page is not left in a test.
+      link.addEventListener("click", (event) => event.preventDefault());
+      fireEvent.click(link, modifiers);
+      return onChoose;
+    };
+
+    it("closes the dialog and records no answer", async () => {
+      const onChoose = await openPolicy();
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(onChoose).not.toHaveBeenCalled();
+      expect(banner()).toBeTruthy();
+    });
+
+    it("leaves it open for a click that opens a new tab", async () => {
+      await openPolicy({ ctrlKey: true });
+      expect(screen.getByRole("dialog")).toBeTruthy();
+    });
+  });
+
   describe("answering from the dialog", () => {
     it("accept all closes it and tells the page the visitor accepted everything", async () => {
       const user = userEvent.setup();

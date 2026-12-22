@@ -12,9 +12,11 @@ import {
 } from "@shopblok/i18n";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { StrictMode, useInsertionEffect } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import "../test-support/option-default-selected";
 import { CLIPPING_CLASSES } from "../test-support/long-labels";
 import { AddressForm, type AddressFormProps } from "./address-form";
 import { TOKENS } from "./address-form-fields";
@@ -1114,6 +1116,20 @@ describe("AddressForm", () => {
       container.remove();
     });
 
+    it("keeps a country chosen before hydration under StrictMode, and across a reset (N1)", async () => {
+      const container = document.createElement("div");
+      document.body.append(container);
+      const strict = <StrictMode>{element}</StrictMode>;
+      container.innerHTML = renderToString(strict);
+      (control(container, "countryCode") as HTMLSelectElement).value = "ch";
+      const root = await act(async () => hydrateRoot(container, strict));
+      expect(control(container, "countryCode").value).toBe("ch");
+      act(() => (container.querySelector("form") as HTMLFormElement).reset());
+      expect(control(container, "countryCode").value).toBe("ch");
+      act(() => root.unmount());
+      container.remove();
+    });
+
     it("follows a country chosen before hydration, keeping what was typed", async () => {
       const container = await hydrate((root) => {
         (control(root, "firstName") as HTMLInputElement).value = "Noah";
@@ -1270,6 +1286,65 @@ describe("AddressForm", () => {
       for (const option of container.querySelectorAll("option")) {
         expect(option.textContent).toBe(countryName(option.value, htmlLang(locale)));
       }
+    });
+  });
+
+  // N1: React 19 calls `form.reset()` after a form's action, which puts a select back to its
+  // default option. happy-dom does not run that reset itself, so the test does.
+  describe("a form reset (N1)", () => {
+    const select = (container: Container) => control(container, "countryCode") as HTMLSelectElement;
+    const sent = (container: Container) =>
+      new FormData(container.querySelector("form") as HTMLFormElement).get("countryCode");
+    const reset = (container: Container) =>
+      act(() => (container.querySelector("form") as HTMLFormElement).reset());
+
+    it("keeps the country the shopper chose", () => {
+      const { container } = setup("en", { values: { countryCode: "us" } });
+      expect(select(container).options[0]?.value).not.toBe("de");
+      fireEvent.change(select(container), { target: { value: "de" } });
+      reset(container);
+      expect(select(container).value).toBe("de");
+      expect(sent(container)).toBe("de");
+    });
+
+    it("keeps the country the server sends next", () => {
+      const props = {
+        countries: SEEDED,
+        copy: catalogs.en.molecules.addressForm,
+        locale: "en-US",
+      };
+      const { container, rerender } = render(
+        <AddressForm {...props} values={{ countryCode: "us" }} />,
+      );
+      rerender(<AddressForm {...props} values={{ countryCode: "de" }} />);
+      reset(container);
+      expect(select(container).value).toBe("de");
+      expect(sent(container)).toBe("de");
+    });
+
+    it("keeps it when the reset is in the same commit as the new country", () => {
+      // An insertion effect runs where React's own reset does: after the select is updated,
+      // before the layout effects.
+      function Reset({ after }: { after: string }) {
+        useInsertionEffect(() => {
+          if (after === "de") document.querySelector("form")?.reset();
+        }, [after]);
+        return null;
+      }
+      const tree = (country: string) => (
+        <>
+          <AddressForm
+            countries={SEEDED}
+            values={{ countryCode: country }}
+            copy={catalogs.en.molecules.addressForm}
+            locale="en-US"
+          />
+          <Reset after={country} />
+        </>
+      );
+      const { container, rerender } = render(tree("us"));
+      rerender(tree("de"));
+      expect(select(container).value).toBe("de");
     });
   });
 });

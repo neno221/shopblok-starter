@@ -341,6 +341,19 @@ describe("the confirmation: only the POST uses the token, once (D122)", () => {
     ]);
   });
 
+  it("stores the submission in the visitor's language, outside a transaction (bug audit 2026-12-19, H22, H23)", async () => {
+    const link = signToken({ ...claims, market: "el-cy", language: "el" }, key()).token;
+    expect(await confirmSubscription(link)).toBe("done");
+    const calls = payload.create.mock.calls.map(([args]) => args as Record<string, unknown>);
+    expect(calls.find((args) => args["collection"] === "form-submissions")).toMatchObject({
+      locale: "el",
+      disableTransaction: true,
+    });
+    const record = calls.find((args) => args["collection"] === "newsletter-confirmations");
+    expect(record).not.toHaveProperty("locale");
+    expect(record).not.toHaveProperty("disableTransaction");
+  });
+
   it("refuses the same link a second time: no second submission, no second contact", async () => {
     const link = token();
     expect(await confirmSubscription(link)).toBe("done");
