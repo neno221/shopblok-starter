@@ -379,6 +379,52 @@ medusaIntegrationTestRunner({
         ).toBe(200);
       });
 
+      it("gives a cart's kept payment only to a call that may see its secrets", async () => {
+        const { id } = await readyCart({ email: "guest@example.com", signed: true });
+        const metadata = {
+          stripe_confirmation_token: "ctoken_1",
+          stripe_payment_method: "pm_1",
+          payment_preview: { type: "card", brand: "visa", last4: "4242" },
+          stripe_setup_future_usage: "off_session",
+        };
+        expect(
+          (await call("POST", `/store/carts/${id}`, { signed: true }, { metadata })).status,
+        ).toBe(200);
+
+        const unsigned = await readCart(id, {});
+        expect(JSON.stringify(unsigned.data)).not.toMatch(/ctoken_1|pm_1|visa|4242|off_session/);
+        const signedRead = await readCart(id, { signed: true });
+        expect((signedRead.data.cart as Record<string, unknown>).metadata).toEqual(metadata);
+      });
+
+      it("takes a session on an order's own payment collection from its owner only", async () => {
+        const ada = await signUp("ada@example.com");
+        const bob = await signUp("bob@example.com");
+        const { id } = await readyCart({ token: ada.token });
+        const done = await call("POST", `/store/carts/${id}/complete`, { token: ada.token });
+        const orderId = (done.data.order as { id: string }).id;
+        // As an order edit or an exchange makes one: linked to the order, to no cart.
+        const container = getContainer();
+        const collection = await container
+          .resolve(Modules.PAYMENT)
+          .createPaymentCollections({ currency_code: "eur", amount: 10 });
+        await container.resolve(ContainerRegistrationKeys.LINK).create({
+          [Modules.ORDER]: { order_id: orderId },
+          [Modules.PAYMENT]: { payment_collection_id: collection.id },
+        });
+        const pay = (token?: string) =>
+          call(
+            "POST",
+            `/store/payment-collections/${collection.id}/payment-sessions`,
+            { ...(token ? { token } : {}), signed: true },
+            { provider_id: SYSTEM },
+          );
+
+        expect((await pay(bob.token)).status).toBe(403);
+        expect((await pay()).status).toBe(403);
+        expect((await pay(ada.token)).status).toBe(200);
+      });
+
       it("filters every route of SESSION_ROUTES", async () => {
         const ada = await signUp("ada@example.com");
         const bob = await signUp("bob@example.com");

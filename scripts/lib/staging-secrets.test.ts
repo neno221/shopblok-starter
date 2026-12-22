@@ -20,7 +20,15 @@ const SERVICES = ["medusa", "medusa-worker", "meilisearch", "redis"];
 const NEON_PAYLOAD_URL =
   "postgresql://neondb_owner:pg-password-1234@ep-cool-breeze-1234-pooler.eu-central-1.aws.neon.tech/neondb";
 
-type VercelEnv = { id: string; key: string; type: string; target: string[]; value: string };
+type VercelEnv = {
+  id: string;
+  key: string;
+  type: string;
+  target: string[];
+  value: string;
+  gitBranch?: string;
+  customEnvironmentIds?: string[];
+};
 
 const PROD_RAILWAY_PROJECT = "rw-project-prod";
 const PROD_VERCEL_PROJECT = "prj_production";
@@ -170,7 +178,10 @@ function platforms(opts?: {
       if (path === `/v10/projects/${vercelProject}/env` && method === "POST") {
         expect(parsed.searchParams.get("upsert")).toBe("true");
         for (const entry of JSON.parse(body) as Omit<VercelEnv, "id">[]) {
-          state.vercel.envs = state.vercel.envs.filter((each) => each.key !== entry.key);
+          // The upsert replaces the project-wide entry only, as Vercel matches by branch too.
+          state.vercel.envs = state.vercel.envs.filter(
+            (each) => each.key !== entry.key || each.gitBranch || each.customEnvironmentIds,
+          );
           state.vercel.envs.push({ id: `env_${++ids}`, ...entry });
         }
         state.writes.push("vercel");
@@ -299,15 +310,14 @@ describe("pnpm staging:secrets (D134, D172)", () => {
     // A shared secret is one value in both platforms.
     expect(medusa.CRON_SECRET).toBe(vercelValue("CRON_SECRET")?.value);
     expect(railway.variables.get("meilisearch")!.MEILI_MASTER_KEY).toBe(medusa.MEILISEARCH_API_KEY);
-    // Vercel's types: secrets and keys sensitive; the fingerprints plain, in both environments.
+    // Vercel's types: secrets and keys sensitive; the fingerprints and what the browser's bundle
+    // holds plain, in both environments.
     for (const entry of vercel.envs) {
+      const readable =
+        entry.key === "SHOPBLOK_SECRET_FINGERPRINTS" || entry.key.startsWith("NEXT_PUBLIC_");
       expect(entry.target).toEqual(["production", "preview"]);
-      expect(entry.type).toBe(
-        entry.key === "SHOPBLOK_SECRET_FINGERPRINTS" ? "encrypted" : "sensitive",
-      );
-      expect((entry as { visibility?: string }).visibility).toBe(
-        entry.key === "SHOPBLOK_SECRET_FINGERPRINTS" ? "config" : "secret",
-      );
+      expect(entry.type, entry.key).toBe(readable ? "encrypted" : "sensitive");
+      expect((entry as { visibility?: string }).visibility).toBe(readable ? "config" : "secret");
     }
     // The fingerprints match what was set, the same on both platforms.
     const prints = parseFingerprints(vercelValue("SHOPBLOK_SECRET_FINGERPRINTS")?.value) as Map<
@@ -341,6 +351,114 @@ describe("pnpm staging:secrets (D134, D172)", () => {
     expect(worker.STRIPE_WEBHOOK_SECRET).toBe(stripe.endpoints[0]!.secret);
     expect(output).toMatch(/missing {2}NEXT_PUBLIC_POSTHOG_KEY/);
     expectNoValue(output, world.state);
+  });
+
+  const oldSecret = (): VercelEnv => ({
+    id: "env_old",
+    key: "NEXT_PUBLIC_STRIPE_KEY",
+    type: "sensitive",
+    target: ["production", "preview"],
+    value: "pk_test_old",
+  });
+  /** Vercel's answer when it takes the request and refuses one of its entries. */
+  const refusingEntry: (inner: Fetch) => Fetch = (inner) => async (url, init) => {
+    if (!String(url).startsWith(VERCEL_API) || init?.method !== "POST") return inner(url, init);
+    return new Response(
+      JSON.stringify({
+        created: [],
+        failed: [
+          {
+            error: {
+              code: "ENV_CONFLICT",
+              envVarKey: "NEXT_PUBLIC_STRIPE_KEY",
+              value: session.NEXT_PUBLIC_STRIPE_KEY,
+              message: `refused ${session.NEXT_PUBLIC_STRIPE_KEY}`,
+            },
+          },
+        ],
+      }),
+      { status: 201 },
+    );
+  };
+
+  it("removes a public value saved as a Secret before writing it as Config", async () => {
+    world.state.vercel.envs.push(oldSecret());
+    const { code, output } = await run(world.fetch);
+    expect(code, output).toBe(0);
+    const removed = world.state.writes.indexOf("vercel delete env_old");
+    expect(removed).toBeGreaterThanOrEqual(0);
+    expect(removed).toBeLessThan(world.state.writes.indexOf("vercel"));
+    expect(
+      world.state.vercel.envs.find((each) => each.key === "NEXT_PUBLIC_STRIPE_KEY")?.type,
+    ).toBe("encrypted");
+  });
+
+  it("leaves a git branch's and a custom environment's entries alone", async () => {
+    world.state.vercel.envs.push(
+      oldSecret(),
+      { ...oldSecret(), id: "env_branch", target: ["preview"], gitBranch: "feat/x" },
+      { ...oldSecret(), id: "env_custom", target: [], customEnvironmentIds: ["env_qa"] },
+    );
+    const { code, output } = await run(world.fetch);
+    expect(code, output).toBe(0);
+    expect(world.state.writes.filter((each) => each.startsWith("vercel delete"))).toEqual([
+      "vercel delete env_old",
+    ]);
+  });
+
+  it("does not count a git branch's entry as covering an environment", async () => {
+    world.state.vercel.envs.push({
+      id: "env_branch",
+      key: "PAYLOAD_DATABASE_URL",
+      type: "sensitive",
+      target: ["production", "preview"],
+      value: "x",
+      gitBranch: "feat/x",
+    });
+    const env: Record<string, string> = { ...session };
+    delete env.STAGING_PAYLOAD_DATABASE_URL;
+    const { output } = await run(world.fetch, ["--dry-run"], env);
+    expect(output).toMatch(/missing {2}PAYLOAD_DATABASE_URL/);
+  });
+
+  it.each([[[]], [["--dry-run"]]])(
+    "refuses to remove a Secret that reaches further than this run writes (%j)",
+    async (args) => {
+      world.state.vercel.envs.push({
+        ...oldSecret(),
+        target: ["production", "preview", "development"],
+      });
+      const { code, output } = await run(world.fetch, args);
+      expect(code, output).toBe(1);
+      expect(output).toMatch(/NEXT_PUBLIC_STRIPE_KEY: a Secret on Vercel for more than/);
+      expect(world.state.writes).toEqual([]);
+    },
+  );
+
+  it("says on --dry-run which Secret it would remove", async () => {
+    world.state.vercel.envs.push(oldSecret());
+    const { code, output } = await run(world.fetch, ["--dry-run"]);
+    expect(code, output).toBe(0);
+    expect(output).toMatch(/delete {3}NEXT_PUBLIC_STRIPE_KEY/);
+    expect(world.state.writes).toEqual([]);
+  });
+
+  it("fails on an entry Vercel refused inside a 201, before the fingerprints, naming no value", async () => {
+    const { code, output } = await run(refusingEntry(world.fetch));
+    expect(code, output).toBe(1);
+    expect(output).toContain("NEXT_PUBLIC_STRIPE_KEY (ENV_CONFLICT)");
+    expect(output).not.toContain("may now be missing");
+    expect(output).not.toContain(session.NEXT_PUBLIC_STRIPE_KEY);
+    expect(world.state.railway.variables.get("medusa")!.SHOPBLOK_SECRET_FINGERPRINTS).toBe(
+      undefined,
+    );
+  });
+
+  it("says which removed entry may be missing when the write after it fails", async () => {
+    world.state.vercel.envs.push(oldSecret());
+    const { code, output } = await run(refusingEntry(world.fetch));
+    expect(code, output).toBe(1);
+    expect(output).toMatch(/NEXT_PUBLIC_STRIPE_KEY had been removed from Vercel and may now be/);
   });
 
   it("keeps everything on a second run: no new secret, no new webhook, and no fingerprint rewrite", async () => {

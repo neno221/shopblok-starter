@@ -4,6 +4,7 @@ import net from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   addressOf,
+  answers,
   canConnect,
   dockerUnavailableWarning,
   inspectTargets,
@@ -534,5 +535,33 @@ describe("inspectTargets", () => {
     const [finding] = await inspectTargets([target({})], "/repo", p);
     expect(finding?.level).toBe("warn");
     expect(finding?.dockerReason).toBe("no daemon");
+  });
+
+  it("takes Meilisearch's port and TLS from its URL's protocol, and nothing else's", () => {
+    const of = (host: string) =>
+      targetsFrom({ MEILISEARCH_HOST: host }).find((t) => t.kind === "meilisearch");
+    expect(of("https://ms.example.com")).toMatchObject({ port: 443, tls: true });
+    expect(of("https://ms.example.com:8443")).toMatchObject({ port: 8443, tls: true });
+    expect(of("http://ms.example.com")).toMatchObject({ port: 80 });
+    expect(of("http://ms.example.com")?.tls).toBeUndefined();
+    const redis = targetsFrom({ REDIS_URL: "redis://cache" }).find((t) => t.kind === "redis");
+    expect(redis?.port).toBe(6379);
+  });
+
+  it("speaks TLS to a Meilisearch on https", async () => {
+    let first: number | undefined;
+    const port = await listen((socket) => {
+      socket.once("data", (data) => {
+        first = data[0];
+        socket.destroy();
+      });
+    });
+    const [target] = targetsFrom(
+      { MEILISEARCH_HOST: `https://127.0.0.1:${port}` },
+      "backend",
+    ).filter((t) => t.kind === "meilisearch");
+    await answers(target!, 1000);
+    // 22 opens a TLS handshake; a plain request would start with "G".
+    expect(first).toBe(22);
   });
 });

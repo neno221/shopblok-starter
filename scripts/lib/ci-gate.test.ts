@@ -666,6 +666,21 @@ describe("decideJobs on other events", () => {
     expect(workflow.split("!inputs.vercel-url").length - 1).toBe(2);
   });
 
+  it("integrations-live: the build knows R2's endpoint, and the server both buckets", () => {
+    const workflow = readFileSync(
+      path.join(import.meta.dirname, "..", "..", ".github", "workflows", "ci.yml"),
+      "utf8",
+    );
+    const job = /^ {2}integrations-live:\n([\s\S]*?)(?=^ {2}\S|^\S)/m.exec(workflow)?.[1] ?? "";
+    const step = (name: string) =>
+      job.split(/^ {6}- /m).find((part) => part.startsWith(`name: ${name}`)) ?? "";
+    // The admin's `connect-src` is written at build time from S3_ENDPOINT.
+    expect(step("Build the storefront")).toContain("S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}");
+    expect(step("Start the storefront")).toContain(
+      "S3_PRIVATE_BUCKET: ${{ vars.S3_PRIVATE_BUCKET }}",
+    );
+  });
+
   it("an event the gate does not know fails open", () => {
     expect(jobs(decideJobs({ event: "merge_group", files: [] }))).toEqual({
       e2e: true,

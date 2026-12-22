@@ -1104,6 +1104,8 @@ jobs:
           # `/ingest`'s proxy reads `NEXT_PUBLIC_POSTHOG_HOST` (inlined at build time too), so keep it here.
           NEXT_PUBLIC_POSTHOG_HOST: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY != '' && vars.NEXT_PUBLIC_POSTHOG_HOST || secrets.NEXT_PUBLIC_POSTHOG_KEY == '' && env.POSTHOG_SINK_HOST || '' }}
           NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN || env.SENTRY_SINK_DSN }}
+          # The admin's `connect-src` is fixed at build time: the browser uploads to this host.
+          S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
           S3_PUBLIC_URL: ${{ vars.S3_PUBLIC_URL }}
       # D129 with a DSN (T96) and a PostHog key (T97): the budgets hold, and Sentry's browser SDK and
       # PostHog's loader stay out of every first load; e2e-smoke checks the keyless build.
@@ -1131,6 +1133,7 @@ jobs:
           NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN || env.SENTRY_SINK_DSN }}
           S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
           S3_BUCKET: ${{ vars.S3_BUCKET }}
+          S3_PRIVATE_BUCKET: ${{ vars.S3_PRIVATE_BUCKET }}
           S3_PUBLIC_URL: ${{ vars.S3_PUBLIC_URL }}
           S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}

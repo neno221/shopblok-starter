@@ -86,7 +86,7 @@ export type Target = {
   port: number;
   /** For Postgres: which of the apps' databases this server holds (one server holds both in compose). */
   databases?: ("medusa" | "payload")[];
-  /** `rediss://`: the server speaks TLS, so a probe has to as well. */
+  /** `rediss://` or Meilisearch over `https://`: the probe has to speak TLS as well. */
   tls?: boolean;
   /** Why the check is needed or what to do when it fails, in a few words. */
   hint?: string;
@@ -125,11 +125,14 @@ function urlTarget(
   if (value === undefined || value.trim() === "") return undefined;
   try {
     const url = new URL(value.trim());
+    // Meilisearch is spoken to over HTTP, so a URL without a port means the protocol's own.
+    const web =
+      base.kind === "meilisearch" ? { "http:": 80, "https:": 443 }[url.protocol] : undefined;
     return {
       ...base,
       host: bareHost(url.hostname),
-      port: url.port === "" ? fallbackPort : Number(url.port),
-      ...(url.protocol === "rediss:" ? { tls: true } : {}),
+      port: url.port === "" ? (web ?? fallbackPort) : Number(url.port),
+      ...(url.protocol === "rediss:" || web === 443 ? { tls: true } : {}),
     };
   } catch {
     return undefined;
@@ -354,8 +357,10 @@ export async function meilisearchAnswers(
   host: string,
   port: number,
   timeoutMs = 2000,
+  secure = false,
 ): Promise<boolean> {
-  const result = await request(`http://${addressOf({ host, port })}/health`, { timeoutMs });
+  const url = `${secure ? "https" : "http"}://${addressOf({ host, port })}/health`;
+  const result = await request(url, { timeoutMs });
   return (
     result.kind === "response" &&
     result.status >= 200 &&
@@ -372,7 +377,7 @@ export function answers(target: Target, timeoutMs = 2000): Promise<boolean> {
     case "redis":
       return redisAnswers(target.host, target.port, timeoutMs, target.tls);
     case "meilisearch":
-      return meilisearchAnswers(target.host, target.port, timeoutMs);
+      return meilisearchAnswers(target.host, target.port, timeoutMs, target.tls);
     default:
       return canConnect(target.host, target.port, timeoutMs);
   }

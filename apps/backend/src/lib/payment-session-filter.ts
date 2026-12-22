@@ -10,6 +10,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { deployEnv } from "../config/deploy-env";
 import { clientOf } from "./rate-limit/middleware";
 import { requestPath } from "./rate-limit/signature";
+import { METHOD_KEY, PREVIEW_KEY, SAVE_KEY, TOKEN_KEY } from "./stripe-token";
 
 // M7 D144 (T109): a cart's payment secrets go only to the cart's owner.
 //
@@ -123,10 +124,20 @@ function filterHeld(value: unknown): unknown {
   return data === filtered.data ? filtered : { ...filtered, data };
 }
 
+/** What the `payment-token` route keeps on a cart: the token, the method, the card and saving. */
+const PAYMENT_KEYS: readonly string[] = [TOKEN_KEY, METHOD_KEY, PREVIEW_KEY, SAVE_KEY];
+
+/** A `metadata` without them. */
+function withoutTokens(value: unknown): unknown {
+  if (!isRecord(value) || !PAYMENT_KEYS.some((key) => key in value)) return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !PAYMENT_KEYS.includes(key)));
+}
+
 /**
  * The answer with every session's and payment's `data` filtered (pure, never in place): the
  * secret keys are left out of the `data` of anything under `payment_sessions`, `payment_session`,
- * `payments` or `payment`, wherever that sits in the answer.
+ * `payments` or `payment`, wherever that sits in the answer; and the Stripe keys out of every
+ * `metadata`.
  */
 export function filterBody(body: unknown): unknown {
   if (Array.isArray(body)) {
@@ -137,7 +148,9 @@ export function filterBody(body: unknown): unknown {
   let changed = false;
   const out: Record<string, unknown> = {};
   for (const [key, inner] of Object.entries(body)) {
-    const next = HOLDERS.has(key) ? filterHeld(inner) : filterBody(inner);
+    const next = HOLDERS.has(key)
+      ? filterHeld(inner)
+      : filterBody(key === "metadata" ? withoutTokens(inner) : inner);
     if (next !== inner) changed = true;
     out[key] = next;
   }
@@ -202,11 +215,21 @@ export async function ownerOf(
   if (target.kind === "collection") {
     const { data } = (await query.graph({
       entity: "payment_collection",
-      fields: ["id", "cart.id", "cart.customer_id", "cart.customer.has_account"],
+      fields: [
+        "id",
+        "cart.id",
+        "cart.customer_id",
+        "cart.customer.has_account",
+        "order.id",
+        "order.customer_id",
+        "order.customer.has_account",
+      ],
       filters: { id: target.id },
-    })) as { data: { cart?: Row | null }[] };
+    })) as { data: { cart?: Row | null; order?: Row | null }[] };
     if (data[0] === undefined) return undefined;
-    return { owner: ownerOfRow(data[0].cart ?? undefined) };
+    // The order first: once a guest's order is claimed, its cart is still the guest's. An order
+    // edit's or an exchange's collection has no cart at all.
+    return { owner: ownerOfRow(data[0].order ?? data[0].cart ?? undefined) };
   }
   const { data } = (await query.graph({
     entity: target.kind,

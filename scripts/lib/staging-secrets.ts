@@ -264,7 +264,11 @@ export function integrationWrites(
   );
   const byName = new Map<string, { targets: Target[]; optional: boolean }>();
   for (const row of rows) {
-    const targets = row.app === "backend" ? railway(RAILWAY_SERVICES.backend) : vercel();
+    // A `NEXT_PUBLIC_` value is written into the browser's bundle: Vercel takes it as Config only.
+    const targets =
+      row.app === "backend"
+        ? railway(RAILWAY_SERVICES.backend)
+        : vercel(!row.name.startsWith("NEXT_PUBLIC_"));
     const prev = byName.get(row.name);
     byName.set(row.name, {
       targets: [...(prev?.targets ?? []), ...targets],
@@ -510,7 +514,14 @@ export class RailwayApi {
   }
 }
 
-export type VercelEnvEntry = { id: string; key: string; type: string; target: string[] };
+export type VercelEnvEntry = {
+  id: string;
+  key: string;
+  type: string;
+  target: string[];
+  gitBranch?: string;
+  customEnvironmentIds?: string[];
+};
 
 export class VercelApi {
   private teamId: string | undefined;
@@ -578,6 +589,10 @@ export class VercelApi {
           key: String(entry.key),
           type: String(entry.type),
           target: Array.isArray(entry.target) ? entry.target.map(String) : [],
+          ...(typeof entry.gitBranch === "string" ? { gitBranch: entry.gitBranch } : {}),
+          ...(Array.isArray(entry.customEnvironmentIds)
+            ? { customEnvironmentIds: entry.customEnvironmentIds.map(String) }
+            : {}),
         });
       }
       const next = record(data.pagination).next;
@@ -618,7 +633,7 @@ export class VercelApi {
     entries: { key: string; value: string; sensitive: boolean }[],
     targets: readonly string[] = VERCEL_TARGETS,
   ): Promise<void> {
-    await this.call(
+    const result = await this.call(
       `/v10/projects/${encodeURIComponent(projectId)}/env`,
       {
         method: "POST",
@@ -635,6 +650,16 @@ export class VercelApi {
       },
       { upsert: "true" },
     );
+    // Vercel answers 201 even when it refused some entries. Their errors echo the values sent, so
+    // only the names and codes are repeated.
+    const failed = Array.isArray(result.failed) ? result.failed : [];
+    if (failed.length > 0) {
+      const named = failed.map((each) => {
+        const error = record(record(each).error);
+        return `${String(error.envVarKey ?? error.key ?? "?")} (${String(error.code ?? "?")})`;
+      });
+      throw new Refusal(`Vercel did not set ${named.join(", ")}.`);
+    }
   }
 
   async removeEnv(projectId: string, entryId: string): Promise<void> {
@@ -877,7 +902,11 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
     for (const service of needed) {
       railwayVars.set(service, await railwayApi.variables(projectScope, services.get(service)!));
     }
-    const envs = await vercelApi.envs(wantVercel);
+    // A git branch's or a custom environment's override is someone's own: it covers no key for a
+    // whole environment, and is never removed.
+    const envs = (await vercelApi.envs(wantVercel)).filter(
+      (entry) => !entry.gitBranch && !entry.customEnvironmentIds?.length,
+    );
     const vercelTargetsMap = new Map<string, Set<string>>();
     for (const entry of envs) {
       const targets = vercelTargetsMap.get(entry.key) ?? new Set<string>();
@@ -1240,6 +1269,30 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
       }
     }
 
+    // Vercel cannot turn a Secret into Config in place: such an entry goes first.
+    const configKeys = new Set(
+      [...secrets.writes, ...previousWrites, ...integrations.writes, ...databaseWrites]
+        .filter((write) =>
+          write.targets.some((target) => target.platform === "vercel" && !target.sensitive),
+        )
+        .map((write) => write.variable),
+    );
+    const stale = envs.filter(
+      (entry) =>
+        configKeys.has(entry.key) &&
+        entry.type === "sensitive" &&
+        entry.target.some((target) => vercelTargets.includes(target)),
+    );
+    const wider = stale.filter((entry) =>
+      entry.target.some((target) => !vercelTargets.includes(target)),
+    );
+    if (wider.length > 0)
+      throw new Refusal(
+        `${wider.map((entry) => entry.key).join(", ")}: a Secret on Vercel for more than ${vercelTargets.join(", ")}. Removing it would lose the rest, and a Secret cannot be read back: nothing was written. Change it in Vercel's dashboard, then run again.`,
+      );
+    for (const entry of stale)
+      say(`  delete   ${entry.key}  (Vercel Secret, to be written again as Config)`);
+
     if (options.dryRun) {
       say("\nstaging:secrets --dry-run: nothing written.");
       return 0;
@@ -1301,7 +1354,20 @@ export async function runStagingSecrets(input: RunInput): Promise<number> {
         say(`Railway ${service}: ${Object.keys(variables).length} variables set (no redeploy).`);
       }
       if (toVercel.length > 0) {
-        await vercelApi.upsert(wantVercel, toVercel, vercelTargets);
+        const removed: string[] = [];
+        try {
+          for (const entry of stale) {
+            await vercelApi.removeEnv(wantVercel, entry.id);
+            removed.push(entry.key);
+            say(`Vercel: ${entry.key} removed, to be written again as Config.`);
+          }
+          await vercelApi.upsert(wantVercel, toVercel, vercelTargets);
+        } catch (error) {
+          if (removed.length === 0) throw error;
+          throw new Refusal(
+            `${error instanceof Error ? error.message : String(error)} ${removed.join(", ")} had been removed from Vercel and may now be missing: run this command again before deploying.`,
+          );
+        }
         say(`Vercel: ${toVercel.length} variables set (${vercelTargets.join(", ")}).`);
       }
 

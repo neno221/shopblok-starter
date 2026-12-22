@@ -163,6 +163,60 @@ medusaIntegrationTestRunner({
         expect((await reset(resets[1]!)).status).toBe(429);
       });
 
+      it("counts GET and HEAD sign-ins on POST's counter, which Medusa serves too", async () => {
+        const { address, email } = visitor();
+        const login = (method: "GET" | "HEAD" | "POST") =>
+          api.request({
+            method,
+            url: LOGIN,
+            data: { email, password: "wrong-password" },
+            headers: signed(address, method, LOGIN),
+            ...anyStatus,
+          });
+
+        expect(await statuses(5, () => login("GET"))).toEqual(Array(5).fill(401));
+        expect(await statuses(5, () => login("HEAD"))).toEqual(Array(5).fill(401));
+        for (const method of ["GET", "HEAD", "POST"] as const)
+          expect((await login(method)).status).toBe(429);
+      });
+
+      it.each([
+        ["sign-in", "/auth/other/emailpass", "POST"],
+        ["sign-in by GET", "/auth/other/emailpass", "GET"],
+        ["register", "/auth/other/emailpass/register", "POST"],
+        ["reset", "/auth/other/emailpass/reset-password", "POST"],
+      ])(
+        "refuses an e-mail-and-password %s for an actor that does not exist",
+        async (_name, path, method) => {
+          const { email } = visitor();
+          await post("/auth/customer/emailpass/register", { email, password: "secret-password-1" });
+          const answer = await api.request({
+            method,
+            url: path,
+            // Medusa's own validation of the reset's body runs first, and takes no other keys.
+            data: path.endsWith("/reset-password")
+              ? { identifier: email }
+              : { email, password: "secret-password-1" },
+            ...anyStatus,
+          });
+          expect(answer.status).toBe(400);
+          expect(answer.data).toMatchObject({ type: "not_allowed" });
+        },
+      );
+
+      it("refuses the 6th admin register in an hour for one address", async () => {
+        const { address } = visitor();
+        const PATH = "/auth/user/emailpass/register";
+        const register = (n: number) =>
+          post(
+            PATH,
+            { email: `invitee${n}@example.com`, password: "secret-password-1" },
+            signed(address, "POST", PATH),
+          );
+        for (let n = 0; n < 5; n += 1) expect((await register(n)).status).toBe(200);
+        expect((await register(5)).status).toBe(429);
+      });
+
       it("keys verification requests on auth identity instead of body.entity_id (SEC-04)", async () => {
         const PATH = "/auth/verification/request";
         const a = visitor();

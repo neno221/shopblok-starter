@@ -1,4 +1,5 @@
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
+import { MedusaError } from "@medusajs/framework/utils";
 
 import { emailKey, processLimiter, type Verdict } from "./limiter";
 import type { RuleName } from "./rules";
@@ -145,6 +146,7 @@ const AUTH_RULES = new Map<string, Partial<Record<AuthStep, Limited>>>([
     "user",
     {
       login: rateLimit("admin-login", emailFrom("email")),
+      register: rateLimit("admin-register"),
       reset: rateLimit("admin-reset", emailFrom("identifier")),
     },
   ],
@@ -156,10 +158,12 @@ const lowerParam = (req: MedusaRequest, name: string): string => {
 };
 
 /**
- * The limit for `step` on `POST /auth/:actor_type/:auth_provider[/register|/reset-password]`: the
+ * The limit for `step` on `/auth/:actor_type/:auth_provider[/register|/reset-password]`: the
  * decoded actor picks the rule (`customer`, Medusa Admin's `user`) for the `emailpass` provider.
- * Any other actor or provider passes (`/auth/verification/request` has its own rule; Medusa refuses
- * an actor or provider it does not know).
+ * Any other actor with `emailpass` is refused: Medusa serves an actor it does not know with every
+ * provider and looks the identity up by e-mail alone, so `/auth/other/emailpass` would check real
+ * passwords, and replace reset tokens, uncounted. Any other provider passes
+ * (`/auth/verification/request` has its own rule).
  */
 export function authRateLimit(step: AuthStep) {
   return function authLimited(
@@ -168,7 +172,13 @@ export function authRateLimit(step: AuthStep) {
     next: MedusaNextFunction,
   ): void | Promise<void> {
     if (lowerParam(req, "auth_provider") !== "emailpass") return next();
-    const limited = AUTH_RULES.get(lowerParam(req, "actor_type"))?.[step];
+    const rules = AUTH_RULES.get(lowerParam(req, "actor_type"));
+    if (rules === undefined)
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "E-mail and password sign-in is only for customers and admin users.",
+      );
+    const limited = rules[step];
     if (limited === undefined) return next();
     return limited(req, res, next);
   };

@@ -40,6 +40,7 @@ describe("the limits table (D142)", () => {
       "admin-login:address": [30, 15, "address"],
       "admin-reset:address": [5, 60, "address"],
       "admin-reset:email": [3, 60, "key"],
+      "admin-register:address": [5, 60, "address"],
       "admin-code-check:user": [5, 15, "key"],
       "admin-code-check:address": [30, 15, "address"],
       "mfa-challenge:user": [10, 15, "key"],

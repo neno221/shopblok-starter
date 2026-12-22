@@ -188,6 +188,12 @@ const EXTRA_KEYS = [
   "VERCEL",
   "VERCEL_ENV",
   "VERCEL_URL",
+  "VERCEL_BRANCH_URL",
+  "VERCEL_PROJECT_PRODUCTION_URL",
+  "MEDUSA_FF_CACHING",
+  "CSP_MODE",
+  "CSP_REPORT_ONLY_UNTIL",
+  "MEILISEARCH_INDEX_PREFIX",
   "JWT_SECRET",
   "COOKIE_SECRET",
   "AUTH_MFA_ENCRYPTION_KEY",
@@ -212,7 +218,7 @@ const EXTRA_KEYS = [
   ...secretsOf("storefront").map(({ variable }) => variable),
 ];
 
-function readAppEnv(text: string, env: NodeJS.ProcessEnv = process.env): EnvLike {
+export function readAppEnv(text: string, env: NodeJS.ProcessEnv = process.env): EnvLike {
   const result: Record<string, string | undefined> = {};
   for (const key of new Set([...INTEGRATION_KEYS, ...EXTRA_KEYS])) {
     result[key] = envValue(env, text, key);
@@ -224,6 +230,24 @@ function readAppEnv(text: string, env: NodeJS.ProcessEnv = process.env): EnvLike
 // The apps
 
 const trimSlash = (url: string): string => url.replace(/\/+$/, "");
+
+/**
+ * The storefront's address as the app resolves it (`deploymentBaseUrl`, in its `lib/env-shared.ts`;
+ * repeated here because the backend's bundled doctor takes no storefront code): staging leaves
+ * `NEXT_PUBLIC_BASE_URL` unset and uses the address Vercel gives the deployment.
+ */
+function storefrontBaseUrl(env: EnvLike): string | undefined {
+  const explicit = (env.NEXT_PUBLIC_BASE_URL ?? "").trim();
+  if (explicit !== "") return explicit;
+  const vercelEnv = (env.VERCEL_ENV ?? "").trim();
+  const host = (value: string | undefined) => {
+    const trimmed = trimSlash((value ?? "").trim().replace(/^https?:\/\//, ""));
+    return trimmed === "" ? undefined : `https://${trimmed}`;
+  };
+  if (vercelEnv === "production") return host(env.VERCEL_PROJECT_PRODUCTION_URL);
+  if (vercelEnv === "preview") return host(env.VERCEL_BRANCH_URL) ?? host(env.VERCEL_URL);
+  return undefined;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Markets
@@ -371,9 +395,7 @@ export async function main(
     (envs.storefront.MEDUSA_BACKEND_URL || envs.backend.MEDUSA_BACKEND_URL || "").trim() ||
       "http://localhost:9000",
   );
-  const storefrontUrl = trimSlash(
-    (envs.storefront.NEXT_PUBLIC_BASE_URL ?? "").trim() || "http://localhost:8000",
-  );
+  const storefrontUrl = trimSlash(storefrontBaseUrl(envs.storefront) ?? "http://localhost:8000");
 
   // Looking at the machine, all at once: the services, the two servers, the backend's own file and
   // the markets module. Its read (`medusa exec`, about 4 s) waits only for the Postgres check, not
@@ -642,7 +664,7 @@ function originOf(value: string | undefined, fallback: string): string {
 /**
  * Cloudflare R2 (T95, D127), for each app whose keys are set: a signed listing of one key in each
  * bucket (an Object Read & Write token may list, not read bucket settings); each bucket's CORS
- * rules, which must let the storefront's origin (`NEXT_PUBLIC_BASE_URL`, where Payload's admin runs)
+ * rules, which must let the storefront's origin (`storefrontBaseUrl`, where Payload's admin runs)
  * `PUT` to the public bucket and the backend's (`MEDUSA_BACKEND_URL`, Medusa Admin's product import)
  * to the private one (a 403 for that token is a warning); and in the private bucket, one listed
  * file (or a key that does not exist) read without a signature on the S3 API and on
@@ -667,7 +689,7 @@ async function r2Checks(envs: AppEnvs): Promise<Check[]> {
           ? originOf(envs.backend.MEDUSA_BACKEND_URL, "http://localhost:9000")
           : undefined
         : target.apps.includes("storefront")
-          ? originOf(envs.storefront.NEXT_PUBLIC_BASE_URL, "http://localhost:8000")
+          ? originOf(storefrontBaseUrl(envs.storefront), "http://localhost:8000")
           : undefined;
     if (uploader !== undefined)
       checks.push(
@@ -788,7 +810,7 @@ async function stripeChecks(
       (async () => {
         const markets = await request(`${medusaUrl}/store/markets`, { headers, timeoutMs: 15_000 });
         const wanted = siteDomains(
-          envs.storefront.NEXT_PUBLIC_BASE_URL,
+          storefrontBaseUrl(envs.storefront),
           (jsonOf(markets) as { markets?: Parameters<typeof siteDomains>[1] })?.markets,
         );
         const answer = await fetchAllStripeList(base, "/v1/payment_method_domains", auth);

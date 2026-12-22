@@ -1,4 +1,9 @@
-import { checkSessionData, refusesSystemSession, sessionsToProcess } from "../guard";
+import {
+  checkSessionData,
+  guardPaymentSession,
+  refusesSystemSession,
+  sessionsToProcess,
+} from "../guard";
 
 const STRIPE = "pp_stripe_stripe";
 const SYSTEM = "pp_system_default";
@@ -81,5 +86,30 @@ describe("sessionsToProcess (M6 D117, PR 140 review item 1)", () => {
         null,
       ]),
     ).toEqual([SYSTEM, "pp_stripe_stripe"]);
+  });
+});
+
+describe("guardPaymentSession's owner", () => {
+  it("is the order's customer for a collection with no cart (an order edit's)", async () => {
+    const next = jest.fn();
+    const scope = {
+      resolve: () => ({
+        graph: async () => ({
+          data: [{ id: "pay_col_1", amount: 10, order: { id: "order_1", customer_id: "cus_1" } }],
+        }),
+        listAndCountPaymentProviders: async () => [[]],
+      }),
+    };
+    await guardPaymentSession(
+      {
+        params: { id: "pay_col_1" },
+        body: { provider_id: STRIPE, data: { setup_future_usage: "off_session" } },
+        auth_context: { actor_type: "customer", actor_id: "cus_1" },
+        scope,
+      } as never,
+      {} as never,
+      next,
+    );
+    expect(next).toHaveBeenCalledTimes(1);
   });
 });

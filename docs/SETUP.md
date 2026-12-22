@@ -11284,6 +11284,7 @@ One table holds every counter, Medusa's and the storefront's. The customer's and
 | `verification-request` | `/auth/verification/request` | 5 per hour per e-mail; 20 per hour per address (the review) |
 | `verification-confirm` | `/auth/verification/confirm` | 20 per hour per address |
 | `admin-login`, `admin-reset` | `/auth/user/emailpass`, `…/reset-password` | as the customer's |
+| `admin-register` | `/auth/user/emailpass/register` | as the customer's |
 | `admin-code-check` | none yet: T109 attaches it to Medusa's MFA routes (D146) | 5 per 15 min per user |
 | `cart-complete` | `/store/carts/:id/complete` | 10 per 10 min per cart; 30 per 10 min per address |
 | `store` | the rest of `/store/*` | 600 per minute per address |

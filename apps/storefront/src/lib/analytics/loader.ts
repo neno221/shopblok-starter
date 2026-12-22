@@ -16,7 +16,8 @@
 //   autocapture (D124: no text of the page leaves it), no replay, no feature flags, no surveys.
 //   Person profiles only for an identified customer, by their Medusa id (`identify`), never their
 //   e-mail; `syncIdentity(null)` after a sign-out starts a new anonymous visitor (`reset`).
-import posthog from "posthog-js/dist/module.slim.no-external";
+import posthog, { type CaptureResult } from "posthog-js/dist/module.slim.no-external";
+import { scrubText } from "../sentry/scrub";
 import { clearPosthogStorage } from "./storage";
 import { attachSink, detachSink } from "./track";
 
@@ -47,6 +48,18 @@ export function uiHost(host: string): string | undefined {
   return match === null ? undefined : `https://${match[1]}.posthog.com`;
 }
 
+// An e-mailed link carries its secret in the address (a reset token and e-mail, a verification
+// code, the order transfer page's path), which PostHog would send in `$current_url`, `$pathname`,
+// the referrer and the first visit's properties: Sentry's scrubber takes them out.
+function redact<T>(properties: T): T {
+  if (properties === undefined) return properties;
+  return JSON.parse(
+    JSON.stringify(properties, (_key, value: unknown) =>
+      typeof value === "string" ? scrubText(value) : value,
+    ),
+  ) as T;
+}
+
 /** The options `posthog.init` gets (exported for the test). */
 export function posthogOptions(context: AnalyticsContext) {
   const ui = uiHost(context.host);
@@ -60,6 +73,13 @@ export function posthogOptions(context: AnalyticsContext) {
     person_profiles: "identified_only" as const,
     capture_pageview: "history_change" as const,
     autocapture: false,
+    before_send: (event: CaptureResult | null) =>
+      event && {
+        ...event,
+        properties: redact(event.properties),
+        $set: redact(event.$set),
+        $set_once: redact(event.$set_once),
+      },
     rageclick: false,
     capture_dead_clicks: false,
     capture_exceptions: false,

@@ -1,10 +1,11 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { main } from "../doctor.ts";
+import { main, readAppEnv } from "../doctor.ts";
 import type { Report } from "./report.ts";
+import { corsXml, withAdminOrigins } from "./s3.ts";
 
 type RouteHandler = (req: IncomingMessage, body: string, res: ServerResponse) => void;
 
@@ -362,5 +363,66 @@ describe("doctor CLI", () => {
     });
     expect(report.checks.find((c) => c.id === "stripe-webhook")?.level).toBe("ok");
     expect(report.checks.find((c) => c.id === "stripe-domains")?.level).toBe("ok");
+  });
+});
+
+describe("the variables doctor loads", () => {
+  // Names read from the process's own environment, never from an app's.
+  const processOnly = ["DOCTOR_MEDUSA_DIR", "STRIPE_BASE_URL", "RESEND_BASE_URL"];
+
+  // A check that reads a variable `readAppEnv` leaves out always sees it unset. Literal names only:
+  // the computed ones come from the tables of keys, which are loaded as such.
+  it("include every one that doctor and its checks read by name", () => {
+    const sources = [
+      "../doctor.ts",
+      "doctor-checks.ts",
+      "doctor-services.ts",
+      "markets-check.ts",
+      "r2-checks.ts",
+      "rate-limit-checks.ts",
+      "stripe-checks.ts",
+    ].map((file) => readFileSync(path.join(import.meta.dirname, file), "utf8"));
+    const patterns = [
+      /\b(?:env|envs\.backend|envs\.storefront|envs\[\w+\])\??\.([A-Z][A-Z0-9_]+)/g,
+      /\b(?:isSet|value)\([^()"]*, "([A-Z][A-Z0-9_]+)"\)/g,
+    ];
+    const read = new Set(
+      sources.flatMap((source) =>
+        patterns.flatMap((pattern) => [...source.matchAll(pattern)].map((match) => match[1]!)),
+      ),
+    );
+    const loaded = new Set(Object.keys(readAppEnv("", {})));
+    expect(read).toContain("MEDUSA_FF_CACHING");
+    expect([...read].filter((name) => !loaded.has(name) && !processOnly.includes(name))).toEqual(
+      [],
+    );
+  });
+
+  it("checks R2's CORS against the address Vercel gives a deployment without NEXT_PUBLIC_BASE_URL", async () => {
+    const r2 = await startServer((req, _body, res) => {
+      const cors = new URL(req.url ?? "/", "http://127.0.0.1").searchParams.has("cors");
+      res.writeHead(200, { "content-type": "application/xml" });
+      res.end(cors ? corsXml(withAdminOrigins([], ["https://shop.vercel.app"]).rules) : "<x/>");
+    });
+    servers.push(r2);
+    const lines: string[] = [];
+    await main(["--app=storefront", "--online", "--json"], {
+      root: makeTempRoot(),
+      env: {
+        VERCEL: "1",
+        VERCEL_ENV: "production",
+        VERCEL_PROJECT_PRODUCTION_URL: "shop.vercel.app",
+        MEDUSA_BACKEND_URL: r2.url,
+        S3_ENDPOINT: r2.url,
+        S3_ACCESS_KEY_ID: "id",
+        S3_SECRET_ACCESS_KEY: "secret",
+        S3_BUCKET: "shop",
+        S3_PUBLIC_URL: "https://media.example.com",
+      },
+      inspect: async () => [],
+      log: (line) => lines.push(line),
+    });
+    const report = JSON.parse(lines.join("\n")) as Report;
+    expect(report.checks.find((c) => c.id === "r2-cors")).toMatchObject({ level: "ok" });
   });
 });

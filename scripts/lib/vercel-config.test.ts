@@ -2,9 +2,10 @@
 // Vercel: the region, the filtered install, and the build's order (doctor, then on Production
 // only the migrations and the seed, then the packages and `next build`).
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 const storefront = path.resolve(import.meta.dirname, "..", "..", "apps", "storefront");
 const config = JSON.parse(readFileSync(path.join(storefront, "vercel.json"), "utf8")) as {
@@ -108,4 +109,75 @@ describe("scripts/vercel-ignore.sh", () => {
     expect(lines.filter((line) => line === "exit 0")).toHaveLength(1);
     expect(lines[lines.indexOf("exit 0") - 2]).toBe("0)");
   });
+});
+
+type Git = (cwd: string, ...args: string[]) => string;
+
+// Real git, a shallow clone as Vercel makes it, and a stand-in for turbo that, like it, needs a
+// merge base to tell what changed.
+describe.skipIf(process.platform === "win32")("scripts/vercel-ignore.sh in a shallow clone", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** A shallow clone of 20 commits, turbo stood in for, and the script run against `baseOf`'s. */
+  function ignoreStep(baseOf: (git: Git, origin: string) => string, fetched = false): void {
+    const dir = mkdtempSync(path.join(tmpdir(), "shopblok-vercel-ignore-"));
+    dirs.push(dir);
+    const env = {
+      ...process.env,
+      PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@example.invalid",
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@example.invalid",
+    };
+    const git: Git = (cwd, ...args) =>
+      execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
+    const origin = path.join(dir, "origin");
+    const clone = path.join(dir, "clone");
+    git(dir, "init", "--quiet", "--initial-branch=main", origin);
+    git(origin, "config", "uploadpack.allowReachableSHA1InWant", "true");
+    for (let n = 0; n < 20; n++)
+      git(origin, "commit", "--quiet", "--allow-empty", "--message", `c${n}`);
+    const base = baseOf(git, origin);
+    git(dir, "clone", "--quiet", "--depth=10", `file://${origin}`, clone);
+    if (fetched) git(clone, "fetch", "--quiet", "--depth=1", "origin", base);
+    const npx = path.join(dir, "npx");
+    writeFileSync(npx, '#!/bin/sh\ngit merge-base "$VERCEL_GIT_PREVIOUS_SHA" HEAD >/dev/null\n');
+    chmodSync(npx, 0o755);
+
+    // Exit 0 is the script's "skip": the stand-in found the merge base.
+    execFileSync("bash", [path.join(storefront, "scripts", "vercel-ignore.sh")], {
+      cwd: clone,
+      env: { ...env, VERCEL_GIT_PREVIOUS_SHA: base },
+    });
+  }
+
+  it.each([
+    ["is not in the clone", false],
+    ["is in the clone without the history between", true],
+  ])("reaches a merge base when the last deployment's commit %s", (_name, fetched) => {
+    ignoreStep((git, origin) => git(origin, "rev-parse", "HEAD~15"), fetched);
+  });
+
+  it.each([
+    ["inside", 3],
+    ["outside", 15],
+  ])(
+    "builds when a force-push dropped the last deployment's commit, forked %s the clone",
+    (_n, back) => {
+      // Exit 1 is the script's "build", though a merge base exists.
+      expect(() =>
+        ignoreStep((git, origin) => {
+          const tree = git(origin, "rev-parse", "HEAD^{tree}");
+          const dropped = git(origin, "commit-tree", tree, "-p", `HEAD~${back}`, "-m", "dropped");
+          git(origin, "branch", "dropped", dropped);
+          return dropped;
+        }),
+      ).toThrow(expect.objectContaining({ status: 1 }));
+    },
+  );
 });

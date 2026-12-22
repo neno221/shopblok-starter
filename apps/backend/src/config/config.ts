@@ -7,21 +7,21 @@ import { buildModules, getRedisUrl, type Env } from "./modules";
 /** `NODE_ENV` values where Medusa may fall back to its default secret (it warns when it does). */
 const DEFAULT_SECRET_ENVS = ["", "development", "test"];
 
+/** Outside any deployment, under a `NODE_ENV` where Medusa may use its default secret. */
+const mayUseDefaultSecret = (env: Env): boolean =>
+  deployEnv(env) === undefined && DEFAULT_SECRET_ENVS.includes(env.NODE_ENV ?? "");
+
 /**
  * A secret from the environment. `.env.example` leaves `JWT_SECRET` and `COOKIE_SECRET` blank,
  * but `defineConfig` only falls back on `undefined` and hands a blank string to the User module,
  * which then refuses to start. So where Medusa may use its default (`deployEnv(env)` unset, AND
- * `NODE_ENV` is empty/development/test) a blank becomes `undefined`. On any deployment
- * (`deployEnv(env)` defined, even if `NODE_ENV` was omitted) or any non-default `NODE_ENV`, an
- * unset or blank secret stays blank (`""`), so a deploy that forgot its secrets can't boot on
- * Medusa's public `supersecret`.
+ * `NODE_ENV` is empty/development/test) a blank becomes `undefined`. Anywhere else it stays blank,
+ * and `buildConfig` stops the start: Medusa itself reads `""` as missing and, unless `NODE_ENV` is
+ * production, only warns and runs on its public `supersecret`.
  */
 export function getSecret(env: Env, key: string): string | undefined {
-  const stage = deployEnv(env);
-  const allowDefault = stage === undefined && DEFAULT_SECRET_ENVS.includes(env.NODE_ENV ?? "");
   const value = (env[key] ?? "").trim();
-  if (allowDefault) return value || undefined;
-  return value;
+  return mayUseDefaultSecret(env) ? value || undefined : value;
 }
 
 /** The three ways Medusa runs (M7 D135): one image, `MEDUSA_WORKER_MODE` per Railway service. */
@@ -61,6 +61,14 @@ export function buildConfig(env: Env): InputConfigWithArrayModules {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
       `REDIS_URL must be set when deployEnv is "${stage}".`,
+    );
+  }
+
+  const blank = ["JWT_SECRET", "COOKIE_SECRET"].filter((key) => getSecret(env, key) === "");
+  if (blank.length > 0) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `${blank.join(" and ")} must be set in a deployment.`,
     );
   }
 
