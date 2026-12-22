@@ -43,6 +43,7 @@ import { Button } from "@shopblok/ui/atoms/button";
 import { Label } from "@shopblok/ui/atoms/label";
 import { Link } from "@shopblok/ui/atoms/link";
 import { Switch } from "@shopblok/ui/atoms/switch";
+import { isPlainClick } from "@shopblok/ui/lib/plain-click";
 import { takesFocusWhenOpenedByAReader } from "@shopblok/ui/lib/reader-focus";
 import { cn } from "@shopblok/ui/lib/utils";
 import {
@@ -262,6 +263,11 @@ function CookieConsentDialog({
           href={policyHref as LinkHref}
           prefetch={prefetch}
           data-slot="cookie-consent-policy"
+          // The dialog is modal and in the layout, so it would cover the policy's page. Closed with
+          // no answer recorded (M27).
+          onClick={(event) => {
+            if (isPlainClick(event)) setOpen(false);
+          }}
           className="w-fit max-w-full wrap-anywhere"
         >
           {capitalised(copy.policyLink, locale)}

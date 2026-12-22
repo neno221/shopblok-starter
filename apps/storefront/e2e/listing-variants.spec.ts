@@ -104,8 +104,9 @@ async function reveal(page: Page, layout: Layout, group: "Color" | "Price", scri
       return;
     }
     case "drawer": {
-      // With scripts the drawer's sheet opens on the button; without, its form is in the page.
-      const sheet = page.locator('[data-slot="filter-drawer"]');
+      // With scripts the drawer's sheet opens on the button; without, its form is in the page. A
+      // sheet closed by its submit stays in the page, hidden, so only a visible one counts.
+      const sheet = page.locator('[data-slot="filter-drawer"]:visible');
       if (scripts && (await sheet.count()) === 0) {
         await press(page.locator('[data-slot="filter-drawer-trigger"]:visible'));
         await expect(sheet).toBeVisible();

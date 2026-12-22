@@ -5,7 +5,9 @@
 // form field as a plain checkbox's. Beside the disc are the colour's name and its count, as text,
 // in a label for the swatch: a click on the words toggles it (a 44 px target), and the name the
 // swatch is read by is that label ("Black, 8 products"), not the disc's own hidden text. A client
-// component: Base UI's checkbox keeps the checked state and the swatch is a render prop's element.
+// component: it keeps the checked state and the swatch is a render prop's element. The box is
+// controlled and takes a changed `defaultChecked` while rendering, so it follows the applied state
+// without being remounted, which would drop the reader's focus (audit H25; as FilterCheckbox).
 // Without JavaScript the chosen colours still submit, but the disc cannot be toggled: a plain
 // checkbox can, a button cannot.
 "use client";
@@ -14,7 +16,7 @@ import { Checkbox } from "@base-ui/react/checkbox";
 import { Swatch } from "@shopblok/ui/atoms/swatch";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
 import { cn } from "@shopblok/ui/lib/utils";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 type FilterSwatchOptionProps = {
   /** The form field: the facet's id. */
@@ -26,6 +28,7 @@ type FilterSwatchOptionProps = {
   /** A CSS colour, or a picture of it. */
   colour?: string;
   image?: string;
+  /** Whether the colour is applied: how the box starts, and what it follows. */
   defaultChecked: boolean;
   /** A colour nothing is left in: it cannot be added (a chosen one can always be taken off). */
   disabled: boolean;
@@ -48,6 +51,12 @@ function FilterSwatchOption({
 }: FilterSwatchOptionProps) {
   const uid = useId();
   const labelId = `${uid}-label`;
+  const [checked, setChecked] = useState(defaultChecked);
+  const [applied, setApplied] = useState(defaultChecked);
+  if (applied !== defaultChecked) {
+    setApplied(defaultChecked);
+    setChecked(defaultChecked);
+  }
   return (
     <div data-slot="filter-swatch-option" className="flex min-h-11 items-center gap-1">
       <Checkbox.Root
@@ -55,7 +64,8 @@ function FilterSwatchOption({
         nativeButton
         name={name}
         value={value}
-        defaultChecked={defaultChecked}
+        checked={checked}
+        onCheckedChange={(next) => setChecked(next)}
         disabled={disabled}
         aria-labelledby={labelId}
         render={

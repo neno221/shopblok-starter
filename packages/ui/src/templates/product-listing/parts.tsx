@@ -5,6 +5,7 @@
 //   results and, once it holds results of its own (`data-active` on its root, which carries the
 //   `peer` class), the server's results are hidden by CSS (`peer-data-active:hidden`). The island is
 //   never around the server's results, so the first page's products are in the static HTML (D59).
+//   The shop may wrap them (`slots.results`), to draw them anew when the URL goes back to clean.
 // - A category's or collection's banner and introduction (T69, an editor's): the banner under the
 //   title, 16:9 on a phone and 3:1 from `md`, preloaded as the page's largest picture; the
 //   introduction under it with the editor's text's look (`Prose`). The introduction is rich text the
@@ -48,6 +49,11 @@ type ProductListingTemplateProps = ProductListingPage & {
   slots?: {
     /** The listing island in its `Suspense`: drawn before the server's results, which it hides once active. */
     island?: React.ReactNode;
+    /**
+     * Wraps the server's results (audit H25). It must add no element: the results are the island's
+     * next siblings, which `peer-data-active:hidden` needs.
+     */
+    results?: (results: React.ReactNode) => React.ReactNode;
     /** The category's or collection's introduction (an editor's rich text, rendered by the shop). */
     intro?: React.ReactNode;
     /**
@@ -87,6 +93,17 @@ function ProductListingFrame({
   member: VariantOf<"product-listing">;
   Results: (props: ListingResultsProps) => React.ReactNode;
 }) {
+  const serverResults = (
+    <Results
+      {...results}
+      {...(cardActions === undefined ? {} : { cardActions })}
+      copy={copy.results}
+      locale={locale}
+      hrefFor={hrefFor}
+      prefetch={prefetch}
+      className="peer-data-active:hidden"
+    />
+  );
   return (
     <Root
       id={mainId}
@@ -125,15 +142,7 @@ function ProductListingFrame({
       </div>
       <div data-slot="product-listing-region" className="min-w-0">
         {slots.island ?? null}
-        <Results
-          {...results}
-          {...(cardActions === undefined ? {} : { cardActions })}
-          copy={copy.results}
-          locale={locale}
-          hrefFor={hrefFor}
-          prefetch={prefetch}
-          className="peer-data-active:hidden"
-        />
+        {slots.results === undefined ? serverResults : slots.results(serverResults)}
       </div>
       {slots.sections == null ? null : (
         // Bands with their own spacing, surface and container (`SectionFrame`): the page's side

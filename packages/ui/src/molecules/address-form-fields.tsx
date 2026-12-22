@@ -11,7 +11,9 @@
 // of the format is a run of cells that add up to a full row from 28 rem of form width (a
 // container query: the form decides, not the viewport) and stacks below it. What a shopper types
 // before hydration is adopted when the fields hydrate (T58): React keeps such text in the page but
-// not in this state, so the next render (a keystroke in another field) would empty the field.
+// not in this state, so the next render (a keystroke in another field) would empty the field. The
+// chosen country's option is also marked as the select's default, because React 19 resets a form
+// after its action (N1).
 "use client";
 
 import type { AddressFieldName } from "@shopblok/i18n";
@@ -26,7 +28,7 @@ import {
   InputGroupText,
 } from "@shopblok/ui/primitives/input-group";
 import { CircleAlertIcon } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type * as React from "react";
 
 /** A field the form posts: Medusa's address fields (what a country's format picks from) and the phone. */
@@ -246,6 +248,8 @@ function sameAddressValues(
   return INPUT_NAMES.every((name) => (a[name] ?? "") === (b[name] ?? ""));
 }
 
+const subscribeNever = () => () => {};
+
 function AddressFormFields({
   section,
   countryLabel,
@@ -273,6 +277,14 @@ function AddressFormFields({
     setValues(startValues);
   }
   const grid = useRef<HTMLDivElement>(null);
+  // Whether these fields started by hydrating the server's markup: the first render reads the
+  // server's snapshot only then.
+  const hydrating = useSyncExternalStore(
+    subscribeNever,
+    () => false,
+    () => true,
+  );
+  const [serverDrawn] = useState(hydrating);
   // T58: a field typed in (or a country chosen) before hydration keeps its text in the page, but
   // React hydrates the state from the server's values, and the next render of a controlled field
   // writes that state back: the text the shopper typed is gone (W5, `next dev` on the PC). When the
@@ -292,7 +304,11 @@ function AddressFormFields({
       // eslint-disable-next-line react-hooks/set-state-in-effect -- T58: adopts user input typed into SSR HTML before hydration
       setValues((current) => ({ ...current, ...typed }));
     }
-    const chosen = root.querySelector<HTMLSelectElement>('select[name="countryCode"]')?.value;
+    // Only in server-drawn markup can a choice come from before the scripts. Fields first drawn
+    // in the browser may already have been reset, to the first country (N1).
+    const chosen = serverDrawn
+      ? root.querySelector<HTMLSelectElement>('select[name="countryCode"]')?.value
+      : undefined;
     const next = countries.find((candidate) => candidate.code === chosen);
     if (next !== undefined && next.code !== startCountry) {
       setCountry(next.code);
@@ -301,6 +317,18 @@ function AddressFormFields({
     // No dependencies: after hydration, changes reach the state through the fields' own handlers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // N1: after a form's action React 19 calls the native `form.reset()`, which puts a select back to
+  // its `defaultSelected` option, even a controlled one, while the state keeps the chosen country.
+  // So the chosen option is the default. Not a `key`: the select is controlled, and a remount would
+  // drop its focus. The value is written too: a reset in the same commit (a new country, or new
+  // fields for another address) has already moved the select. A choice made before hydration is not
+  // lost, because the T58 effect above has read it into the state, which the next run writes back.
+  useLayoutEffect(() => {
+    const select = grid.current?.querySelector<HTMLSelectElement>('select[name="countryCode"]');
+    if (!select) return;
+    for (const option of select.options) option.defaultSelected = option.value === country;
+    if (countries.some((candidate) => candidate.code === country)) select.value = country;
+  }, [country, countries]);
   const view = countries.find((candidate) => candidate.code === country) ?? countries[0];
   if (view === undefined) return null;
   const token = (field: AddressFormField) =>

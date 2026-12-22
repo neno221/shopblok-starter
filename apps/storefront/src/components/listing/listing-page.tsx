@@ -42,6 +42,7 @@ import { CmsRichText } from "../cms/rich-text";
 import { getShellData } from "../shell/shell-data";
 import { productCardActions } from "../visitor/compare-card-action";
 import { ListingIsland } from "./listing-island";
+import { ServerResults } from "./server-results";
 
 // D59 (T50): the listing pages' one server part. `{m}/store`, `{m}/categories/[...handle]` and
 // `{m}/collections/[handle]` (each with its `page/[n]`) render this with their scope and the page
@@ -49,7 +50,8 @@ import { ListingIsland } from "./listing-island";
 // from `cached()` reads, so every page is in the static shell, self-canonical and crawlable. A page
 // past the last is `notFound()`, before any `Suspense`. The filters and the sort are the island's
 // (`listing-island.tsx`): it is drawn beside the server's results, in its own `Suspense` with no
-// fallback, and does nothing for a URL without them.
+// fallback, and does nothing for a URL without them. The server's results pass through
+// `server-results.tsx`, which draws them anew when the island's URL goes back to clean (audit H25).
 // T69 (D83): a category's or collection's banner and introduction from its Payload document, read
 // by its handle in the market's language, on every page of the listing; none for the store, and
 // none without a database or before the sync has written the document.
@@ -257,6 +259,7 @@ export async function ListingPage({
         slots={{
           ...(intro === undefined ? {} : { intro }),
           ...(sections === undefined ? {} : { sections }),
+          results: (server) => <ServerResults>{server}</ServerResults>,
           // D59: beside the server's results, never around them, in a `Suspense` of its own with no
           // fallback: the static HTML holds the first page's products, and the island draws nothing
           // until the URL has a filter, a sort or a page in its query.

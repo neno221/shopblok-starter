@@ -140,7 +140,10 @@ function Control({ field, id, describedBy, invalid, typed, readOnly, copy }: Con
       );
     case "select":
       return (
+        // Keyed: React resets the form after its action, and a select's default is only set when
+        // it mounts.
         <NativeSelect
+          key={typed ?? field.defaultValue ?? ""}
           {...common}
           className="w-full"
           defaultValue={typed ?? field.defaultValue ?? ""}

@@ -279,11 +279,27 @@ describe("FilterDrawer: the foot", () => {
     const { user } = await openSheet("en");
     const submitted = vi.fn((event: Event) => event.preventDefault());
     formOf().addEventListener("submit", submitted);
+    // A tick submits nothing by itself.
+    await user.click(screen.getByRole("checkbox", { name: /^L\s*,/ }));
+    expect(submitted).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Show 24 results" }));
     expect(submitted).toHaveBeenCalledTimes(1);
-    // Nothing submits by itself.
-    await user.click(screen.getByRole("checkbox", { name: /^L\s*,/ }));
-    expect(submitted).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes on a submit that loads no page, the form still in the page meanwhile", async () => {
+    const { user } = await openSheet();
+    const form = formOf();
+    let connected: boolean | undefined;
+    // As the listing island does: on the document, after React's own listeners.
+    const intercept = (event: Event) => {
+      connected = form.isConnected;
+      event.preventDefault();
+    };
+    document.addEventListener("submit", intercept);
+    await user.click(slot("filter-drawer-submit") as HTMLElement);
+    await waitFor(() => expect(sheet()?.hidden).toBe(true));
+    document.removeEventListener("submit", intercept);
+    expect(connected).toBe(true);
   });
 
   it("wraps its two buttons when the room is short, and neither is cut", async () => {
@@ -314,26 +330,20 @@ describe("FilterDrawer: the keyboard", () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it(
-    "keeps the focus inside while Tab and Shift+Tab go round",
-    async () => {
-      const { user } = await openSheet("en");
-      const inside = () => sheet()?.contains(document.activeElement) === true;
-      const total = stops().length;
-      expect(total).toBeGreaterThan(10);
-      for (let press = 0; press < total + 3; press++) {
-        await user.tab();
-        expect(inside()).toBe(true);
-      }
-      for (let press = 0; press < total + 3; press++) {
-        await user.tab({ shift: true });
-        expect(inside()).toBe(true);
-      }
-    },
-    // Some 60 Tab presses: about 2.3 s here, which passed the 5 s default on the Windows runner
-    // (PR 63 CI, windows-smoke).
-    30_000,
-  );
+  it("keeps the focus inside while Tab and Shift+Tab go round", async () => {
+    const { user } = await openSheet("en");
+    const inside = () => sheet()?.contains(document.activeElement) === true;
+    const total = stops().length;
+    expect(total).toBeGreaterThan(10);
+    for (let press = 0; press < total + 3; press++) {
+      await user.tab();
+      expect(inside()).toBe(true);
+    }
+    for (let press = 0; press < total + 3; press++) {
+      await user.tab({ shift: true });
+      expect(inside()).toBe(true);
+    }
+  }, 30_000); // (PR 63 CI, windows-smoke). // Some 60 Tab presses: about 2.3 s here, which passed the 5 s default on the Windows runner
 
   it("hides the page behind the sheet from assistive technology while it is open", async () => {
     await openSheet("en");
@@ -448,5 +458,75 @@ describe("the files (D49)", () => {
     expect(imported).toContain("./filter-fields");
     expect(imported).toContain("./filter-drawer-client");
     expect(runtimeImports(source)).not.toContain("@shopblok/i18n");
+  });
+});
+
+// Until the listing's answer comes, a sheet's fields are the only record of what was sent (audit H26).
+describe("FilterDrawer: reopened before the answer", () => {
+  const size = () => screen.getByRole("checkbox", { name: /^L\s*,/ });
+  const intercept = (event: Event) => event.preventDefault();
+  beforeEach(() => document.addEventListener("submit", intercept));
+  afterEach(() => document.removeEventListener("submit", intercept));
+
+  /** Opens the sheet, ticks "L", sends it, and waits for the sheet to close. */
+  async function sendATick() {
+    const view = render(element("en"));
+    const user = userEvent.setup();
+    await user.click(trigger());
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    await user.click(size());
+    await user.click(slot("filter-drawer-submit") as HTMLElement);
+    await waitFor(() => expect(sheet()?.hidden).toBe(true));
+    const reopen = async () => {
+      await user.click(trigger());
+      await waitFor(() => expect(sheet()?.hidden).toBe(false));
+    };
+    return { ...view, user, reopen };
+  }
+
+  /** The listing's next answer: "L" is the one option applied. */
+  const answered = panelOf("en").groups.map((group) =>
+    group.kind === "checkbox" || group.kind === "swatch"
+      ? {
+          ...group,
+          options: group.options.map((option) => ({ ...option, selected: option.label === "L" })),
+        }
+      : group,
+  ) as FacetGroup[];
+
+  it("keeps what was sent, and follows the answer when it comes", async () => {
+    const { reopen, rerender } = await sendATick();
+    await reopen();
+    expect(size().getAttribute("aria-checked")).toBe("true");
+    const box = size();
+
+    rerender(element("en", { groups: answered }));
+
+    expect(size()).toBe(box);
+    const ticked = screen
+      .getAllByRole("checkbox")
+      .filter((each) => each.getAttribute("aria-checked") === "true");
+    expect(ticked).toEqual([box]);
+  });
+
+  it("drops what was not sent when it is closed again, sent once or not", async () => {
+    const { user, reopen } = await sendATick();
+    await reopen();
+    await user.click(size());
+    expect(size().getAttribute("aria-checked")).toBe("false");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(sheet()).toBeNull());
+
+    await user.click(trigger());
+    await waitFor(() => expect(sheet()).not.toBeNull());
+
+    // The fields are the last answer's again, which never had "L".
+    expect(size().getAttribute("aria-checked")).toBe("false");
+    await user.click(size());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(sheet()).toBeNull());
+    await user.click(trigger());
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    expect(size().getAttribute("aria-checked")).toBe("false");
   });
 });
