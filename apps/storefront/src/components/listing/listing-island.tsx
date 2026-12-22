@@ -8,7 +8,10 @@
 // that is not results says what went wrong (no such page: "no match" with the way back to the
 // listing; Medusa down or no network: "could not be loaded" with "Try again"). The filter and sort forms GET the
 // search page without scripts; with them, their `submit` is caught here and becomes the listing's
-// own URL (`history.pushState`, which Next keeps `useSearchParams` in step with). The new count is
+// own URL (`history.pushState`, which Next keeps `useSearchParams` in step with), and the form's
+// open popovers close, since no page load will close them (audit H26). When the URL goes back to
+// clean, the server's results are drawn anew (`server-results.tsx`): their forms still hold what was
+// ticked before the first "Apply" (audit H25). The new count is
 // announced (WCAG 4.1.3), and more than two facets add `noindex,follow` (`robots-meta.tsx`).
 // T84: its results are drawn in the page's filter layout (`layout`, the `templates` global's pick,
 // which the server's results have too); a layout other than M3's is loaded on its branch
@@ -25,7 +28,7 @@ import { EmptyState } from "@shopblok/ui/molecules/empty-state";
 import type { ListingResultsCopy } from "@shopblok/ui/templates/listing-results";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   changesListing,
   filterParams,
@@ -36,6 +39,7 @@ import { LayoutResults } from "./listing-layouts";
 import { productCardActions } from "../visitor/compare-card-action";
 import { QuickViewOpener } from "./quick-view-opener";
 import { RobotsMeta } from "./robots-meta";
+import { listingWentClean } from "./server-results";
 
 /** Where the island asks. */
 export const LISTING_ROUTE = "/next/listing";
@@ -158,6 +162,13 @@ export function ListingIsland({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, attempt, market, scope, fetcher]);
 
+  // Back from a filtered or sorted URL to a clean one: not on the first load, nor on unmount.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (wasActive.current && !active) listingWentClean();
+    wasActive.current = active;
+  }, [active]);
+
   // The listing's forms land here instead of on the search page: the filters reset the page.
   useEffect(() => {
     function onSubmit(event: SubmitEvent) {
@@ -167,6 +178,11 @@ export function ListingIsland({
       if (new FormData(form).get("scope") !== scope) return;
       event.preventDefault();
       const target = withQuery(base, formQuery(form, event.submitter));
+      // A popover (`popover="auto"`) stays open over the results otherwise; hiding one that is not
+      // showing does nothing. Not every DOM has the method (happy-dom).
+      for (const popover of form.querySelectorAll<HTMLElement>("[popover]")) {
+        if ("hidePopover" in popover) popover.hidePopover();
+      }
       if (new URL(target, window.location.href).pathname === window.location.pathname)
         window.history.pushState(null, "", target);
       else router.push(target as Route, { scroll: false });

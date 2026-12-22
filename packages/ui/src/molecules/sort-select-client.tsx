@@ -5,10 +5,13 @@
 // opened list submits at once; one made by pressing a key on the closed select does not, because
 // some browsers change the value on every arrow press and the page would reload on the first
 // (WCAG 3.2.2: no change of context on input without warning). That reader presses the button.
+// The select is uncontrolled, so when `defaultValue` changes after mount (the page stayed and the
+// sort in the URL changed) an effect sets the DOM value, as SyncedInput does (audit H25). It is not
+// remounted with a key: that would drop the focus of the reader who has just chosen a sort.
 "use client";
 
 import { NativeSelect, NativeSelectOption } from "@shopblok/ui/atoms/native-select";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 type SortSelectFieldProps = {
   id: string;
@@ -26,8 +29,17 @@ function SortSelectField({ id, name, defaultValue, options, className }: SortSel
   // native list sends its keyup to the list, not here, so a pointer press clears it too (PR 55
   // review): otherwise every later choice with the mouse would stop submitting.
   const keyed = useRef(false);
+  const select = useRef<HTMLSelectElement>(null);
+  // Not on mount: a choice made before this hydrated stays.
+  const previous = useRef(defaultValue);
+  useEffect(() => {
+    if (previous.current === defaultValue) return;
+    previous.current = defaultValue;
+    if (select.current !== null) select.current.value = defaultValue;
+  }, [defaultValue]);
   return (
     <NativeSelect
+      ref={select}
       id={id}
       name={name}
       defaultValue={defaultValue}

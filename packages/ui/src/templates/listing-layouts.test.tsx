@@ -7,6 +7,7 @@
 import { pageFixtures } from "@shopblok/fixtures";
 import { catalogs } from "@shopblok/i18n";
 import { VARIANTS, type VariantOf } from "@shopblok/registry/contracts";
+import { render } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ListingResultsFor } from "./listing-layouts";
@@ -134,6 +135,71 @@ describe("the listing's filter layouts (T84)", () => {
       // Below `lg`, the drawer's button.
       expect(doc.querySelector('[data-slot="filter-drawer-trigger"]')).not.toBeNull();
     }
+  });
+
+  it("top bar and rail: an on/off filter's row has its own Apply, outside every popover", () => {
+    const toggle = { kind: "toggle", id: "sale", label: "On sale", count: 3, selected: false };
+    const others = filters.groups.filter((g) => g.kind !== "toggle");
+    for (const layout of ["top-bar", "rail"] as const) {
+      // The form's submits that no popover holds.
+      const outside = (groups: typeof filters.groups) =>
+        [
+          ...draw(layout, { filters: { ...filters, groups } }).doc.querySelectorAll(
+            '[data-slot="filter-popovers"] button[type="submit"]',
+          ),
+        ].filter((button) => button.closest("[popover]") === null);
+      const [apply, ...more] = outside([...others, toggle] as typeof filters.groups);
+      expect(more, layout).toHaveLength(0);
+      expect(apply?.getAttribute("data-slot"), layout).toBe("filter-popovers-apply");
+      expect(apply?.textContent, layout).toBe(catalogs.en.organisms.filterSidebar.apply);
+      // A toggle alone still has a submit; without one, the popovers' own are enough.
+      expect(outside([toggle] as typeof filters.groups), layout).toHaveLength(1);
+      expect(outside(others), layout).toHaveLength(0);
+    }
+  });
+
+  it("chips: a native box that is no longer applied is unticked (audit H25)", () => {
+    const applied = (selected: boolean) => (
+      <ListingResultsFor
+        {...results}
+        filters={{
+          ...filters,
+          groups: filters.groups.map((group) =>
+            group.kind === "checkbox" || group.kind === "swatch"
+              ? { ...group, options: group.options.map((option) => ({ ...option, selected })) }
+              : group,
+          ) as typeof filters.groups,
+        }}
+        layout="chips"
+        copy={listingResultsCopy(catalogs.en)}
+        locale="en-US"
+        hrefFor={hrefFor}
+        prefetch={false}
+      />
+    );
+    const { container, rerender } = render(applied(true));
+    const boxes = () => [
+      ...container.querySelectorAll<HTMLInputElement>('[data-slot="filter-toggle"] input'),
+    ];
+    expect(boxes().length).toBeGreaterThan(0);
+    expect(boxes().every((box) => box.checked)).toBe(true);
+
+    rerender(applied(false));
+
+    expect(boxes().some((box) => box.checked)).toBe(false);
+
+    // In place: a reader who ticked one and pressed Enter keeps the focus on it.
+    const first = boxes()[0]!;
+    first.focus();
+    rerender(applied(true));
+    expect(boxes()[0]).toBe(first);
+    expect(document.activeElement).toBe(first);
+    expect(first.checked).toBe(true);
+
+    // A tick not yet sent stays while the applied state stays.
+    first.checked = false;
+    rerender(applied(true));
+    expect(first.checked).toBe(false);
   });
 
   it("two copies of a layout on one page (the server's and the island's) share no popover id", () => {

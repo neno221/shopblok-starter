@@ -10,8 +10,14 @@
 //   without any filter, drawn only when filters are chosen) and the submit "Show N results". The
 //   form wraps the body and the foot, so the submit is the form's and its groups are its fields.
 // - A link closes the sheet: "Clear all" goes to the same listing, so the page behind updates in
-//   place and the sheet would stay open over the new results. The submit does not need to: it loads
-//   a new page.
+//   place and the sheet would stay open over the new results. The submit closes it too (audit H26):
+//   on a listing the island catches the submit and no page loads, so nothing else would. It closes
+//   a task later, not inside the submit event: on `/search` the browser submits the form itself,
+//   and taking the form out of the page during that event could cancel it.
+// - A sheet closed by its submit stays mounted, hidden: until the answer comes, its fields are the
+//   only record of what was ticked, and a sheet reopened and sent again from the last answer's
+//   fields would lose it. Any other close (Escape, the close button, "Clear all") unmounts it, so
+//   closing without submitting still discards the ticks.
 // - "Show N results" stays pressable when N is 0. The count is the listing's as the page was drawn,
 //   not live as boxes are ticked, so a 0 can be the count of the filters already applied; a disabled
 //   submit there would leave the visitor unable to apply the change that fixes it.
@@ -92,8 +98,15 @@ function FilterDrawerClient({
   popupClassName,
 }: FilterDrawerClientProps) {
   const [open, setOpen] = useState(defaultOpen === true);
+  // The last close was the submit's: the sheet is kept, with what was ticked.
+  const [sent, setSent] = useState(false);
+  // Every close but the submit's.
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    if (!next) setSent(false);
+  }
   return (
-    <Sheet open={open} onOpenChange={setOpen} modal={modal ?? true}>
+    <Sheet open={open} onOpenChange={changeOpen} modal={modal ?? true}>
       <SheetTrigger
         data-slot="filter-drawer-trigger"
         render={<Button variant="outline" className={cn("max-w-full", triggerClassName)} />}
@@ -118,6 +131,7 @@ function FilterDrawerClient({
       <SheetContent
         side="inline-start"
         showCloseButton={false}
+        keepMounted={sent}
         data-slot="filter-drawer"
         initialFocus={defaultOpen === true ? takesFocusWhenOpenedByAReader : undefined}
         className={cn(
@@ -138,7 +152,16 @@ function FilterDrawerClient({
             <span className="sr-only">{copy.close}</span>
           </SheetClose>
         </div>
-        <form action={action} method="get" className="flex min-h-0 flex-1 flex-col">
+        <form
+          action={action}
+          method="get"
+          className="flex min-h-0 flex-1 flex-col"
+          // Deferred, so the form is still in the page while it is being submitted.
+          onSubmit={() => {
+            setSent(true);
+            setTimeout(() => setOpen(false));
+          }}
+        >
           <div
             data-slot="filter-drawer-body"
             className="min-h-0 flex-1 [contain:paint] overflow-y-auto overscroll-contain px-4"
@@ -154,7 +177,7 @@ function FilterDrawerClient({
                 href={clearHref as LinkHref}
                 prefetch={prefetch}
                 data-slot="filter-drawer-clear"
-                onClick={() => setOpen(false)}
+                onClick={() => changeOpen(false)}
                 className={cn(
                   buttonVariants({ variant: "outline" }),
                   "max-w-full min-w-0 flex-1 basis-32",

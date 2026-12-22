@@ -11,6 +11,7 @@ import type { ReturnRequest } from "@shopblok/registry/contracts";
 import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import "../test-support/option-default-selected";
 import { CLIPPING_CLASSES, longLabels } from "../test-support/long-labels";
 import { ReturnRequestForm, type ReturnRequestFormProps } from "./return-request-form";
 
@@ -236,5 +237,21 @@ describe("ReturnRequestForm: long labels", () => {
     expect(screen.getByText(long.action).className).toContain("wrap-anywhere");
     for (const title of screen.getAllByText(long.productName))
       expect(title.className).toContain("wrap-anywhere");
+  });
+});
+
+// M25: React 19 resets a form after its action; a select's default is only set when it mounts.
+// happy-dom does not run that reset itself, so the test does.
+describe("ReturnRequestForm: a form reset (M25)", () => {
+  it("keeps the values the form came back with", () => {
+    const { rerender } = render(element("en", "blank"));
+    const filled = requestOf("en", "filled");
+    rerender(element("en", "filled"));
+    const before = sent();
+    form().reset();
+    expect(sent()).toEqual(before);
+    expect(sent()).toContain(`reason=${filled.reason}`);
+    for (const item of filled.items.filter((each) => each.returnable > 0))
+      expect(sent()).toContain(`items.${item.id}=${item.quantityChosen}`);
   });
 });

@@ -4,7 +4,8 @@
 // page in either direction, with its slide mirrored by `rtl:`; the backdrop is the `overlay` token,
 // and backdrop and popup sit on the `--z-modal` layer; the close button is 44 px (Button size
 // `icon`) and its text is a required `closeLabel`, not English; the portal goes to
-// `usePortalContainer()` (D45); logical properties; light only (no `dark:`).
+// `usePortalContainer()` (D45); logical properties; light only (no `dark:`); `SheetContent` passes an
+// optional `keepMounted` to the portal, for a sheet that keeps what is in it while closed (audit H26).
 // A client component: it is Base UI's Dialog, which keeps the open state, moves focus and takes
 // function props (`onOpenChange`, `render`) that only a client module can receive.
 "use client";
@@ -59,10 +60,15 @@ function SheetContent({
   side = "inline-end",
   showCloseButton = true,
   closeLabel,
+  keepMounted,
   ...props
-}: SheetPrimitive.Popup.Props & CloseButtonProps & { side?: SheetSide }) {
+}: SheetPrimitive.Popup.Props &
+  CloseButtonProps & {
+    side?: SheetSide;
+    keepMounted?: SheetPrimitive.Portal.Props["keepMounted"];
+  }) {
   return (
-    <SheetPortal>
+    <SheetPortal keepMounted={keepMounted}>
       <SheetOverlay />
       <SheetPrimitive.Popup
         data-slot="sheet-content"

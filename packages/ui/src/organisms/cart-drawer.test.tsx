@@ -8,7 +8,7 @@
 import { commerceFixtures } from "@shopblok/fixtures";
 import { catalogs, formatMessage, formatMoney, LOCALES, type Locale } from "@shopblok/i18n";
 import type { CartDrawer as CartDrawerContent } from "@shopblok/registry/contracts";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -228,6 +228,31 @@ describe("CartDrawer: the sheet", () => {
     expect(slot("cart-drawer-foot")?.className).toContain("shrink-0");
     expect(sheet()?.className).toContain("data-[side=inline-end]:sm:max-w-md");
     expect(sheet()?.className).toContain("motion-reduce:transition-none");
+  });
+});
+
+describe("CartDrawer: links in the body (H29)", () => {
+  const titleLink = () => slot("cart-drawer-body")?.querySelector("a[href]") as HTMLAnchorElement;
+
+  it("closes when a line's link is followed", async () => {
+    const { user } = await openSheet("en");
+    await user.click(titleLink());
+    expect(followed).toHaveLength(1);
+    await waitFor(() => expect(sheet()).toBeNull());
+  });
+
+  it("closes for the empty cart's link", async () => {
+    const { user } = await openSheet("en", "empty");
+    await user.click(screen.getByRole("link", { name: copyOf("en").drawer.continue }));
+    await waitFor(() => expect(sheet()).toBeNull());
+  });
+
+  it("stays open for a modified click and for a press that is not on a link", async () => {
+    await openSheet("en");
+    fireEvent.click(titleLink(), { ctrlKey: true });
+    fireEvent.click(titleLink(), { metaKey: true });
+    fireEvent.click(slot("cart-drawer-body") as HTMLElement);
+    expect(sheet()).not.toBeNull();
   });
 });
 
@@ -462,8 +487,8 @@ describe("CartDrawer: drawer-picks (T85)", () => {
     expect(miniCartParts({ ...base, variant: "drawer-picks" }).variant).toBe("drawer-picks");
     expect(miniCartParts({ ...base, variant: "drawer" }).variant).toBe("drawer");
     expect(miniCartParts(base).variant).toBe("drawer");
-    expect(
-      miniCartParts({ ...base, variant: "split" as unknown as "drawer" }).variant,
-    ).toBe("drawer");
+    expect(miniCartParts({ ...base, variant: "split" as unknown as "drawer" }).variant).toBe(
+      "drawer",
+    );
   });
 });

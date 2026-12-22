@@ -10,8 +10,8 @@
 //   and "View cart". An empty cart has no foot: its body says so and links on. The body is
 //   `relative`: the lines' absolutely positioned parts (visually hidden labels, the number field's
 //   hidden input) would otherwise take the fixed sheet as their containing block and stretch it.
-// - The links close the sheet: the page they open is another route of the same layout, where a sheet
-//   left open would cover it.
+// - The links close the sheet, the body's as the foot's: the page they open is another route of the
+//   same layout, where a sheet left open would cover it.
 // - The button is 44 px: the bag, and a badge with the count for the eye (hidden from assistive
 //   technology); its name is "Cart" and the server's words after it ("Cart, 3 items"), as the
 //   header's CartButton names itself.
@@ -26,6 +26,7 @@ import type { VariantOf } from "@shopblok/registry/contracts";
 import { buttonVariants, Button } from "@shopblok/ui/atoms/button";
 import { Icon } from "@shopblok/ui/atoms/icon";
 import { cartBadgeClassName } from "@shopblok/ui/lib/cart-badge-class";
+import { isPlainClick } from "@shopblok/ui/lib/plain-click";
 import { takesFocusWhenOpenedByAReader } from "@shopblok/ui/lib/reader-focus";
 import { cn } from "@shopblok/ui/lib/utils";
 import {
@@ -101,9 +102,7 @@ function CartDrawerClient({
   };
   /** A link followed in this tab closes the drawer; one opened in a new tab leaves it. */
   const close = (event: MouseEvent) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-      return;
-    setOpen(false);
+    if (isPlainClick(event)) setOpen(false);
   };
   return (
     <Sheet open={open} onOpenChange={setOpen} modal={modal ?? true}>
@@ -149,8 +148,13 @@ function CartDrawerClient({
             <span className="sr-only">{copy.close}</span>
           </SheetClose>
         </div>
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- catches clicks bubbling from the body's links, which Enter fires too */}
         <div
           data-slot="cart-drawer-body"
+          // The lines and picks are server-rendered nodes, so their links are caught here (H29).
+          onClick={(event) => {
+            if ((event.target as Element).closest("a[href]")) close(event);
+          }}
           className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
         >
           {body}
