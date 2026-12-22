@@ -54,6 +54,58 @@ describe("the catalog's content reads", () => {
     });
   });
 
+  it("reads the pictures again with the English fallback (bug audit 2026-12-19, M20)", async () => {
+    const picture = (url: string, alt: string) => ({
+      url,
+      alt,
+      width: 800,
+      height: 600,
+      mimeType: "image/jpeg",
+    });
+    find
+      .mockResolvedValueOnce({
+        docs: [
+          {
+            id: 5,
+            richDescription: { root: { children: [paragraph] } },
+            gallery: [picture("/a.jpg", "")],
+            meta: { title: "Φούτερ" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        docs: [
+          {
+            id: 5,
+            gallery: [picture("/a.jpg", "Hoodie")],
+            meta: { title: "Hoodie", image: picture("/og.jpg", "Social") },
+          },
+        ],
+      });
+    const content = await readProductContent(greek, "demo-heritage-hoodie");
+    expect(find).toHaveBeenCalledTimes(2);
+    expect(find.mock.calls[1]?.[0]).toMatchObject({
+      collection: "products",
+      locale: "el",
+      fallbackLocale: "en",
+      where: { id: { equals: 5 } },
+      depth: 1,
+      select: { gallery: true, meta: { image: true } },
+      populate: CATALOG_CONTENT_POPULATE,
+      overrideAccess: false,
+    });
+    expect(content?.gallery.map((each) => each.alt)).toEqual(["Hoodie"]);
+    expect(content?.description).not.toBeNull();
+    expect(content?.meta.title).toBe("Φούτερ");
+    expect(content?.meta.image).toBeDefined();
+  });
+
+  it("read once in English, which needs no fallback", async () => {
+    find.mockResolvedValue({ docs: [{ id: 5 }] });
+    await readProductContent({ market: { language: "en" }, draft: false }, "mug");
+    expect(find).toHaveBeenCalledOnce();
+  });
+
   it("reads catalog sections with BLOCK_POPULATE (M9 T138, ARCH-09)", async () => {
     find.mockResolvedValue({ docs: [{ sectionsMode: "custom", sections: [] }] });
     await readProductSections(greek, "demo-heritage-hoodie");

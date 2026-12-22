@@ -83,23 +83,24 @@ export const validateValue: Validate<string | null | undefined> = (
     return messageProblem(value, known) ?? true;
   }
   if (id !== undefined && id !== null && typeof req?.payload?.findByID === "function") {
-    return keepingRequest(req, async () => {
-      try {
-        const doc = await req.payload.findByID({
-          collection: UI_STRINGS,
-          id,
-          depth: 0,
-          select: { source: true },
-          overrideAccess: true,
-          req,
-        });
+    // Remembered on the request itself: what the callback's copy holds is lost with it.
+    return keepingRequest(req, (req) =>
+      req.payload.findByID({
+        collection: UI_STRINGS,
+        id,
+        depth: 0,
+        select: { source: true },
+        overrideAccess: true,
+        req,
+      }),
+    ).then(
+      (doc) => {
         const persisted = sourceMessageOf(doc);
         if (persisted !== undefined) rememberSource(req, id, persisted);
         return messageProblem(value, persisted ?? value) ?? true;
-      } catch {
-        return messageProblem(value, value) ?? true;
-      }
-    });
+      },
+      () => messageProblem(value, value) ?? true,
+    );
   }
   return messageProblem(value, value) ?? true;
 };

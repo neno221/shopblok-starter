@@ -21,6 +21,44 @@ const SELECT: Record<CatalogContentSlug, Record<string, true>> = {
   collections: { image: true, banner: true, intro: true, meta: true },
 };
 
+// bug audit 2026-12-19, M20: the pictures of each, read again with the English fallback.
+const PICTURES: Record<CatalogContentSlug, Record<string, unknown>> = {
+  products: { gallery: true, meta: { image: true } },
+  categories: { image: true, banner: true, meta: { image: true } },
+  collections: { image: true, banner: true, meta: { image: true } },
+};
+
+/**
+ * `doc` with its pictures as a read with the English fallback gives them. The content read's
+ * `fallbackLocale: false` reaches the populated uploads too, so a picture with an English alt only
+ * had an empty one, and an English-only `meta.image` (localized) was lost. A read after the first
+ * one, not beside it: the pool is small.
+ */
+async function withPictures(
+  payload: Payload,
+  query: CmsQuery,
+  slug: CatalogContentSlug,
+  doc: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const { docs } = await payload.find({
+    collection: slug,
+    ...query,
+    locale: query.locale as never,
+    where: { id: { equals: doc["id"] } },
+    depth: 1,
+    select: PICTURES[slug] as never,
+    populate: CATALOG_CONTENT_POPULATE as never,
+    limit: 1,
+    pagination: false,
+  });
+  const pictures = docs[0] as Record<string, unknown> | undefined;
+  if (pictures === undefined) return doc;
+  const { meta: picturesMeta, ...fields } = pictures;
+  const meta = doc["meta"] as Record<string, unknown> | undefined;
+  const image = (picturesMeta as Record<string, unknown> | undefined)?.["image"];
+  return { ...doc, ...fields, meta: { ...meta, image } };
+}
+
 function readContent<S extends CatalogContentSlug>(slug: S) {
   return cmsRead(
     async (
@@ -33,7 +71,7 @@ function readContent<S extends CatalogContentSlug>(slug: S) {
         ...query,
         locale: query.locale as never,
         // Not D73's English fallback: a text not written in the market's language is not set there,
-        // and the page shows Medusa's, which is translated (D83). The uploads are not localized.
+        // and the page shows Medusa's, which is translated (D83). The pictures are read again below.
         fallbackLocale: false,
         // A handle Medusa freed by deleting its document can be taken by a new one: the live one.
         where: { and: [{ handle: { equals: handle } }, { deletedInMedusa: { not_equals: true } }] },
@@ -45,7 +83,9 @@ function readContent<S extends CatalogContentSlug>(slug: S) {
         pagination: false,
       });
       const doc = docs[0] as Record<string, unknown> | undefined;
-      return doc === undefined ? null : catalogContent(slug, doc);
+      if (doc === undefined) return null;
+      const translated = query.locale !== query.fallbackLocale;
+      return catalogContent(slug, translated ? await withPictures(payload, query, slug, doc) : doc);
     },
     {
       name: `cms:catalog:${slug}`,

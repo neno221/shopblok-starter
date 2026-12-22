@@ -67,12 +67,21 @@ export const submitFormAction = action(FormPost, async ({ market, form, answers 
   if (!limit.allowed) throw new TooManyError(limit.retryAfter, "form: over its rate limit");
   // The spam trap next: a bot gets the same "thank you" as a person, whatever else it sent.
   if (filled(answers[HONEYPOT_FIELD])) return { stored: false };
-  const read = await placedForm(market, form);
-  if (read === null) throw new ActionError("not-found", `form: no form ${form} in "${market}"`);
+  const reached = await reachableForm(market, form);
+  if (reached === null) throw new ActionError("not-found", `form: no form ${form} in "${market}"`);
+  const read = reached.form;
   const parsed = answersSchema(read.fields).safeParse(answers);
   if (!parsed.success) throw new FieldsError(toFieldErrors(parsed.error.issues));
   try {
     const payload = await getPayloadClient();
+    // bug audit 2026-12-19, H22: form-builder sends the form's e-mails in the submission's
+    // `afterChange`, and rendering them reads the copy and the shop's name on other pool
+    // connections. Inside the create's transaction each post held one of the pool's 3
+    // (`payload/db-env.ts`) while it waited for another, then mailed the built-in English copy.
+    // Without a transaction the submission is stored first and holds none. Not `req` on those reads
+    // instead: a failed read would then roll the submission back.
+    // PR 197 review, item 4: a database error between the submission's row and its answers leaves a
+    // row without answers, which is rare and better than lost posts.
     await payload.create({
       collection: "form-submissions",
       data: { form: read.id, submissionData: submissionData(read.fields, parsed.data) },
@@ -80,6 +89,10 @@ export const submitFormAction = action(FormPost, async ({ market, form, answers 
       // REST `create` is closed to everyone (`payload/forms.ts`); this action is the way in.
       overrideAccess: true,
       user: null,
+      disableTransaction: true,
+      // bug audit 2026-12-19, H23: the e-mail uses the subject and message written in the
+      // visitor's language, English where there is none.
+      locale: reached.market.language as never,
     });
   } catch (error) {
     console.error("form: the submission could not be stored", error);

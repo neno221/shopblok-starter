@@ -191,3 +191,49 @@ describe("the e-mails' fields (T99, D122)", () => {
     expect(replyToOf("{{missing}}", answers)).toBeUndefined();
   });
 });
+
+describe("a subject left at the default in another language (PR 197 review, item 3)", () => {
+  const DEFAULT = "New answer to {{form}}";
+  const row = { ...FORM.emails[0]!, id: "a", subject: "{{name}} wrote on {{form}}" };
+  const english = { ...FORM, emails: [row] };
+
+  async function send(subject: string, locale: string, englishRead = async () => english) {
+    const form = { ...FORM, emails: [{ ...row, subject }] };
+    const payload = payloadWith(form);
+    payload.findByID.mockImplementation((async (args: { locale: string }) =>
+      args.locale === locale ? form : englishRead()) as never);
+    const req = { payload, locale };
+    const [email] = (await formMessages([{} as FormattedEmail], {
+      doc: submission({ name: "Ana" }),
+      req,
+    } as never)) as FormattedEmail[];
+    return { email, payload, req };
+  }
+
+  it("sends English's subject, and leaves the request in the visitor's language", async () => {
+    const { email, payload, req } = await send(` ${DEFAULT} `, "el");
+    expect(email?.subject).toBe("Ana wrote on Contact");
+    expect(payload.findByID).toHaveBeenCalledTimes(2);
+    expect(payload.findByID).toHaveBeenLastCalledWith(
+      expect.objectContaining({ locale: "en", depth: 0 }),
+    );
+    expect(req.locale).toBe("el");
+  });
+
+  it("keeps a language's own subject, and English's, without a second read", async () => {
+    const greek = await send("Νέα απάντηση από {{name}}", "el");
+    expect(greek.email?.subject).toBe("Νέα απάντηση από Ana");
+    expect(greek.payload.findByID).toHaveBeenCalledOnce();
+    const own = await send(DEFAULT, "en");
+    expect(own.email?.subject).toBe("New answer to Contact");
+    expect(own.payload.findByID).toHaveBeenCalledOnce();
+  });
+
+  it("still sends, with the default, when English cannot be read", async () => {
+    const { email, payload } = await send(DEFAULT, "el", async () => {
+      throw new Error("no connection");
+    });
+    expect(email?.subject).toBe("New answer to Contact");
+    expect(payload.logger.warn).toHaveBeenCalledOnce();
+  });
+});

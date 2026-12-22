@@ -12,6 +12,7 @@ import {
 import { relationship } from "payload/shared";
 import { MAX_PAGE_DEPTH, pageIdOf, pagePath } from "../lib/cms/page-path";
 import { siblingSlugTaken, slugProblem } from "./fields/slug";
+import { RESAVING } from "./internal-saves";
 import { keepingRequest } from "./keeping-request";
 import { LANGUAGES, languageLabel } from "./locales";
 
@@ -23,9 +24,6 @@ import { LANGUAGES, languageLabel } from "./locales";
 // breadcrumbs in every language from the slugs as each language reads them (its own, or English's
 // where it has none) and save nothing but the breadcrumbs.
 
-/** Set on the saves these hooks make themselves, so they do not start another round. */
-const RESAVING = "resavingBreadcrumbs";
-
 type Id = number;
 type PageRef = { id?: Id; slug?: unknown; title?: unknown; parent?: unknown };
 type Breadcrumb = { doc?: Id; url?: string; label: string };
@@ -34,7 +32,7 @@ const idOf = pageIdOf;
 
 /** A page's slug, title and parent as `req.locale` reads them, with English where it has none. */
 const readPage = (req: PayloadRequest, id: Id): Promise<PageRef | null> =>
-  keepingRequest(req, () =>
+  keepingRequest(req, (req) =>
     req.payload.findByID({
       collection: "pages",
       id,
@@ -108,7 +106,7 @@ export function keepRowIds<Row extends object>(rows: Row[], previous: unknown): 
 
 /** Saves a page again in one language with no changes, so `populateBreadcrumbs` rewrites them. */
 const resave = (req: PayloadRequest, id: Id, locale: string) =>
-  keepingRequest(req, () =>
+  keepingRequest(req, (req) =>
     req.payload.update({
       collection: "pages",
       id,
@@ -135,7 +133,7 @@ const ownLanguages = (slug: unknown): string[] => {
  * is newer, or it never was published) and the languages it has a slug of its own in.
  */
 export async function latest(req: PayloadRequest, where: Where): Promise<Saved[]> {
-  const { docs } = await keepingRequest(req, () =>
+  const { docs } = await keepingRequest(req, (req) =>
     req.payload.find({
       collection: "pages",
       where,
@@ -175,9 +173,10 @@ async function descendants(req: PayloadRequest, id: Id): Promise<Saved[]> {
 }
 
 /**
- * `afterChange` (T65 step 1): when a page is published new, moved or given a new slug, it is saved
- * again in its other languages, and the pages under it in all of theirs, so each language's
- * breadcrumbs follow (a new English slug changes the address in every language that reads it).
+ * `afterChange` (T65 step 1): when a page is published new, moved or given a new slug or title, it
+ * is saved again in its other languages, and the pages under it in all of theirs, so each language's
+ * breadcrumbs follow (a new English slug changes the address in every language that reads it, and a
+ * title is the breadcrumbs' label: bug audit 2026-12-19, L6).
  *
  * - **Its languages:** those a page has its own slug in. Payload checks a save against the page's
  *   required title and slug in the language saved, so a page cannot be saved in a language it has
@@ -199,6 +198,7 @@ export const resaveInEveryLanguage: CollectionAfterChangeHook = async ({
     operation === "create" ||
     previousDoc?._status !== "published" ||
     previousDoc?.slug !== doc.slug ||
+    previousDoc?.title !== doc.title ||
     idOf(previousDoc?.parent) !== idOf(doc.parent);
   if (!changed) return doc;
   const [self] = await latest(req, { id: { equals: doc.id } });
@@ -215,7 +215,7 @@ export const resaveInEveryLanguage: CollectionAfterChangeHook = async ({
 
 /** A page's parent's id, as the published pages (`draft: false`) or the latest versions read it. */
 async function parentOf(req: PayloadRequest, id: Id, draft: boolean): Promise<Id | null> {
-  const doc = (await keepingRequest(req, () =>
+  const doc = (await keepingRequest(req, (req) =>
     req.payload.findByID({
       collection: "pages",
       id,
@@ -274,13 +274,17 @@ async function levelsUnder(req: PayloadRequest, id: Id): Promise<number> {
  * each of its slugs there. The slug being saved is `validateSlug`'s; this checks the page's own
  * slugs in its other languages the same way (a market's or a route's segment at the top level, a
  * sibling with the same slug), and names the language.
+ *
+ * `saving` is the slug this save writes in `req.locale`: a page moved while its first Greek slug is
+ * written no longer reads English's there (bug audit 2026-12-19, H24).
  */
 async function otherLanguagesProblem(
   req: PayloadRequest,
   id: Id,
   parent: Id | null,
+  saving: string | undefined,
 ): Promise<string | null> {
-  const { docs } = await keepingRequest(req, () =>
+  const { docs } = await keepingRequest(req, (req) =>
     req.payload.find({
       collection: "pages",
       where: { id: { equals: id } },
@@ -295,6 +299,8 @@ async function otherLanguagesProblem(
     }),
   );
   const slugs = (docs[0]?.slug ?? {}) as unknown as Record<string, unknown>;
+  const own = { ...slugs } as Record<string, string | null | undefined>;
+  if (saving !== undefined && typeof req.locale === "string") own[req.locale] = saving;
   for (const language of ownLanguages(slugs)) {
     if (language === req.locale) continue;
     const slug = slugs[language] as string;
@@ -302,7 +308,7 @@ async function otherLanguagesProblem(
     const name = `${languageLabel(language)} (${language})`;
     const where = `In ${name}, the slug "${slug}"`;
     if (problem !== null) return `${where} cannot go here. ${problem}`;
-    if (await keepingRequest(req, () => siblingSlugTaken(req, { slug, parent, id, language })))
+    if (await siblingSlugTaken(req, { slug, parent, id, language, own }))
       return `${where} is another page's here already. Change it in ${name} first.`;
   }
   return null;
@@ -335,7 +341,9 @@ export const validateParent: RelationshipFieldSingleValidation = async (value, o
   const moved =
     id !== null &&
     (pageIdOf(options.previousValue) !== parent || (await parentOf(req, id, false)) !== parent);
-  const problem = moved ? await otherLanguagesProblem(req, id, parent) : null;
+  const slug = ((options.siblingData ?? options.data) as { slug?: unknown } | undefined)?.slug;
+  const saving = typeof slug === "string" && slug !== "" ? slug : undefined;
+  const problem = moved ? await otherLanguagesProblem(req, id, parent, saving) : null;
   return problem ?? true;
 };
 
@@ -351,7 +359,7 @@ export const keepPageWithChildren: CollectionBeforeDeleteHook = async ({ id, req
   const where: Where = { parent: { equals: page } };
   // The published pages and the latest versions: a draft can name the page as its parent too.
   const [published, latestVersions] = await Promise.all([
-    keepingRequest(req, () =>
+    keepingRequest(req, (req) =>
       req.payload.find({
         collection: "pages",
         where,

@@ -4,12 +4,11 @@ import type {
   CollectionBeforeChangeHook,
   PayloadRequest,
 } from "payload";
+import { COPYING } from "../internal-saves";
 import { DEFAULT_LOCALE } from "../locales";
 import { keepingRequest } from "../keeping-request";
 import { latest } from "../nested-pages";
 
-/** `req.context` key: this save is one of the copies, so it starts nothing. */
-const COPYING = "copyingLayoutPerLanguage";
 /** `req.context` key: the switch went on in this save; afterChange copies the other languages. */
 const COPY_OTHERS = "copyLayoutIntoOtherLanguages";
 
@@ -56,7 +55,7 @@ async function readLatest(
   language: string,
 ): Promise<{ layout: unknown; own: unknown } | null> {
   const read = (field: "layout" | "localizedLayout", fallbackLocale: string | false) =>
-    keepingRequest(req, () =>
+    keepingRequest(req, (req) =>
       req.payload.findByID({
         collection: "pages",
         id,
@@ -70,7 +69,6 @@ async function readLatest(
         req,
       }),
     ) as Promise<Data | null>;
-  // One after another: each call sets `req.locale` to its own while it runs, and they share `req`.
   const withFallback = await read("layout", DEFAULT_LOCALE);
   const own = await read("localizedLayout", false);
   if (withFallback === null || own === null) return null;
@@ -126,7 +124,7 @@ export const copyLayoutIntoOtherLanguages: CollectionAfterChangeHook = async ({ 
     if (language === saved) continue;
     const version = await readLatest(req, doc.id, language);
     if (version === null || hasBlocks(version.own)) continue;
-    await keepingRequest(req, () =>
+    await keepingRequest(req, (req) =>
       req.payload.update({
         collection: "pages",
         id: doc.id,
@@ -134,6 +132,8 @@ export const copyLayoutIntoOtherLanguages: CollectionAfterChangeHook = async ({ 
         // A draft stays a draft: a copy must not publish what the editor has only saved.
         draft: doc._status !== "published",
         data: { localizedLayout: copyBlocks(version.layout) } as never,
+        // PR 197 review, item 5: filling in relations would set the outer request's locale.
+        depth: 0,
         overrideAccess: true,
         context: { ...req.context, [COPYING]: true },
         req,

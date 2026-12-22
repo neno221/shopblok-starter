@@ -184,6 +184,66 @@ describe("checkImportedStrings: what an import of ui-strings writes (D77)", () =
     ]);
   });
 
+  // Bug audit 2026-12-19, M21.
+  const noLanguage = (name: string) =>
+    `value_${name}: the shop has no language "${name}". Name the column value_<language>, for example value_el.`;
+
+  it("reports a column for a language the shop does not have, and counts no change for it", async () => {
+    const req = request();
+    const rows = [{ key: "atoms.stock.low", value: { gr: "Λίγα: {count}" } }];
+    expect(await run(rows, req, 2)).toEqual([]);
+    expect(req.context["uiStringsImportProblems"]).toEqual([
+      {
+        row: IMPORT_BATCH_SIZE + 1,
+        error: noLanguage("gr"),
+        data: { key: "atoms.stock.low", value_gr: "Λίγα: {count}" },
+      },
+    ]);
+  });
+
+  it("saves the right column beside a wrong one, a header with more underscores too", async () => {
+    const req = request();
+    const value = { el: "Λίγα: {count}", gr: "x", pt: { br: "Só {count}" } };
+    expect(await run([{ key: "atoms.stock.low", value }], req)).toEqual([
+      { key: "atoms.stock.low", value: { en: "Only {count} left", el: "Λίγα: {count}" } },
+    ]);
+    expect(req.context["uiStringsImportProblems"]).toEqual([
+      { row: 1, error: noLanguage("gr"), data: { key: "atoms.stock.low", value_gr: "x" } },
+      {
+        row: 1,
+        error: noLanguage("pt_br"),
+        data: { key: "atoms.stock.low", value_pt_br: "Só {count}" },
+      },
+    ]);
+  });
+
+  it("says nothing about an empty column of a language the shop does not have", async () => {
+    const req = request();
+    const value = { gr: "", xx: null, pt: { br: "" } };
+    expect(await run([{ key: "atoms.stock.low", value }], req)).toEqual([]);
+    expect(req.context["uiStringsImportProblems"]).toEqual([]);
+  });
+
+  it("still empties a language of the shop whose cell the parser made null", async () => {
+    const [row] = await run([{ key: "atoms.stock.low", value: { el: null } }]);
+    expect(row?.["value"]).toEqual({ en: "Only {count} left", el: null });
+  });
+
+  it("leaves the request's locale as it was (its read is in every language)", async () => {
+    const req = {
+      locale: "en",
+      context: {},
+      payload: {
+        find: vi.fn(async (args: { locale: string; req: PayloadRequest }) => {
+          args.req.locale = args.locale as PayloadRequest["locale"];
+          return { docs: [stored] };
+        }),
+      },
+    };
+    await run([{ key: "atoms.stock.low", value: { el: "Λίγα: {count}" } }], req);
+    expect(req.locale).toBe("en");
+  });
+
   it("reports a key that is not stored, with its row, and leaves it out", async () => {
     const req = request();
     const rows = [

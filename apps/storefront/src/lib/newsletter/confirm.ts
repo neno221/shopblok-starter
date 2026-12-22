@@ -61,6 +61,8 @@ async function deliver(claims: NewsletterClaims): Promise<"resend" | "submission
     return "resend";
   }
   const payload = await getPayloadClient();
+  // bug audit 2026-12-19, H22 and H23: no transaction and the visitor's language, as for any form's
+  // submission (why: `lib/actions/form-handlers.ts`).
   await payload.create({
     collection: "form-submissions",
     data: {
@@ -74,6 +76,8 @@ async function deliver(claims: NewsletterClaims): Promise<"resend" | "submission
     // The plugin's REST `create` is closed (`payload/forms.ts`); this is the shop's way in.
     overrideAccess: true,
     user: null,
+    disableTransaction: true,
+    locale: claims.language as never,
   });
   return "submission";
 }
