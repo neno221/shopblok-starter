@@ -104,7 +104,6 @@ overrides:
   # dependant's own range, on that edge only. axios's range is `^1.16.0`. Drop it once axios's own
   # range starts at `^1.16.2`. (The same task moved @lexical/headless's happy-dom to 20.14.6 inside
   # `^20.9.0`; the audit of 2026-12-02 moved it to 21, below.)
-  "axios>follow-redirects": "^1.16.2"
   # Audit of 2026-12-02 (SETUP.md, "Audit of 2026-12-02"): happy-dom 21.0.4, a major outside
   # @lexical/headless 0.50.0's `^20.9.0`, for GHSA-834v-8h66-3h79 and GHSA-c8p4-j97h-3vg8 (both
   # high), fixed only in 21. Lexical itself moved to `^21.0.4` in 0.53.0 with the same `withDOM` code
@@ -178,3 +177,11 @@ overrides:
   # under `@medusajs/medusa`. Removing it mirrors `lib-address@0.7.0>zod: "-"` above and is scoped
   # to the checked 2.23.2 parent. Drop it once `@medusajs/medusa` drops its optional `yalc` peer.
   "@medusajs/medusa@2.23.2>yalc": "-"
+  # Audit of 2026-12-23 (SETUP.md, "Audit of 2026-12-23"): domutils 4.1.2, a major outside
+  # htmlparser2 10.1.0's `^3.2.2`, for CVE-2026-145164 and CVE-2026-145165 (both high in Trivy's scan
+  # of Medusa's image), fixed only in 4.1.0. The path is @react-email/render > html-to-text 10.0.1 >
+  # htmlparser2 10.1.0, each loaded by the one before; nothing here calls html-to-text
+  # (@shopblok/emails builds its own text part), and htmlparser2 `require`s domutils at load for
+  # `getFeed`/`DomUtils`. domutils 4 is an ES module only, which Node 22.23.5 `require`s; Jest gets a
+  # stub (apps/backend/jest.config.js). Scoped to the checked parent version. Drop it once the htmlparser2 in the tree asks domutils `^4.1.0` or later.
+  "htmlparser2@10.1.0>domutils": "^4.1.2"
