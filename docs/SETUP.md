@@ -13145,3 +13145,29 @@ Fifteen verified items of the audit, each with a unit test that fails without it
 - **Visitor state**: PostHog opts in again after the reset of a sign-out, so analytics go on (H19); a guest's wishlist kept in memory is merged at sign-in when storage is blocked (M16), and the header's wishlist count follows another tab (M17).
 - **UI strings**: 931 → **934** (`templates.cart.errors`, `templates.checkout.errors` and `templates.orderLookup.formErrors` gained `too-many`). No migration, no design-system story, no new dependency.
 - **Review (PR 199)**: a guest list removed in another tab (emptied there, or merged at a sign-in) makes this tab ask for the visitor again instead of showing 0; the breadcrumb takes the first category the tree has, since Medusa also names inactive ones; a 429 or 5xx while the cart is moved at sign-in no longer drops the cart; an order transfer Medusa did not answer says so and keeps the link's page (`isRefusal` in `lib/medusa/sdk.ts`).
+
+## Audit of 2026-12-23
+
+**Result: the `deploy-config` job's Trivy scan of Medusa's image passes again. It failed on three HIGH advisories published after `main`'s last green run: `axios@1.20.0` (`CVE-2026-139876`, fixed in `1.21.0`) and `domutils@3.2.2` (`CVE-2026-145164` and `CVE-2026-145165`, fixed in `4.1.0`). axios moves to `1.23.0` inside its dependant's range; domutils moves to `4.1.2`, a major outside its range, through one override scoped to the checked parent.** Started to unblock CI on PR 202.
+
+| | |
+|---|---|
+| Date | 2026-12-23 |
+| Branch | `claude/project-thread-ya1nux`, from `main` at `0540dfe` |
+
+### What changed
+
+| Package | Was | Now | How | Why it is safe |
+|---|---|---|---|---|
+| `axios` (under `@medusajs/telemetry@2.23.2` and `@sendgrid/client@8.1.6`, both reached through `@medusajs/medusa` and `@medusajs/test-utils`; range `^1.20.0` and the like) | `1.20.0` | **`1.23.0`** (2026-12-22, npm provenance) | `pnpm update -r --lockfile-only axios` | Same major, inside the ranges. Medusa's telemetry is off everywhere (`MEDUSA_DISABLE_TELEMETRY=true`). |
+| `domutils` (under `htmlparser2@10.1.0`, range `^3.2.2`) | `3.2.2` | **`4.1.2`** | `"htmlparser2@10.1.0>domutils": "^4.1.2"` in `pnpm-workspace.yaml` | The only path is `@react-email/render` > `html-to-text@10.0.1` > `htmlparser2@10.1.0` (the e-mails, `@shopblok/emails` and `resend`). Nothing here calls html-to-text: `@shopblok/emails` builds its own plain-text part (`plainText()` in `layouts.tsx`) and calls React Email's `render()` without `plainText`, but `@react-email/render` loads html-to-text when it loads, html-to-text loads htmlparser2, and htmlparser2 `require`s domutils for `getFeed`/`DomUtils`, which nothing here calls either. domutils 4 is an ES module only, with domhandler 6; Node 22.23.5 loads it from htmlparser2's CommonJS build (`require` of an ES module). No newer html-to-text exists, and htmlparser2 12 (domutils 4) would move the parser itself. |
+
+- The override `axios>follow-redirects` is dropped: axios `1.22.0` and later ask `^1.16.2` themselves, its drop condition. The lockfile keeps `follow-redirects@1.16.2`.
+- Jest 29 with `--experimental-vm-modules` will not `require` an ES module ("Must use import to load ES Module"), so `apps/backend/jest.config.js` maps `domutils` to `integration-tests/domutils-stub.js`, a stand-in that throws if anything calls it. Real runs load domutils 4.
+
+### Checks (cloud VM, Node 22.24.0)
+
+- `pnpm install --frozen-lockfile` passes. `pnpm why domutils` lists one copy (`4.1.2`), `pnpm why axios` one (`1.23.0`).
+- `@shopblok/backend` `test:unit` 538/538 (52 suites; without the stub, the 4 suites that load the e-mails fail). `@shopblok/emails` 51/51.
+- html-to-text from CommonJS and from ESM converts HTML with domutils 4 installed; `require("@shopblok/emails")` loads in plain Node.
+- Still listed by `pnpm audit`, not part of this fix: `vite` 7.3.7 and 8.3.3 (`GHSA-p4f5-76q4-ffq7`, critical, fixed in 7.3.8 and 8.3.7; exact pins in ten `package.json` files), `semver` 6.3.1/7.5.4/7.8.5 (moderate) and `cron-parser` 4.9.0 (moderate, fixed only in 5.10.1). Not an advisory but new in the lockfile's metadata: npm marks `doc-path@4.1.4` deprecated ("SECURITY ADVISORY: Please upgrade to 4.3.0"), pinned exactly by `json-2-csv@5.6.0` under `@medusajs/core-flows@2.23.2` (product import/export). No advisory is published, and 4.3.0 (2026-12-18) changes `setPath` (throws on protected properties, caps arrays at 10,000), so it is left for a check of Medusa's import/export. Trivy does not list them in Medusa's image today.
