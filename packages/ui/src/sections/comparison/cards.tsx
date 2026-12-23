@@ -61,7 +61,7 @@ function ComparisonCards({
                     className="flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-1 border-b py-2.5"
                   >
                     <dt className="font-medium text-muted-foreground wrap-anywhere">{row.label}</dt>
-                    <dd className="min-w-0 text-end wrap-anywhere">
+                    <dd className="ms-auto min-w-0 text-end wrap-anywhere">
                       <ComparisonValue
                         value={row.values[index] ?? null}
                         missing={copy.comparison.missing}

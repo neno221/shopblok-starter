@@ -254,7 +254,7 @@ function MobileNavDrawerClient({
         >
           {entry === undefined || entry.kind !== "level" ? (
             <>
-              <nav aria-label={copy.title} className="p-2">
+              <nav aria-label={copy.title} className="px-1 py-2">
                 <ul className="flex flex-col">
                   {entries.map((each, index) => (
                     <li key={`${each.kind}-${each.label}-${index}`}>
@@ -303,7 +303,7 @@ function MobileNavDrawerClient({
               </div>
             </>
           ) : (
-            <div data-slot="mobile-nav-level" className="flex flex-col gap-1 p-2">
+            <div data-slot="mobile-nav-level" className="flex flex-col gap-1 px-1 py-2">
               <Button
                 type="button"
                 variant="ghost"

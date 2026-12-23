@@ -175,8 +175,9 @@ function ReceiptShipping({
   return (
     <section data-slot="order-confirmation-shipping" className={cn(partClass, className)}>
       <h2 className={partHeading}>{copy.page.shipping}</h2>
+      {/* A receipt's address is where this order went: "Default shipping" means nothing here. */}
       <AddressCard
-        address={order.shippingAddress}
+        address={{ ...order.shippingAddress, isDefaultShipping: false, isDefaultBilling: false }}
         copy={copy.addressCard}
         locale={locale}
         className="border-0 p-0"

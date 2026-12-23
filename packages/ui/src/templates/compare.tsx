@@ -170,7 +170,7 @@ function CompareTemplate({
       id={mainId}
       data-slot="compare-template"
       className={cn(
-        "mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-4 py-6 sm:px-6 md:gap-8 md:py-8 lg:px-8",
+        "mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 md:gap-8 md:px-6 md:py-8 lg:px-8",
         className,
       )}
     >

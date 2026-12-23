@@ -177,6 +177,9 @@ function ReviewForm({
           minLength={BODY_MIN}
           maxLength={BODY_MAX}
           rows={5}
+          // The atom grows with its text (`field-sizing-content`), which drops `rows`: a review
+          // box should not start one line tall.
+          className="min-h-32"
           defaultValue={values?.body ?? ""}
           disabled={pending}
           aria-invalid={bodyError === undefined ? undefined : true}

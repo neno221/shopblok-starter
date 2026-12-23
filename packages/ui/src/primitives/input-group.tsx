@@ -36,9 +36,9 @@ const inputGroupAddonVariants = cva(
     variants: {
       align: {
         "inline-start":
-          "order-first ps-2 has-[>button]:-ms-1 has-[>button]:py-0 has-[>kbd]:ms-[-0.15rem]",
+          "order-first ps-2 has-[>button]:-my-px has-[>button]:-ms-1 has-[>button]:py-0 has-[>kbd]:ms-[-0.15rem]",
         "inline-end":
-          "order-last pe-2 has-[>button]:-me-1 has-[>button]:py-0 has-[>kbd]:me-[-0.15rem]",
+          "order-last pe-2 has-[>button]:-my-px has-[>button]:-me-1 has-[>button]:py-0 has-[>kbd]:me-[-0.15rem]",
         "block-start":
           "order-first w-full justify-start px-2.5 pt-2 group-has-[>input]/input-group:pt-2 [.border-b]:pb-2",
         "block-end":
@@ -117,7 +117,7 @@ function InputGroupInput({ className, ...props }: React.ComponentProps<"input">)
     <Input
       data-slot="input-group-control"
       className={cn(
-        "flex-1 rounded-none border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0",
+        "-my-px flex-1 rounded-none border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0",
         className,
       )}
       {...props}

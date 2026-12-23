@@ -420,7 +420,7 @@ function CardSwatches({
       ))}
       {rest > 0 ? (
         <li data-slot="product-card-swatches-more">
-          <span aria-hidden="true" className="text-xs text-muted-foreground">
+          <span aria-hidden="true" className="block text-xs leading-5 text-muted-foreground">
             {formatMessage(copy.card.moreCount, { count: rest }, locale)}
           </span>
           <VisuallyHidden>

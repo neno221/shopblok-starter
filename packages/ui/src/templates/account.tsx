@@ -25,7 +25,6 @@ import type { AccountPage } from "@shopblok/registry/contracts";
 import { VARIANTS } from "@shopblok/registry/variants";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
 import { Button } from "@shopblok/ui/atoms/button";
-import { Price } from "@shopblok/ui/atoms/price";
 import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
 import { AddressCard } from "@shopblok/ui/molecules/address-card";
@@ -45,6 +44,7 @@ import {
 import { ChevronRightIcon } from "lucide-react";
 import NextLink from "next/link";
 import type * as React from "react";
+import { PaymentLine, ShippingMethodLine } from "./checkout/lines";
 import { FormAlert, FormStatus, TextField } from "./form-parts";
 import {
   OrderConfirmationTemplate,
@@ -249,6 +249,8 @@ function AccountTemplate({
                 timeZone={timeZone}
                 label={words.overview.recent}
                 headingLevel={3}
+                // The section's heading above already says it: the caption stays for readers.
+                className="[&_caption]:sr-only"
                 prefetch={prefetch}
               />
               {screen.recent.orders.length === 0
@@ -643,8 +645,13 @@ function OrderScreen({
       <div className="grid min-w-0 gap-6 sm:grid-cols-3">
         <section data-slot="account-order-shipping" className={part}>
           <h2 className={partHeading}>{words.shipping}</h2>
+          {/* A receipt's address is where this order went: "Default shipping" means nothing here. */}
           <AddressCard
-            address={order.shippingAddress}
+            address={{
+              ...order.shippingAddress,
+              isDefaultShipping: false,
+              isDefaultBilling: false,
+            }}
             copy={copy.addressCard}
             locale={locale}
             className="border-0 p-0"
@@ -652,25 +659,11 @@ function OrderScreen({
         </section>
         <section data-slot="account-order-delivery" className={part}>
           <h2 className={partHeading}>{words.delivery}</h2>
-          <p className="flex flex-wrap justify-between gap-x-3">
-            <span className="wrap-anywhere">{order.shippingMethod.name}</span>
-            {order.shippingMethod.price.amount === 0 ? (
-              <span className="text-success">{copy.rows.free}</span>
-            ) : (
-              <Price
-                amount={order.shippingMethod.price.amount}
-                currency={order.shippingMethod.price.currencyCode}
-                locale={locale}
-              />
-            )}
-          </p>
+          <ShippingMethodLine method={order.shippingMethod} free={copy.rows.free} locale={locale} />
         </section>
         <section data-slot="account-order-payment" className={part}>
           <h2 className={partHeading}>{words.payment}</h2>
-          <p className="wrap-anywhere">
-            {order.payment.name ?? order.payment.brand ?? ""}
-            {order.payment.last4 === undefined ? null : ` •••• ${order.payment.last4}`}
-          </p>
+          <PaymentLine payment={order.payment} copy={copy.receipt.payment} locale={locale} />
         </section>
       </div>
       <OrderTimeline

@@ -75,7 +75,7 @@ function TriggerFace({ current, compact }: Pick<MarketSwitcherClientProps, "curr
       <span aria-hidden="true" className="shrink-0">
         {current.flag}
       </span>
-      <span className={cn("min-w-0 text-start wrap-anywhere", compact && "max-lg:hidden")}>
+      <span className={cn("min-w-0 flex-1 text-start wrap-anywhere", compact && "max-lg:hidden")}>
         <span className="font-medium">{current.country}</span>
         <span aria-hidden="true"> · </span>
         <span lang={current.htmlLang}>{current.language}</span>

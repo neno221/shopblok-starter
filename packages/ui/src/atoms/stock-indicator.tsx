@@ -27,13 +27,13 @@ function StockIndicator({ status, text, className, ...props }: StockIndicatorPro
       data-slot="stock-indicator"
       data-status={status}
       className={cn(
-        "inline-flex items-center gap-1.5 text-sm leading-snug font-medium",
+        "inline-flex items-start gap-1.5 text-sm leading-snug font-medium",
         classes,
         className,
       )}
       {...props}
     >
-      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       <span>{text}</span>
     </span>
   );

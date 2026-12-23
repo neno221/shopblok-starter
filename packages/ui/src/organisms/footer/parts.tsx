@@ -300,7 +300,7 @@ function FooterSocial({
       <FooterHeading level={headingLevel} className={hideHeading ? "sr-only" : undefined}>
         {copy.social}
       </FooterHeading>
-      <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
+      <ul className="m-0 -ms-3 flex list-none flex-wrap gap-1 p-0">
         {social.map((profile) => {
           const mark = socialMarks[profile.network];
           return (

@@ -370,7 +370,7 @@ function OrderSummary({
         </tr>
         {order.totals.length > 0 ? (
           <tr>
-            <td style={{ padding: "8px 0 0", ...rule }}>
+            <td style={{ padding: "8px 0 12px", ...rule }}>
               <table {...presentation} width="100%">
                 <tbody>
                   {order.totals.map((row, index) => (

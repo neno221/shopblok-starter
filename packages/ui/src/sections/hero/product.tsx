@@ -96,7 +96,7 @@ function HeroProduct({
               href={product.href as LinkHref}
               prefetch={prefetch}
               data-slot="hero-product-link"
-              className={cn(buttonVariants({ size: "lg" }), "max-w-full wrap-anywhere")}
+              className={cn(buttonVariants(), "max-w-full wrap-anywhere")}
             >
               {copy.featuredProduct.view}
             </NextLink>
