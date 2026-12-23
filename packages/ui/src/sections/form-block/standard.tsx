@@ -311,7 +311,19 @@ function FormBlockStandard({
             );
           })}
         </div>
-        <div role="status" aria-live="polite" data-slot="form-block-status" className="empty:-mt-6">
+        {/* With nothing to show (the "sending" words are visually hidden, so they take no room), the
+            region gives back the gap above it: no empty line before the button, and no jump while
+            sending. */}
+        <div
+          role="status"
+          aria-live="polite"
+          data-slot="form-block-status"
+          className={
+            status === "done" || (status === "error" && refusalText === undefined)
+              ? undefined
+              : "-mt-6"
+          }
+        >
           {sending ? <VisuallyHidden>{words.sending}</VisuallyHidden> : null}
           {status === "done" ? (
             <div className="flex items-start gap-2 text-sm leading-snug">

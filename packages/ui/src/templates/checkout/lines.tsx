@@ -58,10 +58,12 @@ function PaymentLine({
       : Object.hasOwn(copy.brands, payment.brand)
         ? copy.brands[payment.brand as keyof PaymentLineCopy["brands"]]
         : payment.brand;
+  // The digits go with the brand's name, or with the method's own name when there is no brand.
+  const label = brand ?? payment.name;
   return (
     <p className="wrap-anywhere">
-      {brand !== undefined && payment.last4 !== undefined
-        ? formatMessage(copy.card, { brand, last4: payment.last4 }, locale)
+      {label !== undefined && payment.last4 !== undefined
+        ? formatMessage(copy.card, { brand: label, last4: payment.last4 }, locale)
         : (payment.name ?? brand ?? "")}
     </p>
   );
