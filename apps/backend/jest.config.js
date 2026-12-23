@@ -16,6 +16,15 @@ module.exports = {
       },
     ],
   },
+  // domutils 4 ships only as an ES module (audit of 2026-12-23, the override in pnpm-workspace.yaml).
+  // The e-mails' React Email loads it through html-to-text > htmlparser2 10, whose CommonJS build
+  // `require`s it at load time but never calls it on html-to-text's path (only `parseDocument`).
+  // Node 22 loads it (`require` of an ES module); Jest 29 with `--experimental-vm-modules` refuses
+  // ("Must use import to load ES Module"), so the tests get a stand-in that throws if anything calls
+  // it. Drop this once nothing CommonJS that the tests load `require`s domutils.
+  moduleNameMapper: {
+    "^domutils$": "<rootDir>/integration-tests/domutils-stub.js",
+  },
   testEnvironment: "node",
   moduleFileExtensions: ["js", "ts", "json"],
   modulePathIgnorePatterns: ["<rootDir>/dist/", "<rootDir>/.medusa/"],
