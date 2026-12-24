@@ -1,7 +1,7 @@
 # Project Status
 
-- **Last Updated**: 2026-12-11
-- **Active Goal**: **M9 Audit Remediation (`T129`–`T142`, `docs/plans/M9.md`) COMPLETE** — all 66 audit findings from `docs/AUDIT-2026-12-04.md` closed across Phases 1–4. Repository is hardened and ready for public MIT template release; G11 staging deploy / M7 deploy phase (`T115`, `T116`, `W9` part 1) and Windows PC checkpoints (`W8`, `W9` part 2, `W10`) remain paused awaiting owner direction.
+- **Last Updated**: 2026-12-24
+- **Active Goal**: **ReUI Nova Design System & 13-category eCommerce overhaul complete on local branch `feat/reui-nova-design-system`** (branched from `main` at `cac67e5`, NOT pushed / no PR opened), awaiting owner visual sign-off and `D51` CI baseline PNG regeneration. **`main` remains at M9 Audit Remediation (`T129`–`T142`, `docs/plans/M9.md`) COMPLETE** — all 66 audit findings from `docs/AUDIT-2026-12-04.md` closed across Phases 1–4; G11 staging deploy / M7 deploy phase (`T115`, `T116`, `W9` part 1) and Windows PC checkpoints (`W8`, `W9` part 2, `W10`) remain paused awaiting owner direction.
 
 ## Completed
 
@@ -45,6 +45,25 @@
 - **`pnpm audit --prod --audit-level=high`**: **0** (blocking CI gate).
 - **Supply Chain & Licensing**: Root MIT `LICENSE`, 13/13 `"license": "MIT"` manifests, root `NOTICE.md` (`libaddressinput` Apache-2.0, `monaco-editor@0.55.1` MIT), root `SECURITY.md`, Neon `aws-eu-central-1` Payload Postgres (`sslmode=verify-full`), CodeQL + Trivy + SBOM.
 
+## Active Feature Branch — ReUI Nova Design System (`feat/reui-nova-design-system`)
+
+- **Branch**: `feat/reui-nova-design-system` (branched from `main` at `cac67e5`, **NOT pushed / no PR opened**).
+- **Scope (`4737796`..`5d5a0fb`)**:
+  - Nova light design tokens + 7 documented `novaExempt` structural contrast pairs (`4737796`).
+  - 6 new server-component primitives (`Card`, `Frame`, `Item`, `Alert`, `ButtonGroup`, `Empty`) and 20 atoms / 20 primitives overhauled with `::after` 44×44px hit areas + `MIN_VOID_INPUT_HEIGHT = 32` void inputs (`5ed71a8`).
+  - All 13 eCommerce block families + headers/footers/shell/supporting surfaces overhauled across Waves 3–7 (`3a91b81`, `c890cc3`, `8395e81`, `fc73bee`, `2d01b83`).
+  - `@shopblok/emails` theme sync, optical `PaymentIcon` viewBoxes, compare table header & card alignment (`52628c8`), test alignment (`bd4d7f3`), code-review contrast/hit-box fixes (`77fdcdb`), and Chromium 131+ `<details>` `hidden group-open:*` + Playwright audit fixes (`5d5a0fb`).
+  - **IP / Paywall compliance**: All 87 ReUI eCommerce blocks are Pro-gated on the `Code` tab — **zero paywalls bypassed**; implementation is original code grounded in public `.style-nova` tokens, MIT ReUI primitives, and public live previews.
+- **Verification**:
+  - `pnpm tokens`: 0 drift, 56 colors, 18 primitives, 37 contrast pairs (0 kit overrides; 7 `novaExempt`).
+  - `typecheck`: 11/11; `lint`: 11/11 (0 errors).
+  - Unit/story tests: `@shopblok/ui` 208/208 (6,452 tests), `@shopblok/registry` 14/14 (243), `@shopblok/scripts` 39/39 (811), `@shopblok/storefront` 288/288 (incl. `stories.test.tsx` 1,019 & `ui-strings.test.ts` 934 exact), `@shopblok/emails` 5/5 (51).
+  - Production build (`DESIGN_SYSTEM_ENABLED=true`): 3,350/3,350 static pages, exit 0.
+  - `D168` First-Load JS (`check:first-load`): listings `324.8 / 340 KB gz` (15.2 KB headroom), PDP `323.8 / 339 KB gz` (15.2 KB headroom), 50/50 `keptOut` lazy-island chunks clean.
+  - Playwright 711-cell structural/a11y/D32 audit (`237 × [375, 768, 1440]`): 711/711 HTTP 200, 0 overflow, 0 clipped, 0 sideways, 0 `nestedInteractive`, 0 `undersizedControls`, 0 intercepted hit-boxes (`hitTop=A`), 0 console/page/request errors, 0 non-contrast WCAG 2.2 AA violations, 0 non-exempt contrast bugs (remaining 138 cells are the intentional `novaExempt` `#737373` on `#f5f5f5`/`#f3f3f3` pairs; 9 `hitTop=none` drawer/2px cart-line notes).
+  - Browser visual sign-off: 22/22 PASS on live production build (`5d5a0fb`).
+- **Cleanliness / Deferred**: 0 modified PNGs under `apps/storefront/e2e/__screenshots__/design-system/` or `apps/storefront/public/registry/`, 0 diffs in `apps/storefront/src/payload-types.ts` or `packages/i18n/`. **`D51` CI baseline PNG regeneration (`update-baselines: true`) remains deferred pending owner visual sign-off.**
+
 ## In Progress & Paused Tracks
 
 - **Paused — G11 staging deploy & M7 deploy phase (`T115`, `T116`, `W9` part 1)**: Unblocked by M9 Phase 1 (`T129`–`T131`), paused awaiting owner to run G11 (including creating the Neon `aws-eu-central-1` project per `D172`).
@@ -58,6 +77,7 @@
 
 ## Exact Next Steps
 
-1. **Await owner direction** for:
+1. **Owner visual sign-off on `feat/reui-nova-design-system`** (local, unpushed): approve pushing / opening PR and running `D51` CI baseline PNG regeneration (`update-baselines: true`).
+2. **Await owner direction** for:
    - **G11 staging deploy & M7 deploy phase (`T115`, `T116`, `W9` part 1)** once the owner creates/configures staging accounts (Neon `aws-eu-central-1` per `D172`, Railway, Vercel, Cloudflare R2) and enters tokens.
    - **Windows PC checkpoints (`W8`, `W9` part 2, `W10`)** when the owner chooses to run them locally.
