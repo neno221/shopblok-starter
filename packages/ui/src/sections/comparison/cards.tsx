@@ -83,12 +83,12 @@ function ComparisonCards({
                       return (
                         <div
                           key={`${rowIndex} ${row.label}`}
-                          className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1 border-b border-border py-2.5"
+                          className="flex min-w-0 flex-col gap-0.5 border-b border-border py-2.5"
                         >
                           <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase wrap-anywhere">
                             {row.label}
                           </dt>
-                          <dd className="inline-flex min-w-0 items-start gap-1.5 text-end wrap-anywhere">
+                          <dd className="inline-flex min-w-0 items-start gap-1.5 text-start wrap-anywhere">
                             {value === null ? null : (
                               <CheckIcon
                                 aria-hidden="true"

@@ -14,10 +14,24 @@ export const paymentBrands = Object.keys(paymentMarks) as PaymentBrand[];
 
 type PaymentBrand = keyof typeof paymentMarks;
 
+// Optical viewBoxes inside simple-icons' 24 × 24 coordinate space so all eight marks align at a
+// uniform visual height instead of letting tall portrait marks (Revolut, PayPal, Klarna) dwarf
+// wide wordmarks (Visa, Google Pay). Keeps `payment-marks.ts` identical to `simple-icons`.
+const viewBoxes: Record<PaymentBrand, string> = {
+  visa: "-0.5 5.54 25 12.93",
+  mastercard: "-0.5 2.73 25 18.54",
+  americanexpress: "-0.5 -3 25 30",
+  applepay: "-0.5 2.4 25 19.2",
+  googlepay: "-0.5 4.94 25 14.12",
+  revolut: "1.92 -3 20.16 30",
+  paypal: "1.32 -3 21.36 30",
+  klarna: "-0.5 -0.9 25 25.81",
+};
+
 const sizes = {
-  sm: "size-6",
-  md: "size-8",
-  lg: "size-10",
+  sm: "h-4 w-auto",
+  md: "h-5 w-auto",
+  lg: "h-6 w-auto",
 } as const;
 
 type PaymentIconProps = Omit<React.ComponentProps<"svg">, "role" | "aria-label" | "children"> & {
@@ -34,7 +48,7 @@ function PaymentIcon({ brand, label, size = "md", className, ...props }: Payment
       data-brand={brand}
       role="img"
       aria-label={label}
-      viewBox="0 0 24 24"
+      viewBox={viewBoxes[brand]}
       xmlns="http://www.w3.org/2000/svg"
       className={cn("shrink-0 fill-current", sizes[size], className)}
       {...props}

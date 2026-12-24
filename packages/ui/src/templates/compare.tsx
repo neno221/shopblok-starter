@@ -193,9 +193,7 @@ function CompareTemplate({
               )}
             >
               <XIcon aria-hidden="true" className="size-4" />
-              <VisuallyHidden>
-                {copy.compare.remove}: {full.title}
-              </VisuallyHidden>
+              <VisuallyHidden>{`${copy.compare.remove} ${full.title}`}</VisuallyHidden>
             </NextLink>
           );
         }}

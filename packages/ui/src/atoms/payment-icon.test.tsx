@@ -25,6 +25,9 @@ describe("PaymentIcon", () => {
     const image = screen.getByRole("img", { name: `Pay with ${brand}` });
     expect(image.tagName.toLowerCase()).toBe("svg");
     expect(image.getAttribute("class")).toContain("fill-current");
+    expect(image.getAttribute("class")).toContain("h-5");
+    expect(image.getAttribute("class")).toContain("w-auto");
+    expect(image.getAttribute("viewBox")).toMatch(/^-?\d+(?:\.\d+)? -?\d+(?:\.\d+)? \d+(?:\.\d+)? \d+(?:\.\d+)?$/);
     const path = container.querySelector("path");
     expect(path?.getAttribute("d")?.length).toBeGreaterThan(50);
     // One path, no colour of its own: the mark follows the text's colour.

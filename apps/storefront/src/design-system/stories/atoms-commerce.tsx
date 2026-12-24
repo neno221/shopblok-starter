@@ -558,10 +558,11 @@ export const commerceAtomStories = {
     ],
   },
   "atoms/swatch": {
-    summary: "One colour (or image) of a product's colour option, as a 44 px button.",
+    summary:
+      "One colour (or image) of a product's colour option, visually 28 px (18/28/32 px) with an invisible 44 px ::after hit area.",
     a11y: [
       "A button with aria-pressed, named by `label`. M2's VariantSelector adds radio semantics around a group of them.",
-      "44 × 44 px (D32) around a 32 px disc. Selected is a thicker edge as well as a colour (WCAG 1.4.1).",
+      "Visually 28 px by default (18/28/32 px) with an invisible 44 × 44 px ::after hit area (D32). Selected adds a thicker ring as well as a colour (WCAG 1.4.1).",
       "Unavailable is struck through and adds `unavailableLabel` to the name; it stays reachable so a reader can be told. Disabled cannot be used.",
     ],
     live: (ctx) => (
@@ -692,11 +693,12 @@ export const commerceAtomStories = {
     ],
   },
   "atoms/size-pill": {
-    summary: "One size option as a pill, at least 44 × 44 px.",
+    summary:
+      "One size option as a pill, visually 36 px tall (min-w-12) with an invisible 44 px ::after vertical hit area.",
     a11y: [
       "A button with aria-pressed. M2's VariantSelector adds radio semantics around a group of them.",
       "Selected is a solid fill, unavailable is struck through and adds `unavailableLabel` to the name (WCAG 1.4.1). Unavailable stays reachable; disabled cannot be used.",
-      "At least 44 × 44 px (D32); a long label wraps.",
+      "Visually 36 px tall (min-h-9 min-w-12) with an invisible 44 px ::after vertical hit area (D32); a long label wraps.",
     ],
     live: (ctx) => (
       <div className={row}>

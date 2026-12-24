@@ -117,5 +117,6 @@ describe("CompareTemplate", () => {
     expect(removeLinks).toHaveLength(3);
     expect(removeLinks[0]!.getAttribute("href")).toBe("/en/compare?ids=prod_2");
     expect(removeLinks[0]!.dataset.productId).toBe("prod_1");
+    expect(removeLinks[0]!.textContent).toBe(`${copy.compare.remove} Linen Shirt`);
   });
 });
