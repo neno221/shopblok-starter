@@ -5,7 +5,13 @@
 // and its words from `catalogs[ctx.locale].templates`. The states draw the template alone. The DS
 // frame is the page's `<main>`, so a template is drawn as a `div` here (`as="div"`) with an id of
 // its own, which the live header's skip link targets. Every link is drawn with `prefetch={false}`.
-import { commerceFixtures, fixtureNow, markets, pageFixtures } from "@shopblok/fixtures";
+import {
+  commerceFixtures,
+  fixtureNow,
+  markets,
+  pageFixtures,
+  sectionFixtures,
+} from "@shopblok/fixtures";
 import { catalogs } from "@shopblok/i18n";
 import type { EntryId } from "@shopblok/registry";
 import { Button } from "@shopblok/ui/atoms/button";
@@ -859,12 +865,9 @@ function compare(ctx: DsContext, mainId: string, state: "filled" | "empty") {
     <CompareTemplate
       title={copy.compare.title}
       products={products}
-      rows={[
-        {
-          label: catalog.sections.comparison.price,
-          values: products.map((p) => p.title),
-        },
-      ]}
+      // The comparison section's own attribute rows (material, care), one value per column: the
+      // template draws price and availability itself.
+      rows={sectionFixtures[ctx.locale].comparison.section.rows.slice(1)}
       storeHref={storeHref}
       copy={copy}
       locale={lang(ctx)}

@@ -303,8 +303,9 @@ describe("AccountTemplate", () => {
       expect(slot("account-order-delivery")?.textContent).toContain(
         order.order.shippingMethod.name,
       );
+      // The receipt's words for a card ("Mastercard ending in 4444"), not its raw brand id.
       expect(slot("account-order-payment")?.textContent).toContain(
-        `•••• ${order.order.payment.last4}`,
+        `ending in ${order.order.payment.last4}`,
       );
     });
 

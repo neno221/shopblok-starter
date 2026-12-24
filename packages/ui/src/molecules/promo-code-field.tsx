@@ -113,7 +113,7 @@ function PromoCodeField({
             >
               {entry.applied.map(({ code, discount }) => (
                 <li key={code} data-slot="promo-code-chip" className="max-w-full">
-                  <span className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-secondary ps-3 pe-1 text-sm leading-snug text-secondary-foreground">
+                  <span className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-2xl bg-secondary ps-3 pe-1 text-sm leading-snug text-secondary-foreground">
                     <span className="min-w-0 py-1 wrap-anywhere">
                       <span className="font-mono font-medium">{code}</span>
                       {discount === undefined ? null : (

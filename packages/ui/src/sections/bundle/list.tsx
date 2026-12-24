@@ -85,6 +85,7 @@ function BundleList({
                   // The row leaves the name a narrow column on a phone (W7 review item 9).
                   lines={3}
                   className="flex-1 text-base"
+                  linkClassName="flex items-center"
                 />
                 <CardPrice
                   product={product}

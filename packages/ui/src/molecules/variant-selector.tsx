@@ -166,7 +166,7 @@ function OptionGroup({
         onValueChange={(next) => {
           if (next !== null) onChoose(next);
         }}
-        className={cn("flex flex-wrap", option.kind === "color" ? "gap-1" : "gap-2")}
+        className={cn("flex flex-wrap", option.kind === "color" ? "-ms-1.5 gap-1" : "gap-2")}
       >
         {option.values.map((candidate) => {
           const selected = candidate.id === chosenValue?.id;

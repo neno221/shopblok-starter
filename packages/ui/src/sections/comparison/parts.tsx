@@ -109,7 +109,7 @@ function ComparisonTable({
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable table container must be keyboard-focusable (axe scrollable-region-focusable)
       tabIndex={0}
       aria-labelledby={captionId}
-      className="@container relative w-full overflow-x-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
+      className="@container relative w-full overflow-x-auto outline-none focus-visible:rounded-md focus-visible:ring-3 focus-visible:ring-ring"
     >
       <table data-slot="comparison-table" className="w-full min-w-xl table-fixed text-sm">
         <caption

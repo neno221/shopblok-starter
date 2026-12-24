@@ -130,7 +130,7 @@ function ReturnRequestForm({
           defaultValue={reason ?? ""}
           aria-invalid={errors.reason === undefined ? undefined : true}
           aria-describedby={errors.reason === undefined ? undefined : reasonErrorId}
-          className="w-full max-w-md"
+          className="w-full"
         >
           <option value="" disabled>
             {copy.reasonPlaceholder}

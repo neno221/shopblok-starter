@@ -141,7 +141,7 @@ function MobileStickyATC({
       )}
     >
       <div className="mx-auto flex w-full max-w-page min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-        <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-3">
+        <div className="flex min-w-0 flex-[1_1_12rem] items-start gap-3">
           {image === undefined ? null : (
             <Image src={image.src} alt="" sizes="48px" ratio="square" className="w-12 shrink-0" />
           )}

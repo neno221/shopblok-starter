@@ -47,7 +47,7 @@ function PromoBannerCountdown({
     >
       <div
         data-slot="promo-banner-countdown"
-        className="mx-auto flex max-w-3xl min-w-0 flex-col items-center gap-5 rounded-xl border bg-card p-6 text-center text-card-foreground md:p-10"
+        className="mx-auto flex max-w-3xl min-w-0 flex-col items-center gap-5 rounded-xl border bg-background p-6 text-center text-foreground md:p-10"
       >
         <h2 className="text-2xl font-semibold text-balance wrap-anywhere md:text-4xl">{heading}</h2>
         <PromoText text={text} className="items-center" />

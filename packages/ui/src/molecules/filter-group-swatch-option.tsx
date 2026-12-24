@@ -58,7 +58,7 @@ function FilterSwatchOption({
     setChecked(defaultChecked);
   }
   return (
-    <div data-slot="filter-swatch-option" className="flex min-h-11 items-center gap-1">
+    <div data-slot="filter-swatch-option" className="flex min-h-11 items-center gap-2">
       <Checkbox.Root
         id={uid}
         nativeButton

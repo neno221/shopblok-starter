@@ -176,7 +176,7 @@ function OrderTable({
               </Heading>
               {status(order)}
             </div>
-            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
+            <dl className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 text-sm">
               <dt className="text-muted-foreground wrap-anywhere">{copy.date}</dt>
               <dd className="text-end wrap-anywhere">{date(order)}</dd>
               <dt className="text-muted-foreground wrap-anywhere">{copy.items}</dt>

@@ -51,7 +51,7 @@ function PromoPopupFrame({
         aria-label={closeLabel}
         data-slot="promo-popup-close"
         onClick={onClose}
-        className="absolute end-1.5 top-1.5"
+        className="absolute end-3 top-3"
       >
         <XIcon aria-hidden="true" />
       </Button>
