@@ -11,15 +11,33 @@ const labels = {
 };
 
 describe("QuantityStepper", () => {
-  it("has an input and two buttons, named by their props, each at least 44 px (D32)", () => {
+  it("has an input and two buttons, named by their props, with non-overlapping 44 px ::after hit areas", () => {
     render(<QuantityStepper {...labels} defaultValue={2} />);
+    const group = document.querySelector("[data-slot=quantity-stepper-group]");
     const input = screen.getByRole("textbox", { name: "Quantity" });
     const minus = screen.getByRole("button", { name: "Decrease quantity" });
     const plus = screen.getByRole("button", { name: "Increase quantity" });
     expect((input as HTMLInputElement).value).toBe("2");
-    expect(input.className).toContain("h-11");
-    expect(minus.className).toContain("size-11");
-    expect(plus.className).toContain("size-11");
+    expect(group?.className).toContain("h-8");
+    expect(minus.className).toContain("w-8");
+    expect(minus.className).toContain("after:-start-[13px]");
+    expect(minus.className).toContain("after:end-0");
+    expect(plus.className).toContain("w-8");
+    expect(plus.className).toContain("after:start-0");
+    expect(plus.className).toContain("after:-end-[13px]");
+  });
+
+  it("supports the compact sm size (28 px) with outer 44 px ::after hit areas", () => {
+    render(<QuantityStepper {...labels} size="sm" defaultValue={1} />);
+    const group = document.querySelector("[data-slot=quantity-stepper-group]");
+    const minus = screen.getByRole("button", { name: "Decrease quantity" });
+    const plus = screen.getByRole("button", { name: "Increase quantity" });
+    expect(group?.className).toContain("h-7");
+    expect(minus.className).toContain("w-7");
+    expect(minus.className).toContain("after:-inset-y-[9px]");
+    expect(minus.className).toContain("after:-start-[17px]");
+    expect(plus.className).toContain("w-7");
+    expect(plus.className).toContain("after:-end-[17px]");
   });
 
   it("steps with the buttons", async () => {
@@ -68,7 +86,7 @@ describe("QuantityStepper", () => {
     expect(input.value).toBe("5");
   });
 
-  it("is reached with Tab at its input (the buttons are for pointers, as the input has the arrows), and draws the ring at full strength", async () => {
+  it("is reached with Tab at its input (the buttons are for pointers, as the input has the arrows), and draws the Nova focus ring", async () => {
     const user = userEvent.setup();
     render(<QuantityStepper {...labels} defaultValue={2} />);
     await user.tab();
@@ -77,8 +95,7 @@ describe("QuantityStepper", () => {
       "-1",
     );
     const group = document.querySelector("[data-slot=quantity-stepper-group]");
-    expect(group?.className).toContain("has-[:focus-visible]:ring-ring");
-    expect(group?.className).not.toContain("ring-ring/");
+    expect(group?.className).toContain("has-[:focus-visible]:ring-ring/50");
   });
 
   it("does nothing when disabled", async () => {

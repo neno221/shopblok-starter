@@ -1,11 +1,11 @@
 // Vendored from shadcn/ui (`shadcn add input-group`, CLI 4.21.4, style base-vega), 2026-10-17. MIT,
-// see packages/ui/NOTICE.md. Edited (SETUP.md, "Primitives (T31)"): the group is at least 44 px
-// tall around the 44 px Input (D32), an addon that holds a button has no vertical padding, and
-// `InputGroupButton` has two sizes, `default` and `icon` (44 px tall, 44 × 44), instead of the
-// kit's four under 44 px, and may shrink so a long label wraps; the focus ring is at full strength
-// (D35) with no ring tint when invalid (the destructive border marks it); logical properties
-// (`ps-`, `pe-`, `-ms-`, `-me-`); light only (no `dark:`). A client component because
-// `InputGroupAddon` has a click handler (a click on the addon's padding focuses the input).
+// see packages/ui/NOTICE.md. Edited for ReUI Nova (and SETUP.md "Primitives (T31)"): the group is
+// `min-h-8 rounded-lg border border-input bg-transparent` around the `h-8` InputGroupInput, an
+// addon that holds a button has no vertical padding, and `InputGroupButton` keeps `default` and
+// `icon` sizes and may shrink so a long label wraps; focus ring uses Nova `ring-3 ring-ring/50`
+// with no ring tint when invalid (the destructive border marks it); logical properties (`ps-`,
+// `pe-`, `-ms-`, `-me-`); light only (no `dark:`). A client component because `InputGroupAddon`
+// has a click handler (a click on the addon's padding focuses the input).
 "use client";
 
 import * as React from "react";
@@ -22,7 +22,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="input-group"
       role="group"
       className={cn(
-        "group/input-group relative flex min-h-11 w-full min-w-0 items-center rounded-md border border-input shadow-xs transition-[color,box-shadow] outline-none in-data-[slot=combobox-content]:focus-within:border-inherit in-data-[slot=combobox-content]:focus-within:ring-0 has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-control]:focus-visible]:ring-ring has-[[data-slot][aria-invalid=true]]:border-destructive has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:flex-col has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pe-1.5 has-[>[data-align=inline-start]]:[&>input]:ps-1.5",
+        "group/input-group relative flex min-h-8 w-full min-w-0 items-center rounded-lg border border-input bg-transparent transition-[color,box-shadow] outline-none in-data-[slot=combobox-content]:focus-within:border-inherit in-data-[slot=combobox-content]:focus-within:ring-0 has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/50 has-[[data-slot][aria-invalid=true]]:border-destructive has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:flex-col has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pe-1.5 has-[>[data-align=inline-start]]:[&>input]:ps-1.5",
         className,
       )}
       {...props}
@@ -117,7 +117,7 @@ function InputGroupInput({ className, ...props }: React.ComponentProps<"input">)
     <Input
       data-slot="input-group-control"
       className={cn(
-        "flex-1 rounded-none border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0",
+        "h-8 flex-1 rounded-none border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0",
         className,
       )}
       {...props}

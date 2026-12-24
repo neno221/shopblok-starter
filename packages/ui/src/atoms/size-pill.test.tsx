@@ -5,11 +5,13 @@ import { CLIPPING_CLASSES, longLabels } from "../test-support/long-labels";
 import { SizePill } from "./size-pill";
 
 describe("SizePill", () => {
-  it("is a button named by its text, at least 44 × 44 px (D32)", () => {
+  it("is a rectangular button tile named by its text with a 44 px vertical ::after hit area", () => {
     render(<SizePill>M</SizePill>);
     const pill = screen.getByRole("button", { name: "M" });
-    expect(pill.className).toContain("min-h-11");
-    expect(pill.className).toContain("min-w-11");
+    expect(pill.className).toContain("min-h-9");
+    expect(pill.className).toContain("min-w-12");
+    expect(pill.className).toContain("rounded-lg");
+    expect(pill.className).toContain("after:-inset-y-[5px]");
     expect(pill.getAttribute("aria-pressed")).toBe("false");
   });
 
@@ -87,17 +89,16 @@ describe("SizePill", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("draws the ring at full strength when focused", () => {
+  it("draws the Nova focus ring when focused", () => {
     render(<SizePill>M</SizePill>);
     const classes = screen.getByRole("button", { name: "M" }).className;
-    expect(classes).toContain("focus-visible:ring-ring");
-    expect(classes).not.toContain("ring-ring/");
+    expect(classes).toContain("focus-visible:ring-ring/50");
   });
 
   it.each(longLabels)("wraps a long %s label instead of cutting it", (_locale, strings) => {
     render(<SizePill>{strings.optionLabel}</SizePill>);
     const pill = screen.getByRole("button", { name: strings.optionLabel });
     expect(pill.className).not.toMatch(CLIPPING_CLASSES);
-    expect(pill.className).toContain("min-h-11");
+    expect(pill.className).toContain("min-h-9");
   });
 });

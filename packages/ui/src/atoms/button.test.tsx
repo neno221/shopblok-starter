@@ -5,45 +5,60 @@ import { CLIPPING_CLASSES, longLabels } from "../test-support/long-labels";
 import { Button, buttonVariants } from "./button";
 
 describe("Button", () => {
-  it("is a button named by its label, at least 44 px tall (D32)", () => {
+  it("is a button named by its label, 32 px visually with a 44 px ::after hit area", () => {
     render(<Button>Add to cart</Button>);
     const button = screen.getByRole("button", { name: "Add to cart" });
-    expect(button.className).toContain("min-h-11");
+    expect(button.className).toContain("min-h-8");
+    expect(button.className).toContain("after:-inset-y-[7px]");
+    expect(button.className).not.toContain("after:pointer-events-none");
     expect(button.getAttribute("data-slot")).toBe("button");
   });
 
-  it("has no size under 44 px: xs, sm, icon-xs and icon-sm are gone", () => {
-    for (const size of ["xs", "sm", "icon-xs", "icon-sm"]) {
-      // @ts-expect-error -- the sizes were removed on purpose (D32).
-      expect(buttonVariants({ size })).not.toMatch(/\bh-(?:6|7|8|9|10)\b|\bsize-(?:6|7|8|9|10)\b/);
-    }
-    expect(buttonVariants({ size: "icon" })).toContain("size-11");
-    expect(buttonVariants({ size: "lg" })).toContain("min-h-12");
+  it("supports all ReUI Nova sizes with exact padding-box ::after 44 px hit areas", () => {
+    expect(buttonVariants({ size: "xs" })).toContain("min-h-6");
+    expect(buttonVariants({ size: "xs" })).toContain("after:-inset-y-[11px]");
+    expect(buttonVariants({ size: "sm" })).toContain("min-h-7");
+    expect(buttonVariants({ size: "sm" })).toContain("after:-inset-y-[9px]");
+    expect(buttonVariants({ size: "default" })).toContain("min-h-8");
+    expect(buttonVariants({ size: "default" })).toContain("after:-inset-y-[7px]");
+    expect(buttonVariants({ size: "lg" })).toContain("min-h-9");
+    expect(buttonVariants({ size: "lg" })).toContain("after:-inset-y-[5px]");
+    expect(buttonVariants({ size: "icon-xs" })).toContain("size-6");
+    expect(buttonVariants({ size: "icon-xs" })).toContain("after:-inset-[11px]");
+    expect(buttonVariants({ size: "icon-sm" })).toContain("size-7");
+    expect(buttonVariants({ size: "icon-sm" })).toContain("after:-inset-[9px]");
+    expect(buttonVariants({ size: "icon" })).toContain("size-8");
+    expect(buttonVariants({ size: "icon" })).toContain("after:-inset-[7px]");
+    expect(buttonVariants({ size: "icon-lg" })).toContain("size-9");
+    expect(buttonVariants({ size: "icon-lg" })).toContain("after:-inset-[5px]");
+    expect(buttonVariants({ size: "icon" })).not.toContain("after:inset-x-0");
   });
 
-  it("is reached with Tab, draws the ring at full strength and fires on Enter and Space", async () => {
+  it("is reached with Tab, draws the Nova focus ring and fires on Enter and Space", async () => {
     const onClick = vi.fn();
     const user = userEvent.setup();
     render(<Button onClick={onClick}>Pay</Button>);
     await user.tab();
     const button = screen.getByRole("button", { name: "Pay" });
     expect(document.activeElement).toBe(button);
-    expect(button.className).toContain("focus-visible:ring-ring");
-    expect(button.className).not.toContain("ring-ring/");
+    expect(button.className).toContain("focus-visible:ring-ring/50");
     await user.keyboard("{Enter}");
     await user.keyboard(" ");
     expect(onClick).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the full-strength ring on the destructive variant and when invalid (D35)", () => {
+  it("uses the destructive focus ring on destructive and destructive-solid variants", () => {
     render(
       <Button variant="destructive" aria-invalid>
         Remove
       </Button>,
     );
     const classes = screen.getByRole("button").className;
-    expect(classes).toContain("focus-visible:ring-ring");
-    expect(classes).not.toMatch(/ring-[a-z-]+\/\d/);
+    expect(classes).toContain("focus-visible:ring-destructive/20");
+    expect(classes).toContain("aria-invalid:ring-destructive/20");
+    expect(buttonVariants({ variant: "destructive-solid" })).toContain(
+      "bg-destructive text-destructive-solid-foreground",
+    );
   });
 
   it("changes its fill on hover (default variant)", () => {
@@ -70,10 +85,14 @@ describe("Button", () => {
     expect(screen.getByRole("button").className).toContain("aria-invalid:border-destructive");
   });
 
-  it("draws destructive as a solid fill with its foreground token (4.77:1, not the tinted 4.01:1)", () => {
+  it("draws tinted destructive and solid destructive-solid variants", () => {
     expect(buttonVariants({ variant: "destructive" })).toContain(
-      "bg-destructive text-destructive-foreground",
+      "bg-destructive/10 text-destructive",
     );
+    expect(buttonVariants({ variant: "destructive-solid" })).toContain(
+      "bg-destructive text-destructive-solid-foreground",
+    );
+    expect(buttonVariants({ variant: "outline" })).not.toContain("shadow-xs");
   });
 
   it.each(longLabels)("wraps a long %s label instead of cutting it", (_locale, strings) => {

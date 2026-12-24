@@ -18,14 +18,15 @@ describe("Textarea", () => {
     expect(field.className).toContain("min-h-16");
   });
 
-  it("takes focus and new lines, with the ring at full strength", async () => {
+  it("takes focus and new lines, with the Nova focus ring", async () => {
     const user = userEvent.setup();
     render(<Textarea aria-label="Notes" />);
     await user.tab();
     await user.keyboard("one{Enter}two");
     const field = screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement;
     expect(field.value).toBe("one\ntwo");
-    expect(field.className).toContain("focus-visible:ring-ring");
+    expect(field.className).toContain("focus-visible:ring-ring/50");
+    expect(field.className).not.toContain("shadow-xs");
   });
 
   it("ignores typing when disabled", async () => {

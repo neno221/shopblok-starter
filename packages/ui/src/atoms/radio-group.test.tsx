@@ -81,7 +81,7 @@ describe("RadioGroup", () => {
       </RadioGroup>,
     );
     const radio = screen.getByRole("radio", { name: "A" });
-    expect(radio.className).toContain("focus-visible:ring-ring");
+    expect(radio.className).toContain("focus-visible:ring-ring/50");
     expect(radio.className).toContain("aria-invalid:border-destructive");
   });
 

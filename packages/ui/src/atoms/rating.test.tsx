@@ -51,11 +51,10 @@ describe("Rating", () => {
     ]);
   });
 
-  it("draws the empty stars in the full muted-foreground (3:1 for a graphic)", () => {
+  it("draws the empty stars in the border token (ReUI Nova)", () => {
     const { container } = render(<Rating value={1} label="a" />);
     const empty = container.querySelector("[data-slot=rating-star-empty]");
-    expect(empty?.getAttribute("class")).toContain("text-muted-foreground");
-    expect(empty?.getAttribute("class")).not.toMatch(/text-muted-foreground\//);
+    expect(empty?.getAttribute("class")).toContain("text-border");
   });
 
   it("rounds to the nearest half and stays between 0 and the maximum", () => {

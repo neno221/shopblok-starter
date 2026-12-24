@@ -78,11 +78,10 @@ describe("Stepper", () => {
     }
   });
 
-  it("draws the focus ring at full strength, with no tint and no dark variant (D35)", () => {
+  it("draws the Nova focus ring with no dark variant", () => {
     render(<Steps />);
     for (const tab of screen.getAllByRole("tab")) {
-      expect(tab.className).toContain("focus-visible:ring-ring");
-      expect(tab.className).not.toMatch(/ring-[a-z-]+\/\d/);
+      expect(tab.className).toContain("focus-visible:ring-ring/50");
       expect(tab.className).not.toMatch(/(?:^|[\s:])dark:/);
     }
   });

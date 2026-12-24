@@ -67,14 +67,13 @@ describe("Breadcrumb", () => {
     }
   });
 
-  it("is reached with Tab link by link and draws the ring at full strength (D35)", async () => {
+  it("is reached with Tab link by link and draws the Nova focus ring", async () => {
     const user = userEvent.setup();
     render(<Trail />);
     await user.tab();
     const home = screen.getByRole("link", { name: "Home" });
     expect(document.activeElement).toBe(home);
-    expect(home.className).toContain("focus-visible:ring-ring");
-    expect(home.className).not.toMatch(/ring-[a-z-]+\/\d/);
+    expect(home.className).toContain("focus-visible:ring-ring/50");
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole("link", { name: "Shoes" }));
   });
@@ -133,13 +132,12 @@ describe("Breadcrumb", () => {
     expect(document.querySelector("[data-slot=breadcrumb-separator]")?.textContent).toBe("/");
   });
 
-  it("draws no dark variant, no physical direction and no tinted ring", () => {
+  it("draws no dark variant and no physical direction", () => {
     render(<Trail />);
     const classes = [...document.querySelectorAll("[class]")]
       .map((element) => element.getAttribute("class"))
       .join(" ");
     expect(classes).not.toMatch(/(?:^|[\s:])dark:/);
-    expect(classes).not.toMatch(/ring-[a-z-]+\/\d/);
     expect(classes).not.toMatch(/(?:^|\s)(?:text-left|[ml][lr]-\d)/);
   });
 

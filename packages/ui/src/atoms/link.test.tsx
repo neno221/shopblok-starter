@@ -64,14 +64,13 @@ describe("Link", () => {
     expect(screen.getByRole("link", { name: "Inline" }).className).not.toContain("min-h-11");
   });
 
-  it("is reached with Tab and draws the ring at full strength", async () => {
+  it("is reached with Tab and draws the Nova focus ring", async () => {
     const user = userEvent.setup();
     render(<Link href="/a">Here</Link>);
     await user.tab();
     const link = screen.getByRole("link", { name: "Here" });
     expect(document.activeElement).toBe(link);
-    expect(link.className).toContain("focus-visible:ring-ring");
-    expect(link.className).not.toContain("ring-ring/");
+    expect(link.className).toContain("focus-visible:ring-ring/50");
   });
 
   it.each(longLabels)("wraps a long %s label instead of cutting it", (_locale, strings) => {

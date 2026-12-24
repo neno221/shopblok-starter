@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ScrollArea, ScrollBar } from "./scroll-area";
 
 describe("ScrollArea", () => {
-  it("renders its content in a viewport whose focus ring is at full strength (D35)", () => {
+  it("renders its content in a viewport with the Nova focus ring", () => {
     render(
       <ScrollArea className="h-24">
         <p>Sizing chart</p>
@@ -13,8 +13,7 @@ describe("ScrollArea", () => {
     const viewport = document.querySelector("[data-slot=scroll-area-viewport]");
     expect(viewport?.textContent).toBe("Sizing chart");
     expect(screen.getByText("Sizing chart")).toBeTruthy();
-    expect(viewport?.className).toContain("focus-visible:ring-ring");
-    expect(viewport?.className).not.toContain("ring-ring/");
+    expect(viewport?.className).toContain("focus-visible:ring-ring/50");
     expect(viewport?.className).not.toContain("outline-1");
   });
 

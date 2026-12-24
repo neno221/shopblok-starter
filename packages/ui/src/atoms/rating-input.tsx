@@ -91,8 +91,8 @@ function RatingInput({
               htmlFor={starId}
               data-slot="rating-input-star"
               className={cn(
-                "relative flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground transition-colors",
-                "has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring",
+                "relative flex min-h-11 min-w-11 items-center justify-center rounded-lg text-border transition-colors",
+                "has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50",
                 "has-[input:checked]:[&_svg]:fill-rating has-[input:checked]:[&_svg]:text-rating",
                 "has-[~label_input:checked]:[&_svg]:fill-rating has-[~label_input:checked]:[&_svg]:text-rating",
                 disabled

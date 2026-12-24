@@ -11,7 +11,19 @@ describe("Chip", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("has a remove button named by removeLabel, with a 44 × 44 px box (D32)", async () => {
+  it("supports active selected pill styling", () => {
+    render(
+      <Chip selected data-testid="chip">
+        Active
+      </Chip>,
+    );
+    const chip = screen.getByTestId("chip");
+    expect(chip.getAttribute("data-selected")).toBe("");
+    expect(chip.className).toContain("bg-primary");
+    expect(chip.className).toContain("text-primary-foreground");
+  });
+
+  it("has a remove button named by removeLabel, with a 44 × 44 px ::after hit area", async () => {
     const onRemove = vi.fn();
     const user = userEvent.setup();
     render(
@@ -20,12 +32,13 @@ describe("Chip", () => {
       </Chip>,
     );
     const button = screen.getByRole("button", { name: "Remove" });
-    expect(button.className).toContain("size-11");
+    expect(button.className).toContain("size-6");
+    expect(button.className).toContain("after:-inset-[10px]");
     await user.click(button);
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 
-  it("is reached with Tab and removed with Enter or Space, the ring at full strength", async () => {
+  it("is reached with Tab and removed with Enter or Space, with the Nova focus ring", async () => {
     const onRemove = vi.fn();
     const user = userEvent.setup();
     render(
@@ -36,7 +49,7 @@ describe("Chip", () => {
     await user.tab();
     const button = screen.getByRole("button", { name: "Remove" });
     expect(document.activeElement).toBe(button);
-    expect(button.className).toContain("focus-visible:ring-ring");
+    expect(button.className).toContain("focus-visible:ring-ring/50");
     await user.keyboard("{Enter}");
     await user.keyboard(" ");
     expect(onRemove).toHaveBeenCalledTimes(2);
@@ -50,7 +63,7 @@ describe("Chip", () => {
   });
 
   describe("removed by a link (removeHref, T33)", () => {
-    it("has a link named by removeLabel in place of the button, with the same 44 × 44 px box", () => {
+    it("has a link named by removeLabel in place of the button, with the same 44 × 44 px ::after hit area", () => {
       render(
         <Chip removeHref="/us/store?size=m" removeLabel="Remove Color: Black" prefetch={false}>
           Color: Black
@@ -59,24 +72,23 @@ describe("Chip", () => {
       const link = screen.getByRole("link", { name: "Remove Color: Black" });
       expect(link.getAttribute("href")).toBe("/us/store?size=m");
       expect(link.getAttribute("data-slot")).toBe("chip-remove");
-      expect(link.className).toContain("size-11");
-      expect(link.className).toContain("focus-visible:ring-ring");
-      expect(link.className).not.toContain("ring-ring/");
+      expect(link.className).toContain("size-6");
+      expect(link.className).toContain("after:-inset-[10px]");
+      expect(link.className).toContain("focus-visible:ring-ring/50");
       expect(screen.queryByRole("button")).toBeNull();
       // The cross is a picture: the name is the link's.
       expect(link.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     });
 
-    it("keeps the chip 32 px tall and trims the end padding, as the button does", () => {
+    it("keeps the chip 28 px tall and trims the end padding, as the button does", () => {
       render(
         <Chip removeHref="/store" removeLabel="Remove" data-testid="chip">
           A
         </Chip>,
       );
       const chip = screen.getByTestId("chip");
-      expect(chip.className).toContain("min-h-8");
-      expect(chip.className).toContain("pe-1");
-      expect(screen.getByRole("link").className).toContain("-my-1.5");
+      expect(chip.className).toContain("min-h-7");
+      expect(chip.className).toContain("pe-0.5");
     });
 
     it("is reached with Tab, and nothing else in the chip is a control", async () => {

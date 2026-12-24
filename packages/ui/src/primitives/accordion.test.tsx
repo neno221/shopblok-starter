@@ -22,12 +22,12 @@ function Example({ question = "Can I return an item?" }: { question?: string }) 
 }
 
 describe("Accordion", () => {
-  it("has triggers at least 44 px tall (D32), with the ring at full strength (D35)", () => {
+  it("has triggers with Nova min-h-10 and 44 px vertical hit area (D32), and Nova ring-ring/50", () => {
     render(<Example />);
     for (const trigger of screen.getAllByRole("button")) {
-      expect(trigger.className).toContain("min-h-11");
-      expect(trigger.className).toContain("focus-visible:ring-ring");
-      expect(trigger.className).not.toContain("ring-ring/");
+      expect(trigger.className).toContain("min-h-10");
+      expect(trigger.className).toContain("after:-inset-y-[3px]");
+      expect(trigger.className).toContain("focus-visible:ring-ring/50");
       expect(trigger.className).toContain("text-start");
       expect(trigger.className).not.toMatch(/text-left|dark:/);
     }

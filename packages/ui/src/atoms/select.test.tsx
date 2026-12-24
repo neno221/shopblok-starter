@@ -36,10 +36,12 @@ function Sizes({
 }
 
 describe("Select", () => {
-  it("is a combobox 44 px tall (D32) whose value says it truncates (D34)", () => {
+  it("is a combobox 32 px visually with a 44 px ::after hit area whose value says it truncates (D34)", () => {
     render(<Sizes />);
     const trigger = screen.getByRole("combobox", { name: "Size" });
-    expect(trigger.className).toContain("h-11");
+    expect(trigger.className).toContain("min-h-8");
+    expect(trigger.className).toContain("after:-inset-y-[7px]");
+    expect(trigger.className).not.toContain("shadow-xs");
     expect(trigger.querySelector("[data-slot=select-value]")?.hasAttribute("data-truncate")).toBe(
       true,
     );
@@ -52,7 +54,7 @@ describe("Select", () => {
     await user.tab();
     const trigger = screen.getByRole("combobox", { name: "Size" });
     expect(document.activeElement).toBe(trigger);
-    expect(trigger.className).toContain("focus-visible:ring-ring");
+    expect(trigger.className).toContain("focus-visible:ring-ring/50");
     await user.keyboard("{ArrowDown}");
     const listbox = await screen.findByRole("listbox");
     expect(listbox).toBeTruthy();
@@ -64,13 +66,13 @@ describe("Select", () => {
     await waitFor(() => expect(trigger.textContent).toContain("Medium"));
   });
 
-  it("gives each option at least 44 px (D32)", async () => {
+  it("gives each option ReUI Nova compact height", async () => {
     const user = userEvent.setup();
     render(<Sizes />);
     await user.click(screen.getByRole("combobox", { name: "Size" }));
     const options = await screen.findAllByRole("option");
     expect(options).toHaveLength(3);
-    for (const option of options) expect(option.className).toContain("min-h-11");
+    for (const option of options) expect(option.className).toContain("min-h-8");
   });
 
   it("does not open when disabled", async () => {

@@ -55,7 +55,7 @@ describe("Field", () => {
     expect(within(group).getByRole("textbox", { name: "Street" })).toBeTruthy();
   });
 
-  it("a label around a choice control toggles it, and its ring is at full strength (D35)", () => {
+  it("a label around a choice control toggles it, and uses the Nova focus ring", () => {
     render(
       <Field orientation="horizontal">
         <Checkbox id="gift" />
@@ -64,12 +64,11 @@ describe("Field", () => {
     );
     const label = screen.getByText("Gift wrap");
     expect(label.getAttribute("data-slot")).toBe("field-label");
-    expect(label.className).toContain("has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring");
-    expect(label.className).not.toMatch(/ring-ring\/\d/);
+    expect(label.className).toContain("has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring/50");
     expect(screen.getByRole("checkbox", { name: "Gift wrap" })).toBeTruthy();
   });
 
-  it("has no dark variant, no physical direction and no tinted ring in what it renders", () => {
+  it("has no dark variant and no physical direction in what it renders", () => {
     const { container } = render(
       <FieldSet>
         <FieldLegend>Legend</FieldLegend>
@@ -87,7 +86,6 @@ describe("Field", () => {
       .map((element) => element.className)
       .join(" ");
     expect(classes).not.toMatch(/(?:^|[\s:])dark:/);
-    expect(classes).not.toMatch(/ring-[a-z-]+\/\d/);
     expect(classes).not.toMatch(/(?:^|\s)(?:text-left|ml-\d|mr-\d|pl-\d|pr-\d)/);
     expect(container.querySelector("[data-slot=field-description]")?.className).toContain(
       "text-start",

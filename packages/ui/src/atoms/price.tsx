@@ -46,7 +46,7 @@ function Price({
   ...props
 }: PriceProps) {
   const classes = cn(
-    "inline-flex flex-wrap items-baseline gap-x-2 font-medium tabular-nums",
+    "inline-flex flex-wrap items-baseline gap-x-2 font-semibold tabular-nums",
     sizes[size],
     className,
   );
@@ -63,7 +63,7 @@ function Price({
         <VisuallyHidden>{saleLabel} </VisuallyHidden>
         {formatMoney(amount, currency, locale)}
       </span>
-      <s data-slot="price-original" className="text-sm font-normal text-price-original">
+      <s data-slot="price-original" className="text-sm font-normal text-price-original line-through">
         <VisuallyHidden>{originalLabel} </VisuallyHidden>
         {formatMoney(original, currency, locale)}
       </s>

@@ -19,10 +19,12 @@ function Sizes(props: React.ComponentProps<typeof NativeSelect>) {
 }
 
 describe("NativeSelect", () => {
-  it("is a combobox named by its label, 44 px tall (D32), and says it truncates (D34)", () => {
+  it("is a combobox named by its label, 32 px tall (ReUI Nova), and says it truncates (D34)", () => {
     render(<Sizes />);
     const select = screen.getByRole("combobox", { name: "Size" });
-    expect(select.className).toContain("h-11");
+    expect(select.className).toContain("h-8");
+    expect(select.className).toContain("rounded-lg");
+    expect(select.className).not.toContain("shadow-xs");
     expect(select.hasAttribute("data-truncate")).toBe(true);
   });
 
@@ -42,7 +44,7 @@ describe("NativeSelect", () => {
     expect(document.activeElement).toBe(select);
     await user.selectOptions(select, "l");
     expect(select.value).toBe("l");
-    expect(select.className).toContain("focus-visible:ring-ring");
+    expect(select.className).toContain("focus-visible:ring-ring/50");
   });
 
   it("is disabled", () => {

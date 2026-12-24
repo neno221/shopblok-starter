@@ -46,27 +46,27 @@ describe("Slider", () => {
     render(<Slider defaultValue={[10]} />);
   });
 
-  it("gives each thumb a 44 × 44 hit area around its 16 px circle, and the control 44 px (D32)", () => {
+  it("gives each thumb a 44 × 44 hit area around its 12 px circle, and the control 44 px (D32)", () => {
     render(<Slider defaultValue={[20, 80]} getThumbLabel={getThumbLabel} />);
     const thumb = document.querySelector("[data-slot=slider-thumb]");
-    expect(thumb?.className).toContain("size-4");
-    // 14 px inside the 1 px border + 2 × 15 px (`-inset-[15px]`) = 44 px each way.
+    expect(thumb?.className).toContain("size-3");
+    // 10 px inside the 1 px border + 2 × 17 px (`-inset-[17px]`) = 44 px each way.
     expect(thumb?.className).toContain("after:absolute");
-    expect(thumb?.className).toContain("after:-inset-[15px]");
+    expect(thumb?.className).toContain("after:-inset-[17px]");
     expect(document.querySelector("[data-slot=slider] > div")?.className).toContain(
       "data-[orientation=horizontal]:min-h-11",
     );
   });
 
-  it("draws the thumb on the background token, with the ring at full strength when its input has focus (D35)", () => {
+  it("draws the thumb on the background token, with the Nova ring when its input has focus", () => {
     render(<Slider defaultValue={[50]} getThumbLabel={getThumbLabel} />);
     const classes = document.querySelector("[data-slot=slider-thumb]")?.className ?? "";
     expect(classes).toContain("bg-background");
     expect(classes).not.toMatch(/bg-(?:white|black)/);
-    expect(classes).toContain("ring-ring");
-    expect(classes).not.toMatch(/ring-ring\/\d/);
+    expect(classes).toContain("border-ring");
+    expect(classes).toContain("ring-ring/50");
     // Focus is on the `<input>` inside the thumb, so the thumb has to ask for it with `has-`.
-    expect(classes).toContain("has-[:focus-visible]:ring-4");
+    expect(classes).toContain("has-[:focus-visible]:ring-3");
     expect(classes).not.toMatch(/(?:^|\s)focus-visible:ring/);
     expect(classes).not.toMatch(/(?:^|[\s:])dark:/);
   });
@@ -89,8 +89,8 @@ describe("Slider", () => {
       const track = parts[1];
       expect(track?.className).toContain(
         orientation === "horizontal"
-          ? "data-[orientation=horizontal]:h-1.5"
-          : "data-[orientation=vertical]:w-1.5",
+          ? "data-[orientation=horizontal]:h-1"
+          : "data-[orientation=vertical]:w-1",
       );
     },
   );

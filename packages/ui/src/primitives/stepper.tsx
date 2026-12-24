@@ -325,7 +325,7 @@ function StepperTrigger({ className, children, tabIndex, render, ...props }: Ste
     "data-state": state,
     "data-loading": isLoading,
     className: cn(
-      "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-start outline-none focus-visible:z-10 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60",
+      "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-start outline-none focus-visible:z-10 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-60",
       "gap-2.5 rounded-full",
       className,
     ),
@@ -351,7 +351,7 @@ function StepperIndicator({ children, className }: React.ComponentProps<"div">) 
       data-slot="stepper-indicator"
       data-state={state}
       className={cn(
-        "border-background bg-accent text-accent-foreground data-[state=completed]:bg-primary data-[state=completed]:text-primary-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground relative flex size-6 shrink-0 items-center justify-center overflow-hidden",
+        "relative flex size-6 shrink-0 items-center justify-center overflow-hidden border-background bg-accent text-accent-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-2 data-[state=active]:ring-offset-background data-[state=completed]:bg-primary data-[state=completed]:text-primary-foreground",
         "rounded-full text-xs",
         className,
       )}
@@ -380,7 +380,7 @@ function StepperSeparator({ className }: React.ComponentProps<"div">) {
       data-slot="stepper-separator"
       data-state={state}
       className={cn(
-        "bg-muted rounded-sm m-0.5 group-data-[orientation=horizontal]/stepper-nav:h-0.5 group-data-[orientation=horizontal]/stepper-nav:flex-1 group-data-[orientation=vertical]/stepper-nav:h-12 group-data-[orientation=vertical]/stepper-nav:w-0.5",
+        "m-0.5 rounded-full bg-border group-data-[orientation=horizontal]/stepper-nav:h-px group-data-[orientation=horizontal]/stepper-nav:flex-1 group-data-[orientation=vertical]/stepper-nav:h-12 group-data-[orientation=vertical]/stepper-nav:w-px",
         className,
       )}
     />
@@ -408,7 +408,7 @@ function StepperDescription({ children, className }: React.ComponentProps<"div">
     <div
       data-slot="stepper-description"
       data-state={state}
-      className={cn("text-muted-foreground text-sm", className)}
+      className={cn("text-xs text-muted-foreground", className)}
     >
       {children}
     </div>

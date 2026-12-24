@@ -38,7 +38,7 @@ const starVariants = cva("", {
   },
 });
 
-const valueVariants = cva("text-muted-foreground", {
+const valueVariants = cva("font-medium text-muted-foreground tabular-nums", {
   variants: {
     size: {
       sm: "text-xs",
@@ -83,7 +83,7 @@ function Rating({ value, max = 5, label, valueText, size, className, ...props }:
             <div key={index} className="relative">
               <StarIcon
                 data-slot="rating-star-empty"
-                className={cn(starVariants({ size }), "text-muted-foreground")}
+                className={cn(starVariants({ size }), "text-border")}
               />
               <div
                 className="absolute inset-y-0 start-0 overflow-hidden"

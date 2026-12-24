@@ -35,7 +35,7 @@ describe("ToggleGroup", () => {
     ]);
   });
 
-  it("makes every item at least 44 × 44 px, in both sizes (D32)", () => {
+  it("uses Nova sizing with 44 px vertical hit areas (D32)", () => {
     render(
       <>
         <Sizes />
@@ -45,11 +45,13 @@ describe("ToggleGroup", () => {
     const items = screen.getAllByRole("button");
     expect(items).toHaveLength(6);
     for (const item of items.slice(0, 3)) {
-      expect(item.className).toContain("min-h-11");
-      expect(item.className).toContain("min-w-11");
+      expect(item.className).toContain("min-h-8");
+      expect(item.className).toContain("min-w-8");
+      expect(item.className).toContain("after:-inset-y-[7px]");
     }
     for (const item of items.slice(3)) {
-      expect(item.className).toContain("min-h-12");
+      expect(item.className).toContain("min-h-9");
+      expect(item.className).toContain("after:-inset-y-[5px]");
     }
   });
 
@@ -132,8 +134,8 @@ describe("ToggleGroup", () => {
     render(<Sizes spacing={0} variant="outline" />);
     const [first] = screen.getAllByRole("button");
     const classes = first?.className ?? "";
-    expect(classes).toContain("data-[spacing=0]:first:rounded-s-md");
-    expect(classes).toContain("data-[spacing=0]:last:rounded-e-md");
+    expect(classes).toContain("data-[spacing=0]:first:rounded-s-lg");
+    expect(classes).toContain("data-[spacing=0]:last:rounded-e-lg");
     expect(classes).toContain("data-[spacing=0]:data-[variant=outline]:border-s-0");
     expect(classes).toContain("data-[spacing=0]:data-[variant=outline]:first:border-s");
     expect(classes).not.toMatch(/rounded-[lr]-|border-[lr](?:-|\s|$)/);
@@ -155,11 +157,10 @@ describe("ToggleGroup", () => {
     expect(html).not.toContain("data-[state=on]");
   });
 
-  it("draws the focus ring at full strength, with no dark variant", () => {
+  it("draws the Nova focus ring with no dark variant", () => {
     render(<Sizes variant="outline" />);
     for (const item of screen.getAllByRole("button")) {
-      expect(item.className).toContain("focus-visible:ring-ring");
-      expect(item.className).not.toMatch(/ring-[a-z-]+\/\d/);
+      expect(item.className).toContain("focus-visible:ring-ring/50");
       expect(item.className).not.toMatch(/(?:^|[\s:])dark:/);
     }
   });

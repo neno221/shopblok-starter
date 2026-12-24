@@ -6,13 +6,22 @@ import { Label } from "./label";
 import { Switch } from "./switch";
 
 describe("Switch", () => {
-  it("keeps the kit's track and a 44 px tall hit area (D32)", () => {
-    render(<Switch aria-label="Newsletter" />);
+  it("keeps the kit's track and exact 44 px padding-box ::after hit areas", () => {
+    render(
+      <>
+        <Switch aria-label="Newsletter" />
+        <Switch aria-label="Compact" size="sm" />
+      </>,
+    );
     const control = screen.getByRole("switch", { name: "Newsletter" });
     expect(control.className).toContain("w-[32px]");
-    // 18.4 px + 2 × 13 px = 44.4 px tall, 32 px + 2 × 6 px = 44 px wide.
-    expect(control.className).toContain("after:-inset-y-[13px]");
-    expect(control.className).toContain("after:-inset-x-1.5");
+    // 16.4 px padding box + 2 × 14 px = 44.4 px tall, 30 px + 2 × 7 px = 44 px wide.
+    expect(control.className).toContain("after:-inset-y-[14px]");
+    expect(control.className).toContain("after:-inset-x-[7px]");
+    const compact = screen.getByRole("switch", { name: "Compact" });
+    expect(compact.className).toContain("w-[24px]");
+    expect(compact.className).toContain("after:-inset-y-[16px]");
+    expect(compact.className).toContain("after:-inset-x-[11px]");
   });
 
   it("toggles with Space", async () => {
@@ -27,7 +36,7 @@ describe("Switch", () => {
     await user.keyboard(" ");
     expect(control.getAttribute("aria-checked")).toBe("false");
     expect(onCheckedChange).toHaveBeenCalledTimes(2);
-    expect(control.className).toContain("focus-visible:ring-ring");
+    expect(control.className).toContain("focus-visible:ring-ring/50");
   });
 
   it("toggles when its label is clicked", async () => {
