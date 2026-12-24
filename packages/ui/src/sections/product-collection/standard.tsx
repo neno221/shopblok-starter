@@ -14,7 +14,11 @@ import { ProductCarousel } from "@shopblok/ui/organisms/product-carousel-island"
 import { ProductGrid } from "@shopblok/ui/organisms/product-grid";
 import type { SectionsCopy } from "@shopblok/ui/sections/section-copy";
 import { SectionFrame } from "@shopblok/ui/sections/section-frame";
-import { ProductCollectionEmpty, ProductCollectionIntro, ProductCollectionLink } from "./parts";
+import {
+  ProductCollectionEmpty,
+  ProductCollectionHeader,
+  ProductCollectionIntro,
+} from "./parts";
 
 type ProductCollectionSectionProps = ProductCollectionSectionData & {
   copy: Pick<SectionsCopy, "newTab" | "products" | "productCollection" | "tabs">;
@@ -70,13 +74,22 @@ function ProductCollectionStandard({
       slot="product-collection-section"
       data-display={display}
       className={className}
-      innerClassName="flex flex-col gap-6 md:gap-8"
+      innerClassName="flex flex-col gap-6 lg:gap-8"
     >
-      <ProductCollectionIntro heading={heading} intro={intro} />
       {products.length === 0 ? (
-        <ProductCollectionEmpty empty={empty} prefetch={prefetch} />
+        <>
+          <ProductCollectionIntro heading={heading} intro={intro} />
+          <ProductCollectionEmpty empty={empty} prefetch={prefetch} />
+        </>
       ) : (
         <>
+          <ProductCollectionHeader
+            heading={heading}
+            intro={intro}
+            link={link}
+            copy={copy}
+            prefetch={prefetch}
+          />
           <ProductGrid
             products={products}
             variant="standard"
@@ -88,7 +101,6 @@ function ProductCollectionStandard({
             prefetch={prefetch}
             {...(cardActions === undefined ? {} : { cardActions })}
           />
-          <ProductCollectionLink link={link} copy={copy} prefetch={prefetch} />
         </>
       )}
     </SectionFrame>

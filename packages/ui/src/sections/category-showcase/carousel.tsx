@@ -10,6 +10,7 @@
 // component; the carousel primitive is its island.
 import { formatMessage } from "@shopblok/i18n/format";
 import { Image } from "@shopblok/ui/atoms/image";
+import { CarouselPageBadge } from "@shopblok/ui/organisms/product-carousel-client";
 import {
   Carousel,
   CarouselContent,
@@ -18,6 +19,7 @@ import {
   CarouselPrevious,
 } from "@shopblok/ui/primitives/carousel";
 import { SectionFrame, SectionHeading } from "@shopblok/ui/sections/section-frame";
+import { ArrowRightIcon } from "lucide-react";
 import NextLink from "next/link";
 import { useId } from "react";
 import type * as React from "react";
@@ -36,7 +38,8 @@ const OPTIONS: CarouselOptions = {
 };
 
 /** The buttons in the row, not 3 rem outside the box, and focusable when off. */
-const ARROW = "static inset-auto my-0 aria-disabled:pointer-events-none aria-disabled:opacity-50";
+const ARROW =
+  "static inset-auto my-0 rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 function CategoryShowcaseCarousel({
   settings,
@@ -57,7 +60,7 @@ function CategoryShowcaseCarousel({
       settings={settings}
       slot="category-showcase-section"
       className={className}
-      innerClassName="flex flex-col gap-6 md:gap-8"
+      innerClassName="flex flex-col gap-6 lg:gap-8"
     >
       <Carousel
         opts={OPTIONS}
@@ -65,20 +68,29 @@ function CategoryShowcaseCarousel({
         slideRoleDescriptionLabel={words.slide}
         {...namedBy(headingId, heading, copy.categoryShowcase.label)}
         data-slot="category-carousel"
-        className="flex min-w-0 flex-col gap-6"
+        className="flex min-w-0 flex-col gap-5"
       >
-        <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <div className="flex min-w-0 flex-1 basis-48 flex-col gap-3">
+        <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 flex-1 basis-48 flex-col gap-2">
             {heading === undefined ? null : (
-              <SectionHeading id={headingId}>{heading}</SectionHeading>
+              <SectionHeading id={headingId} className="tracking-tight">
+                {heading}
+              </SectionHeading>
             )}
             {intro === undefined ? null : (
-              <p className="max-w-prose text-base text-pretty wrap-anywhere text-muted-foreground">
+              <p className="max-w-prose text-sm text-pretty wrap-anywhere text-muted-foreground md:text-base">
                 {intro}
               </p>
             )}
           </div>
-          <div className="ms-auto flex items-center gap-3">
+          <div className="ms-auto flex flex-wrap items-center gap-2">
+            <CategoryShowcaseLink
+              link={link}
+              copy={copy}
+              prefetch={prefetch}
+              className="me-1 shrink-0"
+            />
+            <CarouselPageBadge />
             <CarouselPrevious
               label={copy.categoryShowcase.previous}
               focusableWhenDisabled
@@ -106,29 +118,32 @@ function CategoryShowcaseCarousel({
                 href={tile.href as LinkHref}
                 prefetch={prefetch}
                 data-slot="category-tile"
-                className="group flex flex-col gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                className="group flex h-full flex-col gap-3 rounded-xl bg-muted/60 p-4 ring-1 ring-foreground/5 transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {tile.image === undefined ? (
-                  <span aria-hidden="true" className="aspect-[3/4] rounded-lg bg-muted" />
+                  <span aria-hidden="true" className="aspect-square w-full rounded-lg bg-muted" />
                 ) : (
                   <Image
                     src={tile.image.src}
                     alt={tile.image.alt}
-                    ratio="tall"
+                    ratio="square"
                     radius="lg"
                     sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-                    imageClassName="transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                    imageClassName="transition-transform duration-500 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                   />
                 )}
-                <span className="min-h-11 text-base font-medium wrap-anywhere underline-offset-4 group-hover:underline">
-                  {tile.label}
+                <span className="flex min-h-11 items-start justify-between gap-2 text-sm font-semibold text-foreground wrap-anywhere underline-offset-4 group-hover:underline">
+                  <span>{tile.label}</span>
+                  <ArrowRightIcon
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                  />
                 </span>
               </NextLink>
             </CarouselItem>
           ))}
         </CarouselContent>
       </Carousel>
-      <CategoryShowcaseLink link={link} copy={copy} prefetch={prefetch} />
     </SectionFrame>
   );
 }

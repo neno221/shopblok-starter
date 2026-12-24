@@ -1,10 +1,11 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, overlay. The title and the price sit
-// over the bottom of a tall picture, on a panel of the page's own background (`bg-background`,
-// opaque: the picture cannot lower the text's contrast, 19.9:1 for the title and 6.4:1 or more
-// for the price tokens). The picture and the panel share one grid cell, so the panel needs no
-// `position`: a positioned panel would become the box the title's link is stretched over. A server
-// component: no state, no event.
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, overlay. ReUI Nova `product-card-10`
+// Fashion Lookbook: full-bleed 4:5 `rounded-xl overflow-hidden` card with a semantic bottom
+// gradient scrim (`from-overlay`) and `overlayTokens` (plus price token remaps) so light overlaid
+// text keeps WCAG AA contrast over bright photos. The picture and panel share one grid cell, so the
+// panel needs no `position` and the stretched link covers the whole card. A server component: no
+// state, no event.
 import { cn } from "@shopblok/ui/lib/utils";
+import { overlayTokens } from "../../sections/overlay-tokens";
 import {
   CardMedia,
   CardPrice,
@@ -29,7 +30,7 @@ function ProductCardOverlay({
     <CardRoot
       product={product}
       variant="overlay"
-      className={cn("grid grid-cols-[minmax(0,1fr)] rounded-xl", className)}
+      className={cn("grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-xl", className)}
       {...props}
     >
       <CardMedia
@@ -43,13 +44,18 @@ function ProductCardOverlay({
       />
       <div
         data-slot="product-card-panel"
-        className="z-10 col-start-1 row-start-1 m-2 flex min-w-0 flex-col gap-1 self-end rounded-lg bg-background p-3 text-foreground shadow-sm"
+        className={cn(
+          "z-10 col-start-1 row-start-1 flex min-w-0 flex-col gap-1 self-end bg-linear-to-t from-overlay via-overlay/90 to-transparent px-4 pt-16 pb-4",
+          overlayTokens,
+          "[--price:var(--overlay-foreground)] [--price-original:var(--overlay-foreground)] [--price-sale:var(--overlay-foreground)]",
+        )}
       >
         <CardTitle
           product={product}
           heading={heading}
           prefetch={prefetch}
-          linkClassName="after:rounded-xl"
+          className="text-overlay-foreground"
+          linkClassName="text-overlay-foreground after:rounded-xl"
         />
         <CardPrice product={product} copy={copy} locale={locale} />
       </div>

@@ -1,7 +1,7 @@
 // Ours (T36, SETUP.md "Footers and site organisms (T36)"; SPEC §9.3's loading skeletons; D46). What a
 // page draws while its content is on the way: four layouts, each shaped like what it stands in
 // for, so that nothing moves when the content arrives (the cumulative layout shift stays at zero):
-// - `product-grid`: ProductCard standard's cards, a 3:4 picture over two lines of title and a
+// - `product-grid`: ProductCard standard's cards, a 4:5 picture over two lines of title and a
 //   price, in a listing's columns (two under `md`, three from `md`, four from `lg`), 8 unless
 //   `items` says. The title's box is the card's 44 px link and the price's the 24 px of a
 //   `text-base` line, so the card is as tall as a real one with a short title (measured in
@@ -48,11 +48,11 @@ const range = (count: number) => Array.from({ length: count }, (_, index) => ind
 
 // --- product-grid ---
 
-/** ProductCard standard's shape: the 3:4 picture, a title of two lines, a price. */
+/** ProductCard standard's shape: the 4:5 picture, a title of two lines, a price. */
 function CardShape() {
   return (
     <div data-slot="loading-skeleton-card" className="flex min-w-0 flex-col gap-3">
-      <Skeleton className="aspect-[3/4] w-full" />
+      <Skeleton className="aspect-[4/5] w-full" />
       <div className="flex min-w-0 flex-col gap-1.5">
         {/* The title is the card's link, 44 px high, with two lines of text in it. */}
         <div className="flex h-11 flex-col gap-1.5 pt-0.5">

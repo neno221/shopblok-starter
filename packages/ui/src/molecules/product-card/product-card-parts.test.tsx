@@ -5,7 +5,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CLIPPING_CLASSES } from "../../test-support/long-labels";
-import { CardBadges } from "./parts";
+import { CardBadges, CardSwatches } from "./parts";
 import { ProductCardCompact } from "./compact";
 import { ProductCardHorizontal } from "./horizontal";
 import { ProductCardImageSwap } from "./image-swap";
@@ -258,13 +258,14 @@ describe("the quick-add variant", () => {
     expect(new Set(names).size).toBe(2);
   });
 
-  it("is a 44 px button across the card's width", () => {
+  it("is a 32 px Nova button with a 44 px hit area across the card's width", () => {
     draw(one);
     const button = screen.getByRole("button");
-    expect(button.className).toContain("min-h-11");
+    expect(button.className).toContain("min-h-8");
+    expect(button.className).toContain("after:-inset-y-[7px]");
     expect(button.className).toContain("w-full");
-    expect(button.className).toContain("focus-visible:ring-ring");
-    expect(button.className).not.toContain("ring-ring/");
+    expect(button.className).toContain("rounded-lg");
+    expect(button.className).toContain("focus-visible:ring-ring/50");
   });
 
   it("is in the idle state by default: enabled, a submit button, nothing announced", () => {
@@ -586,5 +587,38 @@ describe("the image-swap variant", () => {
     expect(root.className.split(/\s+/)).toContain("isolate");
     expect(panel.className.split(/\s+/)).toContain("z-10");
     expect(overlayActions.className.split(/\s+/)).toContain("z-20");
+  });
+
+  it("renders warning-light low-stock badge, 18px active swatch ring, floating swatch pill, and horizontal quick-add", () => {
+    const badgeView = render(<CardBadges badges={[{ kind: "low-stock", label: "Low stock" }]} />);
+    const lowStock = badgeView.container.querySelector("[data-kind=low-stock]") as HTMLElement;
+    expect(lowStock.className).toContain("bg-warning/10");
+    expect(lowStock.className).toContain("text-warning-foreground");
+    badgeView.unmount();
+
+    const activeId = hoodie.swatches[0]!.id;
+    const swatchView = render(
+      <CardSwatches {...setup("en", hoodie)} activeSwatchId={activeId} />,
+    );
+    const activeItem = swatchView.container.querySelector("[data-active]") as HTMLElement;
+    const disc = activeItem.querySelector("[aria-hidden=true]") as HTMLElement;
+    expect(disc.className).toContain("size-4.5");
+    expect(disc.className).toContain("ring-2");
+    expect(disc.className).toContain("ring-ring");
+    expect(disc.className).toContain("ring-offset-2");
+    swatchView.unmount();
+
+    const swapView = render(<ProductCardImageSwap {...setup("en", hoodie)} />);
+    const pill = swapView.container.querySelector("[data-slot=product-card-swatch-pill]");
+    expect(pill?.className).toContain("bg-background/95");
+    expect(pill?.className).toContain("ring-foreground/10");
+    swapView.unmount();
+
+    const horizontalView = render(
+      <ProductCardHorizontal {...setup("en", hoodie)} action="/cart/add" />,
+    );
+    expect(
+      horizontalView.container.querySelector("[data-slot=product-card-quick-add]"),
+    ).not.toBeNull();
   });
 });

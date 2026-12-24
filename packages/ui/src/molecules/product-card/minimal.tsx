@@ -1,7 +1,7 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, minimal. A square picture with square
-// corners, then the title and the price, centred: no rating, no swatches, and no badges but the
-// sold-out mark (a product that cannot be bought says so in every variant). A server component:
-// no state, no event.
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, minimal. ReUI Nova `product-card-1`
+// ultra-clean: centered `flex flex-col gap-2.5`, square `radius="md"` `bg-muted` picture, crisp
+// title and bold tabular-nums price only, with no rating, no swatches, and no badges but sold out.
+// A server component: no state, no event.
 import { cn } from "@shopblok/ui/lib/utils";
 import {
   CardMedia,
@@ -27,14 +27,14 @@ function ProductCardMinimal({
     <CardRoot
       product={product}
       variant="minimal"
-      className={cn("flex flex-col gap-3 text-center", className)}
+      className={cn("flex flex-col gap-2.5 text-center", className)}
       {...props}
     >
       <CardMedia
         product={product}
         sizes={sizes}
         aspect="square"
-        radius="none"
+        radius="md"
         badges={cardBadges(product, copy.card, { soldOutOnly: true })}
         {...(actions === undefined ? {} : { actions })}
       />
@@ -43,7 +43,7 @@ function ProductCardMinimal({
           product={product}
           heading={heading}
           prefetch={prefetch}
-          linkClassName="after:rounded-none"
+          linkClassName="after:rounded-md"
         />
         <CardPrice
           product={product}

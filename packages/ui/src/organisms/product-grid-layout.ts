@@ -8,7 +8,7 @@
 
 /** The listing's columns and gaps: two under `md`, three from `md`, four from `lg`. */
 export const PRODUCT_GRID =
-  "grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 md:gap-x-6 md:gap-y-8 lg:grid-cols-4";
+  "grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-y-10";
 
 /**
  * The width a card's picture is drawn at in those columns, for next/image's `sizes`: a quarter of

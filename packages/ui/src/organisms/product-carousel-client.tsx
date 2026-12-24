@@ -17,6 +17,7 @@
 "use client";
 
 import { formatMessage } from "@shopblok/i18n/format";
+import { Badge } from "@shopblok/ui/atoms/badge";
 import { cn } from "@shopblok/ui/lib/utils";
 import { useCarousel } from "@shopblok/ui/primitives/carousel";
 import { useEffect, useState } from "react";
@@ -87,5 +88,43 @@ function CarouselStatus({ message, count, locale, className }: CarouselStatusPro
   );
 }
 
-export { CarouselStatus };
-export type { CarouselStatusProps };
+type CarouselPageBadgeProps = {
+  className?: string;
+};
+
+/** Decorative `1 / N` secondary badge counter driven by Embla snap count when multiple pages exist. */
+function CarouselPageBadge({ className }: CarouselPageBadgeProps) {
+  const { api } = useCarousel();
+  const [page, setPage] = useState<{ current: number; total: number } | null>(null);
+
+  useEffect(() => {
+    if (!api) return;
+    const sync = () => {
+      const total = api.scrollSnapList().length;
+      setPage(total <= 1 ? null : { current: api.selectedScrollSnap() + 1, total });
+    };
+    sync();
+    api.on("reInit", sync);
+    api.on("select", sync);
+    return () => {
+      api.off("reInit", sync);
+      api.off("select", sync);
+    };
+  }, [api]);
+
+  if (page === null) return null;
+  return (
+    <Badge
+      variant="secondary"
+      size="sm"
+      aria-hidden="true"
+      data-slot="carousel-counter"
+      className={cn("tabular-nums", className)}
+    >
+      {page.current} / {page.total}
+    </Badge>
+  );
+}
+
+export { CarouselPageBadge, CarouselStatus };
+export type { CarouselPageBadgeProps, CarouselStatusProps };

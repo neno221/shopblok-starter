@@ -231,9 +231,9 @@ describe("LoadingSkeleton", () => {
       expect(classes).toContain("grid-cols-2");
       expect(classes).toContain("md:grid-cols-3");
       expect(classes).toContain("lg:grid-cols-4");
-      // The cards' gaps are the listing's: one set of gaps under md, a wider one from md.
+      // The cards' gaps are the listing's: one set of gaps under lg, a wider row gap from lg.
       expect(classes).toEqual(
-        expect.arrayContaining(["gap-x-4", "gap-y-6", "md:gap-x-6", "md:gap-y-8"]),
+        expect.arrayContaining(["gap-x-6", "gap-y-8", "lg:gap-y-10"]),
       );
     });
 
@@ -267,10 +267,10 @@ describe("LoadingSkeleton", () => {
         expect(card.className.split(/\s+/), `real card ${token}`).toContain(token);
         expect(skeleton.className.split(/\s+/), `skeleton ${token}`).toContain(token);
       }
-      // 2. The picture: the real card's frame is 3:4, full width; so is the skeleton's.
+      // 2. The picture: the real card's frame is 4:5, full width; so is the skeleton's.
       const frame = media.querySelector<HTMLElement>("[class*='aspect-']") as HTMLElement;
       const ratio = frame.className.split(/\s+/).find((token) => token.startsWith("aspect-"));
-      expect(ratio).toBe("aspect-[3/4]");
+      expect(ratio).toBe("aspect-[4/5]");
       const picture = skeleton.firstElementChild as HTMLElement;
       expect(picture.getAttribute("data-slot")).toBe("skeleton");
       expect(picture.className.split(/\s+/)).toContain(ratio);

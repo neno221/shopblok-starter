@@ -84,7 +84,7 @@ function ViewToggle({
           data-view={choice.key}
           className={cn(
             buttonVariants({ variant: "outline", size: "icon" }),
-            "aria-[current=true]:border-foreground aria-[current=true]:bg-muted",
+            "aria-[current=true]:border-foreground aria-[current=true]:bg-muted aria-[current=true]:text-foreground",
           )}
         >
           <Icon icon={choice.icon} />
@@ -111,7 +111,7 @@ function ProductToolbar({
   return (
     <div
       data-slot="product-toolbar"
-      className={cn("flex flex-wrap items-center gap-x-3 gap-y-3", className)}
+      className={cn("flex flex-wrap items-center gap-2 sm:gap-3", className)}
       {...props}
     >
       {filters === undefined ? null : (
@@ -124,7 +124,7 @@ function ProductToolbar({
       )}
       <p
         data-slot="product-toolbar-count"
-        className="min-w-0 flex-1 basis-16 text-sm font-medium wrap-anywhere"
+        className="min-w-0 flex-1 basis-16 text-xs font-medium wrap-anywhere text-muted-foreground tabular-nums"
       >
         {formatMessage(copy.count, { count }, locale)}
       </p>

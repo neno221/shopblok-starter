@@ -14,7 +14,7 @@ import NextLink from "next/link";
 import { useId } from "react";
 import type * as React from "react";
 import { ProductGrid } from "@shopblok/ui/organisms/product-grid";
-import { EmptyCollection, ProductCollectionIntro, ProductCollectionLink } from "./parts";
+import { EmptyCollection, ProductCollectionHeader } from "./parts";
 import type { ProductCollectionSectionProps } from "./standard";
 import { ProductCollectionTabsIsland } from "./tabs-island";
 
@@ -56,9 +56,16 @@ function ProductCollectionTabs(props: ProductCollectionSectionProps) {
       settings={settings}
       slot="product-collection-section"
       className={className}
-      innerClassName="flex flex-col gap-6 md:gap-8"
+      innerClassName="flex flex-col gap-6 lg:gap-8"
     >
-      <ProductCollectionIntro heading={heading} intro={intro} headingId={headingId} />
+      <ProductCollectionHeader
+        heading={heading}
+        intro={intro}
+        headingId={headingId}
+        link={link}
+        copy={copy}
+        prefetch={prefetch}
+      />
       {tabs.length < 2 ? (
         cards
       ) : (
@@ -79,7 +86,7 @@ function ProductCollectionTabs(props: ProductCollectionSectionProps) {
             data-slot="product-collection-tab-links"
             className="flex min-w-0 flex-col gap-6 group-has-data-[slot=product-collection-tabs]/tabs:hidden"
           >
-            <ul aria-labelledby={headingId} className="flex flex-wrap gap-x-2 gap-y-1">
+            <ul aria-labelledby={headingId} className="flex flex-wrap gap-1 border-b border-border">
               {tabs.map((tab, index) => (
                 <li key={`${index} ${tab.href}`} className="max-w-full min-w-0">
                   <NextLink
@@ -88,8 +95,10 @@ function ProductCollectionTabs(props: ProductCollectionSectionProps) {
                     aria-current={index === 0 ? "true" : undefined}
                     data-slot="product-collection-tab-link"
                     className={cn(
-                      "inline-flex min-h-11 min-w-11 items-center rounded-md px-3 text-base font-medium wrap-anywhere underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring",
-                      index === 0 ? "text-foreground underline" : "text-muted-foreground",
+                      "inline-flex min-h-11 min-w-11 items-center border-b-2 px-3 text-sm font-medium wrap-anywhere transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                      index === 0
+                        ? "border-foreground text-foreground"
+                        : "border-transparent text-muted-foreground",
                     )}
                   >
                     {tab.label}
@@ -101,7 +110,6 @@ function ProductCollectionTabs(props: ProductCollectionSectionProps) {
           </div>
         </div>
       )}
-      <ProductCollectionLink link={link} copy={copy} prefetch={prefetch} />
     </SectionFrame>
   );
 }

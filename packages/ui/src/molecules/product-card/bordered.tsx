@@ -1,13 +1,16 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, bordered. The standard card inside a
-// bordered, padded box on the card tokens, with a shadow that grows on hover. The border and the
-// padding are the card's own, so the stretched link's focus ring is drawn around the box. A server
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, bordered. ReUI Nova `product-card-2` /
+// `product-grid-1`: composed with the `Card` primitive (`rounded-xl ring-1 ring-foreground/10`, no
+// heavy hover shadow), flush 4:5 top picture, and `p-4` details with title, price, rating and
+// swatches. `Card` is static so the stretched link's focus ring frames the whole card. A server
 // component: no state, no event.
 import { cn } from "@shopblok/ui/lib/utils";
+import { Card } from "@shopblok/ui/primitives/card";
 import {
   CardMedia,
   CardPrice,
   CardRating,
   CardRoot,
+  CardSwatches,
   CardTitle,
   cardBadges,
   type ProductCardProps,
@@ -28,30 +31,31 @@ function ProductCardBordered({
     <CardRoot
       product={product}
       variant="bordered"
-      className={cn(
-        "flex flex-col gap-3 rounded-xl border bg-card p-3 text-card-foreground shadow-xs transition-shadow hover:shadow-md motion-reduce:transition-none",
-        className,
-      )}
+      className={cn("flex flex-col rounded-xl", className)}
       {...props}
     >
-      <CardMedia
-        product={product}
-        sizes={sizes}
-        aspect="portrait"
-        radius="md"
-        badges={cardBadges(product, copy.card)}
-        {...(actions === undefined ? {} : { actions })}
-      />
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <CardTitle
+      <Card className="flex-1 gap-0 overflow-hidden rounded-xl bg-card py-0 pt-0 ring-1 ring-foreground/10">
+        <CardMedia
           product={product}
-          heading={heading}
-          prefetch={prefetch}
-          linkClassName="after:rounded-xl"
+          sizes={sizes}
+          aspect="portrait"
+          radius="none"
+          badges={cardBadges(product, copy.card)}
+          {...(actions === undefined ? {} : { actions })}
         />
-        <CardPrice product={product} copy={copy} locale={locale} />
-        <CardRating product={product} copy={copy} locale={locale} />
-      </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-4">
+          <CardTitle
+            product={product}
+            heading={heading}
+            prefetch={prefetch}
+            className="text-base font-medium"
+            linkClassName="after:rounded-xl"
+          />
+          <CardPrice product={product} copy={copy} locale={locale} />
+          <CardRating product={product} copy={copy} locale={locale} />
+          <CardSwatches product={product} copy={copy} locale={locale} className="pt-0.5" />
+        </div>
+      </Card>
     </CardRoot>
   );
 }

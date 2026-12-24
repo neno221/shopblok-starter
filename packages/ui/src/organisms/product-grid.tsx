@@ -65,8 +65,8 @@ type ProductGridProps = ProductGridContent & {
 /** The picture's width in a list's row: the horizontal card's fixed `w-24`. */
 const LIST_SIZES = "96px";
 
-/** The rows of a list: a rule between them, none above the first or below the last. */
-const LIST_ITEM = "min-w-0 border-b border-border py-4 first:pt-0 last:border-b-0 last:pb-0";
+/** The rows of a list: clean hairline dividers inside a top-ruled stack. */
+const LIST_ITEM = "min-w-0 py-4 last:pb-0";
 
 function ProductGrid({
   products,
@@ -103,7 +103,11 @@ function ProductGrid({
       data-slot="product-grid"
       data-state="products"
       data-layout={layout}
-      className={cn("min-w-0", list ? "flex flex-col" : PRODUCT_GRID, className)}
+      className={cn(
+        "min-w-0",
+        list ? "flex flex-col divide-y divide-border border-t border-border" : PRODUCT_GRID,
+        className,
+      )}
     >
       {products.map((product) => (
         <li key={product.id} data-slot="product-grid-item" className={list ? LIST_ITEM : "min-w-0"}>

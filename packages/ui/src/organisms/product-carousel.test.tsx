@@ -293,7 +293,9 @@ describe("ProductCarousel", () => {
       setup("en");
       for (const button of [previousOf(), nextOf()]) {
         const classes = tokens(button);
-        expect(classes).toContain("size-11");
+        expect(classes).toContain("size-8");
+        expect(classes).toContain("after:-inset-[7px]");
+        expect(classes).toContain("rounded-full");
         expect(classes).toContain("static");
         expect(classes).toContain("my-0");
         expect(classes).not.toContain("absolute");
@@ -326,6 +328,19 @@ describe("ProductCarousel", () => {
       click(previousOf());
       expect(off(previousOf())).toBe(true);
       expect(off(nextOf())).toBe(false);
+    });
+
+    it("shows the decorative 1 / N page counter badge when multiple pages exist", () => {
+      setupMoving({ reduce: true });
+      expect(slot("carousel-counter")?.textContent).toBe("1 / 2");
+      expect(slot("carousel-counter")?.getAttribute("aria-hidden")).toBe("true");
+      click(nextOf());
+      expect(slot("carousel-counter")?.textContent).toBe("2 / 2");
+    });
+
+    it("hides the page counter badge when showCounter is false", () => {
+      setupMoving({ reduce: true, props: { showCounter: false } });
+      expect(slot("carousel-counter")).toBeNull();
     });
 
     it("move by a page: with four in view, Next shows the next four", () => {
@@ -619,7 +634,8 @@ describe("ProductCarousel", () => {
     it("keeps the buttons the same size, wherever the heading breaks", () => {
       setup(locale, { title: commerceFixtures[locale].long.product.title });
       for (const button of [previousOf(locale), nextOf(locale)]) {
-        expect(tokens(button)).toContain("size-11");
+        expect(tokens(button)).toContain("size-8");
+        expect(tokens(button)).toContain("after:-inset-[7px]");
       }
       expect(tokens(slot("product-carousel-title"))).toContain("min-w-0");
       expect(tokens(slot("product-carousel-header"))).toContain("flex-wrap");

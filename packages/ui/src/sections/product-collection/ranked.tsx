@@ -17,7 +17,7 @@ import {
 import { SectionFrame } from "@shopblok/ui/sections/section-frame";
 import NextLink from "next/link";
 import type * as React from "react";
-import { EmptyCollection, ProductCollectionIntro, ProductCollectionLink } from "./parts";
+import { EmptyCollection, ProductCollectionHeader } from "./parts";
 import type { ProductCollectionSectionProps } from "./standard";
 
 // The hrefs are strings the app built; `next/link` takes whatever the app's typed routes allow.
@@ -43,13 +43,19 @@ function ProductCollectionRanked(props: ProductCollectionSectionProps) {
       settings={settings}
       slot="product-collection-section"
       className={className}
-      innerClassName="flex flex-col gap-6 md:gap-8"
+      innerClassName="flex flex-col gap-6 lg:gap-8"
     >
-      <ProductCollectionIntro heading={heading} intro={intro} />
+      <ProductCollectionHeader
+        heading={heading}
+        intro={intro}
+        link={link}
+        copy={copy}
+        prefetch={prefetch}
+      />
       <ol
         aria-label={copy.products.grid.label}
         data-slot="product-ranking"
-        className="grid grid-cols-1 gap-x-10 gap-y-4 md:grid-cols-2"
+        className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2 lg:gap-x-12"
       >
         {products.map((product, index) => {
           const rank = index + 1;
@@ -58,31 +64,32 @@ function ProductCollectionRanked(props: ProductCollectionSectionProps) {
               key={product.id}
               data-slot="product-rank"
               data-rank={rank}
-              className="min-w-0 border-b border-border pb-4"
+              className="min-w-0 border-t border-border pt-4"
             >
-              <CardRoot product={product} variant="horizontal" className="flex items-center gap-4">
+              <CardRoot product={product} variant="horizontal" className="flex items-start gap-4">
                 <span
                   aria-hidden="true"
                   data-slot="product-rank-number"
-                  className="w-8 shrink-0 text-center text-3xl font-semibold text-muted-foreground tabular-nums md:w-16 md:text-5xl"
+                  className="w-7 shrink-0 pt-0.5 font-mono text-xs font-medium tracking-wider text-muted-foreground tabular-nums"
                 >
-                  {rank}
+                  {String(rank).padStart(2, "0")}
                 </span>
                 <CardMedia
                   product={product}
-                  sizes="96px"
+                  sizes="80px"
                   aspect="tall"
-                  className="w-16 shrink-0 md:w-24"
+                  radius="md"
+                  className="w-16 shrink-0 md:w-20"
                 />
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <h3
                     data-slot="product-card-title"
-                    className="min-w-0 text-base leading-snug font-medium text-foreground"
+                    className="min-w-0 text-sm leading-snug font-medium text-foreground"
                   >
                     <NextLink
                       href={product.href as LinkHref}
                       prefetch={prefetch}
-                      className="block min-h-11 text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring"
+                      className="block min-h-11 text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
                     >
                       <VisuallyHidden>
                         {formatMessage(copy.productCollection.rank, { rank }, locale)}:{" "}
@@ -114,7 +121,6 @@ function ProductCollectionRanked(props: ProductCollectionSectionProps) {
           );
         })}
       </ol>
-      <ProductCollectionLink link={link} copy={copy} prefetch={prefetch} />
     </SectionFrame>
   );
 }

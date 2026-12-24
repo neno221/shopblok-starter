@@ -1,8 +1,10 @@
 // Ours (T32, SETUP.md "Product molecules (T32)"): the parts the ten ProductCard variants are built
-// from. The card is one link: the title's, stretched over the card by its `::after` (the root is
-// the positioned box, so no part between the root and the link may be positioned, and a variant
-// that layers things uses a grid), and any other control sits outside the link and above it
-// (`relative z-10`), so nothing interactive is nested in a link. A server component throughout:
+// from. ReUI Nova overhaul: Nova Badge tones, 500ms hover zoom, 18px swatch discs with optional
+// active ring, compact 32px Button quick-add, 28px floating action button slots, and ring-ring/50
+// stretched-link focus. The card is one link: the title's, stretched over the card by its `::after`
+// (the root is the positioned box, so no part between the root and the link may be positioned, and
+// a variant that layers things uses a grid), and any other control sits outside the link and above
+// it (`relative z-10`), so nothing interactive is nested in a link. A server component throughout:
 // nothing here has state or an event.
 import type { Messages } from "@shopblok/i18n";
 import { formatMessage, formatNumber } from "@shopblok/i18n/format";
@@ -79,6 +81,9 @@ const RADII = {
 
 type Radius = keyof typeof RADII;
 
+const CARD_ACTIONS_BUTTON_CLASS =
+  "[&_button]:size-7 [&_button]:rounded-full [&_button]:after:-inset-[9px]";
+
 const isSoldOut = (product: ProductCard) => product.stock.status === "out";
 
 // `Link` takes whatever `next/link` takes, which an app with typed routes narrows to its own
@@ -88,7 +93,10 @@ const toHref = (href: string) => href as LinkHref;
 
 // --- Badges ----------------------------------------------------------------------------------
 
-type CardBadge = { kind: "sold-out" | "sale" | "new" | "bestseller" | "custom"; label: string };
+type CardBadge = {
+  kind: "sold-out" | "sale" | "new" | "bestseller" | "custom" | "low-stock";
+  label: string;
+};
 
 const BADGE_ORDER = ["sale", "new", "bestseller", "custom"] as const;
 
@@ -116,21 +124,22 @@ function cardBadges(
   return found.slice(0, max);
 }
 
-// The colours are the badge tokens (sale and new), the primary colour for the sold-out mark, and
-// the secondary one for the rest, each 4.5:1 or more on its own fill.
+// ReUI Nova Badge tone variants; `low-stock` uses `warning-light` when passed by a caller with
+// localized stock copy.
 const badgeStyles: Record<
   CardBadge["kind"],
-  { variant: "default" | "secondary"; classes: string }
+  { variant: "default" | "secondary" | "destructive-solid" | "warning-light"; classes: string }
 > = {
-  "sold-out": { variant: "default", classes: "" },
-  sale: { variant: "default", classes: "bg-badge-sale text-badge-sale-foreground" },
-  new: { variant: "default", classes: "bg-badge-new text-badge-new-foreground" },
+  "sold-out": { variant: "secondary", classes: "" },
+  sale: { variant: "destructive-solid", classes: "" },
+  new: { variant: "default", classes: "" },
   bestseller: { variant: "secondary", classes: "" },
   custom: { variant: "secondary", classes: "" },
+  "low-stock": { variant: "warning-light", classes: "" },
 };
 
-// `rounded-xl`, not the atom's `rounded-4xl`: a single line is a pill either way (the radius is capped
-// at half the height), but a long label that wraps to three lines keeps its corners off the text.
+// `radius="full"` matches ReUI Nova single-line pills; `rounded-xl` keeps corners off text if a long
+// localized custom label wraps across multiple lines (a single 20px-tall line still renders a pill).
 function CardBadges({ badges, className }: { badges: CardBadge[]; className?: string }) {
   if (badges.length === 0) return null;
   return (
@@ -143,6 +152,7 @@ function CardBadges({ badges, className }: { badges: CardBadge[]; className?: st
           // By place: two badges can share a kind and a label (PR 54 review); the list is static.
           key={index}
           data-kind={badge.kind}
+          radius="full"
           variant={badgeStyles[badge.kind].variant}
           className={cn("rounded-xl wrap-anywhere", badgeStyles[badge.kind].classes)}
         >
@@ -185,6 +195,8 @@ type CardMediaProps = {
   badges?: CardBadge[];
   /** Optional interactive action(s) placed top-end over the picture. */
   actions?: React.ReactNode;
+  /** Extra classes merged into the picture element's classes. */
+  imageClassName?: string;
   /** Layers over the first picture (the image-swap variant's second one). */
   children?: React.ReactNode;
   className?: string;
@@ -201,6 +213,7 @@ function CardMedia({
   radius = "md",
   badges = [],
   actions,
+  imageClassName,
   children,
   className,
 }: CardMediaProps) {
@@ -208,7 +221,13 @@ function CardMedia({
   const shape = ASPECTS[aspect];
   return (
     <div data-slot="product-card-media" className={cn("group/media relative min-w-0", className)}>
-      <div className={cn("relative", isSoldOut(product) && "opacity-60")}>
+      <div
+        className={cn(
+          "relative overflow-hidden bg-muted",
+          RADII[radius],
+          isSoldOut(product) && "opacity-60",
+        )}
+      >
         {image === undefined ? (
           <div
             data-slot="product-card-no-image"
@@ -223,6 +242,10 @@ function CardMedia({
             ratio={shape.ratio}
             radius={radius}
             className={shape.frame}
+            imageClassName={cn(
+              "transition-transform duration-500 ease-out group-hover/card:scale-105 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100",
+              imageClassName,
+            )}
           />
         )}
         {children}
@@ -238,7 +261,10 @@ function CardMedia({
       {actions === undefined ? null : (
         <div
           data-slot="product-card-actions"
-          className="absolute end-1.5 top-1.5 z-20 flex items-center gap-1 empty:hidden"
+          className={cn(
+            "absolute end-2 top-2 z-20 flex items-center gap-1.5 empty:hidden",
+            CARD_ACTIONS_BUTTON_CLASS,
+          )}
         >
           {actions}
         </div>
@@ -275,13 +301,16 @@ function CardTitle({
   return (
     <Heading
       data-slot="product-card-title"
-      className={cn("min-w-0 text-sm leading-snug font-medium text-foreground", className)}
+      className={cn(
+        "min-w-0 text-sm leading-snug font-medium tracking-tight text-foreground",
+        className,
+      )}
     >
       <Link
         href={toHref(product.href)}
         prefetch={prefetch}
         className={cn(
-          "block min-h-11 text-foreground no-underline focus-visible:ring-0 after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring",
+          "block min-h-11 text-foreground no-underline focus-visible:ring-0 after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50",
           linkClassName,
         )}
       >
@@ -366,15 +395,18 @@ function CardRating({
 
 const MAX_SWATCHES = 5;
 
-function SwatchDisc({ swatch }: { swatch: ColorSwatch }) {
+function SwatchDisc({ swatch, active = false }: { swatch: ColorSwatch; active?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="relative block size-5 overflow-hidden rounded-full border border-input bg-muted"
+      className={cn(
+        "relative block size-4.5 overflow-hidden rounded-full border border-border/70 bg-muted",
+        active && "ring-2 ring-ring ring-offset-2 ring-offset-background",
+      )}
       style={swatch.hex === undefined ? undefined : { backgroundColor: swatch.hex }}
     >
       {swatch.image === undefined ? null : (
-        <NextImage src={swatch.image.src} alt="" fill sizes="20px" className="object-cover" />
+        <NextImage src={swatch.image.src} alt="" fill sizes="18px" className="object-cover" />
       )}
       {swatch.available ? null : (
         <span className="absolute inset-x-0 top-1/2 h-px -rotate-45 bg-foreground" />
@@ -393,11 +425,13 @@ function CardSwatches({
   product,
   copy,
   locale,
+  activeSwatchId,
   className,
 }: {
   product: ProductCard;
   copy: ProductCardCopy;
   locale: string;
+  activeSwatchId?: string;
   className?: string;
 }) {
   const { swatches } = product;
@@ -410,14 +444,21 @@ function CardSwatches({
       aria-label={copy.card.swatches}
       className={cn("flex flex-wrap items-center gap-1.5", className)}
     >
-      {shown.map((swatch) => (
-        <li key={swatch.id} data-unavailable={swatch.available ? undefined : ""}>
-          <SwatchDisc swatch={swatch} />
-          <VisuallyHidden>
-            {swatch.available ? swatch.label : `${swatch.label}, ${copy.card.swatchUnavailable}`}
-          </VisuallyHidden>
-        </li>
-      ))}
+      {shown.map((swatch) => {
+        const active = activeSwatchId !== undefined && swatch.id === activeSwatchId;
+        return (
+          <li
+            key={swatch.id}
+            data-unavailable={swatch.available ? undefined : ""}
+            data-active={active ? "" : undefined}
+          >
+            <SwatchDisc swatch={swatch} active={active} />
+            <VisuallyHidden>
+              {swatch.available ? swatch.label : `${swatch.label}, ${copy.card.swatchUnavailable}`}
+            </VisuallyHidden>
+          </li>
+        );
+      })}
       {rest > 0 ? (
         <li data-slot="product-card-swatches-more">
           <span aria-hidden="true" className="text-xs text-muted-foreground">
@@ -460,11 +501,13 @@ function CardQuickAdd({
   locale,
   action,
   status = "idle",
+  variant = "outline",
   className,
 }: QuickAddProps & {
   product: ProductCard;
   copy: ProductCardCopy;
   locale: string;
+  variant?: "outline" | "default";
   className?: string;
 }) {
   const text = copy.card.quickAdd;
@@ -495,11 +538,12 @@ function CardQuickAdd({
       {variantId === undefined ? null : <input type="hidden" name="variantId" value={variantId} />}
       <Button
         type={adding ? "button" : "submit"}
-        variant="outline"
+        variant={variant}
+        size="default"
         disabled={soldOut || adding}
         focusableWhenDisabled={adding}
         aria-busy={adding ? true : undefined}
-        className="w-full aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        className="w-full rounded-lg aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
         {/* Decoration: the visible "Adding…" is the button's name; a Spinner is a status. */}
         {adding ? (
@@ -529,6 +573,7 @@ function CardQuickAdd({
 }
 
 export {
+  CARD_ACTIONS_BUTTON_CLASS,
   CardBadges,
   CardMedia,
   CardPrice,

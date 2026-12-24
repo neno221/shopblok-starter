@@ -97,6 +97,9 @@ describe("ProductToolbar: the count", () => {
     expect(count.className).toContain("wrap-anywhere");
     expect(count.className).toContain("min-w-0");
     expect(count.className).toContain("flex-1");
+    expect(count.className).toContain("text-xs");
+    expect(count.className).toContain("text-muted-foreground");
+    expect(count.className).toContain("tabular-nums");
     // A small basis: the row breaks where the bases stop fitting, so the toggle stays beside the count.
     expect(count.className).toContain("basis-16");
   });
@@ -144,9 +147,9 @@ describe("ProductToolbar: the grid or list toggle", () => {
       viewOf().listHref,
     );
     for (const link of links) {
-      expect(link.className).toContain("size-11");
-      expect(link.className).toContain("focus-visible:ring-ring");
-      expect(link.className).not.toMatch(/ring-ring\//);
+      expect(link.className).toContain("size-8");
+      expect(link.className).toContain("after:-inset-[7px]");
+      expect(link.className).toContain("focus-visible:ring-ring/50");
       expect(link.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
       expect(link.querySelector(".sr-only")?.textContent).toBe(link.textContent);
       expect(link.getAttribute("data-prefetch")).toBe("false");
@@ -166,6 +169,7 @@ describe("ProductToolbar: the grid or list toggle", () => {
     // Drawn from the attribute: a filled background and a darker border, not a colour alone.
     expect(here.className).toContain("aria-[current=true]:bg-muted");
     expect(here.className).toContain("aria-[current=true]:border-foreground");
+    expect(here.className).toContain("aria-[current=true]:text-foreground");
     expect(group.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
   });
 

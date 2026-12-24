@@ -60,7 +60,7 @@ import {
 import { useId } from "react";
 import type * as React from "react";
 import { ListingCard, type ListingQuickAdd } from "./listing-card";
-import { CarouselStatus } from "./product-carousel-client";
+import { CarouselPageBadge, CarouselStatus } from "./product-carousel-client";
 
 type ProductCarouselProps = ProductCarouselContent & {
   /** The carousel's words and the cards': `organisms.productCarousel` and `molecules`'. */
@@ -71,6 +71,8 @@ type ProductCarouselProps = ProductCarouselContent & {
   intro?: string;
   /** The heading's level: 2 by default. The cards' titles are one deeper. */
   headingLevel?: 2 | 3 | 4 | 5;
+  /** Shows the `1 / N` secondary page counter badge beside the title when multiple pages exist. */
+  showCounter?: boolean;
   /** The `quick-add` variant's form, for every card. */
   quickAdd?: ListingQuickAdd;
   /**
@@ -103,7 +105,8 @@ const SIZES = "(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 44vw";
 const SLIDE = "basis-[44%] md:basis-1/3 lg:basis-1/4";
 
 /** The previous and next buttons: in the row, not 3 rem outside the box, and focusable when off. */
-const ARROW = "static inset-auto my-0 aria-disabled:pointer-events-none aria-disabled:opacity-50";
+const ARROW =
+  "static inset-auto my-0 rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 function ProductCarousel({
   title,
@@ -114,6 +117,7 @@ function ProductCarousel({
   copy,
   locale,
   headingLevel = 2,
+  showCounter = true,
   quickAdd,
   prefetch,
   cardActions,
@@ -130,22 +134,25 @@ function ProductCarousel({
       slideRoleDescriptionLabel={words.slide}
       aria-labelledby={headingId}
       data-slot="product-carousel"
-      className={cn("flex min-w-0 flex-col gap-4", className)}
+      className={cn("flex min-w-0 flex-col gap-5", className)}
     >
       <div
         data-slot="product-carousel-header"
         className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2"
       >
-        <Heading
-          id={headingId}
-          data-slot="product-carousel-title"
-          className="min-w-0 flex-1 basis-48 text-xl leading-snug font-semibold wrap-anywhere"
-        >
-          {title}
-        </Heading>
+        <div className="flex min-w-0 flex-1 basis-48 items-center gap-2.5">
+          <Heading
+            id={headingId}
+            data-slot="product-carousel-title"
+            className="min-w-0 text-xl leading-snug font-semibold tracking-tight text-balance wrap-anywhere"
+          >
+            {title}
+          </Heading>
+          {showCounter ? <CarouselPageBadge /> : null}
+        </div>
         <div
           data-slot="product-carousel-controls"
-          className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1"
+          className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1"
         >
           {viewAll === undefined ? null : (
             <Link
@@ -153,7 +160,7 @@ function ProductCarousel({
               prefetch={prefetch}
               variant="standalone"
               data-slot="product-carousel-view-all"
-              className="min-w-11 justify-center wrap-anywhere"
+              className="min-w-11 justify-center text-sm font-medium wrap-anywhere"
             >
               {viewAll.label}
             </Link>
@@ -165,7 +172,7 @@ function ProductCarousel({
       {intro === undefined ? null : (
         <p
           data-slot="product-carousel-intro"
-          className="-mt-2 max-w-prose text-base text-pretty wrap-anywhere text-muted-foreground"
+          className="-mt-3 max-w-prose text-sm text-pretty wrap-anywhere text-muted-foreground md:text-base"
         >
           {intro}
         </p>
