@@ -102,7 +102,8 @@ describe("OrderTable: the table from md", () => {
       expect(link.textContent).toBe(copy.view);
       expect(link.getAttribute("href")).toBe(order.href);
       expect(link.getAttribute("data-prefetch")).toBe("false");
-      expect(link.className).toContain("min-h-11");
+      expect(link.className).toContain("min-h-7");
+      expect(link.className).toContain("after:-inset-y-[9px]");
     }
   });
 

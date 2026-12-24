@@ -99,7 +99,7 @@ describe("CartLineItem", () => {
       expect(none.container.querySelector("img")).toBeNull();
       const frame = slot("cart-line-item-no-image");
       expect(frame.getAttribute("aria-hidden")).toBe("true");
-      expect(frame.className).toContain("aspect-[4/5]");
+      expect(frame.className).toContain("aspect-square");
       // The same column as a picture: the media box is there either way.
       expect(slot("cart-line-item-media").className).toContain("w-20");
     });
@@ -605,20 +605,22 @@ describe("CartLineItem", () => {
   });
 
   describe("sizes (D32) and focus (D35)", () => {
-    it("has a title link, a remove button and a native field and button of 44 px or more", () => {
+    it("uses Nova compact heights with 44 px ::after hit areas on controls", () => {
       setup();
       expect(screen.getByRole("link").className).toContain("min-h-11");
-      expect(removeButton().className).toContain("size-11");
+      expect(removeButton().className).toContain("size-7");
+      expect(removeButton().className).toContain("after:-inset-[9px]");
+      expect(removeButton().className).toContain("relative");
       const fallback = slot("cart-line-item-update-fallback");
-      expect(fallback.querySelector('input[type="number"]')?.className).toContain("h-11");
-      expect(fallback.querySelector("button")?.className).toContain("min-h-11");
+      expect(fallback.querySelector('input[type="number"]')?.className).toContain("h-8");
+      expect(fallback.querySelector("button")?.className).toContain("min-h-7");
+      expect(fallback.querySelector("button")?.className).toContain("after:-inset-y-[9px]");
     });
 
-    it("draws every ring at full strength: ring-ring, never tinted", () => {
+    it("draws the Nova focus ring on the title link and remove button", () => {
       setup();
       for (const control of [screen.getByRole("link"), removeButton()]) {
-        expect(control.className).toContain("focus-visible:ring-ring");
-        expect(control.className).not.toMatch(/ring-ring\//);
+        expect(control.className).toContain("focus-visible:ring-ring/50");
       }
     });
 

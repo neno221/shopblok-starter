@@ -17,6 +17,7 @@ import { Image } from "@shopblok/ui/atoms/image";
 import { Link } from "@shopblok/ui/atoms/link";
 import { NativeSelect, NativeSelectOption } from "@shopblok/ui/atoms/native-select";
 import { PriceBlock } from "@shopblok/ui/molecules/price-block";
+import { Frame, FrameHeader, FramePanel } from "@shopblok/ui/primitives/frame";
 import { ImageOffIcon } from "lucide-react";
 import { useId } from "react";
 import type * as React from "react";
@@ -49,17 +50,28 @@ function PickRow({
   const words = copy.drawer;
   const [only] = pick.choices;
   return (
-    <li data-slot="cart-pick" data-product={pick.id} className="flex min-w-0 gap-3">
-      <div className="w-16 shrink-0">
+    <li
+      data-slot="cart-pick"
+      data-product={pick.id}
+      className="flex min-w-0 gap-3 py-3 first:pt-0 last:pb-0"
+    >
+      <div className="w-[54px] shrink-0">
         {pick.image === undefined ? (
           <div
             aria-hidden="true"
-            className="flex aspect-[4/5] w-full items-center justify-center rounded-md bg-muted text-muted-foreground"
+            className="flex aspect-square w-full items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-foreground/10"
           >
             <ImageOffIcon className="size-5" />
           </div>
         ) : (
-          <Image src={pick.image.src} alt="" sizes="64px" ratio="portrait" radius="md" />
+          <Image
+            src={pick.image.src}
+            alt=""
+            sizes="54px"
+            ratio="square"
+            radius="lg"
+            className="ring-1 ring-foreground/10"
+          />
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -67,7 +79,7 @@ function PickRow({
           href={pick.href as LinkHref}
           prefetch={prefetch}
           data-slot="cart-pick-title"
-          className="-my-1.5 flex min-h-11 items-center text-sm leading-snug font-medium text-foreground no-underline hover:underline"
+          className="-my-1.5 flex min-h-11 items-center text-sm leading-snug font-medium tracking-tight text-foreground no-underline hover:underline"
         >
           <span className="line-clamp-2 min-w-0 wrap-anywhere">{pick.title}</span>
         </Link>
@@ -97,6 +109,7 @@ function PickRow({
           <Button
             type="submit"
             variant="outline"
+            size="default"
             aria-label={formatMessage(words.pickAddLabel, { product: pick.title }, locale)}
             className="shrink-0"
           >
@@ -108,7 +121,7 @@ function PickRow({
   );
 }
 
-/** The picks under the lines: a section named by its heading, a list of rows. */
+/** The picks under the lines: a section named by its heading, framed in a Nova Frame. */
 function CartPicks({
   picks,
   copy,
@@ -123,23 +136,29 @@ function CartPicks({
     <section
       data-slot="cart-picks"
       aria-labelledby={titleId}
-      className="flex min-w-0 flex-col gap-3 border-t py-4"
+      className="flex min-w-0 flex-col pb-4"
     >
-      <h3 id={titleId} className="text-sm leading-snug font-semibold">
-        {copy.drawer.picksTitle}
-      </h3>
-      <ul role="list" className="flex min-w-0 flex-col gap-4">
-        {picks.map((pick) => (
-          <PickRow
-            key={pick.id}
-            pick={pick}
-            copy={copy}
-            locale={locale}
-            addAction={addAction}
-            prefetch={prefetch}
-          />
-        ))}
-      </ul>
+      <Frame>
+        <FrameHeader className="px-3 py-2">
+          <h3 id={titleId} className="text-xs leading-snug font-semibold tracking-tight">
+            {copy.drawer.picksTitle}
+          </h3>
+        </FrameHeader>
+        <FramePanel className="p-3">
+          <ul role="list" className="flex min-w-0 flex-col divide-y divide-border">
+            {picks.map((pick) => (
+              <PickRow
+                key={pick.id}
+                pick={pick}
+                copy={copy}
+                locale={locale}
+                addAction={addAction}
+                prefetch={prefetch}
+              />
+            ))}
+          </ul>
+        </FramePanel>
+      </Frame>
     </section>
   );
 }

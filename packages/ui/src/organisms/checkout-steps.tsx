@@ -78,7 +78,7 @@ function CheckoutSteps({
       data-slot="checkout-steps-header"
       className={cn("flex min-w-0 flex-col gap-4", summaryAt === "start" && "lg:col-start-2")}
     >
-      <Heading className="text-2xl leading-tight font-semibold wrap-anywhere">
+      <Heading className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere">
         {copy.steps.title}
       </Heading>
       {stepper ? (
@@ -116,7 +116,10 @@ function CheckoutSteps({
         summaryAt === "start" ? "lg:col-start-2" : "lg:col-start-1",
       )}
     >
-      <StepHeading id={stepTitleId} className="text-lg leading-snug font-semibold wrap-anywhere">
+      <StepHeading
+        id={stepTitleId}
+        className="text-lg leading-snug font-semibold tracking-tight wrap-anywhere"
+      >
         {current?.label}
       </StepHeading>
       {children}
@@ -183,13 +186,13 @@ function SummaryBar({
   return (
     <details
       data-slot="checkout-steps-summary-bar"
-      className="group min-w-0 rounded-xl border bg-card text-card-foreground"
+      className="group min-w-0 overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10"
     >
-      <summary className="flex min-h-11 min-w-0 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 min-w-0 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 text-sm font-medium transition-colors outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
         <span className="flex min-w-0 items-center gap-2">
           <ChevronDownIcon
             aria-hidden="true"
-            className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
           />
           <span className="min-w-0 wrap-anywhere">
             <span className="group-open:hidden">{copy.summary.show}</span>
@@ -201,6 +204,7 @@ function SummaryBar({
         </span>
         {total?.amount === undefined ? null : (
           <Price
+            size="sm"
             amount={total.amount.amount}
             currency={total.amount.currencyCode}
             locale={locale}
@@ -214,7 +218,7 @@ function SummaryBar({
         locale={locale}
         headingLevel={headingLevel}
         lines="open"
-        className="rounded-t-none border-x-0 border-b-0"
+        className="rounded-none border-0 border-t border-border bg-muted/20 ring-0"
       />
     </details>
   );

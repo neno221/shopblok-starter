@@ -102,7 +102,7 @@ function cartDrawerParts({
       prefetch={prefetch}
     />
   ) : (
-    <div className="flex min-w-0 flex-col gap-6 py-4">
+    <div className="flex min-w-0 flex-col gap-5 py-4">
       {cart.freeShipping === undefined ? null : (
         <FreeShippingProgress
           freeShipping={cart.freeShipping}
@@ -110,9 +110,13 @@ function cartDrawerParts({
           locale={locale}
         />
       )}
-      <ul role="list" aria-label={words.lines} className="flex min-w-0 flex-col divide-y">
+      <ul
+        role="list"
+        aria-label={words.lines}
+        className="flex min-w-0 flex-col divide-y divide-border"
+      >
         {cart.lines.map((line) => (
-          <li key={line.id} className="py-4 first:pt-0">
+          <li key={line.id} className="py-3.5 first:pt-0 last:pb-0">
             <CartLineItem
               line={line}
               copy={copy.line}
@@ -121,6 +125,7 @@ function cartDrawerParts({
               removeAction={removeAction}
               pending={pendingLineId === line.id}
               prefetch={prefetch}
+              compact
             />
           </li>
         ))}
@@ -138,7 +143,13 @@ function cartDrawerParts({
   );
   const summary = empty ? undefined : (
     <dl aria-label={words.summary} data-slot="cart-drawer-summary" className="flex flex-col">
-      <OrderSummaryRow kind="subtotal" amount={cart.subtotal} copy={copy.rows} locale={locale} />
+      <OrderSummaryRow
+        kind="subtotal"
+        amount={cart.subtotal}
+        copy={copy.rows}
+        locale={locale}
+        className="py-1.5"
+      />
       {cart.discountTotal.amount > 0 ? (
         <OrderSummaryRow
           kind="discount"
@@ -146,9 +157,16 @@ function cartDrawerParts({
           {...(discountDetail === "" ? {} : { detail: discountDetail })}
           copy={copy.rows}
           locale={locale}
+          className="py-1.5"
         />
       ) : null}
-      <OrderSummaryRow kind="total" amount={cart.total} copy={copy.rows} locale={locale} />
+      <OrderSummaryRow
+        kind="total"
+        amount={cart.total}
+        copy={copy.rows}
+        locale={locale}
+        className="pt-2.5 pb-1"
+      />
     </dl>
   );
   return {

@@ -26,11 +26,11 @@ function CheckoutExpressRail(props: CheckoutTemplateProps) {
           <section
             data-slot="checkout-express"
             aria-labelledby={`${mainId}-express-title`}
-            className="flex min-w-0 flex-col gap-3 rounded-xl border p-4 has-[[data-express=hidden]]:hidden"
+            className="flex min-w-0 flex-col gap-3.5 rounded-xl bg-card p-5 text-card-foreground ring-1 ring-foreground/10 has-[[data-express=hidden]]:hidden"
           >
             <h3
               id={`${mainId}-express-title`}
-              className="text-base leading-snug font-semibold wrap-anywhere"
+              className="text-xs leading-snug font-medium tracking-wide text-muted-foreground uppercase wrap-anywhere"
             >
               {words.title}
             </h3>
@@ -42,7 +42,7 @@ function CheckoutExpressRail(props: CheckoutTemplateProps) {
             </div>
             <p
               data-slot="checkout-express-or"
-              className="flex min-w-0 items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+              className="flex min-w-0 items-center gap-3 text-xs font-medium text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
             >
               <span className="min-w-0 shrink wrap-anywhere">{words.or}</span>
             </p>

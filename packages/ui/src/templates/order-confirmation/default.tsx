@@ -16,6 +16,7 @@ import {
   ReceiptShipping,
   ReceiptThanks,
   orderConfirmationCopy,
+  receiptSquareItemsClass,
   type OrderConfirmationCopy,
   type OrderConfirmationTemplateProps,
 } from "./parts";
@@ -39,36 +40,46 @@ function OrderConfirmationDefault(props: OrderConfirmationTemplateProps) {
       id={mainId}
       data-slot="order-confirmation-template"
       data-variant="default"
-      className={cn(
-        "mx-auto grid w-full max-w-7xl min-w-0 grid-cols-1 gap-8 px-4 py-8 md:px-6 md:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] lg:items-start lg:gap-x-10 lg:px-8",
-        className,
-      )}
+      className={cn("mx-auto w-full max-w-3xl min-w-0 px-4 py-8 md:px-6 md:py-12", className)}
     >
-      <div className="flex min-w-0 flex-col gap-8">
+      <div
+        data-slot="order-confirmation-card"
+        className="flex min-w-0 flex-col gap-6 overflow-hidden rounded-xl bg-card p-6 text-card-foreground ring-1 ring-foreground/10 sm:p-8 print:rounded-none print:ring-0"
+      >
         <ReceiptThanks {...part} />
-        <div className="grid min-w-0 gap-6 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-6 border-y border-border py-5 sm:grid-cols-3">
           <ReceiptShipping {...part} />
-          <div className="flex min-w-0 flex-col gap-6">
-            <ReceiptDelivery {...part} />
-            <ReceiptPayment {...part} />
-          </div>
+          <ReceiptDelivery {...part} className="sm:border-s sm:border-border sm:ps-5" />
+          <ReceiptPayment {...part} className="sm:border-s sm:border-border sm:ps-5" />
         </div>
+        <OrderSummary
+          {...summary}
+          copy={copy.summary}
+          rowCopy={copy.rows}
+          locale={locale}
+          defaultOpen
+          prefetch={prefetch}
+          className={cn(
+            "rounded-none border-0 bg-transparent p-0 ring-0",
+            receiptSquareItemsClass,
+            "[&_[data-slot=order-summary-rows]]:-mx-6 [&_[data-slot=order-summary-rows]]:border-y [&_[data-slot=order-summary-rows]]:border-border [&_[data-slot=order-summary-rows]]:bg-muted/30 [&_[data-slot=order-summary-rows]]:px-6 [&_[data-slot=order-summary-rows]]:py-4 sm:[&_[data-slot=order-summary-rows]]:-mx-8 sm:[&_[data-slot=order-summary-rows]]:px-8",
+          )}
+        />
         <OrderTimeline
           events={order.events}
           copy={copy.timeline}
           locale={locale}
           timeZone={timeZone}
         />
-        <ReceiptContinue continueHref={continueHref} copy={copy} prefetch={prefetch} />
+        <div className="flex min-w-0 flex-wrap items-center gap-3 border-t border-border pt-5 print:hidden">
+          <ReceiptContinue
+            continueHref={continueHref}
+            copy={copy}
+            prefetch={prefetch}
+            size="sm"
+          />
+        </div>
       </div>
-      <OrderSummary
-        {...summary}
-        copy={copy.summary}
-        rowCopy={copy.rows}
-        locale={locale}
-        defaultOpen
-        className="lg:sticky lg:top-4"
-      />
     </Root>
   );
 }

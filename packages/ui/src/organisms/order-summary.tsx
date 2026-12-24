@@ -18,6 +18,7 @@ import { Price } from "@shopblok/ui/atoms/price";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
 import { cn } from "@shopblok/ui/lib/utils";
 import { OrderSummaryRow } from "@shopblok/ui/molecules/order-summary-row";
+import { Card } from "@shopblok/ui/primitives/card";
 import { ImageOffIcon } from "lucide-react";
 import NextLink from "next/link";
 import { useId } from "react";
@@ -27,7 +28,7 @@ import { OrderSummaryLines } from "./order-summary-lines";
 type LinkHref = React.ComponentProps<typeof NextLink>["href"];
 type HeadingLevel = 2 | 3 | 4 | 5 | 6;
 
-type OrderSummaryProps = Omit<React.ComponentProps<"section">, "children"> &
+type OrderSummaryProps = Omit<React.ComponentProps<"div">, "children"> &
   OrderSummaryContent & {
     /** The wording, from the catalog's `organisms.orderSummary`. */
     copy: Messages["organisms"]["orderSummary"];
@@ -70,38 +71,45 @@ function OrderSummary({
       role="list"
       aria-label={copy.items}
       data-slot="order-summary-items"
-      className="flex min-w-0 flex-col gap-4"
+      className="flex min-w-0 flex-col divide-y divide-border"
     >
       {items.map((item) => (
         <li
           key={item.id}
           data-slot="order-summary-item"
-          className="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] gap-3"
+          className="grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] gap-3 py-3 first:pt-0 last:pb-0"
         >
-          <div className="w-14">
+          <div className="w-14 shrink-0">
             {item.image === undefined ? (
               <div
                 aria-hidden="true"
-                className="flex aspect-[4/5] w-full items-center justify-center rounded-md bg-muted text-muted-foreground"
+                className="flex aspect-square w-full items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-foreground/10"
               >
                 <ImageOffIcon className="size-5" />
               </div>
             ) : (
-              <Image src={item.image.src} alt="" sizes="56px" ratio="portrait" radius="md" />
+              <Image
+                src={item.image.src}
+                alt=""
+                sizes="56px"
+                ratio="square"
+                radius="lg"
+                className="ring-1 ring-foreground/10"
+              />
             )}
           </div>
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
             <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5 text-sm leading-snug">
-              <p className="font-medium wrap-anywhere">{item.title}</p>
+              <p className="font-medium tracking-tight wrap-anywhere">{item.title}</p>
               {item.options.map((option, index) => (
                 <p
                   key={`${option.option}-${index}`}
-                  className="text-muted-foreground wrap-anywhere"
+                  className="text-xs text-muted-foreground wrap-anywhere"
                 >
                   {formatMessage(copy.option, option, locale)}
                 </p>
               ))}
-              <p className="text-muted-foreground">
+              <p className="text-xs text-muted-foreground tabular-nums">
                 {formatMessage(copy.quantity, { count: item.quantity }, locale)}
               </p>
               {item.reviewHref === undefined ? null : (
@@ -109,14 +117,14 @@ function OrderSummary({
                   href={item.reviewHref as LinkHref}
                   prefetch={prefetch}
                   data-slot="order-line-review"
-                  className="mt-1 inline-flex min-h-11 w-fit max-w-full items-center text-sm font-medium text-foreground underline underline-offset-4 outline-none hover:no-underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring"
+                  className="mt-1 inline-flex min-h-11 w-fit max-w-full items-center text-sm font-medium text-foreground underline underline-offset-4 outline-none hover:no-underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {copy.writeReview}
                   <span className="sr-only">, {item.title}</span>
                 </NextLink>
               )}
             </div>
-            <p className="ms-auto text-sm font-medium">
+            <p className="ms-auto text-sm font-semibold tabular-nums">
               <VisuallyHidden>{copy.lineTotal} </VisuallyHidden>
               <Price
                 size="sm"
@@ -131,16 +139,17 @@ function OrderSummary({
     </ul>
   );
   return (
-    <section
+    <Card
+      role="region"
       data-slot="order-summary"
       aria-labelledby={titleId}
-      className={cn(
-        "flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 text-card-foreground",
-        className,
-      )}
+      className={cn("min-w-0 gap-4 p-5", className)}
       {...props}
     >
-      <Heading id={titleId} className="text-base leading-snug font-semibold wrap-anywhere">
+      <Heading
+        id={titleId}
+        className="text-base leading-snug font-semibold tracking-tight wrap-anywhere"
+      >
         {copy.title}
       </Heading>
       {lines === "open" ? (
@@ -157,12 +166,15 @@ function OrderSummary({
           {list}
         </OrderSummaryLines>
       )}
-      <dl data-slot="order-summary-rows" className="flex min-w-0 flex-col border-t pt-2">
+      <dl
+        data-slot="order-summary-rows"
+        className="flex min-w-0 flex-col border-t border-border pt-2"
+      >
         {rows.map((row, index) => (
           <OrderSummaryRow key={`${row.kind}-${index}`} {...row} copy={rowCopy} locale={locale} />
         ))}
       </dl>
-    </section>
+    </Card>
   );
 }
 

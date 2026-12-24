@@ -91,7 +91,7 @@ function Stepper({
     <StepperRoot
       value={currentIndex + 1}
       role="none"
-      indicators={{ completed: <CheckIcon aria-hidden="true" className="size-4" /> }}
+      indicators={{ completed: <CheckIcon aria-hidden="true" className="size-3.5" /> }}
       className={cn("@container", className)}
       {...props}
     >
@@ -103,13 +103,13 @@ function Stepper({
             const number = formatNumber(index + 1, locale);
             const body = (
               <>
-                <StepperIndicator className="size-8 border border-input text-sm font-medium tabular-nums data-[state=active]:border-primary data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-2 data-[state=active]:ring-offset-background data-[state=completed]:border-primary">
+                <StepperIndicator className="size-6 border border-border bg-background text-xs font-medium text-muted-foreground tabular-nums data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-2 data-[state=active]:ring-offset-background data-[state=completed]:border-primary data-[state=completed]:bg-primary data-[state=completed]:text-primary-foreground">
                   <span aria-hidden="true">{number}</span>
                 </StepperIndicator>
                 <span
                   data-slot="stepper-label"
                   className={cn(
-                    "min-w-0 text-sm leading-snug wrap-anywhere",
+                    "min-w-0 text-xs leading-snug wrap-anywhere",
                     isCurrent && "font-semibold text-foreground",
                     done && "font-medium text-foreground",
                     !done && !isCurrent && "text-muted-foreground",

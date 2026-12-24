@@ -132,44 +132,44 @@ function QuickCartDropdownClient({
           initialFocus={defaultOpen === true ? takesFocusWhenOpenedByAReader : undefined}
           align="end"
           className={cn(
-            "w-[min(22rem,calc(100vw-2rem))] max-w-(--available-width) gap-3 overflow-y-auto motion-reduce:duration-0",
+            "w-[min(24rem,calc(100vw-2rem))] max-w-(--available-width) gap-3 overflow-y-auto p-4 motion-reduce:duration-0",
             "max-h-(--available-height)",
             popupClassName,
           )}
         >
-          <div className="flex items-start justify-between gap-2">
-            <PopoverTitle className="flex min-w-0 items-center gap-2 pt-2.5 text-base leading-snug wrap-anywhere">
-              <Icon icon={CircleCheckIcon} className="text-success" />
+          <div className="flex items-center justify-between gap-2 border-b border-border pb-2.5">
+            <PopoverTitle className="flex min-w-0 items-center gap-2 text-sm leading-snug font-semibold tracking-tight wrap-anywhere">
+              <Icon icon={CircleCheckIcon} className="size-4 shrink-0 text-success" />
               <span>{copy.title}</span>
             </PopoverTitle>
             <PopoverPrimitive.Close
               data-slot="quick-cart-close"
               aria-label={copy.close}
-              render={<Button variant="ghost" size="icon" className="-me-2 -mt-1 shrink-0" />}
+              render={<Button variant="ghost" size="icon-sm" className="-me-1.5 shrink-0" />}
             >
               <XIcon aria-hidden="true" />
             </PopoverPrimitive.Close>
           </div>
-          {line}
+          <div className="max-h-60 min-h-0 overflow-y-auto">{line}</div>
           {subtotal}
-          <div className="flex flex-col gap-2">
-            <NextLink
-              href={checkoutHref as LinkHref}
-              prefetch={prefetch}
-              data-slot="quick-cart-checkout"
-              onClick={closeOnPlainClick}
-              className={cn(buttonVariants(), "w-full")}
-            >
-              <span className="min-w-0 wrap-anywhere">{copy.checkout}</span>
-            </NextLink>
+          <div className="flex flex-wrap gap-2">
             <NextLink
               href={cartHref as LinkHref}
               prefetch={prefetch}
               data-slot="quick-cart-view"
               onClick={closeOnPlainClick}
-              className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+              className={cn(buttonVariants({ variant: "outline" }), "min-w-0 flex-1 basis-32")}
             >
               <span className="min-w-0 wrap-anywhere">{copy.viewCart}</span>
+            </NextLink>
+            <NextLink
+              href={checkoutHref as LinkHref}
+              prefetch={prefetch}
+              data-slot="quick-cart-checkout"
+              onClick={closeOnPlainClick}
+              className={cn(buttonVariants(), "min-w-0 flex-1 basis-32")}
+            >
+              <span className="min-w-0 wrap-anywhere">{copy.checkout}</span>
             </NextLink>
           </div>
         </PopoverContent>

@@ -100,8 +100,15 @@ function OrderTable({
   // an order placed after midnight in Cyprus shows that day.
   const date = (order: OrderListItem) =>
     formatDate(order.placedAt, locale, { dateStyle: "medium", timeZone });
+  const statusVariant = (state: OrderListItem["status"]) => {
+    if (state === "canceled") return "destructive-light";
+    if (state === "delivered" || state === "paid") return "success-light";
+    if (state === "return-requested") return "warning-light";
+    if (state === "shipped" || state === "fulfilled") return "info-light";
+    return "secondary";
+  };
   const status = (order: OrderListItem) => (
-    <Badge variant={order.status === "canceled" ? "destructive" : "secondary"}>
+    <Badge variant={statusVariant(order.status)} size="sm">
       {copy.statuses[statusKeys[order.status]]}
     </Badge>
   );
@@ -111,33 +118,52 @@ function OrderTable({
       prefetch={prefetch}
       aria-label={formatMessage(copy.viewLabel, { number: number(order) }, locale)}
       data-slot="order-table-view"
-      className={cn(buttonVariants({ variant: "outline" }), "max-w-full")}
+      className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-w-full")}
     >
       <span className="min-w-0 wrap-anywhere">{copy.view}</span>
     </NextLink>
   );
   const total = (order: OrderListItem) => (
-    <Price amount={order.total.amount} currency={order.total.currencyCode} locale={locale} />
+    <Price
+      size="sm"
+      amount={order.total.amount}
+      currency={order.total.currencyCode}
+      locale={locale}
+    />
   );
   const items = (order: OrderListItem) =>
     formatMessage(copy.itemCount, { count: order.itemCount }, locale);
   return (
     <div data-slot="order-table" className={cn("min-w-0", className)} {...props}>
-      <div data-slot="order-table-wide" className="hidden md:block">
+      <div
+        data-slot="order-table-wide"
+        className="hidden md:block overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10"
+      >
         <Table>
-          <TableCaption className="mt-0 mb-3 text-start text-base font-semibold text-foreground [caption-side:top]">
+          <TableCaption className="mt-0 border-b border-border px-4 py-3 text-start text-sm font-semibold text-foreground [caption-side:top]">
             {label ?? copy.caption}
           </TableCaption>
           <TableHeader>
-            <TableRow>
-              <TableHead scope="col">{copy.order}</TableHead>
-              <TableHead scope="col">{copy.date}</TableHead>
-              <TableHead scope="col">{copy.status}</TableHead>
-              <TableHead scope="col">{copy.items}</TableHead>
-              <TableHead scope="col" className="text-end">
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead scope="col" className="h-10 px-4 text-xs font-medium text-muted-foreground">
+                {copy.order}
+              </TableHead>
+              <TableHead scope="col" className="h-10 px-4 text-xs font-medium text-muted-foreground">
+                {copy.date}
+              </TableHead>
+              <TableHead scope="col" className="h-10 px-4 text-xs font-medium text-muted-foreground">
+                {copy.status}
+              </TableHead>
+              <TableHead scope="col" className="h-10 px-4 text-xs font-medium text-muted-foreground">
+                {copy.items}
+              </TableHead>
+              <TableHead
+                scope="col"
+                className="h-10 px-4 text-end text-xs font-medium text-muted-foreground"
+              >
                 {copy.total}
               </TableHead>
-              <TableHead scope="col">
+              <TableHead scope="col" className="h-10 px-4">
                 <span className="sr-only">{copy.details}</span>
               </TableHead>
             </TableRow>
@@ -145,14 +171,20 @@ function OrderTable({
           <TableBody>
             {orders.map((order) => (
               <TableRow key={order.id} data-slot="order-table-row">
-                <TableHead scope="row" className="font-medium">
+                <TableHead scope="row" className="px-4 py-3 font-medium tabular-nums">
                   {formatMessage(copy.number, { number: number(order) }, locale)}
                 </TableHead>
-                <TableCell>{date(order)}</TableCell>
-                <TableCell>{status(order)}</TableCell>
-                <TableCell>{items(order)}</TableCell>
-                <TableCell className="text-end whitespace-nowrap">{total(order)}</TableCell>
-                <TableCell className="text-end">{view(order)}</TableCell>
+                <TableCell className="px-4 py-3 text-muted-foreground tabular-nums">
+                  {date(order)}
+                </TableCell>
+                <TableCell className="px-4 py-3">{status(order)}</TableCell>
+                <TableCell className="px-4 py-3 text-muted-foreground tabular-nums">
+                  {items(order)}
+                </TableCell>
+                <TableCell className="px-4 py-3 text-end whitespace-nowrap tabular-nums">
+                  {total(order)}
+                </TableCell>
+                <TableCell className="px-4 py-3 text-end">{view(order)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -168,21 +200,21 @@ function OrderTable({
           <li
             key={order.id}
             data-slot="order-table-card"
-            className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground"
+            className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4 text-card-foreground ring-1 ring-foreground/10"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Heading className="text-base leading-snug font-semibold wrap-anywhere">
+              <Heading className="text-sm leading-snug font-semibold tabular-nums wrap-anywhere">
                 {formatMessage(copy.title, { number: number(order) }, locale)}
               </Heading>
               {status(order)}
             </div>
-            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
+            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 border-t border-border pt-3 text-sm">
               <dt className="text-muted-foreground wrap-anywhere">{copy.date}</dt>
-              <dd className="text-end wrap-anywhere">{date(order)}</dd>
+              <dd className="text-end tabular-nums wrap-anywhere">{date(order)}</dd>
               <dt className="text-muted-foreground wrap-anywhere">{copy.items}</dt>
-              <dd className="text-end">{items(order)}</dd>
+              <dd className="text-end tabular-nums">{items(order)}</dd>
               <dt className="text-muted-foreground wrap-anywhere">{copy.total}</dt>
-              <dd className="text-end font-medium">{total(order)}</dd>
+              <dd className="text-end font-semibold tabular-nums">{total(order)}</dd>
             </dl>
             {view(order)}
           </li>

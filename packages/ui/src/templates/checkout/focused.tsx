@@ -14,7 +14,7 @@ function CheckoutFocused(props: CheckoutTemplateProps) {
       step={step.kind}
       mainId={mainId}
       as={as}
-      className={cn("max-w-2xl", className)}
+      className={cn("max-w-3xl", className)}
     >
       <CheckoutSteps
         {...checkout}

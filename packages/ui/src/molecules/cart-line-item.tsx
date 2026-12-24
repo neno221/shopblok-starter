@@ -65,6 +65,8 @@ type CartLineItemProps = Omit<React.ComponentProps<"article">, "children"> & {
    * is in view; the design system passes `false`, because the product pages do not exist before M3.
    */
   prefetch?: boolean | null;
+  /** Compact drawer styling: 54 px square thumbnail and tighter spacing (ReUI Nova mini-cart). */
+  compact?: boolean;
 };
 
 // `Link` takes whatever `next/link` takes, which an app with typed routes narrows to its own
@@ -148,25 +150,37 @@ type PartProps = {
 const method = (action: FormAction) => (typeof action === "function" ? undefined : "post");
 
 /** The line's picture (decoration: the title says what it is), or a box with a crossed picture. */
-function CartLineMedia({ line, className }: { line: CartLine; className?: string }) {
+function CartLineMedia({
+  line,
+  compact = false,
+  className,
+}: {
+  line: CartLine;
+  compact?: boolean;
+  className?: string;
+}) {
   const { image } = line;
   return (
-    <div data-slot="cart-line-item-media" className={cn("w-20 @lg:w-24", className)}>
+    <div
+      data-slot="cart-line-item-media"
+      className={cn(compact ? "w-[54px] shrink-0" : "w-20 @lg:w-24", className)}
+    >
       {image === undefined ? (
         <div
           data-slot="cart-line-item-no-image"
           aria-hidden="true"
-          className="flex aspect-[4/5] w-full items-center justify-center rounded-md bg-muted text-muted-foreground"
+          className="flex aspect-square w-full items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-foreground/10"
         >
-          <ImageOffIcon className="size-6" />
+          <ImageOffIcon className={compact ? "size-5" : "size-6"} />
         </div>
       ) : (
         <Image
           src={image.src}
           alt=""
-          sizes="(min-width: 32rem) 96px, 80px"
-          ratio="portrait"
-          radius="md"
+          sizes={compact ? "54px" : "(min-width: 32rem) 96px, 80px"}
+          ratio="square"
+          radius="lg"
+          className="ring-1 ring-foreground/10"
         />
       )}
     </div>
@@ -191,7 +205,7 @@ function CartLineDetails({
       <Heading
         id={titleId}
         data-slot="cart-line-item-title"
-        className="-my-1.5 min-w-0 text-sm leading-snug font-medium text-foreground"
+        className="-my-1.5 min-w-0 text-sm leading-snug font-medium tracking-tight text-foreground"
       >
         <Link
           href={line.href as LinkHref}
@@ -207,7 +221,7 @@ function CartLineDetails({
         <ul
           role="list"
           data-slot="cart-line-item-options"
-          className="flex min-w-0 flex-col gap-0.5 text-sm leading-snug text-muted-foreground"
+          className="flex min-w-0 flex-col gap-0.5 text-xs leading-snug text-muted-foreground"
         >
           {optionTexts.map((text, index) => (
             <li key={`${line.options[index]?.option ?? ""}-${index}`} className="wrap-anywhere">
@@ -223,22 +237,20 @@ function CartLineDetails({
   );
 }
 
-/** The quantity's form (the stepper, or without scripts a number field and "Update") and Remove. */
-function CartLineControls({
+/** The quantity's form (the sm stepper, or without scripts a number field and "Update"). */
+function CartLineQuantityForm({
   line,
   copy,
   locale,
   words,
   updateAction,
-  removeAction,
   pending = false,
   className,
-}: PartProps &
-  Pick<CartLineItemProps, "updateAction" | "removeAction" | "pending"> & { className?: string }) {
+}: PartProps & Pick<CartLineItemProps, "updateAction" | "pending"> & { className?: string }) {
   const { name, quantityLabel } = words;
   const soldOut = line.stock.status === "out";
   return (
-    <div className={cn("flex flex-wrap items-center gap-x-1 gap-y-2", className)}>
+    <div className={cn("min-w-0", className)}>
       <form
         data-slot="cart-line-item-update"
         action={updateAction}
@@ -252,6 +264,7 @@ function CartLineControls({
           max={line.maxQuantity}
           disabled={soldOut}
           pending={pending}
+          size="sm"
           locale={locale}
           label={quantityLabel}
           decrementLabel={formatMessage(copy.decrease, { line: name }, locale)}
@@ -283,6 +296,7 @@ function CartLineControls({
         <Button
           type={pending ? "button" : "submit"}
           variant="outline"
+          size="sm"
           disabled={soldOut || pending}
           focusableWhenDisabled={pending && !soldOut}
           aria-label={formatMessage(copy.updateLabel, { line: name }, locale)}
@@ -291,19 +305,61 @@ function CartLineControls({
           {copy.update}
         </Button>
       </form>
-      <form data-slot="cart-line-item-remove" action={removeAction} method={method(removeAction)}>
-        <input type="hidden" name="lineId" value={line.id} />
-        <IconButton
-          type={pending ? "button" : "submit"}
-          variant="ghost"
-          label={formatMessage(copy.remove, { line: name }, locale)}
-          disabled={pending}
-          focusableWhenDisabled={pending}
-          className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
-        >
-          <Trash2Icon />
-        </IconButton>
-      </form>
+    </div>
+  );
+}
+
+/** The remove form: a ghost sm IconButton with a 44 px ::after hit box. */
+function CartLineRemoveForm({
+  line,
+  copy,
+  locale,
+  words,
+  removeAction,
+  pending = false,
+  className,
+}: PartProps & Pick<CartLineItemProps, "removeAction" | "pending"> & { className?: string }) {
+  const { name } = words;
+  return (
+    <form
+      data-slot="cart-line-item-remove"
+      action={removeAction}
+      method={method(removeAction)}
+      className={className}
+    >
+      <input type="hidden" name="lineId" value={line.id} />
+      <IconButton
+        type={pending ? "button" : "submit"}
+        variant="ghost"
+        size="sm"
+        label={formatMessage(copy.remove, { line: name }, locale)}
+        disabled={pending}
+        focusableWhenDisabled={pending}
+        className="text-muted-foreground hover:text-destructive aria-disabled:pointer-events-none aria-disabled:opacity-50"
+      >
+        <Trash2Icon />
+      </IconButton>
+    </form>
+  );
+}
+
+/** The quantity's form (the stepper, or without scripts a number field and "Update") and Remove. */
+function CartLineControls({
+  line,
+  copy,
+  locale,
+  words,
+  updateAction,
+  removeAction,
+  pending = false,
+  className,
+}: PartProps &
+  Pick<CartLineItemProps, "updateAction" | "removeAction" | "pending"> & { className?: string }) {
+  const parts = { line, copy, locale, words };
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-2", className)}>
+      <CartLineQuantityForm {...parts} updateAction={updateAction} pending={pending} />
+      <CartLineRemoveForm {...parts} removeAction={removeAction} pending={pending} />
     </div>
   );
 }
@@ -313,12 +369,18 @@ function CartLineTotal({
   line,
   copy,
   locale,
+  compact = false,
   className,
-}: Omit<PartProps, "words"> & { className?: string }) {
+}: Omit<PartProps, "words"> & { compact?: boolean; className?: string }) {
   return (
-    <p data-slot="cart-line-item-total" className={cn("font-medium", className)}>
+    <p data-slot="cart-line-item-total" className={cn("font-semibold tabular-nums", className)}>
       <VisuallyHidden>{copy.lineTotalLabel} </VisuallyHidden>
-      <Price amount={line.total.amount} currency={line.total.currencyCode} locale={locale} />
+      <Price
+        size={compact ? "sm" : "default"}
+        amount={line.total.amount}
+        currency={line.total.currencyCode}
+        locale={locale}
+      />
     </p>
   );
 }
@@ -345,7 +407,7 @@ function CartLineUnitPrice({
     <p
       data-slot="cart-line-item-unit"
       className={cn(
-        "flex flex-wrap items-baseline justify-end gap-x-1.5 text-sm text-muted-foreground",
+        "flex flex-wrap items-baseline justify-end gap-x-1 text-xs text-muted-foreground tabular-nums [&_[data-slot=price]]:text-xs [&_[data-slot=price]]:font-normal [&_[data-slot=price]]:text-muted-foreground [&_[data-slot=price-original]]:text-xs [&_[data-slot=price-sale]]:font-medium [&_[data-slot=price-sale]]:text-foreground",
         className,
       )}
     >
@@ -379,7 +441,7 @@ function CartLineStatus({ copy, pending = false }: Pick<CartLineItemProps, "copy
   return (
     <div role="status" aria-live="polite" data-slot="cart-line-item-status">
       {pending ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Spinner aria-hidden="true" label={copy.updating} />
           <span>{copy.updating}</span>
         </p>
@@ -397,6 +459,7 @@ function CartLineItem({
   pending = false,
   heading,
   prefetch,
+  compact = false,
   className,
   ...props
 }: CartLineItemProps) {
@@ -413,9 +476,15 @@ function CartLineItem({
       className={cn("@container min-w-0", className)}
       {...props}
     >
-      <div className="grid grid-cols-1 gap-3 @xs:grid-cols-[5rem_minmax(0,1fr)] @xs:gap-x-4 @lg:grid-cols-[6rem_minmax(0,1fr)]">
-        <CartLineMedia line={line} />
-        <div className="flex min-w-0 flex-col gap-1.5">
+      <div
+        className={cn(
+          compact
+            ? "grid grid-cols-[54px_minmax(0,1fr)] gap-3"
+            : "grid grid-cols-1 gap-3 @xs:grid-cols-[5rem_minmax(0,1fr)] @xs:gap-x-4 @lg:grid-cols-[6rem_minmax(0,1fr)]",
+        )}
+      >
+        <CartLineMedia line={line} compact={compact} />
+        <div className={cn("flex min-w-0 flex-col", compact ? "gap-1" : "gap-1.5")}>
           <CartLineDetails
             line={line}
             words={words}
@@ -423,7 +492,12 @@ function CartLineItem({
             heading={heading}
             prefetch={prefetch}
           />
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-y-2",
+              compact ? "mt-0.5 gap-x-2" : "mt-1 gap-x-4",
+            )}
+          >
             <CartLineControls
               {...parts}
               updateAction={updateAction}
@@ -434,7 +508,7 @@ function CartLineItem({
               data-slot="cart-line-item-prices"
               className="ms-auto flex min-w-0 flex-col items-end gap-0.5 text-end"
             >
-              <CartLineTotal line={line} copy={copy} locale={locale} />
+              <CartLineTotal line={line} copy={copy} locale={locale} compact={compact} />
               <CartLineUnitPrice {...parts} />
             </div>
           </div>
@@ -450,6 +524,8 @@ export {
   CartLineDetails,
   CartLineItem,
   CartLineMedia,
+  CartLineQuantityForm,
+  CartLineRemoveForm,
   CartLineStatus,
   CartLineTotal,
   CartLineUnitPrice,

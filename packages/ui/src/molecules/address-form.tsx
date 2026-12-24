@@ -204,7 +204,7 @@ function AddressForm({
           is on its way. Hidden, so nobody meets it. */}
       {pending ? <button type="submit" disabled hidden tabIndex={-1} aria-hidden="true" /> : null}
       {values.id === undefined ? null : <input type="hidden" name="addressId" value={values.id} />}
-      <p data-slot="address-form-note" className="text-sm leading-snug text-muted-foreground">
+      <p data-slot="address-form-note" className="text-xs leading-snug text-muted-foreground">
         {copy.requiredNote}
       </p>
       {start === undefined ? null : (
@@ -226,18 +226,19 @@ function AddressForm({
       <div role="status" aria-live="polite" data-slot="address-form-status">
         {pending ? <VisuallyHidden>{copy.saving}</VisuallyHidden> : null}
         {message === undefined ? null : (
-          <p className="flex items-start gap-2 text-sm leading-snug text-destructive">
-            <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p className="flex items-start gap-2 text-xs leading-snug text-destructive">
+            <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span className="min-w-0 wrap-break-word">{message}</span>
           </p>
         )}
       </div>
       <Button
         type={pending ? "button" : "submit"}
+        size="lg"
         disabled={pending}
         focusableWhenDisabled={pending}
         aria-busy={pending ? true : undefined}
-        className="w-full max-w-full aria-disabled:pointer-events-none aria-disabled:opacity-50 @md:w-auto @md:self-start"
+        className="w-full max-w-full aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
         {pending ? <Spinner aria-hidden="true" label={copy.saving} /> : null}
         <span data-slot="address-form-submit-label">

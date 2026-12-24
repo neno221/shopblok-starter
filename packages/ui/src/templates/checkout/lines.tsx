@@ -17,12 +17,17 @@ function ShippingMethodLine({
   locale: string;
 }) {
   return (
-    <p className="flex flex-wrap justify-between gap-x-3">
+    <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
       <span className="wrap-anywhere">{method.name}</span>
       {method.price.amount === 0 ? (
-        <span className="text-success">{free}</span>
+        <span className="font-medium text-success-foreground">{free}</span>
       ) : (
-        <Price amount={method.price.amount} currency={method.price.currencyCode} locale={locale} />
+        <Price
+          size="sm"
+          amount={method.price.amount}
+          currency={method.price.currencyCode}
+          locale={locale}
+        />
       )}
     </p>
   );

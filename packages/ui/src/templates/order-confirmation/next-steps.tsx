@@ -18,8 +18,8 @@ import {
   ReceiptPayment,
   ReceiptRoot,
   ReceiptShipping,
-  ReceiptThanks,
   ReceiptTop,
+  receiptSquareItemsClass,
   type OrderConfirmationTemplateProps,
 } from "./parts";
 
@@ -49,86 +49,15 @@ function OrderConfirmationNextSteps(props: OrderConfirmationTemplateProps) {
       mainId={mainId}
       as={as}
       account={account}
-      className={className}
+      className={cn(account === undefined && "max-w-3xl", className)}
     >
-      <div className="flex min-w-0 flex-col gap-10">
-        {account === undefined ? (
-          <>
-            <ReceiptThanks {...part} />
-            <section
-              data-slot="order-confirmation-next-steps"
-              aria-labelledby={titleId}
-              className="flex min-w-0 flex-col gap-4"
-            >
-              <h2 id={titleId} className="text-lg leading-snug font-semibold wrap-anywhere">
-                {words.title}
-              </h2>
-              <ol role="list" className="grid min-w-0 grid-cols-1 gap-4 @3xl:grid-cols-3">
-                <NextStep
-                  icon={MailIcon}
-                  title={words.email.title}
-                  text={formatMessage(words.email.text, { email: order.email }, locale)}
-                />
-                <NextStep
-                  icon={PackageIcon}
-                  title={words.delivery.title}
-                  text={
-                    // Seven countries' addresses have no city (D65): the line says the method only.
-                    order.shippingAddress.city === undefined || order.shippingAddress.city === ""
-                      ? formatMessage(
-                          words.delivery.textNoCity,
-                          { method: order.shippingMethod.name },
-                          locale,
-                        )
-                      : formatMessage(
-                          words.delivery.text,
-                          { method: order.shippingMethod.name, city: order.shippingAddress.city },
-                          locale,
-                        )
-                  }
-                />
-                {followUp === undefined ? null : (
-                  <NextStep
-                    icon={UserRoundIcon}
-                    title={words[followUp.kind].title}
-                    text={words[followUp.kind].text}
-                  >
-                    <NextLink
-                      href={followUp.href as LinkHref}
-                      prefetch={prefetch}
-                      data-slot="order-confirmation-follow-up"
-                      data-kind={followUp.kind}
-                      className={cn(
-                        buttonVariants({ variant: "outline" }),
-                        "max-w-full self-start",
-                      )}
-                    >
-                      {words[followUp.kind].action}
-                    </NextLink>
-                  </NextStep>
-                )}
-              </ol>
-            </section>
-          </>
-        ) : (
+      <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6 overflow-hidden rounded-xl bg-card p-6 text-card-foreground ring-1 ring-foreground/10 sm:p-8">
           <ReceiptTop props={props} />
-        )}
-        <div className="grid min-w-0 grid-cols-1 gap-8 @4xl:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] @4xl:items-start @4xl:gap-x-10">
-          <div className="flex min-w-0 flex-col gap-8">
-            <div className="grid min-w-0 gap-6 @xl:grid-cols-2">
-              <ReceiptShipping {...part} />
-              <div className="flex min-w-0 flex-col gap-6">
-                <ReceiptDelivery {...part} />
-                <ReceiptPayment {...part} />
-              </div>
-            </div>
-            <OrderTimeline
-              events={order.events}
-              copy={copy.timeline}
-              locale={locale}
-              timeZone={timeZone}
-            />
-            <ReceiptEnd props={props} />
+          <div className="grid min-w-0 grid-cols-1 gap-5 border-y border-border py-5 sm:grid-cols-3">
+            <ReceiptShipping {...part} />
+            <ReceiptDelivery {...part} className="sm:border-s sm:border-border sm:ps-5" />
+            <ReceiptPayment {...part} className="sm:border-s sm:border-border sm:ps-5" />
           </div>
           <OrderSummary
             {...summary}
@@ -137,8 +66,84 @@ function OrderConfirmationNextSteps(props: OrderConfirmationTemplateProps) {
             locale={locale}
             defaultOpen
             prefetch={prefetch}
+            className={cn(
+              "rounded-none border-0 bg-transparent p-0 ring-0",
+              receiptSquareItemsClass,
+              "[&_[data-slot=order-summary-rows]]:-mx-6 [&_[data-slot=order-summary-rows]]:border-y [&_[data-slot=order-summary-rows]]:border-border [&_[data-slot=order-summary-rows]]:bg-muted/30 [&_[data-slot=order-summary-rows]]:px-6 [&_[data-slot=order-summary-rows]]:py-4 sm:[&_[data-slot=order-summary-rows]]:-mx-8 sm:[&_[data-slot=order-summary-rows]]:px-8",
+            )}
           />
+          <OrderTimeline
+            events={order.events}
+            copy={copy.timeline}
+            locale={locale}
+            timeZone={timeZone}
+          />
+          <div className="flex min-w-0 flex-wrap items-center gap-3 border-t border-border pt-5">
+            <ReceiptEnd props={props} size="sm" />
+          </div>
         </div>
+        {account !== undefined ? null : (
+          <section
+            data-slot="order-confirmation-next-steps"
+            aria-labelledby={titleId}
+            className="flex min-w-0 flex-col gap-3"
+          >
+            <h2
+              id={titleId}
+              className="text-sm leading-snug font-semibold tracking-tight wrap-anywhere"
+            >
+              {words.title}
+            </h2>
+            <ol
+              role="list"
+              className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              <NextStep
+                icon={MailIcon}
+                title={words.email.title}
+                text={formatMessage(words.email.text, { email: order.email }, locale)}
+              />
+              <NextStep
+                icon={PackageIcon}
+                title={words.delivery.title}
+                text={
+                  // Seven countries' addresses have no city (D65): the line says the method only.
+                  order.shippingAddress.city === undefined || order.shippingAddress.city === ""
+                    ? formatMessage(
+                        words.delivery.textNoCity,
+                        { method: order.shippingMethod.name },
+                        locale,
+                      )
+                    : formatMessage(
+                        words.delivery.text,
+                        { method: order.shippingMethod.name, city: order.shippingAddress.city },
+                        locale,
+                      )
+                }
+              />
+              {followUp === undefined ? null : (
+                <NextStep
+                  icon={UserRoundIcon}
+                  title={words[followUp.kind].title}
+                  text={words[followUp.kind].text}
+                >
+                  <NextLink
+                    href={followUp.href as LinkHref}
+                    prefetch={prefetch}
+                    data-slot="order-confirmation-follow-up"
+                    data-kind={followUp.kind}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "mt-auto max-w-full self-start",
+                    )}
+                  >
+                    {words[followUp.kind].action}
+                  </NextLink>
+                </NextStep>
+              )}
+            </ol>
+          </section>
+        )}
       </div>
     </ReceiptRoot>
   );
@@ -159,11 +164,15 @@ function NextStep({
   return (
     <li
       data-slot="order-confirmation-next-step"
-      className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground"
+      className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card p-4 text-card-foreground transition-colors hover:bg-muted/40"
     >
-      <Icon aria-hidden="true" className="size-6 text-primary" />
-      <h3 className="text-base leading-snug font-semibold wrap-anywhere">{title}</h3>
-      <p className="text-sm leading-snug text-muted-foreground wrap-anywhere">{text}</p>
+      <span className="flex size-8 items-center justify-center rounded-md bg-muted text-foreground">
+        <Icon aria-hidden="true" className="size-4" />
+      </span>
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="text-sm leading-snug font-semibold wrap-anywhere">{title}</h3>
+        <p className="text-xs leading-relaxed text-muted-foreground wrap-anywhere">{text}</p>
+      </div>
       {children}
     </li>
   );

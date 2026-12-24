@@ -74,26 +74,29 @@ function CheckoutOnePage(props: CheckoutTemplateProps) {
                   data-slot="checkout-one-page-step"
                   data-state={state}
                   className={cn(
-                    "flex min-w-0 scroll-mt-4 flex-col gap-4 rounded-xl border p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring md:p-6",
-                    state === "later" && "bg-muted/40",
+                    "flex min-w-0 scroll-mt-4 flex-col gap-4 rounded-xl bg-card p-5 text-card-foreground ring-1 ring-foreground/10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-6",
+                    state === "later" && "bg-muted/30 ring-border",
+                    state === "current" &&
+                      "ring-primary/30 [&_[data-slot=checkout-contact]]:bg-transparent [&_[data-slot=checkout-contact]]:p-0 [&_[data-slot=checkout-contact]]:ring-0 [&_[data-slot=checkout-no-delivery]]:bg-transparent [&_[data-slot=checkout-no-delivery]]:p-0 [&_[data-slot=checkout-no-delivery]]:ring-0 [&_[data-slot=checkout-shipping]]:bg-transparent [&_[data-slot=checkout-shipping]]:p-0 [&_[data-slot=checkout-shipping]]:ring-0 [&_[data-slot=payment-step-panel]]:bg-transparent [&_[data-slot=payment-step-panel]]:p-0 [&_[data-slot=payment-step-panel]]:ring-0",
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-semibold",
-                        state === "done" && "border-primary bg-primary text-primary-foreground",
-                        state === "current" && "border-primary text-primary",
-                        state === "later" && "text-muted-foreground",
+                        "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium tabular-nums",
+                        state === "done" && "bg-primary text-primary-foreground",
+                        state === "current" &&
+                          "bg-primary text-primary-foreground ring-2 ring-primary ring-offset-2 ring-offset-background",
+                        state === "later" && "border border-border bg-background text-muted-foreground",
                       )}
                     >
-                      {state === "done" ? <CheckIcon className="size-4" /> : index + 1}
+                      {state === "done" ? <CheckIcon className="size-3.5" /> : index + 1}
                     </span>
                     <h2
                       id={titleId}
                       className={cn(
-                        "min-w-0 flex-1 text-lg leading-snug font-semibold wrap-anywhere",
+                        "min-w-0 flex-1 text-base leading-snug font-semibold tracking-tight wrap-anywhere",
                         state === "later" && "text-muted-foreground",
                       )}
                     >
@@ -113,7 +116,7 @@ function CheckoutOnePage(props: CheckoutTemplateProps) {
                   {state === "done" ? (
                     <DoneSummary kind={kind} props={props} />
                   ) : state === "current" ? (
-                    <>
+                    <div className="flex min-w-0 flex-col gap-4 border-t border-border pt-4">
                       <CheckoutStepFocus
                         id={ids.step(kind)}
                         token={`${kind}:${JSON.stringify(errors)}`}
@@ -137,7 +140,7 @@ function CheckoutOnePage(props: CheckoutTemplateProps) {
                           />
                         </div>
                       )}
-                    </>
+                    </div>
                   ) : null}
                 </section>
               </li>
@@ -160,11 +163,14 @@ function editHref(done: CheckoutTemplateProps["done"], kind: CheckoutStepKind): 
 function DoneSummary({ kind, props }: { kind: CheckoutStepKind; props: CheckoutTemplateProps }) {
   const { done, copy, locale } = props;
   const words = copy.page.review;
-  const term = "text-sm leading-snug font-medium text-muted-foreground";
+  const term = "text-xs leading-snug font-medium tracking-wide text-muted-foreground uppercase";
   const detail = "min-w-0 text-sm leading-snug";
   if (kind === "contact" && done?.contact !== undefined)
     return (
-      <dl data-slot="checkout-one-page-done" className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <dl
+        data-slot="checkout-one-page-done"
+        className="grid min-w-0 gap-4 border-t border-border pt-4 sm:grid-cols-2"
+      >
         <div className="flex min-w-0 flex-col gap-1">
           <dt className={term}>{words.contact}</dt>
           <dd className={cn(detail, "wrap-anywhere")}>{done.contact.email}</dd>
@@ -176,7 +182,7 @@ function DoneSummary({ kind, props }: { kind: CheckoutStepKind; props: CheckoutT
               address={done.contact.shippingAddress}
               copy={copy.addressCard}
               locale={locale}
-              className="border-0 p-0"
+              className="border-0 bg-transparent p-0"
             />
           </dd>
         </div>
@@ -184,7 +190,10 @@ function DoneSummary({ kind, props }: { kind: CheckoutStepKind; props: CheckoutT
     );
   if (kind === "delivery" && done?.delivery !== undefined)
     return (
-      <dl data-slot="checkout-one-page-done" className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <dl
+        data-slot="checkout-one-page-done"
+        className="grid min-w-0 gap-4 border-t border-border pt-4 sm:grid-cols-2"
+      >
         <div className="flex min-w-0 flex-col gap-1">
           <dt className={term}>{words.delivery}</dt>
           <dd className={detail}>

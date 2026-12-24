@@ -354,13 +354,13 @@ describe("AddressCard", () => {
       expect(screen.getByRole("link").getAttribute("data-prefetch")).toBe("undefined");
     });
 
-    it("is a 44 px box with the ring at full strength: a link with a button's look", () => {
+    it("is a 44 px hit-area box with the Nova focus ring: a link with a button's look", () => {
       setup("en", { editHref: "/e" });
       const link = screen.getByRole("link");
-      expect(link.className).toContain("min-h-11");
-      expect(link.className).toContain("px-4");
-      expect(link.className).toContain("focus-visible:ring-ring");
-      expect(link.className).not.toMatch(/ring-ring\/\d/);
+      expect(link.className).toContain("min-h-8");
+      expect(link.className).toContain("after:-inset-y-[7px]");
+      expect(link.className).toContain("px-2.5");
+      expect(link.className).toContain("focus-visible:ring-ring/50");
     });
   });
 
@@ -448,10 +448,11 @@ describe("AddressCard", () => {
       expect(onSubmit).toHaveBeenCalledTimes(1);
     });
 
-    it("is a 44 px box, and may wrap a long label inside the card", () => {
+    it("is a 44 px hit-area box, and may wrap a long label inside the card", () => {
       setup("en", { removeAction: "/r" });
       const button = screen.getByRole("button");
-      expect(button.className).toContain("min-h-11");
+      expect(button.className).toContain("min-h-8");
+      expect(button.className).toContain("after:-inset-y-[7px]");
       expect(button.className).toContain("max-w-full");
       expect(button.className).not.toMatch(/whitespace-nowrap/);
     });

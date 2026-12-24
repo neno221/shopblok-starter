@@ -109,7 +109,7 @@ function ShippingEstimator({
         <Heading
           id={headingId}
           data-slot="shipping-estimator-title"
-          className="text-lg leading-snug font-semibold wrap-break-word"
+          className="text-base leading-snug font-semibold tracking-tight wrap-break-word"
         >
           {copy.title}
         </Heading>
@@ -160,7 +160,7 @@ function ShippingEstimator({
           {postalInvalid ? <FieldError id={errorId}>{copy.errors.postalCode}</FieldError> : null}
         </Field>
       </div>
-      <Button type="submit" className="max-w-full self-start">
+      <Button type="submit" size="default" className="max-w-full self-start">
         {copy.submit}
       </Button>
       <div
@@ -191,7 +191,7 @@ function ShippingEstimator({
             <ul
               aria-labelledby={resultsId}
               data-slot="shipping-estimator-options"
-              className="divide-y rounded-lg border"
+              className="divide-y divide-border rounded-xl border border-border bg-card"
             >
               {available.map((option) => (
                 <li
@@ -204,12 +204,12 @@ function ShippingEstimator({
                       {option.name}
                     </span>
                     {option.estimate === undefined ? null : (
-                      <span className="text-sm leading-snug wrap-break-word text-muted-foreground">
+                      <span className="text-xs leading-snug wrap-break-word text-muted-foreground">
                         {estimateText(option.estimate, copy, locale)}
                       </span>
                     )}
                     {option.pickup === undefined ? null : (
-                      <span className="text-sm leading-snug wrap-break-word text-muted-foreground">
+                      <span className="text-xs leading-snug wrap-break-word text-muted-foreground">
                         {formatMessage(
                           copy.pickupAt,
                           { location: option.pickup.locationName },
@@ -218,9 +218,9 @@ function ShippingEstimator({
                       </span>
                     )}
                   </div>
-                  <span className="ms-auto text-end text-sm font-medium">
+                  <span className="ms-auto text-end text-sm font-medium tabular-nums">
                     {option.price.amount === 0 ? (
-                      <span className="text-success">{copy.free}</span>
+                      <span className="text-success-foreground">{copy.free}</span>
                     ) : (
                       <Price
                         amount={option.price.amount}

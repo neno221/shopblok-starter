@@ -7,98 +7,111 @@
 // actions as the default member's, so the page works before any script runs. A server component.
 import { cn } from "@shopblok/ui/lib/utils";
 import {
-  CartLineControls,
   CartLineDetails,
   CartLineMedia,
+  CartLineQuantityForm,
+  CartLineRemoveForm,
   CartLineStatus,
   CartLineTotal,
   CartLineUnitPrice,
   cartLineWords,
 } from "@shopblok/ui/molecules/cart-line-item";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@shopblok/ui/primitives/table";
 import { CartFrame, CartFreeShipping, CartLines, CartSummary, type CartTemplateProps } from "./parts";
 
-const head = "py-3 text-start text-sm leading-snug font-medium text-muted-foreground";
+const head = "h-10 bg-muted/50 px-4 text-xs leading-snug font-medium text-muted-foreground";
 
-/** The lines as a table: a row per line, its parts in four cells. */
+/** The lines as a table: a row per line, its parts in five columns (remove has no header text). */
 function CartTableRows({ props }: { props: CartTemplateProps }) {
   const { cart, copy, locale, updateAction, removeAction, prefetch, mainId = "main" } = props;
   const words = copy.page.table;
   return (
-    <table data-slot="cart-table" className="w-full min-w-0 border-collapse max-md:hidden">
-      <caption className="sr-only">{copy.page.lines}</caption>
-      <thead>
-        <tr className="border-b">
-          <th scope="col" className={cn(head, "pe-4")}>
-            {words.product}
-          </th>
-          <th scope="col" className={cn(head, "px-4 text-end")}>
-            {words.price}
-          </th>
-          <th scope="col" className={cn(head, "px-4")}>
-            {words.quantity}
-          </th>
-          <th scope="col" className={cn(head, "ps-4 text-end")}>
-            {words.total}
-          </th>
-        </tr>
-      </thead>
-      <tbody className="divide-y border-b">
-        {cart.lines.map((line) => {
-          const lineWords = cartLineWords(line, copy.line, locale);
-          const parts = { line, copy: copy.line, locale, words: lineWords };
-          const titleId = `${mainId}-line-${line.id}`;
-          return (
-            <tr
-              key={line.id}
-              data-slot="cart-table-row"
-              data-stock={line.stock.status}
-              className="align-top"
-            >
-              <td className="py-4 pe-4">
-                <div className="flex min-w-0 gap-4">
-                  <CartLineMedia line={line} className="shrink-0" />
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <CartLineDetails
-                      line={line}
-                      words={lineWords}
-                      titleId={titleId}
-                      heading="h2"
-                      prefetch={prefetch}
-                    />
+    <div className="overflow-hidden rounded-xl border border-border bg-card max-md:hidden">
+      <Table data-slot="cart-table" className="min-w-0 max-md:hidden">
+        <TableCaption className="sr-only">{copy.page.lines}</TableCaption>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead scope="col" className={head}>
+              {words.product}
+            </TableHead>
+            <TableHead scope="col" className={cn(head, "text-end")}>
+              {words.price}
+            </TableHead>
+            <TableHead scope="col" className={head}>
+              {words.quantity}
+            </TableHead>
+            <TableHead scope="col" className={cn(head, "text-end")}>
+              {words.total}
+            </TableHead>
+            <td aria-hidden="true" className="w-12 bg-muted/50 pe-4" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {cart.lines.map((line) => {
+            const lineWords = cartLineWords(line, copy.line, locale);
+            const parts = { line, copy: copy.line, locale, words: lineWords };
+            const titleId = `${mainId}-line-${line.id}`;
+            return (
+              <TableRow
+                key={line.id}
+                data-slot="cart-table-row"
+                data-stock={line.stock.status}
+                className="align-middle"
+              >
+                <TableCell className="p-4">
+                  <div className="flex min-w-0 gap-4">
+                    <CartLineMedia line={line} className="w-20 shrink-0" />
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <CartLineDetails
+                        line={line}
+                        words={lineWords}
+                        titleId={titleId}
+                        heading="h2"
+                        prefetch={prefetch}
+                      />
+                    </div>
                   </div>
-                </div>
-              </td>
-              <td className="px-4 py-4">
-                <CartLineUnitPrice {...parts} className="min-h-11 items-center" />
-              </td>
-              <td className="px-4 py-4">
-                <CartLineControls
-                  {...parts}
-                  updateAction={updateAction}
-                  removeAction={removeAction}
-                  className="flex-nowrap"
-                />
-                <CartLineStatus copy={copy.line} />
-              </td>
-              <td className="py-4 ps-4 text-end">
-                <CartLineTotal
-                  line={line}
-                  copy={copy.line}
-                  locale={locale}
-                  className="flex min-h-11 items-center justify-end"
-                />
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+                </TableCell>
+                <TableCell className="p-4">
+                  <CartLineUnitPrice {...parts} className="min-h-8 items-center justify-end" />
+                </TableCell>
+                <TableCell className="p-4">
+                  <div className="flex flex-col gap-1">
+                    <CartLineQuantityForm {...parts} updateAction={updateAction} />
+                    <CartLineStatus copy={copy.line} />
+                  </div>
+                </TableCell>
+                <TableCell className="p-4 text-end">
+                  <CartLineTotal
+                    line={line}
+                    copy={copy.line}
+                    locale={locale}
+                    className="flex min-h-8 items-center justify-end"
+                  />
+                </TableCell>
+                <TableCell className="py-4 ps-2 pe-4 text-end">
+                  <CartLineRemoveForm {...parts} removeAction={removeAction} />
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
 function CartTable(props: CartTemplateProps) {
   return (
-    <CartFrame props={props} variant="table">
+    <CartFrame props={props} variant="table" className="max-w-5xl">
       <div className="flex min-w-0 flex-col gap-6">
         <CartFreeShipping props={props} />
         <CartLines props={props} className="md:hidden" />

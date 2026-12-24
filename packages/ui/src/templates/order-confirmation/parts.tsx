@@ -11,6 +11,7 @@
 import type { Messages } from "@shopblok/i18n";
 import { formatDate, formatMessage } from "@shopblok/i18n/format";
 import type { OrderConfirmationPage } from "@shopblok/registry/contracts";
+import { Badge } from "@shopblok/ui/atoms/badge";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
 import { cn } from "@shopblok/ui/lib/utils";
 import { AddressCard } from "@shopblok/ui/molecules/address-card";
@@ -77,7 +78,46 @@ type OrderConfirmationTemplateProps = OrderConfirmationPage & {
 };
 
 const partClass = "flex min-w-0 flex-col gap-2 text-sm leading-snug";
-const partHeading = "text-base leading-snug font-semibold wrap-anywhere";
+const partHeading =
+  "text-xs leading-snug font-medium tracking-wide text-muted-foreground uppercase wrap-anywhere";
+
+/** Shared override for OrderSummary thumbnails inside Nova receipts: 64x64 square muted frames. */
+const receiptSquareItemsClass =
+  "[&_[data-slot=order-summary-item]]:grid-cols-[4rem_minmax(0,1fr)] [&_[data-slot=order-summary-item]>div:first-child]:w-16 [&_[data-slot=order-summary-item]>div:first-child>*]:aspect-square [&_[data-slot=order-summary-item]>div:first-child>*]:rounded-lg [&_[data-slot=order-summary-item]>div:first-child>*]:bg-muted [&_[data-slot=order-summary-rows]]:tabular-nums";
+
+const statusEventKeys = {
+  placed: "placed",
+  paid: "paid",
+  fulfilled: "fulfilled",
+  shipped: "shipped",
+  delivered: "delivered",
+  canceled: "canceled",
+  "return-requested": "returnRequested",
+  returned: "returned",
+} as const satisfies Record<
+  OrderConfirmationPage["order"]["events"][number]["kind"],
+  keyof Messages["organisms"]["orderTimeline"]["events"]
+>;
+
+/** Solid Nova status pill derived from the order's latest timeline event. */
+function ReceiptStatusPill({
+  order,
+  copy,
+}: Pick<OrderConfirmationTemplateProps, "order" | "copy">) {
+  const latest = order.events.at(-1)?.kind;
+  if (latest === undefined) return null;
+  const canceled = latest === "canceled";
+  return (
+    <Badge
+      data-slot="order-confirmation-badge"
+      variant={canceled ? "destructive-solid" : "success"}
+      radius="full"
+      size="sm"
+    >
+      {copy.timeline.events[statusEventKeys[latest]]}
+    </Badge>
+  );
+}
 
 /**
  * A layout's root: the page's `<main>` (or the design system's `div`) with the family's slot and
@@ -110,7 +150,7 @@ function ReceiptRoot({
       data-slot="order-confirmation-template"
       data-variant={variant}
       className={cn(
-        "@container mx-auto w-full max-w-7xl min-w-0 px-4 py-8 md:px-6 md:py-12 lg:px-8",
+        "@container mx-auto w-full max-w-6xl min-w-0 px-4 py-8 md:px-6 md:py-12 lg:px-8",
         className,
       )}
     >
@@ -119,7 +159,7 @@ function ReceiptRoot({
   );
 }
 
-/** The thanks: its check, the page's `<h1>`, the number, when it was placed and where updates go. */
+/** The thanks: its check, status pill, the page's `<h1>`, the number, when it was placed and where updates go. */
 function ReceiptThanks({
   order,
   copy,
@@ -132,17 +172,26 @@ function ReceiptThanks({
   const words = copy.page;
   return (
     <header className={cn("flex min-w-0 flex-col gap-2", className)}>
-      <CircleCheckIcon aria-hidden="true" className="size-8 text-success" />
-      <h1 className="text-2xl leading-tight font-semibold wrap-anywhere md:text-3xl">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <CircleCheckIcon aria-hidden="true" className="size-6 shrink-0 text-success" />
+        <ReceiptStatusPill order={order} copy={copy} />
+      </div>
+      <h1 className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere md:text-3xl">
         {words.title}
       </h1>
-      <p data-slot="order-confirmation-number" className="text-lg font-medium">
+      <p
+        data-slot="order-confirmation-number"
+        className="text-sm font-semibold tabular-nums text-foreground"
+      >
         {formatMessage(words.number, { number: String(order.displayId) }, locale)}
       </p>
-      <p data-slot="order-confirmation-placed" className="text-muted-foreground">
+      <p
+        data-slot="order-confirmation-placed"
+        className="text-xs text-muted-foreground tabular-nums"
+      >
         {placedOn(order, copy, locale, timeZone)}
       </p>
-      <p className="text-muted-foreground wrap-anywhere">
+      <p className="text-sm text-muted-foreground wrap-anywhere">
         {formatMessage(words.email, { email: order.email }, locale)}
       </p>
     </header>
@@ -179,7 +228,7 @@ function ReceiptShipping({
         address={order.shippingAddress}
         copy={copy.addressCard}
         locale={locale}
-        className="border-0 p-0"
+        className="border-0 bg-transparent p-0"
       />
     </section>
   );
@@ -220,8 +269,10 @@ function ReceiptContinue({
   continueHref,
   copy,
   prefetch,
+  size = "sm",
   className,
 }: Pick<OrderConfirmationTemplateProps, "continueHref" | "copy" | "prefetch"> & {
+  size?: "sm" | "default" | "lg";
   className?: string;
 }) {
   return (
@@ -229,11 +280,7 @@ function ReceiptContinue({
       href={continueHref as LinkHref}
       prefetch={prefetch}
       data-slot="order-confirmation-continue"
-      className={cn(
-        buttonVariants({ variant: "outline", size: "lg" }),
-        "max-w-full self-start",
-        className,
-      )}
+      className={cn(buttonVariants({ variant: "outline", size }), "max-w-full self-start", className)}
     >
       {copy.page.continue}
     </NextLink>
@@ -263,9 +310,11 @@ function ReceiptTop({
 /** The end of a layout: the way back to the shop, or the account's ways on. */
 function ReceiptEnd({
   props: { account, continueHref, copy, prefetch },
+  size,
   className,
 }: {
   props: OrderConfirmationTemplateProps;
+  size?: "sm" | "default" | "lg";
   className?: string;
 }) {
   if (account !== undefined) return <>{account.actions}</>;
@@ -274,6 +323,7 @@ function ReceiptEnd({
       continueHref={continueHref}
       copy={copy}
       prefetch={prefetch}
+      size={size}
       className={className}
     />
   );
@@ -286,11 +336,13 @@ export {
   ReceiptPayment,
   ReceiptRoot,
   ReceiptShipping,
+  ReceiptStatusPill,
   ReceiptThanks,
   ReceiptTop,
   orderConfirmationCopy,
   partClass,
   partHeading,
   placedOn,
+  receiptSquareItemsClass,
 };
 export type { OrderConfirmationCopy, OrderConfirmationTemplateProps, ReceiptOnAccount };

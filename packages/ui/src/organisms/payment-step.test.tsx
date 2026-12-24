@@ -252,11 +252,12 @@ describe("PaymentStep: errors and sending", () => {
     expect(slot("payment-step-status")?.contains(error)).toBe(true);
   });
 
-  it("is a 44 px submit, with the page's words when it has its own", () => {
+  it("is a Nova lg submit with a 44 px hit area, with the page's words when it has its own", () => {
     render(element("en", "saved", { submitLabel: "Place order" }));
     const submit = screen.getByRole("button", { name: "Place order" });
     expect(submit.getAttribute("type")).toBe("submit");
-    expect(submit.className).toContain("min-h-12");
+    expect(submit.className).toContain("min-h-9");
+    expect(submit.className).toContain("after:-inset-y-[5px]");
   });
 
   it("holds the submit while it is sent, so it cannot be sent twice", async () => {

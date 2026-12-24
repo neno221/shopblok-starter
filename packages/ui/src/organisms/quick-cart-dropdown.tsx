@@ -52,29 +52,42 @@ function quickCartParts({
   const badge = cartBadgeText(itemCount, locale, copy.overflow);
   const { image } = added;
   const line = (
-    <div data-slot="quick-cart-line" className="grid grid-cols-[4rem_minmax(0,1fr)] gap-3">
-      <div className="w-16">
+    <div
+      data-slot="quick-cart-line"
+      className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 border-b border-border pb-3"
+    >
+      <div className="w-14 shrink-0">
         {image === undefined ? (
           <div
             aria-hidden="true"
-            className="flex aspect-[4/5] w-full items-center justify-center rounded-md bg-muted text-muted-foreground"
+            className="flex aspect-square w-full items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-foreground/10"
           >
             <ImageOffIcon className="size-5" />
           </div>
         ) : (
-          <Image src={image.src} alt="" sizes="64px" ratio="portrait" radius="md" />
+          <Image
+            src={image.src}
+            alt=""
+            sizes="56px"
+            ratio="square"
+            radius="lg"
+            className="ring-1 ring-foreground/10"
+          />
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-0.5 text-sm leading-snug">
-        <p data-slot="quick-cart-title" className="font-medium wrap-anywhere">
+        <p data-slot="quick-cart-title" className="font-medium tracking-tight wrap-anywhere">
           {added.title}
         </p>
         {added.options.map((option, index) => (
-          <p key={`${option.option}-${index}`} className="text-muted-foreground wrap-anywhere">
+          <p
+            key={`${option.option}-${index}`}
+            className="text-xs text-muted-foreground wrap-anywhere"
+          >
             {formatMessage(copy.option, option, locale)}
           </p>
         ))}
-        <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-muted-foreground">
+        <p className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted-foreground tabular-nums">
           <span>{formatMessage(copy.quantity, { count: added.quantity }, locale)}</span>
           <Price
             size="sm"
@@ -90,9 +103,9 @@ function quickCartParts({
   const subtotalRow = (
     <p
       data-slot="quick-cart-subtotal"
-      className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t pt-3 text-sm font-medium"
+      className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm font-medium"
     >
-      <span className="min-w-0 wrap-anywhere">
+      <span className="min-w-0 font-normal text-muted-foreground wrap-anywhere">
         {formatMessage(copy.subtotal, { count: itemCount }, locale)}
       </span>
       <Price amount={subtotal.amount} currency={subtotal.currencyCode} locale={locale} />
