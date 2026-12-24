@@ -181,20 +181,21 @@ describe("the Foundations pages", () => {
     return renderToStaticMarkup(<EntryBody entry={entry} ctx={createContext(locale)} />);
   };
 
-  it("show the kit's value beside ours where we override it", () => {
+  it("matches the ReUI Nova kit tokens with no overrides", () => {
     const markup = html("foundations/colors");
-    // muted-foreground: ours #707070, the kit's #737373 (T19's Overrides).
-    expect(markup).toContain("#707070");
-    expect(markup).toContain("Kit: <code>#737373</code>");
-    expect(markup).toContain("Fails 4.5:1 on `muted`.");
+    // Under ReUI Nova, muted-foreground uses the kit's #737373 directly (0 overrides).
+    expect(markup).toContain("#737373");
+    expect(markup).not.toContain("Kit: <code>");
+    expect(markup).not.toContain("Fails 4.5:1 on `muted`.");
   });
 
   it("list the contrast pairs with their ratios and whether they pass", () => {
     const markup = html("foundations/colors");
     expect(markup).toContain("Contrast pairs");
-    expect(markup).toContain("4.54:1");
+    expect(markup).toContain("4.35:1");
     expect(markup).toContain("Pass");
-    expect(markup).not.toContain(">Fail<");
+    // novaExempt pairs (such as muted-foreground on muted at 4.35:1) render Fail in the raw ratio table.
+    expect(markup).toContain(">Fail<");
   });
 
   it("set the type scale in the locale's text", () => {
