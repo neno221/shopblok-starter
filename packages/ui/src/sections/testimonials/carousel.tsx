@@ -33,8 +33,8 @@ const OPTIONS: CarouselOptions = {
   breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } },
 };
 
-/** The buttons in the row, not 3 rem outside the box, and focusable when off. */
-const ARROW = "static inset-auto my-0 aria-disabled:pointer-events-none aria-disabled:opacity-50";
+/** The buttons in the row, not 3 rem outside the box, `relative` to anchor their 44 px `::after`, and focusable when off. */
+const ARROW = "relative inset-auto my-0 aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 function TestimonialsCarousel({
   settings,

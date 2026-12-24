@@ -4,6 +4,7 @@
 // parts (the words, the code to copy, the end, the link and the small print). Server components.
 import { formatDate, formatMessage } from "@shopblok/i18n/format";
 import type { PromoBannerSection as PromoBannerSectionData } from "@shopblok/registry/contracts";
+import { Badge } from "@shopblok/ui/atoms/badge";
 import { cn } from "@shopblok/ui/lib/utils";
 import { CopyCodeChip } from "@shopblok/ui/molecules/copy-code-chip";
 import type { SectionsCopy } from "@shopblok/ui/sections/section-copy";
@@ -79,7 +80,7 @@ function PromoText({
   return (
     <div
       className={cn(
-        "flex max-w-prose flex-col gap-3 text-base text-pretty wrap-anywhere",
+        "flex max-w-prose flex-col gap-3 text-sm leading-relaxed text-pretty wrap-anywhere text-muted-foreground sm:text-base",
         className,
       )}
     >
@@ -108,11 +109,34 @@ function PromoCode({
   );
 }
 
-/** The end, as a sentence. */
-function PromoEnds({ ends, className }: { ends: string | undefined; className?: string }) {
+/** The end, as plain muted text or a Nova `rounded-sm` eyebrow badge. */
+function PromoEnds({
+  ends,
+  variant = "text",
+  className,
+}: {
+  ends: string | undefined;
+  variant?: "text" | "badge" | "badge-secondary";
+  className?: string;
+}) {
   if (ends === undefined) return null;
+  if (variant === "badge" || variant === "badge-secondary") {
+    return (
+      <Badge
+        variant={variant === "badge" ? "destructive-solid" : "secondary"}
+        radius="default"
+        data-slot="promo-banner-ends"
+        className={cn("h-auto min-h-5 text-start wrap-anywhere", className)}
+      >
+        {ends}
+      </Badge>
+    );
+  }
   return (
-    <p data-slot="promo-banner-ends" className={cn("text-sm font-medium wrap-anywhere", className)}>
+    <p
+      data-slot="promo-banner-ends"
+      className={cn("text-xs font-medium wrap-anywhere text-muted-foreground", className)}
+    >
       {ends}
     </p>
   );

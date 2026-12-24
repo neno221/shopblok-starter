@@ -321,17 +321,16 @@ describe("CopyCodeChip", () => {
   });
 
   describe("sizes and long labels", () => {
-    it("makes the button at least 44 px high and 44 wide (D32)", () => {
+    it("draws a compact Nova sm button (28 px) with a 44 px ::after hit area (D32)", () => {
       setup();
-      expect(button().className).toContain("min-h-11");
-      // Padding and a label: wider than 44 px by construction (px-4 on "Copy").
-      expect(button().className).toContain("px-4");
+      expect(button().className).toContain("min-h-7");
+      expect(button().className).toContain("after:-inset-y-[9px]");
+      expect(button().className).toContain("px-2.5");
     });
 
-    it("draws the focus ring at full strength", () => {
+    it("draws the Nova focus ring", () => {
       setup();
-      expect(button().className).toContain("focus-visible:ring-ring");
-      expect(button().className).not.toMatch(/ring-ring\/\d/);
+      expect(button().className).toContain("focus-visible:ring-ring/50");
     });
 
     it("wraps a code that is as long as the contract allows and has nowhere to break", () => {

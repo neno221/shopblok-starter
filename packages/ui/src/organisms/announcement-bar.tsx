@@ -44,6 +44,11 @@ type AnnouncementBarProps = AnnouncementBarContent & {
    * from a server component to a client one, so only a client parent can pass it.
    */
   onDismiss?: () => void;
+  /**
+   * Bar surface tone: `inverse` (default) uses Nova `bg-invert text-invert-foreground` for dark
+   * flash-sale strips; `default` uses `bg-muted text-foreground border-b border-border`.
+   */
+  tone?: "default" | "inverse";
   className?: string;
 };
 
@@ -61,17 +66,25 @@ function AnnouncementBar({
   defaultPaused,
   defaultIndex,
   onDismiss,
+  tone = "inverse",
   className,
 }: AnnouncementBarProps) {
   const total = messages.length;
   // Nothing to say: no strip, rather than an empty one.
   if (total === 0) return null;
+  const linkToneClass =
+    tone === "inverse"
+      ? "text-invert-foreground hover:text-invert-foreground/85"
+      : "text-foreground hover:text-foreground/80";
   const slides: AnnouncementSlide[] = messages.map((announcement, index) => ({
     id: String(index),
     position: formatMessage(copy.position, { current: index + 1, total }, locale),
     content: (
       <>
-        <span data-slot="announcement-bar-text" className="min-w-0 px-2 py-2 wrap-break-word">
+        <span
+          data-slot="announcement-bar-text"
+          className="min-w-0 px-2 py-1.5 text-xs font-medium tracking-wide wrap-break-word @lg:text-sm"
+        >
           {announcement.message}
         </span>
         {announcement.link === undefined ? null : (
@@ -80,7 +93,7 @@ function AnnouncementBar({
             data-slot="announcement-bar-link"
             href={announcement.link.href as LinkHref}
             prefetch={prefetch}
-            className="min-w-11 justify-center text-sm font-medium text-primary-foreground"
+            className={`min-w-11 justify-center text-xs font-semibold @lg:text-sm ${linkToneClass}`}
           >
             {announcement.link.label}
           </Link>
@@ -104,6 +117,7 @@ function AnnouncementBar({
       defaultPaused={defaultPaused}
       defaultIndex={defaultIndex}
       onDismiss={onDismiss}
+      tone={tone}
       className={className}
     />
   );

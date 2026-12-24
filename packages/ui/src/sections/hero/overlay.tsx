@@ -9,12 +9,13 @@
 // with the widths the section shows at) and the shell's CSS rule reads (D103). The products, if any, follow the band on the section's surface. A server component.
 import { Image } from "@shopblok/ui/atoms/image";
 import { cn } from "@shopblok/ui/lib/utils";
+import { CountdownTimer } from "@shopblok/ui/molecules/countdown-timer";
 import { overlayTokens } from "../overlay-tokens";
 import { SectionFrame, sectionFrameClasses } from "@shopblok/ui/sections/section-frame";
 import {
-  HeroActions,
   HeroEyebrow,
   HeroHeading,
+  HeroLinks,
   HeroProducts,
   HeroSubheading,
   type HeroSectionProps,
@@ -38,22 +39,17 @@ function HeroOverlay({
   className,
 }: HeroSectionProps) {
   const { inner } = sectionFrameClasses(settings);
-  return (
-    <SectionFrame
-      data-variant="overlay"
-      // Only a picture behind the words lets the transparent header lie over the hero (D103).
-      underHeader={image !== undefined}
-      settings={settings}
-      slot="hero-section"
-      // The band starts at the section's top edge; the section's space stays under it.
-      className={cn("pt-0 md:pt-0", className)}
-      innerClassName="max-w-none px-0 md:px-0 lg:px-0"
+  const underHeader = image !== undefined;
+  const band = (
+    <div
+      data-slot="hero-band"
+      className={cn(
+        "relative isolate flex min-h-[28rem] flex-col justify-end overflow-hidden md:min-h-[36rem] lg:min-h-[40rem]",
+        !underHeader && "rounded-xl bg-muted ring-1 ring-foreground/10",
+      )}
     >
-      <div
-        data-slot="hero-band"
-        className="relative isolate flex min-h-[28rem] flex-col justify-end overflow-hidden md:min-h-[36rem] lg:min-h-[40rem]"
-      >
-        {image === undefined ? null : (
+      {image === undefined ? null : (
+        <>
           <Image
             src={image.src}
             alt={image.alt}
@@ -63,39 +59,62 @@ function HeroOverlay({
             className="absolute inset-0 -z-10 aspect-auto h-full"
             data-slot="hero-image"
           />
-        )}
-        <div className={cn(inner, "py-10 md:py-14")}>
           <div
-            data-slot="hero-scrim"
-            className={cn(
-              "flex max-w-2xl min-w-0 flex-col items-start gap-4 rounded-xl bg-overlay p-6 md:gap-6 md:p-8",
-              overlayTokens,
-            )}
-          >
-            <HeroEyebrow>{eyebrow}</HeroEyebrow>
-            <HeroHeading level={headingLevel}>{heading}</HeroHeading>
-            <HeroSubheading>{subheading}</HeroSubheading>
-            <HeroActions
-              countdown={countdown}
-              links={links}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-t from-overlay via-overlay/80 to-overlay/30"
+          />
+        </>
+      )}
+      <div className={cn(underHeader ? inner : "px-5 md:px-8", "py-8 md:py-12")}>
+        <div
+          data-slot="hero-scrim"
+          className={cn(
+            "flex w-full max-w-2xl min-w-0 flex-col items-start gap-4 rounded-xl bg-overlay p-6 backdrop-blur-xs md:gap-5 md:p-8",
+            overlayTokens,
+          )}
+        >
+          <HeroEyebrow variant="success">{eyebrow}</HeroEyebrow>
+          <HeroHeading level={headingLevel}>{heading}</HeroHeading>
+          <HeroSubheading>{subheading}</HeroSubheading>
+          {countdown === undefined ? null : (
+            <div className="w-full border-t border-overlay-foreground/20 pt-5">
+              <CountdownTimer
+                countdown={countdown}
+                copy={copy.countdown}
+                locale={locale}
+                timeZone={timeZone}
+                frozen={frozen}
+              />
+            </div>
+          )}
+          <HeroLinks links={links} newTabLabel={copy.newTab} prefetch={prefetch} />
+        </div>
+      </div>
+    </div>
+  );
+  return (
+    <SectionFrame
+      data-variant="overlay"
+      // Only a picture behind the words lets the transparent header lie over the hero (D103).
+      underHeader={underHeader}
+      settings={settings}
+      slot="hero-section"
+      // Edge-to-edge bands start at the section's top edge; the section's space stays under them.
+      className={cn(underHeader && "pt-0 md:pt-0", className)}
+      innerClassName={underHeader ? "max-w-none px-0 md:px-0 lg:px-0" : undefined}
+    >
+      {band}
+      {products.length === 0 ? null : (
+        <div className={cn(underHeader && inner, "pt-8 md:pt-12")}>
+          <div className="border-t border-border pt-8">
+            <HeroProducts
+              products={products}
               copy={copy}
               locale={locale}
-              timeZone={timeZone}
-              frozen={frozen}
+              headingLevel={headingLevel}
               prefetch={prefetch}
             />
           </div>
-        </div>
-      </div>
-      {products.length === 0 ? null : (
-        <div className={cn(inner, "pt-10 md:pt-14")}>
-          <HeroProducts
-            products={products}
-            copy={copy}
-            locale={locale}
-            headingLevel={headingLevel}
-            prefetch={prefetch}
-          />
         </div>
       )}
     </SectionFrame>

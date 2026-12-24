@@ -80,9 +80,13 @@ describe("the swatches variant", () => {
     const list = screen.getByRole("list", { name: "Colors" });
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(5);
+    expect(list.className).toContain("min-h-5");
     const more = list.querySelector("[data-slot=product-card-swatches-more]");
+    expect(more?.className).toContain("flex");
+    expect(more?.className).toContain("items-center");
     expect(more?.textContent).toBe("+66 more colors");
     expect(more?.querySelector("[aria-hidden=true]")?.textContent).toBe("+6");
+    expect(more?.querySelector("[aria-hidden=true]")?.className).toContain("leading-none");
     expect(more?.querySelector(".sr-only")?.textContent).toBe("6 more colors");
     expect(items[0]?.textContent).toBe(tee.swatches[0]?.label);
     expect(items[3]?.textContent).toBe(tee.swatches[3]?.label);
@@ -167,11 +171,14 @@ describe("the quick-add variant", () => {
     expect(link.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("sits above the stretched link, as a positioned box of its own", () => {
+  it("sits above the stretched link, as a positioned box of its own, below a crisp dashed divider", () => {
     const { container } = draw(one);
     const form = container.querySelector("form") as HTMLFormElement;
     expect(form.className).toContain("relative");
     expect(form.className).toContain("z-10");
+    expect(form.parentElement?.className).toContain("border-t");
+    expect(form.parentElement?.className).toContain("border-dashed");
+    expect(form.parentElement?.className).toContain("border-foreground/20");
   });
 
   it("passes a string action through to the form", () => {

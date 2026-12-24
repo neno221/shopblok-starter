@@ -34,18 +34,23 @@ function CollectionPanel({
         radius="xl"
         sizes="(min-width: 1280px) 1216px, 100vw"
         priority={priority}
-        className="w-full"
+        className="w-full ring-1 ring-foreground/10"
         data-slot="hero-collection-image"
       />
-      <NextLink
-        href={collection.href as LinkHref}
-        prefetch={prefetch}
-        data-slot="hero-collection-link"
-        className={cn(buttonVariants({ size: "lg" }), "max-w-full wrap-anywhere")}
-      >
-        {shopLabel}
-        <span className="sr-only">: {collection.title}</span>
-      </NextLink>
+      <div className="flex w-full flex-wrap items-center justify-between gap-3 pt-1">
+        <p className="min-w-0 text-base font-medium tracking-tight text-foreground wrap-anywhere">
+          {collection.title}
+        </p>
+        <NextLink
+          href={collection.href as LinkHref}
+          prefetch={prefetch}
+          data-slot="hero-collection-link"
+          className={cn(buttonVariants({ size: "lg" }), "max-w-full wrap-anywhere")}
+        >
+          {shopLabel}
+          <span className="sr-only">: {collection.title}</span>
+        </NextLink>
+      </div>
     </>
   );
 }

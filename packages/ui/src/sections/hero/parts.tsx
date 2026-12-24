@@ -5,12 +5,18 @@
 // `standard.tsx` (T64) with their classes unchanged, so the first member's pixels are M4's. Server
 // components.
 import type { HeroSection as HeroSectionData } from "@shopblok/registry/contracts";
+import { Badge } from "@shopblok/ui/atoms/badge";
+import { buttonVariants } from "@shopblok/ui/atoms/button";
+import { Link, linkRel, NewTabNote } from "@shopblok/ui/atoms/link";
 import { cn } from "@shopblok/ui/lib/utils";
 import { CountdownTimer } from "@shopblok/ui/molecules/countdown-timer";
 import { ListingCard } from "@shopblok/ui/organisms/listing-card";
 import type { SectionsCopy } from "@shopblok/ui/sections/section-copy";
-import { SectionLinks } from "@shopblok/ui/sections/section-links";
+import NextLink from "next/link";
 import { createElement, type ComponentProps } from "react";
+
+// The hrefs are strings the app built; `next/link` takes whatever the app's typed routes allow.
+type LinkHref = ComponentProps<typeof NextLink>["href"];
 
 type HeroSectionProps = HeroSectionData & {
   copy: Pick<
@@ -33,18 +39,26 @@ type HeroSectionProps = HeroSectionData & {
 /** The heading's element: `h1` when the hero opens the page, `h2` otherwise. */
 const headingTag = (level: 1 | 2 = 2) => `h${level}` as const;
 
-function HeroEyebrow({ children, className }: { children?: string; className?: string }) {
+function HeroEyebrow({
+  children,
+  variant = "primary-light",
+  className,
+}: {
+  children?: string;
+  variant?: ComponentProps<typeof Badge>["variant"];
+  className?: string;
+}) {
   if (children === undefined) return null;
   return (
-    <p
+    <Badge
+      variant={variant}
+      radius="default"
+      size="lg"
       data-slot="hero-eyebrow"
-      className={cn(
-        "text-sm font-medium tracking-wide wrap-anywhere text-muted-foreground uppercase",
-        className,
-      )}
+      className={cn("font-medium tracking-wide uppercase wrap-anywhere", className)}
     >
       {children}
-    </p>
+    </Badge>
   );
 }
 
@@ -59,7 +73,7 @@ function HeroHeading({
     {
       "data-slot": "hero-heading",
       className: cn(
-        "text-3xl leading-tight font-semibold text-balance wrap-anywhere md:text-5xl",
+        "text-3xl leading-[1.05] font-semibold tracking-tight text-balance wrap-anywhere md:text-4xl lg:text-5xl",
         className,
       ),
       ...props,
@@ -74,12 +88,63 @@ function HeroSubheading({ children, className }: { children?: string; className?
     <p
       data-slot="hero-subheading"
       className={cn(
-        "max-w-prose text-base text-pretty wrap-anywhere text-muted-foreground md:text-lg",
+        "max-w-prose text-base leading-relaxed text-pretty wrap-anywhere text-muted-foreground md:text-lg",
         className,
       )}
     >
       {children}
     </p>
+  );
+}
+
+/** The hero's calls to action at Nova's `lg` button height (36 px), matching standalone links. */
+function HeroLinks({
+  links,
+  newTabLabel,
+  prefetch,
+  className,
+}: Pick<HeroSectionProps, "links" | "prefetch"> & { newTabLabel: string; className?: string }) {
+  if (links.length === 0) return null;
+  return (
+    <ul data-slot="section-links" className={cn("flex flex-wrap items-center gap-3", className)}>
+      {links.map((link) => {
+        const target = link.external === true ? "_blank" : undefined;
+        const href = link.href as LinkHref;
+        return (
+          <li key={`${link.href} ${link.label}`} className="max-w-full min-w-0">
+            {link.appearance === "text" ? (
+              <Link
+                href={href}
+                prefetch={prefetch}
+                variant="standalone"
+                newTabLabel={newTabLabel}
+                className="wrap-anywhere"
+                target={target}
+              >
+                {link.label}
+              </Link>
+            ) : (
+              <NextLink
+                href={href}
+                prefetch={prefetch}
+                rel={linkRel(target, undefined)}
+                className={cn(
+                  buttonVariants({
+                    variant: link.appearance === "outline" ? "outline" : "default",
+                    size: "lg",
+                  }),
+                  "max-w-full wrap-anywhere",
+                )}
+                target={target}
+              >
+                {link.label}
+                <NewTabNote target={target} label={newTabLabel} />
+              </NextLink>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -108,7 +173,7 @@ function HeroActions({
           frozen={frozen}
         />
       )}
-      <SectionLinks
+      <HeroLinks
         links={links}
         newTabLabel={copy.newTab}
         prefetch={prefetch}
@@ -140,7 +205,7 @@ function HeroProducts({
       aria-label={copy.products.grid.label}
       data-slot="hero-products"
       className={cn(
-        "grid grid-cols-2 gap-x-4 gap-y-6 md:gap-x-6",
+        "grid grid-cols-2 gap-x-4 gap-y-5 md:gap-x-5 lg:gap-x-6",
         productColumns[products.length - 1],
         className,
       )}
@@ -162,5 +227,13 @@ function HeroProducts({
   );
 }
 
-export { HeroActions, HeroEyebrow, HeroHeading, HeroProducts, HeroSubheading, headingTag };
+export {
+  HeroActions,
+  HeroEyebrow,
+  HeroHeading,
+  HeroLinks,
+  HeroProducts,
+  HeroSubheading,
+  headingTag,
+};
 export type { HeroSectionProps };

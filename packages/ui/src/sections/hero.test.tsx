@@ -92,6 +92,10 @@ describe("HeroSection's members (T80)", () => {
     expect(scrim.className).toContain("text-overlay-foreground");
     expect(within(scrim).getByRole("heading", { level: 1 })).toBeTruthy();
     expect(screen.getByRole("img", { name: f.overlay.image?.alt })).toBeTruthy();
+    const eyebrow = container.querySelector("[data-slot=hero-eyebrow]") as HTMLElement;
+    expect(eyebrow).not.toBeNull();
+    expect(eyebrow.className).toContain("rounded-sm");
+    expect(eyebrow.className).toContain("bg-success");
   });
 
   it.each(["mobile", "desktop"] as const)(
@@ -146,15 +150,19 @@ describe("HeroSection's members (T80)", () => {
     const alone = draw({ ...f.section, variant: "bento" });
     expect(alone.querySelector("[data-slot=hero-products]")).toBeNull();
     expect(alone.querySelector("[data-slot=hero-image]")).not.toBeNull();
+    const message = alone.querySelector("[data-slot=hero-bento-message]") as HTMLElement;
+    expect(message.className).toContain("bg-invert");
   });
 
   it("product: the first product's name one level down, its price and the way to its page", () => {
     const [product] = f.product.products;
     const container = draw(f.product, { headingLevel: 1 });
+    expect(container.querySelector("[data-slot=card]")).not.toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: product?.title })).toBeTruthy();
     const link = container.querySelector("[data-slot=hero-product-link]") as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe(product?.href);
     expect(link.textContent).toBe(catalogs.en.sections.featuredProduct.view);
+    expect(link.className).toContain("min-h-9");
     expect(container.querySelector("[data-slot=price-block]")).not.toBeNull();
     // Its picture is the product's when the editor gave none.
     expect(screen.getByRole("img", { name: product?.images[0]?.alt })).toBeTruthy();

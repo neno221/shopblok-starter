@@ -41,15 +41,15 @@ function HeroStandard({
       settings={settings}
       slot="hero-section"
       className={className}
-      innerClassName="flex flex-col gap-10"
+      innerClassName="flex flex-col gap-8 lg:gap-10"
     >
       <div
         className={cn(
           "grid grid-cols-1 items-center gap-8",
-          image !== undefined && "md:grid-cols-2 md:gap-12",
+          image !== undefined && "md:grid-cols-2 md:gap-10 lg:gap-12",
         )}
       >
-        <div className="flex min-w-0 flex-col items-start gap-4 md:gap-6">
+        <div className="flex min-w-0 flex-col items-start gap-4 md:gap-5">
           <HeroEyebrow>{eyebrow}</HeroEyebrow>
           <HeroHeading level={headingLevel}>{heading}</HeroHeading>
           <HeroSubheading>{subheading}</HeroSubheading>
@@ -61,6 +61,7 @@ function HeroStandard({
             timeZone={timeZone}
             frozen={frozen}
             prefetch={prefetch}
+            className="pt-1"
           />
         </div>
         {image === undefined ? null : (
@@ -71,18 +72,22 @@ function HeroStandard({
             radius="xl"
             sizes="(min-width: 1280px) 600px, (min-width: 768px) 50vw, 100vw"
             priority={headingLevel === 1}
-            className="w-full"
+            className="w-full ring-1 ring-foreground/10"
             data-slot="hero-image"
           />
         )}
       </div>
-      <HeroProducts
-        products={products}
-        copy={copy}
-        locale={locale}
-        headingLevel={headingLevel}
-        prefetch={prefetch}
-      />
+      {products.length === 0 ? null : (
+        <div className="border-t border-border pt-8">
+          <HeroProducts
+            products={products}
+            copy={copy}
+            locale={locale}
+            headingLevel={headingLevel}
+            prefetch={prefetch}
+          />
+        </div>
+      )}
     </SectionFrame>
   );
 }

@@ -144,11 +144,12 @@ describe("PromoCodeField", () => {
       expect(document.activeElement?.tagName).toBe("SUMMARY");
     });
 
-    it("has a summary of 44 px or more, a ring at full strength, and no browser marker", () => {
+    it("has a 32 px summary with a 44 px ::after hit area, Nova focus ring, and no browser marker", () => {
       setup();
       const summary = details().querySelector("summary") as HTMLElement;
-      expect(summary.className).toContain("min-h-11");
-      expect(summary.className).toContain("focus-visible:ring-ring");
+      expect(summary.className).toContain("min-h-8");
+      expect(summary.className).toContain("after:-inset-y-[6px]");
+      expect(summary.className).toContain("focus-visible:ring-ring/50");
     });
   });
 
@@ -187,12 +188,13 @@ describe("PromoCodeField", () => {
       expect(field().hasAttribute("data-truncate")).toBe(true);
     });
 
-    it("has a submit button named for what it does, 44 px high", () => {
+    it("has a submit button named for what it does, 32 px high with a 44 px ::after hit area", () => {
       setup();
       expect(apply().type).toBe("submit");
       expect(apply().textContent).toBe("Apply");
-      expect(apply().className).toContain("min-h-11");
-      expect(field().className).toContain("h-11");
+      expect(apply().className).toContain("min-h-8");
+      expect(apply().className).toContain("after:-inset-y-[7px]");
+      expect(field().className).toContain("h-8");
     });
 
     it("sends the form on Enter in the field, and from the button", async () => {
@@ -261,7 +263,7 @@ describe("PromoCodeField", () => {
       expect(slot("promo-code-remove")).toBeNull();
     });
 
-    it("gives each chip a remove button named for its code, 44 px square, in a plain form", () => {
+    it("gives each chip a remove button named for its code, 24 px square with a 44 px ::after hit area, in a plain form", () => {
       setup("en", promo("en").two, { removeAction: "/cart/promo/remove" });
       const buttons = removeButtons();
       expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
@@ -271,8 +273,9 @@ describe("PromoCodeField", () => {
       for (const button of buttons) {
         expect(button.type).toBe("submit");
         expect(button.name).toBe("code");
-        expect(button.className).toContain("size-11");
-        expect(button.className).toContain("focus-visible:ring-ring");
+        expect(button.className).toContain("size-6");
+        expect(button.className).toContain("after:-inset-[10px]");
+        expect(button.className).toContain("focus-visible:ring-ring/50");
         expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
       }
       expect(buttons.map((button) => button.value)).toEqual(["WELCOME10", "FREESHIP"]);

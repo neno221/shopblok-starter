@@ -119,7 +119,7 @@ function CarouselPageBadge({ className }: CarouselPageBadgeProps) {
       size="sm"
       aria-hidden="true"
       data-slot="carousel-counter"
-      className={cn("tabular-nums", className)}
+      className={cn("shrink-0 border-border tabular-nums", className)}
     >
       {page.current} / {page.total}
     </Badge>

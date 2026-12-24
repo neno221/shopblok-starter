@@ -60,7 +60,7 @@ function ProductCardQuickAdd({
         <CardRating product={product} copy={copy} locale={locale} />
         <CardPrice product={product} copy={copy} locale={locale} />
       </div>
-      <div className="mt-auto border-t border-dashed border-border pt-3">
+      <div className="mt-auto border-t border-dashed border-foreground/20 pt-3">
         {quickView !== undefined ? (
           quickView
         ) : (

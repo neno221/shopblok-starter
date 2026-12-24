@@ -34,34 +34,44 @@ function HeroText({
       settings={settings}
       slot="hero-section"
       className={className}
-      innerClassName="flex flex-col gap-10"
+      innerClassName="flex flex-col gap-8 lg:gap-10"
     >
-      <div className="flex max-w-5xl min-w-0 flex-col items-start gap-6 md:gap-8">
-        <HeroEyebrow>{eyebrow}</HeroEyebrow>
+      <div className="flex max-w-5xl min-w-0 flex-col items-start gap-5 md:gap-6">
+        <HeroEyebrow variant="outline" className="bg-card">
+          {eyebrow}
+        </HeroEyebrow>
         <HeroHeading
           level={headingLevel}
-          className="text-5xl leading-none tracking-tight md:text-7xl lg:text-8xl"
+          className="text-3xl leading-[1.05] font-semibold tracking-tight text-balance md:text-5xl lg:text-6xl"
         >
           {heading}
         </HeroHeading>
-        <HeroSubheading className="md:text-xl">{subheading}</HeroSubheading>
-        <HeroActions
-          countdown={countdown}
-          links={links}
-          copy={copy}
-          locale={locale}
-          timeZone={timeZone}
-          frozen={frozen}
-          prefetch={prefetch}
-        />
+        {subheading === undefined && countdown === undefined && links.length === 0 ? null : (
+          <div className="flex w-full flex-col items-start gap-5 border-t border-border pt-6">
+            <HeroSubheading>{subheading}</HeroSubheading>
+            <HeroActions
+              countdown={countdown}
+              links={links}
+              copy={copy}
+              locale={locale}
+              timeZone={timeZone}
+              frozen={frozen}
+              prefetch={prefetch}
+            />
+          </div>
+        )}
       </div>
-      <HeroProducts
-        products={products}
-        copy={copy}
-        locale={locale}
-        headingLevel={headingLevel}
-        prefetch={prefetch}
-      />
+      {products.length === 0 ? null : (
+        <div className="border-t border-border pt-8">
+          <HeroProducts
+            products={products}
+            copy={copy}
+            locale={locale}
+            headingLevel={headingLevel}
+            prefetch={prefetch}
+          />
+        </div>
+      )}
     </SectionFrame>
   );
 }

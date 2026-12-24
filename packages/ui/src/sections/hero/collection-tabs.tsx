@@ -11,6 +11,8 @@
 "use client";
 
 import type { HeroCollection } from "@shopblok/registry/contracts";
+import { Image } from "@shopblok/ui/atoms/image";
+import { cn } from "@shopblok/ui/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@shopblok/ui/primitives/tabs";
 import { CollectionPanel } from "./collection-panel";
 
@@ -26,6 +28,12 @@ type HeroCollectionTabsProps = {
   prefetch?: boolean | null;
 };
 
+const tabColumns = new Map<number, string>([
+  [2, "sm:grid-cols-2"],
+  [3, "sm:grid-cols-2 lg:grid-cols-3"],
+  [4, "sm:grid-cols-2 lg:grid-cols-4"],
+]);
+
 function HeroCollectionTabs({
   collections,
   labelledBy,
@@ -33,22 +41,41 @@ function HeroCollectionTabs({
   priority,
   prefetch,
 }: HeroCollectionTabsProps) {
+  const columns = tabColumns.get(collections.length) ?? "sm:grid-cols-2 lg:grid-cols-3";
   return (
-    <Tabs data-slot="hero-collection-tabs" defaultValue={0} className="gap-6">
+    <Tabs data-slot="hero-collection-tabs" defaultValue={0} className="gap-4 lg:gap-5">
       <TabsList
         aria-labelledby={labelledBy}
         activateOnFocus
-        variant="line"
-        className="w-full flex-wrap justify-start"
+        className={cn(
+          "grid h-auto w-full grid-cols-1 items-stretch justify-start gap-3 rounded-none bg-transparent p-0",
+          columns,
+        )}
       >
         {collections.map((collection, index) => (
           <TabsTrigger
             key={collection.href}
             value={index}
             data-slot="hero-collection-tab"
-            className="flex-none px-3 text-base wrap-anywhere"
+            className="min-h-11 w-full min-w-0 flex-none items-center justify-start gap-3 rounded-lg border-0 bg-card p-2.5 text-start text-sm font-medium text-foreground ring-1 ring-border transition-colors after:hidden hover:bg-muted/30 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-active:ring-2 data-active:ring-primary group-data-[variant=default]/tabs-list:data-active:bg-muted/40 group-data-[variant=default]/tabs-list:data-active:shadow-none lg:p-3"
           >
-            {collection.title}
+            <Image
+              src={collection.image.src}
+              alt=""
+              ratio="square"
+              radius="md"
+              sizes="56px"
+              className="size-14 shrink-0 ring-1 ring-foreground/10"
+            />
+            <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-start">
+              {/* CSS attr() draws 01/02/03 visually without polluting the tab's accessible name. */}
+              <span
+                aria-hidden="true"
+                data-index={String(index + 1).padStart(2, "0")}
+                className="font-mono text-[0.6875rem] leading-none font-medium text-muted-foreground tabular-nums before:content-[attr(data-index)]"
+              />
+              <span className="w-full leading-snug wrap-anywhere">{collection.title}</span>
+            </span>
           </TabsTrigger>
         ))}
       </TabsList>
@@ -57,7 +84,7 @@ function HeroCollectionTabs({
           key={collection.href}
           value={index}
           data-slot="hero-collection-panel"
-          className="flex flex-col items-start gap-6"
+          className="flex flex-col items-start gap-4"
         >
           <CollectionPanel
             collection={collection}

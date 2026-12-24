@@ -76,6 +76,8 @@ type AnnouncementBarClientProps = {
   defaultIndex?: number;
   /** Called after the reader closes the bar. */
   onDismiss?: () => void;
+  /** Bar surface tone: `inverse` (`bg-invert`) or `default` (`bg-muted border-b border-border`). */
+  tone?: "default" | "inverse";
   className?: string;
 };
 
@@ -96,9 +98,17 @@ function inRange(index: number, count: number): number {
   return Math.min(Math.max(Number.isInteger(index) ? index : 0, 0), Math.max(count - 1, 0));
 }
 
-// The look of a control on the bar's `primary` ground: the ghost button, in the bar's own colours.
-const controlClass =
-  "text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground";
+const toneClasses = {
+  inverse: {
+    bar: "bg-invert text-invert-foreground",
+    control:
+      "text-invert-foreground hover:bg-invert-foreground/15 hover:text-invert-foreground",
+  },
+  default: {
+    bar: "border-b border-border bg-muted text-foreground",
+    control: "text-foreground hover:bg-foreground/10 hover:text-foreground",
+  },
+} as const;
 
 function AnnouncementBarClient({
   slides,
@@ -108,8 +118,10 @@ function AnnouncementBarClient({
   defaultPaused = false,
   defaultIndex = 0,
   onDismiss,
+  tone = "inverse",
   className,
 }: AnnouncementBarClientProps) {
+  const styles = toneClasses[tone];
   const count = slides.length;
   const several = count > 1;
   const [index, setIndex] = useState(() => inRange(defaultIndex, count));
@@ -172,6 +184,7 @@ function AnnouncementBarClient({
       ref={barRef}
       aria-label={labels.region}
       data-slot="announcement-bar"
+      data-tone={tone}
       data-state={several ? (running ? "rotating" : "paused") : "single"}
       // A touch has no hover to hold the bar: its tap would pause it until the next tap elsewhere.
       onPointerEnter={(event) => {
@@ -187,9 +200,9 @@ function AnnouncementBarClient({
         setFocused(false);
         if (!hovered) setOverride(false);
       }}
-      className={cn("@container w-full bg-primary text-primary-foreground", className)}
+      className={cn("@container w-full", styles.bar, className)}
     >
-      <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-2 px-2">
+      <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-2 px-3 @lg:px-6">
         <div
           data-slot="announcement-bar-messages"
           aria-live={several ? (running ? "off" : "polite") : undefined}
@@ -209,7 +222,7 @@ function AnnouncementBarClient({
                 aria-hidden={current ? undefined : true}
                 inert={current ? undefined : true}
                 className={cn(
-                  "col-start-1 row-start-1 flex min-w-0 flex-wrap content-center items-center justify-center gap-x-2 text-center text-sm",
+                  "col-start-1 row-start-1 flex min-w-0 flex-wrap content-center items-center justify-center gap-x-2 text-center text-xs @lg:text-sm",
                   current ? undefined : "invisible",
                 )}
               >
@@ -223,25 +236,27 @@ function AnnouncementBarClient({
           <div
             data-slot="announcement-bar-controls"
             className={cn(
-              "flex max-w-full flex-wrap items-center noscript:hidden",
+              "flex max-w-full flex-wrap items-center gap-0.5 noscript:hidden",
               !dismissible && "@max-lg:mx-auto",
             )}
           >
             <IconButton
               variant="ghost"
+              size="sm"
               data-slot="announcement-bar-pause"
               label={playing ? labels.pause : labels.play}
               onClick={toggle}
-              className={controlClass}
+              className={styles.control}
             >
               <Icon icon={playing ? PauseIcon : PlayIcon} />
             </IconButton>
             <IconButton
               variant="ghost"
+              size="sm"
               data-slot="announcement-bar-previous"
               label={labels.previous}
               onClick={() => step(-1)}
-              className={controlClass}
+              className={styles.control}
             >
               <Icon icon={ChevronLeftIcon} className="rtl:rotate-180" />
             </IconButton>
@@ -255,10 +270,11 @@ function AnnouncementBarClient({
             </span>
             <IconButton
               variant="ghost"
+              size="sm"
               data-slot="announcement-bar-next"
               label={labels.next}
               onClick={() => step(1)}
-              className={controlClass}
+              className={styles.control}
             >
               <Icon icon={ChevronRightIcon} className="rtl:rotate-180" />
             </IconButton>
@@ -267,10 +283,11 @@ function AnnouncementBarClient({
         {dismissible ? (
           <IconButton
             variant="ghost"
+            size="sm"
             data-slot="announcement-bar-dismiss"
             label={labels.dismiss}
             onClick={dismiss}
-            className={cn(controlClass, "ms-auto noscript:hidden")}
+            className={cn(styles.control, "ms-auto noscript:hidden")}
           >
             <Icon icon={XIcon} />
           </IconButton>

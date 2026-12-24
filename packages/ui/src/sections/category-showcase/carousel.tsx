@@ -37,9 +37,9 @@ const OPTIONS: CarouselOptions = {
   breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } },
 };
 
-/** The buttons in the row, not 3 rem outside the box, and focusable when off. */
+/** The buttons in the row, not 3 rem outside the box, `relative` to anchor their 44 px `::after`, and focusable when off. */
 const ARROW =
-  "static inset-auto my-0 rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50";
+  "relative inset-auto my-0 rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 function CategoryShowcaseCarousel({
   settings,
@@ -72,10 +72,15 @@ function CategoryShowcaseCarousel({
       >
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-3">
           <div className="flex min-w-0 flex-1 basis-48 flex-col gap-2">
-            {heading === undefined ? null : (
-              <SectionHeading id={headingId} className="tracking-tight">
-                {heading}
-              </SectionHeading>
+            {heading === undefined ? (
+              <CarouselPageBadge />
+            ) : (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <SectionHeading id={headingId} className="tracking-tight">
+                  {heading}
+                </SectionHeading>
+                <CarouselPageBadge />
+              </div>
             )}
             {intro === undefined ? null : (
               <p className="max-w-prose text-sm text-pretty wrap-anywhere text-muted-foreground md:text-base">
@@ -90,7 +95,6 @@ function CategoryShowcaseCarousel({
               prefetch={prefetch}
               className="me-1 shrink-0"
             />
-            <CarouselPageBadge />
             <CarouselPrevious
               label={copy.categoryShowcase.previous}
               focusableWhenDisabled

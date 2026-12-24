@@ -38,14 +38,16 @@ function HeroEditorial({
       settings={settings}
       slot="hero-section"
       className={className}
-      innerClassName="flex flex-col gap-10"
+      innerClassName="flex flex-col gap-8 lg:gap-10"
     >
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-12 md:gap-x-12 md:gap-y-10">
-        <div className="flex min-w-0 flex-col items-start gap-4 md:col-span-12 md:gap-6">
-          <HeroEyebrow>{eyebrow}</HeroEyebrow>
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-12 md:gap-x-10 md:gap-y-8 lg:gap-x-12">
+        <div className="flex min-w-0 flex-col items-start gap-4 border-b border-border pb-6 md:col-span-12 md:gap-5 md:pb-8">
+          <HeroEyebrow variant="outline" className="bg-card">
+            {eyebrow}
+          </HeroEyebrow>
           <HeroHeading
             level={headingLevel}
-            className="text-4xl leading-none tracking-tight md:text-6xl lg:text-7xl"
+            className="text-3xl leading-[1.02] font-semibold tracking-tight text-balance md:text-5xl lg:text-6xl"
           >
             {heading}
           </HeroHeading>
@@ -54,11 +56,11 @@ function HeroEditorial({
           <Image
             src={image.src}
             alt={image.alt}
-            ratio="portrait"
+            ratio="tall"
             radius="xl"
             sizes="(min-width: 1280px) 700px, (min-width: 768px) 58vw, 100vw"
             priority={headingLevel === 1}
-            className="w-full md:col-span-7"
+            className="w-full ring-1 ring-foreground/10 md:col-span-7"
             data-slot="hero-image"
           />
         )}
@@ -70,29 +72,37 @@ function HeroEditorial({
               ratio="square"
               radius="xl"
               sizes="(min-width: 1280px) 480px, (min-width: 768px) 40vw, 66vw"
-              className="w-2/3 md:w-full"
+              className="w-2/3 ring-1 ring-foreground/10 md:w-full"
               data-slot="hero-second-image"
             />
           )}
-          <HeroSubheading>{subheading}</HeroSubheading>
-          <HeroActions
-            countdown={countdown}
-            links={links}
+          {subheading === undefined && countdown === undefined && links.length === 0 ? null : (
+            <div className="flex w-full min-w-0 flex-col items-start gap-4 border-t border-border pt-6 md:gap-5">
+              <HeroSubheading>{subheading}</HeroSubheading>
+              <HeroActions
+                countdown={countdown}
+                links={links}
+                copy={copy}
+                locale={locale}
+                timeZone={timeZone}
+                frozen={frozen}
+                prefetch={prefetch}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+      {products.length === 0 ? null : (
+        <div className="border-t border-border pt-8">
+          <HeroProducts
+            products={products}
             copy={copy}
             locale={locale}
-            timeZone={timeZone}
-            frozen={frozen}
+            headingLevel={headingLevel}
             prefetch={prefetch}
           />
         </div>
-      </div>
-      <HeroProducts
-        products={products}
-        copy={copy}
-        locale={locale}
-        headingLevel={headingLevel}
-        prefetch={prefetch}
-      />
+      )}
     </SectionFrame>
   );
 }

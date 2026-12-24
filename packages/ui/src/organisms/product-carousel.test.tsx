@@ -296,9 +296,10 @@ describe("ProductCarousel", () => {
         expect(classes).toContain("size-8");
         expect(classes).toContain("after:-inset-[7px]");
         expect(classes).toContain("rounded-full");
-        expect(classes).toContain("static");
+        expect(classes).toContain("relative");
         expect(classes).toContain("my-0");
         expect(classes).not.toContain("absolute");
+        expect(classes).not.toContain("static");
         expect(classes.some((name) => /^-?(?:start|end)-12$/.test(name))).toBe(false);
         expect(slot("product-carousel-controls")?.contains(button)).toBe(true);
       }
@@ -332,8 +333,11 @@ describe("ProductCarousel", () => {
 
     it("shows the decorative 1 / N page counter badge when multiple pages exist", () => {
       setupMoving({ reduce: true });
-      expect(slot("carousel-counter")?.textContent).toBe("1 / 2");
-      expect(slot("carousel-counter")?.getAttribute("aria-hidden")).toBe("true");
+      const counter = slot("carousel-counter");
+      expect(counter?.textContent).toBe("1 / 2");
+      expect(counter?.getAttribute("aria-hidden")).toBe("true");
+      expect(tokens(counter)).toContain("shrink-0");
+      expect(tokens(counter)).toContain("border-border");
       click(nextOf());
       expect(slot("carousel-counter")?.textContent).toBe("2 / 2");
     });

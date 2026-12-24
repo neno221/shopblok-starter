@@ -30,6 +30,10 @@ const bentoColumns = [
   "md:grid-cols-2",
 ];
 
+/** Token remaps inside the inverted dark accent message tile so nested controls keep AA contrast. */
+const invertTokens =
+  "text-invert-foreground [--foreground:var(--invert-foreground)] [--muted-foreground:var(--invert-foreground)] [--muted:var(--neutral-950)] [--background:transparent] [--border:var(--invert-foreground)] [--ring:var(--invert-foreground)] [--primary:var(--invert-foreground)] [--primary-foreground:var(--invert)] [--secondary:var(--invert-foreground)] [--secondary-foreground:var(--invert)]";
+
 function HeroBento({
   settings,
   eyebrow,
@@ -57,35 +61,50 @@ function HeroBento({
       settings={settings}
       slot="hero-section"
       className={className}
-      innerClassName={cn("grid grid-cols-1 gap-4 md:gap-6", tile !== null && "md:grid-cols-2")}
+      innerClassName={cn(
+        "grid grid-cols-1 gap-3 lg:gap-4",
+        tile !== null && "sm:grid-cols-2 lg:grid-cols-4",
+      )}
     >
       <div
         data-slot="hero-bento-message"
         className={cn(
-          "relative isolate flex min-h-80 min-w-0 flex-col items-start justify-end overflow-hidden rounded-xl",
-          behind === undefined ? "bg-muted p-6 md:p-10" : "p-4 md:p-6",
+          "relative isolate flex min-h-80 min-w-0 flex-col items-start justify-end overflow-hidden rounded-xl lg:min-h-[26rem]",
+          tile !== null && "sm:col-span-2 lg:col-span-2",
+          behind === undefined
+            ? cn("bg-invert p-6 ring-1 ring-invert-foreground/15 md:p-8 lg:p-10", invertTokens)
+            : "bg-muted p-4 ring-1 ring-foreground/10 md:p-5",
         )}
       >
         {behind === undefined ? null : (
-          <Image
-            src={behind.src}
-            alt={behind.alt}
-            radius="none"
-            sizes="(min-width: 1280px) 600px, (min-width: 768px) 50vw, 100vw"
-            priority={headingLevel === 1}
-            className="absolute inset-0 -z-10 aspect-auto h-full"
-            data-slot="hero-image"
-          />
+          <>
+            <Image
+              src={behind.src}
+              alt={behind.alt}
+              radius="none"
+              sizes="(min-width: 1280px) 600px, (min-width: 768px) 50vw, 100vw"
+              priority={headingLevel === 1}
+              className="absolute inset-0 -z-10 aspect-auto h-full"
+              data-slot="hero-image"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-t from-overlay via-overlay/60 to-transparent"
+            />
+          </>
         )}
         <div
           data-slot={behind === undefined ? undefined : "hero-scrim"}
           className={cn(
-            "flex min-w-0 flex-col items-start gap-4 md:gap-6",
-            behind !== undefined && cn("rounded-xl bg-overlay p-6 md:p-8", overlayTokens),
+            "flex min-w-0 flex-col items-start gap-4 md:gap-5",
+            behind !== undefined &&
+              cn("w-full max-w-xl rounded-lg bg-overlay p-5 backdrop-blur-xs md:p-6", overlayTokens),
           )}
         >
-          <HeroEyebrow>{eyebrow}</HeroEyebrow>
-          <HeroHeading level={headingLevel}>{heading}</HeroHeading>
+          <HeroEyebrow variant="secondary">{eyebrow}</HeroEyebrow>
+          <HeroHeading level={headingLevel} className="lg:text-4xl">
+            {heading}
+          </HeroHeading>
           <HeroSubheading>{subheading}</HeroSubheading>
           <HeroActions
             countdown={countdown}
@@ -105,7 +124,7 @@ function HeroBento({
           locale={locale}
           headingLevel={headingLevel}
           prefetch={prefetch}
-          className={cn("gap-4 md:gap-x-6", bentoColumns[products.length - 1])}
+          className={cn("gap-3 sm:col-span-2 lg:col-span-2 lg:gap-4", bentoColumns[products.length - 1])}
         />
       ) : tile !== null ? (
         <Image
@@ -115,7 +134,7 @@ function HeroBento({
           radius="xl"
           sizes="(min-width: 1280px) 600px, (min-width: 768px) 50vw, 100vw"
           priority={headingLevel === 1}
-          className="h-full w-full"
+          className="h-full w-full ring-1 ring-foreground/10 sm:col-span-2 lg:col-span-2"
           data-slot="hero-image"
         />
       ) : null}

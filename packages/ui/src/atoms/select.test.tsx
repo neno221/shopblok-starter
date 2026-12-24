@@ -40,6 +40,8 @@ describe("Select", () => {
     render(<Sizes />);
     const trigger = screen.getByRole("combobox", { name: "Size" });
     expect(trigger.className).toContain("min-h-8");
+    expect(trigger.className).toContain("py-1");
+    expect(trigger.className).not.toContain("py-1.5");
     expect(trigger.className).toContain("after:-inset-y-[7px]");
     expect(trigger.className).not.toContain("shadow-xs");
     expect(trigger.querySelector("[data-slot=select-value]")?.hasAttribute("data-truncate")).toBe(

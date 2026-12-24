@@ -20,6 +20,7 @@
 import type { Messages } from "@shopblok/i18n";
 import { formatMessage, formatMoney } from "@shopblok/i18n/format";
 import type { PromoCodeEntry } from "@shopblok/registry/contracts";
+import { Badge } from "@shopblok/ui/atoms/badge";
 import { Button } from "@shopblok/ui/atoms/button";
 import { Spinner } from "@shopblok/ui/atoms/spinner";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
@@ -67,9 +68,9 @@ const errorKeys = {
 
 type PromoCodeFieldCopyErrors = Messages["molecules"]["promoCodeField"]["errors"];
 
-// The remove button's box is 44 × 44 px (D32); the negative margin keeps the chip itself 32 px tall.
+// The remove button is 24 × 24 px visually with an invisible 44 × 44 px ::after hit area (D32).
 const removeClasses =
-  "-my-1.5 flex size-11 shrink-0 items-center justify-center rounded-full outline-none hover:bg-border focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-4";
+  "relative flex size-6 shrink-0 items-center justify-center rounded-sm outline-none after:absolute after:-inset-[10px] after:content-[''] hover:bg-foreground/10 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-3.5";
 
 function PromoCodeField({
   entry,
@@ -113,9 +114,15 @@ function PromoCodeField({
             >
               {entry.applied.map(({ code, discount }) => (
                 <li key={code} data-slot="promo-code-chip" className="max-w-full">
-                  <span className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-secondary ps-3 pe-1 text-sm leading-snug text-secondary-foreground">
-                    <span className="min-w-0 py-1 wrap-anywhere">
-                      <span className="font-mono font-medium">{code}</span>
+                  <Badge
+                    variant="secondary"
+                    radius="default"
+                    className="min-h-7 max-w-full gap-1.5 overflow-visible rounded-md border-dashed border-border py-0.5 ps-2.5 pe-1 text-start text-xs leading-snug font-normal text-secondary-foreground"
+                  >
+                    <span className="min-w-0 py-0.5 wrap-anywhere">
+                      <span className="font-mono font-semibold tracking-[0.06em] uppercase">
+                        {code}
+                      </span>
                       {discount === undefined ? null : (
                         <>
                           {" "}
@@ -142,7 +149,7 @@ function PromoCodeField({
                     >
                       <XIcon aria-hidden="true" />
                     </button>
-                  </span>
+                  </Badge>
                 </li>
               ))}
             </ul>
@@ -189,10 +196,11 @@ function PromoCodeField({
                 data-truncate=""
                 aria-invalid={error === undefined ? undefined : true}
                 aria-describedby={error === undefined ? undefined : errorId}
-                className="min-w-40 flex-1"
+                className="h-8 min-w-40 flex-1 bg-background font-mono tracking-[0.06em] uppercase"
               />
               <Button
                 type={applying ? "button" : "submit"}
+                size="default"
                 disabled={applying}
                 focusableWhenDisabled={applying}
                 aria-busy={applying ? true : undefined}

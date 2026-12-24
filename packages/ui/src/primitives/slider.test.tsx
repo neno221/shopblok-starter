@@ -10,11 +10,10 @@ const source = readFileSync(path.join(import.meta.dirname, "slider.tsx"), "utf8"
 const names = ["Minimum price", "Maximum price"];
 const getThumbLabel = (index: number) => names[index] ?? "Price";
 
-// The wrapper aligns the thumbs to the edges (`thumbAlignment="edge"`), and Base UI keeps such a
-// thumb `visibility: hidden` until it has measured it. happy-dom has no layout, so a thumb never
-// becomes visible there and neither `getByRole` nor Tab would find it. The tests that need the
-// keyboard or an accessible name ask for `thumbAlignment="center"`, which Base UI draws at once.
-const visible = { thumbAlignment: "center" } as const;
+// Default `thumbAlignment="center"` draws thumbs and indicator immediately without waiting for
+// `edge` measurement (`visibility: hidden`), so accessible names and keyboard focus work in
+// happy-dom and on SSR first paint.
+const visible = {} as const;
 
 function sliders() {
   return screen.getAllByRole("slider") as HTMLInputElement[];
@@ -35,6 +34,25 @@ describe("Slider", () => {
     second.unmount();
     render(<Slider getThumbLabel={getThumbLabel} />);
     expect(document.querySelectorAll("[data-slot=slider-thumb]")).toHaveLength(2);
+  });
+
+  it("renders the indicator and thumbs immediately without visibility: hidden by default", () => {
+    render(<Slider defaultValue={[20, 80]} getThumbLabel={getThumbLabel} />);
+    const range = document.querySelector<HTMLElement>("[data-slot=slider-range]");
+    const track = document.querySelector<HTMLElement>("[data-slot=slider-track]");
+    const thumbs = [...document.querySelectorAll<HTMLElement>("[data-slot=slider-thumb]")];
+    expect(range?.style.visibility).not.toBe("hidden");
+    expect(range?.style.width).toBe("60%");
+    expect(track?.className).toContain("z-0");
+    expect(thumbs).toHaveLength(2);
+    for (const [index, thumb] of thumbs.entries()) {
+      expect(thumb.style.visibility).not.toBe("hidden");
+      expect(thumb.style.position).toBe("absolute");
+      expect(thumb.getAttribute("data-index")).toBe(String(index));
+      expect(thumb.className).toContain("z-1");
+      expect(thumb.className).not.toContain("relative");
+    }
+    expect(sliders()).toHaveLength(2);
   });
 
   it("has one slider per value, each named by getThumbLabel (the type requires it)", () => {
@@ -58,12 +76,13 @@ describe("Slider", () => {
     );
   });
 
-  it("draws the thumb on the background token, with the Nova ring when its input has focus", () => {
+  it("draws the thumb on the background token, with shadow-xs and the Nova ring when its input has focus", () => {
     render(<Slider defaultValue={[50]} getThumbLabel={getThumbLabel} />);
     const classes = document.querySelector("[data-slot=slider-thumb]")?.className ?? "";
     expect(classes).toContain("bg-background");
     expect(classes).not.toMatch(/bg-(?:white|black)/);
     expect(classes).toContain("border-ring");
+    expect(classes).toContain("shadow-xs");
     expect(classes).toContain("ring-ring/50");
     // Focus is on the `<input>` inside the thumb, so the thumb has to ask for it with `has-`.
     expect(classes).toContain("has-[:focus-visible]:ring-3");

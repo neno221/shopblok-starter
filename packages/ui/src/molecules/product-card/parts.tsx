@@ -442,7 +442,7 @@ function CardSwatches({
     <ul
       data-slot="product-card-swatches"
       aria-label={copy.card.swatches}
-      className={cn("flex flex-wrap items-center gap-1.5", className)}
+      className={cn("flex min-h-5 flex-wrap items-center gap-1.5", className)}
     >
       {shown.map((swatch) => {
         const active = activeSwatchId !== undefined && swatch.id === activeSwatchId;
@@ -460,8 +460,8 @@ function CardSwatches({
         );
       })}
       {rest > 0 ? (
-        <li data-slot="product-card-swatches-more">
-          <span aria-hidden="true" className="text-xs text-muted-foreground">
+        <li data-slot="product-card-swatches-more" className="flex items-center">
+          <span aria-hidden="true" className="text-xs leading-none text-muted-foreground">
             {formatMessage(copy.card.moreCount, { count: rest }, locale)}
           </span>
           <VisuallyHidden>

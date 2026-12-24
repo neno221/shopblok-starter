@@ -43,9 +43,13 @@ describe("Badge", () => {
     expect(badgeVariants({})).toContain("rounded-full");
     expect(badgeVariants({ radius: "default" })).toContain("rounded-sm");
     expect(badgeVariants({ size: "xs" })).toContain("min-h-4");
+    expect(badgeVariants({ size: "xs" })).toContain("leading-none");
     expect(badgeVariants({ size: "sm" })).toContain("min-h-4.5");
+    expect(badgeVariants({ size: "sm" })).toContain("leading-none");
+    expect(badgeVariants({ size: "default" })).toContain("leading-none");
     expect(badgeVariants({ size: "lg" })).toContain("min-h-6");
     expect(badgeVariants({ size: "xl" })).toContain("min-h-7");
+    expect(badgeVariants({ size: "xl" })).toContain("py-0.5");
   });
 
   it.each(longLabels)("wraps a long %s text instead of cutting it", (_locale, strings) => {

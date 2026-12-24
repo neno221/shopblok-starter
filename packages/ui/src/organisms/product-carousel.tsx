@@ -104,9 +104,9 @@ const SIZES = "(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 44vw";
 /** A slide's width as a share of the row: the track is wider than the viewport by the slides' `ps-4`. */
 const SLIDE = "basis-[44%] md:basis-1/3 lg:basis-1/4";
 
-/** The previous and next buttons: in the row, not 3 rem outside the box, and focusable when off. */
+/** The previous and next buttons: in the row, not 3 rem outside the box, `relative` to anchor their 44 px `::after`, and focusable when off. */
 const ARROW =
-  "static inset-auto my-0 rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50";
+  "relative inset-auto my-0 rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 function ProductCarousel({
   title,
