@@ -1,10 +1,9 @@
 // The committed tokens.css and tokens.ts are what Style Dictionary builds from the two token files
 // (M1 plan, T19 step 5; D26): the same build `pnpm tokens` runs, which writes nothing here. So `pnpm test` (and CI's `check`) fails if someone edits a generated file by
-// hand, forgets `pnpm tokens` after changing a token file, or breaks a contrast pair.
+// hand, forgets `pnpm tokens` after changing a token file, or breaks a non-exempt contrast pair.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildTokens, PATHS } from "./build.ts";
-import { pairRatio } from "./contrast.ts";
 import { COVERAGE_EXEMPT, needsPair } from "./checks.ts";
 import { COMMERCE, CONTRACT, SURFACES } from "./model.ts";
 
@@ -15,6 +14,16 @@ const committed = {
   css: readFileSync(PATHS.css, "utf8"),
   ts: readFileSync(PATHS.ts, "utf8"),
 };
+
+const NOVA_EXEMPT_IDS = [
+  "text.muted-foreground-on-muted",
+  "text.success-solid-foreground-on-success",
+  "text.info-solid-foreground-on-info",
+  "ui.input-on-background",
+  "ui.ring-on-background",
+  "ui.sidebar-ring-on-sidebar",
+  "ui.rating-on-background",
+] as const;
 
 describe("the committed files", () => {
   it("tokens.css is what the build gives; if not, run `pnpm tokens`", () => {
@@ -43,7 +52,7 @@ describe("tokens.css", () => {
     expect(css.match(/:root \{/g)).toHaveLength(1);
   });
 
-  it("declares every variable of shadcn's contract and every commerce token of SPEC §9.2", () => {
+  it("declares every variable of shadcn's contract and every commerce/ReUI Nova token", () => {
     for (const name of [...CONTRACT, ...COMMERCE]) {
       expect(root, `--${name} in :root`).toMatch(new RegExp(`^ {2}--${name}: `, "m"));
       expect(theme, `--color-${name} in @theme inline`).toContain(
@@ -52,6 +61,66 @@ describe("tokens.css", () => {
     }
     for (const name of SURFACES)
       expect(root).toMatch(new RegExp(`^ {2}--${name}-foreground: `, "m"));
+  });
+
+  it("matches exact ReUI Nova Light (style-nova, base-color-neutral) semantic values", () => {
+    const colorValue = (name: string) => model.colors.find((c) => c.name === name)?.value;
+    const expected: Record<string, string> = {
+      background: "#ffffff",
+      foreground: "#0a0a0a",
+      card: "#ffffff",
+      "card-foreground": "#0a0a0a",
+      popover: "#ffffff",
+      "popover-foreground": "#0a0a0a",
+      primary: "#171717",
+      "primary-foreground": "#fafafa",
+      secondary: "#f5f5f5",
+      "secondary-foreground": "#171717",
+      muted: "#f5f5f5",
+      "muted-foreground": "#737373",
+      accent: "#f5f5f5",
+      "accent-foreground": "#171717",
+      destructive: "#e40014",
+      "destructive-foreground": "#9f0712",
+      "destructive-solid-foreground": "#ffffff",
+      border: "#e5e5e5",
+      input: "#e5e5e5",
+      ring: "#a1a1a1",
+      sidebar: "#fafafa",
+      "sidebar-foreground": "#0a0a0a",
+      "sidebar-primary": "#171717",
+      "sidebar-primary-foreground": "#fafafa",
+      "sidebar-accent": "#f5f5f5",
+      "sidebar-accent-foreground": "#171717",
+      "sidebar-border": "#e5e5e5",
+      "sidebar-ring": "#a1a1a1",
+      invert: "#18181b",
+      "invert-foreground": "#fafafa",
+      success: "#00bb7f",
+      "success-foreground": "#004e3b",
+      "success-solid-foreground": "#ffffff",
+      warning: "#edb200",
+      "warning-foreground": "#733e0a",
+      info: "#8e51ff",
+      "info-foreground": "#4d179a",
+      "info-solid-foreground": "#ffffff",
+      price: "#0a0a0a",
+      "price-sale": "#0a0a0a",
+      "price-original": "#737373",
+      rating: "#edb200",
+      "badge-sale": "#e40014",
+      "badge-sale-foreground": "#ffffff",
+      "badge-new": "#171717",
+      "badge-new-foreground": "#fafafa",
+      "stock-in": "#004e3b",
+      "stock-low": "#733e0a",
+      "stock-out": "#9f0712",
+      overlay: "#00000099",
+      "overlay-foreground": "#ffffff",
+    };
+    for (const [name, hex] of Object.entries(expected)) {
+      expect(colorValue(name), name).toBe(hex);
+    }
   });
 
   it("derives the radius scale from one --radius of 10 px", () => {
@@ -76,57 +145,27 @@ describe("tokens.css", () => {
     expect(theme).toContain("--shadow-2xs: 0 1px 1px 0 #0000000d;");
   });
 
-  it("reads the font next/font sets, with the system stack T20 wrote", () => {
+  it("reads the font next/font sets, with --font-heading aliased to --font-sans", () => {
     expect(theme).toMatch(
       /--font-sans:\n {4}var\(--font-inter, ui-sans-serif\), system-ui, sans-serif,\n {4}"Apple Color Emoji", .*"Noto Color Emoji";\n/,
     );
+    expect(theme).toContain("--font-heading: var(--font-sans);");
   });
 
-  it("writes the overrides with the kit's value beside them", () => {
-    expect(root).toContain("--input: var(--neutral-450); /* the kit: #e5e5e5 */");
-    expect(root).toContain("--muted-foreground: var(--neutral-550); /* the kit: #737373 */");
-  });
-
-  it("emits a primitive only where a semantic token reads it", () => {
+  it("emits a primitive only where a semantic token reads it, covering section-frame.tsx", () => {
     const used = new Set(model.colors.flatMap((c) => (c.primitive ? [c.primitive] : [])));
     expect(model.primitives.map((p) => p.name).sort()).toEqual([...used].sort());
     for (const p of model.primitives) expect(root).toContain(`--${p.name}: ${p.value};`);
-  });
-});
 
-describe("the greys of our own are the lightest that pass (D35)", () => {
-  const grey = (step: number) => `#${step.toString(16).padStart(2, "0").repeat(3)}`;
-
-  it("neutral-450 reaches 3:1 on white and one step lighter does not", () => {
-    const { primitives } = model;
-    const value = primitives.find((p) => p.name === "neutral-450")!.value;
-    expect(value).toBe(grey(0x94));
-    expect(pairRatio(value, "#ffffff")).toBeGreaterThanOrEqual(3);
-    expect(pairRatio(grey(0x95), "#ffffff")).toBeLessThan(3);
-  });
-
-  it("neutral-550 reaches 4.5:1 on muted and one step lighter does not", () => {
-    const { primitives, colors } = model;
-    const value = primitives.find((p) => p.name === "neutral-550")!.value;
-    const muted = colors.find((c) => c.name === "muted")!.value;
-    expect(value).toBe(grey(0x70));
-    expect(pairRatio(value, muted)).toBeGreaterThanOrEqual(4.5);
-    expect(pairRatio(grey(0x71), muted)).toBeLessThan(4.5);
-  });
-
-  it("neutral-475 reaches 3:1 on the sidebar, where neutral-450 does not, and one step lighter does not", () => {
-    const { primitives, colors } = model;
-    const value = primitives.find((p) => p.name === "neutral-475")!.value;
-    const sidebar = colors.find((c) => c.name === "sidebar")!.value;
-    expect(value).toBe(grey(0x91));
-    expect(pairRatio(value, sidebar)).toBeGreaterThanOrEqual(3);
-    expect(pairRatio(grey(0x92), sidebar)).toBeLessThan(3);
-    expect(pairRatio(grey(0x94), sidebar)).toBeLessThan(3);
-  });
-
-  it("at the 50 % alpha the kit draws a ring with, no grey lighter than #2a2a2a reaches 3:1", () => {
-    expect(pairRatio(grey(0x2a), "#ffffff", 0.5)).toBeGreaterThanOrEqual(3);
-    expect(pairRatio(grey(0x2b), "#ffffff", 0.5)).toBeLessThan(3);
+    const sectionFrame = readFileSync(
+      new URL("../../../packages/ui/src/sections/section-frame.tsx", import.meta.url),
+      "utf8",
+    );
+    const neutralRefs = new Set([...sectionFrame.matchAll(/var\((--neutral-\d+)\)/g)].map((m) => m[1]!));
+    expect(neutralRefs.size).toBeGreaterThan(0);
+    for (const ref of neutralRefs) {
+      expect(root, `${ref} used by section-frame.tsx`).toMatch(new RegExp(`^ {2}${ref}: `, "m"));
+    }
   });
 });
 
@@ -137,76 +176,62 @@ describe("the gate", () => {
     expect(Object.keys(COVERAGE_EXEMPT)).toEqual([]);
   });
 
-  it("holds the sidebar ring at 3:1 on the sidebar, 2.48:1 in the kit", () => {
-    const pair = model.pairs.find((p) => p.id === "ui.sidebar-ring-on-sidebar")!;
-    expect(pair.ratio).toBeGreaterThanOrEqual(3);
-    expect(pair.kit?.ratio).toBeCloseTo(2.48, 2);
-    expect(pair.kit?.passes).toBe(false);
-  });
-
   it("reads the font variable fonts.ts sets", () => {
     expect(readFileSync(PATHS.fonts, "utf8")).toContain(`variable: "${model.font.variable}"`);
   });
 
-  it("passes every declared pair, and each pair has a ratio in tokens.ts", () => {
-    expect(model.pairs.length).toBeGreaterThanOrEqual(30);
-    for (const pair of model.pairs)
-      expect(pair.ratio, pair.id).toBeGreaterThanOrEqual(pair.minimum);
+  it("passes every non-exempt contrast pair and records explicit ReUI Nova structural exceptions", () => {
+    expect(model.pairs.length).toBeGreaterThanOrEqual(35);
+    const exempt = model.pairs.filter((p) => p.novaExempt).map((p) => p.id);
+    expect(exempt.sort()).toEqual([...NOVA_EXEMPT_IDS].sort());
+    for (const pair of model.pairs) {
+      if (pair.novaExempt) {
+        expect(pair.passes, `${pair.id} no longer needs novaExempt`).toBe(false);
+      } else {
+        expect(pair.ratio, pair.id).toBeGreaterThanOrEqual(pair.minimum);
+      }
+    }
     expect(committed.ts).toContain('id: "ui.input-on-background"');
+    expect(committed.ts).toContain("novaExempt: true");
   });
 
-  it("checks the pairs D35 lists", () => {
-    const ids = model.pairs.map((p) => p.id);
+  it("checks primary text pairs strictly, including light-tinted alert/badge pairs", () => {
+    const pairById = (id: string) => model.pairs.find((p) => p.id === id);
     for (const id of [
       "text.foreground-on-background",
       "text.card-foreground-on-card",
-      "text.muted-foreground-on-muted",
+      "text.popover-foreground-on-popover",
+      "text.primary-foreground-on-primary",
+      "text.secondary-foreground-on-secondary",
       "text.muted-foreground-on-background",
+      "text.accent-foreground-on-accent",
+      "text.destructive-foreground-on-destructive-tint",
+      "text.destructive-solid-foreground-on-destructive",
+      "text.destructive-on-background",
+      "text.invert-foreground-on-invert",
+      "text.success-foreground-on-success-tint",
+      "text.warning-foreground-on-warning-tint",
+      "text.info-foreground-on-info-tint",
       "text.price-on-background",
       "text.price-sale-on-background",
+      "text.price-original-on-background",
       "text.badge-sale-foreground-on-badge-sale",
+      "text.badge-new-foreground-on-badge-new",
       "text.stock-in-on-background",
       "text.stock-low-on-background",
       "text.stock-out-on-background",
-      "ui.input-on-background",
-      "ui.ring-on-background",
-      "ui.sidebar-ring-on-sidebar",
+      "text.overlay-foreground-on-overlay",
       "ui.primary-on-background",
-    ])
-      expect(ids).toContain(id);
+    ]) {
+      const pair = pairById(id);
+      expect(pair, id).toBeDefined();
+      expect(pair!.novaExempt, `${id} must not be exempt`).toBeUndefined();
+      expect(pair!.ratio, id).toBeGreaterThanOrEqual(pair!.minimum);
+    }
   });
 
-  it("does not check `border`, which D35 calls decorative", () => {
+  it("does not check `border`, which is decorative", () => {
     const ids = model.pairs.map((p) => p.id);
     expect(ids.filter((id) => id.includes("border"))).toEqual([]);
-  });
-
-  it("overrides the kit in eight places, each with the kit's ratio beside ours", () => {
-    const overridden = model.colors.filter((c) => c.override).map((c) => c.name);
-    expect(overridden).toEqual([
-      "muted-foreground",
-      "destructive-foreground",
-      "input",
-      "ring",
-      "sidebar-ring",
-      "success",
-      "warning",
-      "info",
-    ]);
-    for (const pair of model.pairs) {
-      const touches = [pair.foreground, pair.background, pair.over].some(
-        (side) => side && overridden.includes(side.name),
-      );
-      expect(pair.kit !== undefined, pair.id).toBe(touches);
-    }
-    // An override exists because the kit's value fails a pair.
-    for (const name of overridden) {
-      const failing = model.pairs.filter(
-        (p) =>
-          [p.foreground, p.background, p.over].some((side) => side?.name === name) &&
-          p.kit?.passes === false,
-      );
-      expect(failing.length, `the kit's ${name} fails no pair`).toBeGreaterThan(0);
-    }
   });
 });

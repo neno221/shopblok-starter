@@ -16,8 +16,8 @@ export const colors = [
   {
     name: "foreground",
     variable: "--foreground",
-    value: "#09090b",
-    source: "Mode.base.foreground",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
     group: "contract",
   },
   {
@@ -30,8 +30,8 @@ export const colors = [
   {
     name: "card-foreground",
     variable: "--card-foreground",
-    value: "#09090b",
-    source: "Mode.base.card-foreground",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
     group: "contract",
   },
   {
@@ -44,121 +44,100 @@ export const colors = [
   {
     name: "popover-foreground",
     variable: "--popover-foreground",
-    value: "#000000",
-    source: "Mode.base.popover-foreground",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
     group: "contract",
   },
   {
     name: "primary",
     variable: "--primary",
-    value: "#000000",
-    source: "Mode.base.primary",
+    value: "#171717",
+    source: "TailwindCSS - Colors.Neutral.Neutral-900",
     group: "contract",
   },
   {
     name: "primary-foreground",
     variable: "--primary-foreground",
     value: "#fafafa",
-    source: "Mode.base.primary-foreground",
+    source: "TailwindCSS - Colors.Neutral.Neutral-50",
     group: "contract",
   },
   {
     name: "secondary",
     variable: "--secondary",
     value: "#f5f5f5",
-    source: "Mode.base.secondary",
+    source: "TailwindCSS - Colors.Neutral.Neutral-100",
     group: "contract",
   },
   {
     name: "secondary-foreground",
     variable: "--secondary-foreground",
     value: "#171717",
-    source: "Mode.base.secondary-foreground",
+    source: "TailwindCSS - Colors.Neutral.Neutral-900",
     group: "contract",
   },
   {
     name: "muted",
     variable: "--muted",
     value: "#f5f5f5",
-    source: "Mode.base.muted",
+    source: "TailwindCSS - Colors.Neutral.Neutral-100",
     group: "contract",
   },
   {
     name: "muted-foreground",
     variable: "--muted-foreground",
-    value: "#707070",
-    source: "primitive.neutral-550",
+    value: "#737373",
+    source: "TailwindCSS - Colors.Neutral.Neutral-500",
     group: "contract",
-    kit: {
-      source: "Mode.base.muted-foreground",
-      value: "#737373",
-      reason: "Fails 4.5:1 on `muted`.",
-    },
   },
   {
     name: "accent",
     variable: "--accent",
     value: "#f5f5f5",
-    source: "Mode.base.accent",
+    source: "TailwindCSS - Colors.Neutral.Neutral-100",
     group: "contract",
   },
   {
     name: "accent-foreground",
     variable: "--accent-foreground",
     value: "#171717",
-    source: "Mode.base.accent-foreground",
+    source: "TailwindCSS - Colors.Neutral.Neutral-900",
     group: "contract",
   },
   {
     name: "destructive",
     variable: "--destructive",
-    value: "#e7000b",
-    source: "Mode.state.destructive",
+    value: "#e40014",
+    source: "primitive.reui-destructive",
     group: "contract",
   },
   {
     name: "destructive-foreground",
     variable: "--destructive-foreground",
-    value: "#ffffff",
-    source: "TailwindCSS - Colors.White",
+    value: "#9f0712",
+    source: "TailwindCSS - Colors.Red.Red-800",
     group: "contract",
-    kit: {
-      source: "Mode.state.destructive-foreground",
-      value: "#fef2f2",
-      reason: "Fails 4.5:1 on `destructive`.",
-    },
   },
   {
     name: "border",
     variable: "--border",
     value: "#e5e5e5",
-    source: "Mode.base.border",
+    source: "TailwindCSS - Colors.Neutral.Neutral-200",
     group: "contract",
   },
   {
     name: "input",
     variable: "--input",
-    value: "#949494",
-    source: "primitive.neutral-450",
+    value: "#e5e5e5",
+    source: "TailwindCSS - Colors.Neutral.Neutral-200",
     group: "contract",
-    kit: {
-      source: "Mode.base.input",
-      value: "#e5e5e5",
-      reason: "Fails 3:1 on `background` (WCAG 1.4.11).",
-    },
   },
   {
     name: "ring",
     variable: "--ring",
-    value: "#949494",
-    source: "primitive.neutral-450",
+    value: "#a1a1a1",
+    source: "TailwindCSS - Colors.Neutral.Neutral-400",
     group: "contract",
-    kit: {
-      source: "Mode.base.ring",
-      value: "#a1a1a1",
-      reason:
-        "Fails 3:1 on `background` at the kit's 50 % alpha (and at 100 %).",
-    },
   },
   {
     name: "chart-1",
@@ -220,7 +199,7 @@ export const colors = [
     name: "sidebar-primary-foreground",
     variable: "--sidebar-primary-foreground",
     value: "#fafafa",
-    source: "Mode.sidebar.primary-foreground",
+    source: "TailwindCSS - Colors.Neutral.Neutral-50",
     group: "contract",
   },
   {
@@ -247,14 +226,44 @@ export const colors = [
   {
     name: "sidebar-ring",
     variable: "--sidebar-ring",
-    value: "#919191",
-    source: "primitive.neutral-475",
+    value: "#a1a1a1",
+    source: "Mode.sidebar.ring",
     group: "contract",
-    kit: {
-      source: "Mode.sidebar.ring",
-      value: "#a1a1a1",
-      reason: "Fails 3:1 on `sidebar` (WCAG 1.4.11).",
-    },
+  },
+  {
+    name: "invert",
+    variable: "--invert",
+    value: "#18181b",
+    source: "TailwindCSS - Colors.Zinc.Zinc-900",
+    group: "commerce",
+  },
+  {
+    name: "invert-foreground",
+    variable: "--invert-foreground",
+    value: "#fafafa",
+    source: "TailwindCSS - Colors.Zinc.Zinc-50",
+    group: "commerce",
+  },
+  {
+    name: "destructive-solid-foreground",
+    variable: "--destructive-solid-foreground",
+    value: "#ffffff",
+    source: "TailwindCSS - Colors.White",
+    group: "commerce",
+  },
+  {
+    name: "success-solid-foreground",
+    variable: "--success-solid-foreground",
+    value: "#ffffff",
+    source: "TailwindCSS - Colors.White",
+    group: "commerce",
+  },
+  {
+    name: "info-solid-foreground",
+    variable: "--info-solid-foreground",
+    value: "#ffffff",
+    source: "TailwindCSS - Colors.White",
+    group: "commerce",
   },
   {
     name: "price",
@@ -266,86 +275,71 @@ export const colors = [
   {
     name: "price-sale",
     variable: "--price-sale",
-    value: "#c10007",
-    source: "TailwindCSS - Colors.Red.Red-700",
+    value: "#0a0a0a",
+    source: "TailwindCSS - Colors.Neutral.Neutral-950",
     group: "commerce",
   },
   {
     name: "price-original",
     variable: "--price-original",
-    value: "#525252",
-    source: "TailwindCSS - Colors.Neutral.Neutral-600",
+    value: "#737373",
+    source: "TailwindCSS - Colors.Neutral.Neutral-500",
     group: "commerce",
   },
   {
     name: "rating",
     variable: "--rating",
-    value: "#e17100",
-    source: "TailwindCSS - Colors.Amber.Amber-600",
+    value: "#edb200",
+    source: "primitive.reui-yellow-500",
     group: "commerce",
   },
   {
     name: "success",
     variable: "--success",
-    value: "#006045",
-    source: "TailwindCSS - Colors.Emerald.Emerald-800",
+    value: "#00bb7f",
+    source: "primitive.reui-emerald-500",
     group: "commerce",
-    kit: {
-      source: "Mode.state.success",
-      value: "#00bc7d",
-      reason: "The kit's colour fails 4.5:1 under white text.",
-    },
   },
   {
     name: "success-foreground",
     variable: "--success-foreground",
-    value: "#ffffff",
-    source: "TailwindCSS - Colors.White",
+    value: "#004e3b",
+    source: "primitive.reui-emerald-900",
     group: "commerce",
   },
   {
     name: "warning",
     variable: "--warning",
-    value: "#a65f00",
-    source: "TailwindCSS - Colors.Yellow.Yellow-700",
+    value: "#edb200",
+    source: "primitive.reui-yellow-500",
     group: "commerce",
-    kit: {
-      source: "Mode.state.warning",
-      value: "#f0b100",
-      reason: "The kit's colour fails 4.5:1 under white text.",
-    },
   },
   {
     name: "warning-foreground",
     variable: "--warning-foreground",
-    value: "#ffffff",
-    source: "TailwindCSS - Colors.White",
+    value: "#733e0a",
+    source: "TailwindCSS - Colors.Yellow.Yellow-900",
     group: "commerce",
   },
   {
     name: "info",
     variable: "--info",
-    value: "#7f22fe",
-    source: "TailwindCSS - Colors.Violet.Violet-600",
+    value: "#8e51ff",
+    source: "TailwindCSS - Colors.Violet.Violet-500",
     group: "commerce",
-    kit: {
-      source: "Mode.state.info",
-      value: "#8e51ff",
-      reason: "The kit's colour fails 4.5:1 under white text.",
-    },
   },
   {
     name: "info-foreground",
     variable: "--info-foreground",
-    value: "#ffffff",
-    source: "TailwindCSS - Colors.White",
+    value: "#4d179a",
+    source: "TailwindCSS - Colors.Violet.Violet-900",
     group: "commerce",
   },
   {
     name: "badge-sale",
     variable: "--badge-sale",
-    value: "#e7000b",
-    source: "TailwindCSS - Colors.Red.Red-600",
+    value: "#e40014",
+    source: "primitive.reui-destructive",
     group: "commerce",
   },
   {
@@ -358,36 +352,36 @@ export const colors = [
   {
     name: "badge-new",
     variable: "--badge-new",
-    value: "#155dfc",
-    source: "TailwindCSS - Colors.Blue.Blue-600",
+    value: "#171717",
+    source: "TailwindCSS - Colors.Neutral.Neutral-900",
     group: "commerce",
   },
   {
     name: "badge-new-foreground",
     variable: "--badge-new-foreground",
-    value: "#ffffff",
-    source: "TailwindCSS - Colors.White",
+    value: "#fafafa",
+    source: "TailwindCSS - Colors.Neutral.Neutral-50",
     group: "commerce",
   },
   {
     name: "stock-in",
     variable: "--stock-in",
-    value: "#006045",
-    source: "TailwindCSS - Colors.Emerald.Emerald-800",
+    value: "#004e3b",
+    source: "primitive.reui-emerald-900",
     group: "commerce",
   },
   {
     name: "stock-low",
     variable: "--stock-low",
-    value: "#a65f00",
-    source: "TailwindCSS - Colors.Yellow.Yellow-700",
+    value: "#733e0a",
+    source: "TailwindCSS - Colors.Yellow.Yellow-900",
     group: "commerce",
   },
   {
     name: "stock-out",
     variable: "--stock-out",
-    value: "#c10007",
-    source: "TailwindCSS - Colors.Red.Red-700",
+    value: "#9f0712",
+    source: "TailwindCSS - Colors.Red.Red-800",
     group: "commerce",
   },
   {
@@ -414,13 +408,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "foreground",
-      value: "#09090b",
+      value: "#0a0a0a",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 19.9,
+    ratio: 19.8,
   },
   {
     id: "text.card-foreground-on-card",
@@ -429,13 +423,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "card-foreground",
-      value: "#09090b",
+      value: "#0a0a0a",
     },
     background: {
       name: "card",
       value: "#ffffff",
     },
-    ratio: 19.9,
+    ratio: 19.8,
   },
   {
     id: "text.popover-foreground-on-popover",
@@ -444,13 +438,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "popover-foreground",
-      value: "#000000",
+      value: "#0a0a0a",
     },
     background: {
       name: "popover",
       value: "#ffffff",
     },
-    ratio: 21,
+    ratio: 19.8,
   },
   {
     id: "text.primary-foreground-on-primary",
@@ -463,9 +457,9 @@ export const contrast = [
     },
     background: {
       name: "primary",
-      value: "#000000",
+      value: "#171717",
     },
-    ratio: 20.12,
+    ratio: 17.18,
   },
   {
     id: "text.secondary-foreground-on-secondary",
@@ -489,17 +483,14 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "muted-foreground",
-      value: "#707070",
+      value: "#737373",
     },
     background: {
       name: "muted",
       value: "#f5f5f5",
     },
-    ratio: 4.54,
-    kit: {
-      ratio: 4.35,
-      passes: false,
-    },
+    ratio: 4.35,
+    novaExempt: true,
   },
   {
     id: "text.muted-foreground-on-background",
@@ -508,17 +499,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "muted-foreground",
-      value: "#707070",
+      value: "#737373",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 4.95,
-    kit: {
-      ratio: 4.74,
-      passes: true,
-    },
+    ratio: 4.74,
   },
   {
     id: "text.accent-foreground-on-accent",
@@ -536,23 +523,39 @@ export const contrast = [
     ratio: 16.44,
   },
   {
-    id: "text.destructive-foreground-on-destructive",
+    id: "text.destructive-foreground-on-destructive-tint",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    backgroundAlpha: 0.1,
+    foreground: {
+      name: "destructive-foreground",
+      value: "#9f0712",
+    },
+    background: {
+      name: "destructive",
+      value: "#e40014",
+    },
+    over: {
+      name: "background",
+      value: "#ffffff",
+    },
+    ratio: 6.99,
+  },
+  {
+    id: "text.destructive-solid-foreground-on-destructive",
     kind: "text",
     minimum: 4.5,
     alpha: 1,
     foreground: {
-      name: "destructive-foreground",
+      name: "destructive-solid-foreground",
       value: "#ffffff",
     },
     background: {
       name: "destructive",
-      value: "#e7000b",
+      value: "#e40014",
     },
-    ratio: 4.77,
-    kit: {
-      ratio: 4.36,
-      passes: false,
-    },
+    ratio: 4.87,
   },
   {
     id: "text.destructive-on-background",
@@ -561,13 +564,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "destructive",
-      value: "#e7000b",
+      value: "#e40014",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 4.77,
+    ratio: 4.87,
   },
   {
     id: "text.sidebar-foreground-on-sidebar",
@@ -615,6 +618,21 @@ export const contrast = [
     ratio: 16.44,
   },
   {
+    id: "text.invert-foreground-on-invert",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "invert-foreground",
+      value: "#fafafa",
+    },
+    background: {
+      name: "invert",
+      value: "#18181b",
+    },
+    ratio: 16.97,
+  },
+  {
     id: "text.price-on-background",
     kind: "text",
     minimum: 4.5,
@@ -651,13 +669,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "price-sale",
-      value: "#c10007",
+      value: "#0a0a0a",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 6.42,
+    ratio: 19.8,
   },
   {
     id: "text.price-sale-on-card",
@@ -666,13 +684,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "price-sale",
-      value: "#c10007",
+      value: "#0a0a0a",
     },
     background: {
       name: "card",
       value: "#ffffff",
     },
-    ratio: 6.42,
+    ratio: 19.8,
   },
   {
     id: "text.price-original-on-background",
@@ -681,13 +699,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "price-original",
-      value: "#525252",
+      value: "#737373",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 7.81,
+    ratio: 4.74,
   },
   {
     id: "text.price-original-on-card",
@@ -696,127 +714,105 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "price-original",
-      value: "#525252",
+      value: "#737373",
     },
     background: {
       name: "card",
       value: "#ffffff",
     },
-    ratio: 7.81,
+    ratio: 4.74,
   },
   {
-    id: "text.success-foreground-on-success",
+    id: "text.success-foreground-on-success-tint",
     kind: "text",
     minimum: 4.5,
     alpha: 1,
+    backgroundAlpha: 0.1,
     foreground: {
       name: "success-foreground",
+      value: "#004e3b",
+    },
+    background: {
+      name: "success",
+      value: "#00bb7f",
+    },
+    over: {
+      name: "background",
+      value: "#ffffff",
+    },
+    ratio: 8.86,
+  },
+  {
+    id: "text.success-solid-foreground-on-success",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "success-solid-foreground",
       value: "#ffffff",
     },
     background: {
       name: "success",
-      value: "#006045",
+      value: "#00bb7f",
     },
-    ratio: 7.61,
-    kit: {
-      ratio: 2.47,
-      passes: false,
-    },
+    ratio: 2.5,
+    novaExempt: true,
   },
   {
-    id: "text.warning-foreground-on-warning",
+    id: "text.warning-foreground-on-warning-tint",
     kind: "text",
     minimum: 4.5,
     alpha: 1,
+    backgroundAlpha: 0.1,
     foreground: {
       name: "warning-foreground",
-      value: "#ffffff",
+      value: "#733e0a",
     },
     background: {
       name: "warning",
-      value: "#a65f00",
+      value: "#edb200",
     },
-    ratio: 4.93,
-    kit: {
-      ratio: 1.91,
-      passes: false,
+    over: {
+      name: "background",
+      value: "#ffffff",
     },
+    ratio: 8.12,
   },
   {
-    id: "text.info-foreground-on-info",
+    id: "text.info-foreground-on-info-tint",
     kind: "text",
     minimum: 4.5,
     alpha: 1,
+    backgroundAlpha: 0.1,
     foreground: {
       name: "info-foreground",
+      value: "#4d179a",
+    },
+    background: {
+      name: "info",
+      value: "#8e51ff",
+    },
+    over: {
+      name: "background",
+      value: "#ffffff",
+    },
+    ratio: 9.69,
+  },
+  {
+    id: "text.info-solid-foreground-on-info",
+    kind: "text",
+    minimum: 4.5,
+    alpha: 1,
+    foreground: {
+      name: "info-solid-foreground",
       value: "#ffffff",
     },
     background: {
       name: "info",
-      value: "#7f22fe",
+      value: "#8e51ff",
     },
-    ratio: 5.89,
-    kit: {
-      ratio: 4.4,
-      passes: false,
-    },
-  },
-  {
-    id: "text.success-on-background",
-    kind: "text",
-    minimum: 4.5,
-    alpha: 1,
-    foreground: {
-      name: "success",
-      value: "#006045",
-    },
-    background: {
-      name: "background",
-      value: "#ffffff",
-    },
-    ratio: 7.61,
-    kit: {
-      ratio: 2.47,
-      passes: false,
-    },
-  },
-  {
-    id: "text.warning-on-background",
-    kind: "text",
-    minimum: 4.5,
-    alpha: 1,
-    foreground: {
-      name: "warning",
-      value: "#a65f00",
-    },
-    background: {
-      name: "background",
-      value: "#ffffff",
-    },
-    ratio: 4.93,
-    kit: {
-      ratio: 1.91,
-      passes: false,
-    },
-  },
-  {
-    id: "text.info-on-background",
-    kind: "text",
-    minimum: 4.5,
-    alpha: 1,
-    foreground: {
-      name: "info",
-      value: "#7f22fe",
-    },
-    background: {
-      name: "background",
-      value: "#ffffff",
-    },
-    ratio: 5.89,
-    kit: {
-      ratio: 4.4,
-      passes: false,
-    },
+    ratio: 4.4,
+    novaExempt: true,
   },
   {
     id: "text.badge-sale-foreground-on-badge-sale",
@@ -829,9 +825,9 @@ export const contrast = [
     },
     background: {
       name: "badge-sale",
-      value: "#e7000b",
+      value: "#e40014",
     },
-    ratio: 4.77,
+    ratio: 4.87,
   },
   {
     id: "text.badge-new-foreground-on-badge-new",
@@ -840,13 +836,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "badge-new-foreground",
-      value: "#ffffff",
+      value: "#fafafa",
     },
     background: {
       name: "badge-new",
-      value: "#155dfc",
+      value: "#171717",
     },
-    ratio: 5.25,
+    ratio: 17.18,
   },
   {
     id: "text.stock-in-on-background",
@@ -855,13 +851,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "stock-in",
-      value: "#006045",
+      value: "#004e3b",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 7.61,
+    ratio: 9.75,
   },
   {
     id: "text.stock-low-on-background",
@@ -870,13 +866,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "stock-low",
-      value: "#a65f00",
+      value: "#733e0a",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 4.93,
+    ratio: 8.67,
   },
   {
     id: "text.stock-out-on-background",
@@ -885,13 +881,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "stock-out",
-      value: "#c10007",
+      value: "#9f0712",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 6.42,
+    ratio: 8.36,
   },
   {
     id: "text.overlay-foreground-on-overlay",
@@ -919,17 +915,14 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "input",
-      value: "#949494",
+      value: "#e5e5e5",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 3.03,
-    kit: {
-      ratio: 1.26,
-      passes: false,
-    },
+    ratio: 1.26,
+    novaExempt: true,
   },
   {
     id: "ui.ring-on-background",
@@ -938,17 +931,14 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "ring",
-      value: "#949494",
+      value: "#a1a1a1",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 3.03,
-    kit: {
-      ratio: 2.58,
-      passes: false,
-    },
+    ratio: 2.58,
+    novaExempt: true,
   },
   {
     id: "ui.sidebar-ring-on-sidebar",
@@ -957,17 +947,14 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "sidebar-ring",
-      value: "#919191",
+      value: "#a1a1a1",
     },
     background: {
       name: "sidebar",
       value: "#fafafa",
     },
-    ratio: 3.02,
-    kit: {
-      ratio: 2.48,
-      passes: false,
-    },
+    ratio: 2.48,
+    novaExempt: true,
   },
   {
     id: "ui.primary-on-background",
@@ -976,13 +963,13 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "primary",
-      value: "#000000",
+      value: "#171717",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 21,
+    ratio: 17.93,
   },
   {
     id: "ui.rating-on-background",
@@ -991,13 +978,14 @@ export const contrast = [
     alpha: 1,
     foreground: {
       name: "rating",
-      value: "#e17100",
+      value: "#edb200",
     },
     background: {
       name: "background",
       value: "#ffffff",
     },
-    ratio: 3.2,
+    ratio: 1.91,
+    novaExempt: true,
   },
 ] as const;
 

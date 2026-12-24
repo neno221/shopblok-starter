@@ -6,44 +6,45 @@
 
 :root {
   /* Primitives that a semantic token below is written as var() of. */
-  --amber-600: #e17100;
-  --blue-600: #155dfc;
-  --emerald-800: #006045;
   --neutral-50: #fafafa;
   --neutral-100: #f5f5f5;
   --neutral-200: #e5e5e5;
-  --neutral-450: #949494;
-  --neutral-475: #919191;
-  --neutral-550: #707070;
-  --neutral-600: #525252;
+  --neutral-400: #a1a1a1;
+  --neutral-500: #737373;
   --neutral-900: #171717;
   --neutral-950: #0a0a0a;
-  --red-600: #e7000b;
-  --red-700: #c10007;
-  --violet-600: #7f22fe;
+  --red-800: #9f0712;
+  --reui-destructive: #e40014;
+  --reui-emerald-500: #00bb7f;
+  --reui-emerald-900: #004e3b;
+  --reui-yellow-500: #edb200;
+  --violet-500: #8e51ff;
+  --violet-900: #4d179a;
   --white: #ffffff;
-  --yellow-700: #a65f00;
+  --yellow-900: #733e0a;
+  --zinc-50: #fafafa;
+  --zinc-900: #18181b;
 
   /* shadcn's contract (SPEC §9.2). Light only. */
   --background: #ffffff;
-  --foreground: #09090b;
+  --foreground: var(--neutral-950);
   --card: #ffffff;
-  --card-foreground: #09090b;
+  --card-foreground: var(--neutral-950);
   --popover: #ffffff;
-  --popover-foreground: #000000;
-  --primary: #000000;
-  --primary-foreground: #fafafa;
-  --secondary: #f5f5f5;
-  --secondary-foreground: #171717;
-  --muted: #f5f5f5;
-  --muted-foreground: var(--neutral-550); /* the kit: #737373 */
-  --accent: #f5f5f5;
-  --accent-foreground: #171717;
-  --destructive: var(--red-600);
-  --destructive-foreground: var(--white); /* the kit: #fef2f2 */
-  --border: #e5e5e5;
-  --input: var(--neutral-450); /* the kit: #e5e5e5 */
-  --ring: var(--neutral-450); /* the kit: #a1a1a1 */
+  --popover-foreground: var(--neutral-950);
+  --primary: var(--neutral-900);
+  --primary-foreground: var(--neutral-50);
+  --secondary: var(--neutral-100);
+  --secondary-foreground: var(--neutral-900);
+  --muted: var(--neutral-100);
+  --muted-foreground: var(--neutral-500);
+  --accent: var(--neutral-100);
+  --accent-foreground: var(--neutral-900);
+  --destructive: var(--reui-destructive);
+  --destructive-foreground: var(--red-800);
+  --border: var(--neutral-200);
+  --input: var(--neutral-200);
+  --ring: var(--neutral-400);
   --chart-1: #8fc6ff;
   --chart-2: #297eff;
   --chart-3: #155dfc;
@@ -52,31 +53,36 @@
   --sidebar: var(--neutral-50);
   --sidebar-foreground: var(--neutral-950);
   --sidebar-primary: var(--neutral-900);
-  --sidebar-primary-foreground: #fafafa;
+  --sidebar-primary-foreground: var(--neutral-50);
   --sidebar-accent: var(--neutral-100);
   --sidebar-accent-foreground: var(--neutral-900);
   --sidebar-border: var(--neutral-200);
-  --sidebar-ring: var(--neutral-475); /* the kit: #a1a1a1 */
+  --sidebar-ring: var(--neutral-400);
   --radius: 0.625rem;
 
   /* Commerce additions (SPEC §9.2). */
+  --invert: var(--zinc-900);
+  --invert-foreground: var(--zinc-50);
+  --destructive-solid-foreground: var(--white);
+  --success-solid-foreground: var(--white);
+  --info-solid-foreground: var(--white);
   --price: var(--neutral-950);
-  --price-sale: var(--red-700);
-  --price-original: var(--neutral-600);
-  --rating: var(--amber-600);
-  --success: var(--emerald-800); /* the kit: #00bc7d */
-  --success-foreground: var(--white);
-  --warning: var(--yellow-700); /* the kit: #f0b100 */
-  --warning-foreground: var(--white);
-  --info: var(--violet-600); /* the kit: #8e51ff */
-  --info-foreground: var(--white);
-  --badge-sale: var(--red-600);
+  --price-sale: var(--neutral-950);
+  --price-original: var(--neutral-500);
+  --rating: var(--reui-yellow-500);
+  --success: var(--reui-emerald-500);
+  --success-foreground: var(--reui-emerald-900);
+  --warning: var(--reui-yellow-500);
+  --warning-foreground: var(--yellow-900);
+  --info: var(--violet-500);
+  --info-foreground: var(--violet-900);
+  --badge-sale: var(--reui-destructive);
   --badge-sale-foreground: var(--white);
-  --badge-new: var(--blue-600);
-  --badge-new-foreground: var(--white);
-  --stock-in: var(--emerald-800);
-  --stock-low: var(--yellow-700);
-  --stock-out: var(--red-700);
+  --badge-new: var(--neutral-900);
+  --badge-new-foreground: var(--neutral-50);
+  --stock-in: var(--reui-emerald-900);
+  --stock-low: var(--yellow-900);
+  --stock-out: var(--red-800);
   --overlay: #00000099;
   --overlay-foreground: var(--white);
 
@@ -135,6 +141,11 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-invert: var(--invert);
+  --color-invert-foreground: var(--invert-foreground);
+  --color-destructive-solid-foreground: var(--destructive-solid-foreground);
+  --color-success-solid-foreground: var(--success-solid-foreground);
+  --color-info-solid-foreground: var(--info-solid-foreground);
   --color-price: var(--price);
   --color-price-sale: var(--price-sale);
   --color-price-original: var(--price-original);
@@ -172,6 +183,7 @@
   --font-sans:
     var(--font-inter, ui-sans-serif), system-ui, sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-heading: var(--font-sans);
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;

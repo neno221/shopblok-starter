@@ -92,7 +92,7 @@ describe("every component file in src/{atoms,primitives,molecules,organisms}/", 
   });
 
   it.each(scanned)(
-    "%s: logical directions, token colours, light only, ring at full strength",
+    "%s: logical directions, token colours, light only",
     (name) => {
       expect(findViolations(readFileSync(path.join(srcDir, name), "utf8"))).toEqual([]);
     },
@@ -152,11 +152,8 @@ describe("the rules catch", () => {
       `"dark:aria-invalid:border-destructive/50"`,
       "dark:aria-invalid:border-destructive/50",
     ],
-    ["ring alpha", `"focus-visible:ring-ring/50"`, "focus-visible:ring-ring/50"],
-    ["ring alpha", `"focus-visible:ring-destructive/20"`, "focus-visible:ring-destructive/20"],
-    ["ring alpha", `"aria-invalid:ring-destructive/20"`, "aria-invalid:ring-destructive/20"],
     [
-      "ring alpha",
+      "dark variant",
       `"dark:aria-invalid:ring-destructive/40"`,
       "dark:aria-invalid:ring-destructive/40",
     ],
@@ -172,6 +169,7 @@ describe("the rules let through", () => {
     `"ps-2 pe-8 ms-auto me-1 start-0 end-2 -start-1 text-start text-end rounded-s-md border-e"`,
     `"px-2 py-1 mx-auto -mx-1 my-1 inset-0 top-1/2 -translate-y-1/2"`,
     `"bg-primary text-primary-foreground ring-ring border-input text-destructive bg-destructive/20"`,
+    `"focus-visible:ring-ring/50 focus-visible:ring-destructive/20 aria-invalid:ring-destructive/20 aria-invalid:ring-destructive/40 focus-visible:ring-primary/50"`,
     `"hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]"`,
     `"data-[side=left]:top-1/2 slide-in-from-start-2 text-[13px] bg-[var(--x)]"`,
     `side = "left"`,
