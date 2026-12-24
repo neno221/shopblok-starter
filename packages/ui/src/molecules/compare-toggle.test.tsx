@@ -30,7 +30,9 @@ describe("CompareToggle", () => {
       name: formatMessage(copyOf(locale).addLabel, { title: "Heritage Hoodie" }, htmlLang[locale]),
     });
     expect(button.getAttribute("aria-pressed")).toBe("false");
-    expect(button.className).toContain("size-11");
+    expect(button.className).toContain("size-7");
+    expect(button.className).toContain("relative");
+    expect(button.className).toContain("after:-inset-[9px]");
 
     rerender(
       <CompareToggle
@@ -56,7 +58,9 @@ describe("CompareToggle", () => {
     const { rerender } = setup("en", { appearance: "button", pressed: false });
     const btn = screen.getByRole("button");
     expect(btn.textContent).toBe("Compare, Heritage Hoodie");
-    expect(btn.className).toContain("min-h-11");
+    expect(btn.className).toContain("min-h-7");
+    expect(btn.className).toContain("relative");
+    expect(btn.className).toContain("after:-inset-y-[9px]");
 
     rerender(
       <CompareToggle

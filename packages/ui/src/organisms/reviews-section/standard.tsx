@@ -4,6 +4,7 @@
 import { cn } from "@shopblok/ui/lib/utils";
 import { RatingSummary } from "@shopblok/ui/molecules/rating-summary";
 import { ReviewItem } from "@shopblok/ui/molecules/review-item";
+import { Card } from "@shopblok/ui/primitives/card";
 import {
   ReviewsEmpty,
   ReviewsPolicyNotice,
@@ -45,7 +46,7 @@ function ReviewsSectionStandard({
       <Heading
         id={headingId}
         data-slot="reviews-section-title"
-        className="text-xl leading-snug font-semibold wrap-anywhere"
+        className="text-xl leading-snug font-semibold tracking-tight wrap-anywhere"
       >
         {words.title}
       </Heading>
@@ -58,16 +59,22 @@ function ReviewsSectionStandard({
       {none ? (
         <ReviewsEmpty words={words} write={write} />
       ) : (
-        <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-12">
-          <div data-slot="reviews-section-summary" className="flex min-w-0 flex-col gap-6">
+        <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:gap-10">
+          <Card
+            data-slot="reviews-section-summary"
+            className="min-w-0 gap-5 rounded-xl p-5 ring-1 ring-foreground/10 lg:sticky lg:top-24 lg:self-start"
+          >
             <RatingSummary summary={summary} copy={copy.ratingSummary} locale={locale} />
             {write}
-          </div>
+          </Card>
           <div data-slot="reviews-section-reviews" className="flex min-w-0 flex-col gap-6">
             {reviews.length === 0 ? null : (
               <ul role="list" aria-label={words.list} className="flex flex-col">
                 {reviews.map((review) => (
-                  <li key={review.id} className="border-b py-6 first:pt-0 last:border-b-0">
+                  <li
+                    key={review.id}
+                    className="border-b border-border py-6 first:pt-0 last:border-b-0"
+                  >
                     <ReviewItem
                       review={review}
                       copy={copy.reviewItem}

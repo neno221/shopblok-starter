@@ -103,26 +103,33 @@ function WriteReviewTemplate({
         href={product.href as LinkHref}
         prefetch={prefetch}
         data-slot="write-review-back"
-        className="inline-flex min-h-11 w-fit max-w-full items-center text-sm font-medium text-foreground underline underline-offset-4 outline-none hover:no-underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring"
+        className="inline-flex min-h-11 w-fit max-w-full items-center text-sm font-medium text-foreground underline underline-offset-4 outline-none hover:no-underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {words.backToProduct}
       </NextLink>
 
-      <header className="flex min-w-0 items-center gap-4 border-b pb-5">
+      <header className="flex min-w-0 items-center gap-4 border-b border-border pb-5">
         <div className="w-16 shrink-0">
           {product.image === undefined ? (
             <div
               aria-hidden="true"
-              className="flex aspect-[4/5] w-full items-center justify-center rounded-md bg-muted text-muted-foreground"
+              className="flex aspect-[4/5] w-full items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-foreground/10"
             >
               <ImageOffIcon className="size-5" />
             </div>
           ) : (
-            <Image src={product.image.src} alt="" sizes="64px" ratio="portrait" radius="md" />
+            <Image
+              src={product.image.src}
+              alt=""
+              sizes="64px"
+              ratio="portrait"
+              radius="lg"
+              className="ring-1 ring-foreground/10"
+            />
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-2xl leading-tight font-semibold wrap-anywhere md:text-3xl">
+          <h1 className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere md:text-3xl">
             {words.title}
           </h1>
           <p
@@ -153,13 +160,13 @@ function WriteReviewTemplate({
       ) : screen.kind === "own-review" ? (
         <section
           data-slot="write-review-own"
-          className="flex min-w-0 flex-col gap-5 rounded-xl border bg-card p-5 text-card-foreground sm:p-6"
+          className="flex min-w-0 flex-col gap-5 rounded-xl bg-card p-5 text-card-foreground ring-1 ring-foreground/10 sm:p-6"
         >
           {ownReviewError === undefined ? null : (
             <FormAlert slot="write-review-error">{ownReviewError}</FormAlert>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg leading-snug font-semibold wrap-anywhere">
+            <h2 className="text-lg leading-snug font-semibold tracking-tight wrap-anywhere">
               {words.ownReview.title}
             </h2>
             <Badge
@@ -180,7 +187,7 @@ function WriteReviewTemplate({
             action={deleteAction}
             method={typeof deleteAction === "function" ? undefined : "post"}
             data-slot="write-review-delete-form"
-            className="border-t pt-4"
+            className="border-t border-border pt-4"
           >
             <input type="hidden" name="reviewId" value={screen.review.id} />
             <Button

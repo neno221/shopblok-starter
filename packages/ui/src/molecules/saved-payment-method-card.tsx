@@ -169,7 +169,7 @@ function SavedPaymentMethodCard({
       data-expired={expired ? "" : undefined}
       aria-labelledby={headingId}
       className={cn(
-        "@container w-full min-w-0 rounded-xl border border-border bg-card p-4 text-card-foreground",
+        "@container w-full min-w-0 rounded-xl bg-card p-4 text-card-foreground ring-1 ring-foreground/10",
         className,
       )}
       {...props}
@@ -185,7 +185,7 @@ function SavedPaymentMethodCard({
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <Heading
                 id={headingId}
-                className="min-w-0 text-base leading-snug font-medium wrap-break-word"
+                className="min-w-0 text-sm leading-snug font-medium tracking-tight wrap-break-word"
               >
                 {inWords}
               </Heading>

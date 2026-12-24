@@ -24,7 +24,7 @@ function UspBarStrip({ settings, items, copy, className }: UspBarSectionProps) {
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
         className={cn(
-          "-mx-1 flex snap-x items-center gap-x-8 overflow-x-auto rounded-md px-1 py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring",
+          "-mx-1 flex snap-x items-center gap-x-8 overflow-x-auto rounded-lg px-1 py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           // Centred only while it fits: a plain centre pushes the first promises out of reach.
           "md:justify-center-safe",
         )}

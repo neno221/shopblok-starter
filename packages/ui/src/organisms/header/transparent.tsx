@@ -43,7 +43,8 @@ type HeaderTransparentProps = HeaderProps & {
 // `data-solid`. Written in full so that Tailwind finds each class.
 // `header-solid:` and `header-clear:` are `@shopblok/ui/globals.css`' variants (D103, T80): the
 // frame's `data-solid` of `true` or `false`, or `auto` with the page deciding.
-const solidLook = "header-solid:border-b header-solid:bg-background header-solid:text-foreground";
+const solidLook =
+  "header-solid:border-b header-solid:border-border header-solid:bg-background header-solid:text-foreground";
 const transparentLook =
   "header-clear:text-overlay-foreground header-clear:[--foreground:var(--overlay-foreground)] header-clear:[--muted-foreground:var(--overlay-foreground)] header-clear:[--muted:var(--overlay)] header-clear:[--ring:var(--overlay-foreground)]";
 

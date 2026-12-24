@@ -62,8 +62,8 @@ function ReviewsWriteLink({
       prefetch={prefetch}
       data-slot="reviews-section-write"
       className={cn(
-        buttonVariants({ variant: "outline" }),
-        "w-fit max-w-full wrap-anywhere",
+        buttonVariants({ variant: "outline", size: "sm" }),
+        "relative w-fit max-w-full wrap-anywhere",
         className,
       )}
     >
@@ -88,7 +88,7 @@ function ReviewsPolicyNotice({
   return (
     <p
       data-slot="reviews-section-policy"
-      className="max-w-prose text-sm text-muted-foreground wrap-anywhere"
+      className="max-w-prose text-xs leading-relaxed text-muted-foreground wrap-anywhere"
     >
       {words.policyNotice}{" "}
       <Link
@@ -112,8 +112,10 @@ function ReviewsEmpty({
 }) {
   return (
     <div data-slot="reviews-section-empty" className="flex max-w-prose flex-col gap-3">
-      <p className="font-medium wrap-anywhere">{words.empty}</p>
-      <p className="text-sm wrap-anywhere text-muted-foreground">{words.emptyHint}</p>
+      <p className="text-sm font-medium wrap-anywhere">{words.empty}</p>
+      <p className="text-sm leading-relaxed wrap-anywhere text-muted-foreground">
+        {words.emptyHint}
+      </p>
       {write}
     </div>
   );
@@ -140,7 +142,10 @@ function ReviewsShowingAndPager({
   return (
     <>
       {onPage === 0 ? null : (
-        <p data-slot="reviews-section-showing" className="text-sm text-muted-foreground">
+        <p
+          data-slot="reviews-section-showing"
+          className="text-xs text-muted-foreground tabular-nums"
+        >
           {formatMessage(words.showing, { count: total, from: range.from, to: range.to }, locale)}
         </p>
       )}

@@ -183,8 +183,9 @@ export function describeFooter(variant: FooterUnderTest) {
         expect(logo.getAttribute("href")).toBe(homeHref);
         expect(logo.getAttribute("aria-label")).toBe(label);
         expect(plain(logo.textContent)).toBe(storeName);
-        expect(logo.className).toContain("min-h-11");
-        expect(logo.className).toContain("focus-visible:ring-ring");
+        expect(logo.className).toContain("min-h-8");
+        expect(logo.className).toContain("after:-inset-[6px]");
+        expect(logo.className).toContain("focus-visible:ring-ring/50");
         expect(screen.getAllByRole("link", { name: label })).toHaveLength(1);
         expect(screen.getByRole("link", { name: label })).toBe(logo);
       });
@@ -474,8 +475,9 @@ export function describeFooter(variant: FooterUnderTest) {
     it("draws each mark in the current colour, hidden from assistive technology, in a 44 px link", () => {
       view();
       for (const link of slots("footer-social-link")) {
-        expect(link.className).toContain("size-11");
-        expect(link.className).toContain("focus-visible:ring-ring");
+        expect(link.className).toContain("size-8");
+        expect(link.className).toContain("after:-inset-[6px]");
+        expect(link.className).toContain("focus-visible:ring-ring/50");
         expect(link.textContent).toBe("");
         const svg = link.querySelector("svg") as SVGElement;
         expect(svg.getAttribute("aria-hidden")).toBe("true");
@@ -636,7 +638,8 @@ export function describeFooter(variant: FooterUnderTest) {
       expect(triggers.map((trigger) => hasClass(trigger, "md:hidden"))).toEqual([false, true]);
       for (const trigger of triggers) {
         expect(trigger.getAttribute("aria-label")).toContain("United States");
-        expect(trigger.className).toContain("min-h-11");
+        expect(trigger.className).toContain("min-h-8");
+        expect(trigger.className).toContain("after:-inset-y-[7px]");
       }
     });
 
@@ -711,7 +714,7 @@ export function describeFooter(variant: FooterUnderTest) {
       const line = slot("footer-copyright") as HTMLElement;
       expect(line.tagName).toBe("P");
       expect(plain(line.textContent)).toBe(plain(fixturesOf(locale).footer.content.copyright));
-      expect(line.className).toContain("text-sm");
+      expect(line.className).toContain("text-xs");
       expect(line.className).toContain("text-muted-foreground");
       expect(line.className).toContain("wrap-anywhere");
     });
@@ -821,9 +824,13 @@ export function describeFooter(variant: FooterUnderTest) {
       view();
       for (const anchor of slots("footer-link")) expect(anchor.className).toContain("min-h-11");
       for (const anchor of slots("footer-social-link")) {
-        expect(anchor.className).toMatch(/(?:^|\s)size-11(?:\s|$)/);
+        expect(anchor.className).toMatch(/(?:^|\s)size-8(?:\s|$)/);
+        expect(anchor.className).toContain("after:-inset-[6px]");
       }
-      if (variant.logo) expect(slot("footer-logo")?.className).toContain("min-h-11");
+      if (variant.logo) {
+        expect(slot("footer-logo")?.className).toContain("min-h-8");
+        expect(slot("footer-logo")?.className).toContain("after:-inset-[6px]");
+      }
       if (variant.columns) {
         for (const trigger of slots("accordion-trigger")) {
           expect(trigger.className).toContain("min-h-11");

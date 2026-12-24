@@ -56,7 +56,7 @@ function HeaderMegaMenu(props: HeaderProps) {
           </div>
         </div>
         {props.navigation.length === 0 ? null : (
-          <div data-slot="header-nav-row" className="hidden border-t lg:block">
+          <div data-slot="header-nav-row" className="hidden border-t border-border lg:block">
             <div data-slot="header-row" className="mx-auto w-full max-w-page px-6">
               <HeaderNav header={props} className="w-full" />
             </div>

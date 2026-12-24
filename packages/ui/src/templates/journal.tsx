@@ -77,7 +77,7 @@ function JournalTemplate({
         <Breadcrumbs {...breadcrumbs} copy={copy.breadcrumbs} />
         <h1
           data-slot="journal-title"
-          className="text-3xl leading-tight font-semibold text-balance wrap-anywhere md:text-4xl"
+          className="text-3xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere md:text-4xl"
         >
           {title}
         </h1>

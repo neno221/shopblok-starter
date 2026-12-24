@@ -88,7 +88,7 @@ function VerificationNotice({
       method={typeof action === "function" ? undefined : "post"}
       aria-labelledby={headingId}
       className={cn(
-        "@container flex w-full min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 text-card-foreground",
+        "@container flex w-full min-w-0 flex-col gap-4 rounded-xl bg-card p-4 text-card-foreground ring-1 ring-foreground/10",
         className,
       )}
       {...props}
@@ -97,15 +97,15 @@ function VerificationNotice({
       <div className="flex min-w-0 flex-col items-start gap-3 @xs:flex-row">
         <span
           aria-hidden="true"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground"
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground"
         >
-          <MailIcon className="size-5" />
+          <MailIcon className="size-4" />
         </span>
         <div className="flex min-w-0 flex-col gap-1">
           <Heading
             id={headingId}
             data-slot="verification-notice-title"
-            className="text-lg leading-snug font-semibold wrap-break-word"
+            className="text-base leading-snug font-medium tracking-tight wrap-break-word"
           >
             {copy.title}
           </Heading>

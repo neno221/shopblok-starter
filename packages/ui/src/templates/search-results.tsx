@@ -71,7 +71,7 @@ function SearchResultsTemplate({
         <SearchField {...search} copy={copy.field} className="max-w-xl" />
         <h1
           data-slot="search-results-title"
-          className="text-2xl leading-tight font-semibold wrap-anywhere md:text-3xl"
+          className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere md:text-3xl"
         >
           {title}
         </h1>

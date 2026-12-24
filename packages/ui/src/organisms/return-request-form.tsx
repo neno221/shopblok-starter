@@ -97,13 +97,16 @@ function ReturnRequestForm({
         aria-describedby={errors.items === undefined ? undefined : itemsErrorId}
         className="flex min-w-0 flex-col gap-3"
       >
-        <legend className="mb-3 text-base leading-snug font-semibold wrap-anywhere">
+        <legend className="mb-3 text-base leading-snug font-semibold tracking-tight wrap-anywhere">
           {copy.items}
         </legend>
         {errors.items === undefined ? null : (
           <FieldError id={itemsErrorId}>{copy.errors.items}</FieldError>
         )}
-        <ul role="list" className="flex min-w-0 flex-col divide-y">
+        <ul
+          role="list"
+          className="flex min-w-0 flex-col divide-y divide-border rounded-xl bg-card px-4 ring-1 ring-foreground/10"
+        >
           {items.map((item) => (
             <ReturnLine
               key={item.id}
@@ -157,9 +160,9 @@ function ReturnRequestForm({
           defaultValue={note}
           readOnly={pending}
           aria-describedby={noteHintId}
-          className="min-h-24 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring md:text-sm"
+          className="min-h-24 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
         />
-        <p id={noteHintId} className="text-sm text-muted-foreground">
+        <p id={noteHintId} className="text-xs text-muted-foreground">
           {formatMessage(copy.noteHint, { max: NOTE_MAX }, locale)}
         </p>
       </div>
@@ -208,18 +211,25 @@ function ReturnLine({
     <li
       data-slot="return-request-item"
       data-returnable={item.returnable}
-      className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] gap-3 py-3 first:pt-0"
+      className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] gap-3 py-3"
     >
       <div className="w-16">
         {item.image === undefined ? (
           <div
             aria-hidden="true"
-            className="flex aspect-[4/5] w-full items-center justify-center rounded-md bg-muted text-muted-foreground"
+            className="flex aspect-[4/5] w-full items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-foreground/10"
           >
             <ImageOffIcon className="size-5" />
           </div>
         ) : (
-          <Image src={item.image.src} alt="" sizes="64px" ratio="portrait" radius="md" />
+          <Image
+            src={item.image.src}
+            alt=""
+            sizes="64px"
+            ratio="portrait"
+            radius="lg"
+            className="ring-1 ring-foreground/10"
+          />
         )}
       </div>
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">

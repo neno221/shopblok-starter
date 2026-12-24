@@ -67,7 +67,7 @@ type MarketSwitcherClientProps = {
 
 const triggerClass = "h-auto min-w-0 max-w-full justify-between gap-2 py-2 text-start";
 const compactTriggerClass =
-  "max-lg:size-11 max-lg:justify-center max-lg:border-transparent max-lg:bg-transparent max-lg:p-0 max-lg:shadow-none";
+  "max-lg:size-8 max-lg:after:-inset-[7px] max-lg:justify-center max-lg:border-transparent max-lg:bg-transparent max-lg:p-0 max-lg:shadow-none";
 
 function TriggerFace({ current, compact }: Pick<MarketSwitcherClientProps, "current" | "compact">) {
   return (

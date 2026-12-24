@@ -168,7 +168,7 @@ function CompareTray({
       aria-label={copy.region}
       data-slot="compare-tray"
       className={cn(
-        "fixed inset-x-0 bottom-(--bar-offset,0px) z-(--z-overlay) flex max-h-(--bottom-bar-max,60dvh) flex-col overflow-hidden border-t border-border bg-background text-foreground",
+        "fixed inset-x-0 bottom-(--bar-offset,0px) z-(--z-overlay) flex max-h-(--bottom-bar-max,60dvh) flex-col overflow-hidden border-t border-border bg-popover/95 text-popover-foreground shadow-lg ring-1 ring-foreground/10 backdrop-blur-sm",
         className,
       )}
     >
@@ -185,7 +185,7 @@ function CompareTray({
               key={item.id}
               data-slot="compare-tray-item"
               data-item-id={item.id}
-              className="relative flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-1 sm:rounded-lg sm:border sm:border-border sm:p-2"
+              className="relative flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-1 sm:rounded-lg sm:border sm:border-border sm:bg-card sm:p-2"
             >
               <Link
                 href={item.href as LinkHref}
@@ -217,15 +217,14 @@ function CompareTray({
               </Link>
               <IconButton
                 label={formatMessage(copy.remove, { title: item.title }, locale)}
-                variant="ghost"
+                variant="outline"
+                size="sm"
                 data-slot="compare-tray-remove"
                 data-item-id={item.id}
                 onClick={() => remove(index)}
-                className="z-10 rounded-full hover:bg-transparent max-sm:absolute max-sm:-end-2 max-sm:-top-2 sm:shrink-0"
+                className="relative z-10 rounded-full bg-background/95 shadow-xs hover:bg-muted max-sm:absolute max-sm:-end-2 max-sm:-top-2 sm:shrink-0"
               >
-                <span className="flex size-7 items-center justify-center rounded-full border border-border bg-background shadow-xs group-hover/button:bg-muted">
-                  <XIcon className="size-4" />
-                </span>
+                <XIcon className="size-3.5" />
               </IconButton>
             </li>
           ))}
@@ -234,7 +233,7 @@ function CompareTray({
               key={`slot-${slot}`}
               aria-hidden="true"
               data-slot="compare-tray-slot"
-              className="aspect-square w-full rounded-md border border-dashed border-border bg-muted sm:aspect-auto sm:min-h-[4.5rem] sm:rounded-lg"
+              className="aspect-square w-full rounded-md border border-dashed border-border bg-muted/60 sm:aspect-auto sm:min-h-[4.5rem] sm:rounded-lg"
             />
           ))}
         </ul>
@@ -247,11 +246,11 @@ function CompareTray({
             data-slot="compare-tray-status"
             className="min-w-0 flex-1 basis-40 text-sm wrap-anywhere lg:flex-none lg:basis-auto"
           >
-            <p data-slot="compare-tray-count" className="font-medium">
+            <p data-slot="compare-tray-count" className="font-medium tabular-nums">
               {formatMessage(copy.count, { count: items.length, max }, locale)}
             </p>
             {needMore === 0 ? null : (
-              <p data-slot="compare-tray-need-more" className="text-muted-foreground">
+              <p data-slot="compare-tray-need-more" className="text-xs text-muted-foreground">
                 {formatMessage(copy.needMore, { count: needMore }, locale)}
               </p>
             )}
@@ -259,10 +258,11 @@ function CompareTray({
           <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
+              size="sm"
               data-slot="compare-tray-clear"
               onClick={clear}
-              className="max-w-full wrap-anywhere"
+              className="max-w-full text-muted-foreground wrap-anywhere"
             >
               {copy.clear}
             </Button>
@@ -271,7 +271,7 @@ function CompareTray({
                 href={compareHref as LinkHref}
                 prefetch={prefetch}
                 data-slot="compare-tray-compare"
-                className={cn(buttonVariants(), "max-w-full wrap-anywhere")}
+                className={cn(buttonVariants({ size: "sm" }), "relative max-w-full wrap-anywhere")}
               >
                 {copy.compare}
               </NextLink>

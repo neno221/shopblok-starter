@@ -94,7 +94,7 @@ type LinkHref = React.ComponentProps<typeof NextLink>["href"];
 
 /** A row of the sheet: 44 px tall, its text wraps (`wrap-anywhere`) and never leaves the row. */
 const rowClass =
-  "flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-start text-base font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring";
+  "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-start text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function Row({
   link,
@@ -165,7 +165,10 @@ function Group({
   }
   return (
     <div role="group" aria-labelledby={titleId} className="flex flex-col pt-2">
-      <p id={titleId} className="px-3 py-1 text-sm font-semibold text-foreground wrap-anywhere">
+      <p
+        id={titleId}
+        className="px-3 py-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase wrap-anywhere"
+      >
         {group.title}
       </p>
       <Links links={links} prefetch={prefetch} onNavigate={onNavigate} />
@@ -236,9 +239,11 @@ function MobileNavDrawerClient({
       >
         <div
           data-slot="mobile-nav-header"
-          className="flex shrink-0 items-center justify-between gap-2 border-b py-2 ps-4 pe-2"
+          className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-2 ps-4 pe-2"
         >
-          <SheetTitle className="min-w-0 text-base wrap-anywhere">{copy.title}</SheetTitle>
+          <SheetTitle className="min-w-0 text-base tracking-tight wrap-anywhere">
+            {copy.title}
+          </SheetTitle>
           <SheetClose
             data-slot="mobile-nav-close"
             render={<Button variant="ghost" size="icon" className="shrink-0" />}
@@ -281,12 +286,15 @@ function MobileNavDrawerClient({
                   ))}
                 </ul>
               </nav>
-              <div data-slot="mobile-nav-foot" className="mt-auto flex flex-col gap-4 border-t p-4">
+              <div
+                data-slot="mobile-nav-foot"
+                className="mt-auto flex flex-col gap-4 border-t border-border p-4"
+              >
                 {account.length === 0 && wishlist === undefined ? null : (
                   <nav aria-labelledby={accountId} className="flex flex-col gap-1">
                     <p
                       id={accountId}
-                      className="text-sm font-semibold text-foreground wrap-anywhere"
+                      className="text-xs font-semibold tracking-wide text-muted-foreground uppercase wrap-anywhere"
                     >
                       {copy.account}
                     </p>
@@ -321,7 +329,7 @@ function MobileNavDrawerClient({
                 id={headingId}
                 ref={headingRef}
                 tabIndex={-1}
-                className="rounded-sm px-3 py-2 text-lg font-semibold text-foreground outline-none wrap-anywhere focus-visible:ring-3 focus-visible:ring-ring"
+                className="rounded-lg px-3 py-2 text-lg font-semibold tracking-tight text-foreground outline-none wrap-anywhere focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {entry.label}
               </h3>

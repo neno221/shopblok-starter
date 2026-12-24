@@ -93,7 +93,8 @@ describe("CartButton (D44)", () => {
   it("keeps the badge out of the flow, so the button is 44 px with or without it", () => {
     const { container, rerender } = render(button("en"));
     const link = container.querySelector('[data-slot="cart-button"]');
-    expect(link?.className).toMatch(/(?:^|\s)size-11(?:\s|$)/);
+    expect(link?.className).toMatch(/(?:^|\s)size-8(?:\s|$)/);
+    expect(link?.className).toContain("after:-inset-[7px]");
     rerender(button("en", 3));
     expect(link?.querySelector('[data-slot="cart-badge"]')?.className).toMatch(
       /(?:^|\s)absolute(?:\s|$)/,

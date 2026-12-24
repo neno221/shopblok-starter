@@ -132,7 +132,7 @@ function NewsletterForm({
         <Heading
           id={headingId}
           data-slot="newsletter-form-title"
-          className="text-lg leading-snug font-semibold wrap-break-word"
+          className="text-base leading-snug font-semibold tracking-tight wrap-break-word"
         >
           {copy.title}
         </Heading>

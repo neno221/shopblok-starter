@@ -113,7 +113,7 @@ const isPlainClick = (event: MouseEvent) =>
 
 /** The row every option shares: 44 px tall at least, the text wraps, the highlight is drawn as a ring. */
 const optionRow =
-  "flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 text-start text-sm text-foreground outline-none hover:bg-muted data-highlighted:bg-muted data-highlighted:ring-3 data-highlighted:ring-ring";
+  "flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-start text-sm text-foreground outline-none hover:bg-muted data-highlighted:bg-muted data-highlighted:ring-3 data-highlighted:ring-ring/50";
 
 function ProductPrice({
   price,
@@ -263,7 +263,7 @@ function QueryOption({
 function OptionGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Autocomplete.Group data-slot="search-overlay-group" className="flex flex-col pb-1">
-      <Autocomplete.GroupLabel className="px-2 py-2 text-sm font-medium text-muted-foreground wrap-anywhere">
+      <Autocomplete.GroupLabel className="px-2 py-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase wrap-anywhere">
         {label}
       </Autocomplete.GroupLabel>
       {children}
@@ -309,7 +309,7 @@ function SearchOverlayResults({
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           <p
             id={recentTitleId}
-            className="px-2 py-2 text-sm font-medium text-muted-foreground wrap-anywhere"
+            className="px-2 py-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase wrap-anywhere"
           >
             {copy.recent}
           </p>

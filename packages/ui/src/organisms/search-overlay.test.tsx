@@ -104,13 +104,13 @@ describe("SearchOverlay: the button", () => {
     },
   );
 
-  it("is 44 px square, draws a hidden icon, and takes the header's classes after its own", () => {
+  it("uses Nova compact 32 px trigger with ::after 44 px hit area and merges classes", () => {
     render(element("en", "idle", { triggerClassName: "lg:hidden" }));
     const button = trigger();
-    expect(button.className).toContain("size-11");
+    expect(button.className).toContain("size-8");
+    expect(button.className).toContain("after:-inset-[7px]");
     expect(button.className).toContain("lg:hidden");
-    expect(button.className).toContain("focus-visible:ring-ring");
-    expect(button.className).not.toMatch(/ring-ring\//);
+    expect(button.className).toContain("focus-visible:ring-ring/50");
     expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     expect(within(button).getByText("Search").className).toContain("sr-only");
   });
@@ -383,7 +383,8 @@ describe("SearchOverlay: a query with results", () => {
       const button = screen.getByRole("button", { name: label });
       expect(button).toBe(submit());
       expect(button.getAttribute("type")).toBe("submit");
-      expect(button.className).toContain("min-h-11");
+      expect(button.className).toContain("min-h-8");
+      expect(button.className).toContain("after:-inset-y-[7px]");
       expect(button.closest("form")).toBe(dialog()?.querySelector("form"));
     },
   );

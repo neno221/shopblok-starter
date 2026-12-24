@@ -168,12 +168,12 @@ function radioPair(
 export const atomStories = {
   "atoms/button": {
     summary:
-      "An action. Six variants, at least 44 px tall, with an icon size for icon-only buttons.",
+      "An action. Seven variants, compact 32 px default visual height (24/28/32/36 px) with an invisible 44 px ::after hit target, plus icon sizes.",
     a11y: [
       "A native button: Enter and Space press it, Tab reaches it.",
-      "At least 44 × 44 px in every size (D32); long labels wrap instead of being cut.",
+      "Compact visual heights (24/28/32/36 px) with invisible ::after hit areas reaching 44 × 44 px (D32); long labels wrap instead of being cut.",
       "An icon-only button needs an accessible name (aria-label); the icon is aria-hidden.",
-      "The focus ring is the ring token at full strength, 3:1 on the background (D35).",
+      "The focus ring pairs border-ring with ring-3 ring-ring/50 (ReUI Nova).",
     ],
     live: (ctx) => (
       <div className="flex flex-wrap gap-3">
@@ -182,6 +182,7 @@ export const atomStories = {
         <Button variant="secondary">{ctx.fixture.ordinary.action}</Button>
         <Button variant="ghost">{ctx.fixture.ordinary.action}</Button>
         <Button variant="destructive">{ctx.fixture.ordinary.action}</Button>
+        <Button variant="destructive-solid">{ctx.fixture.ordinary.action}</Button>
         <Button variant="link">{ctx.fixture.ordinary.action}</Button>
         <Button size="icon" aria-label={ctx.fixture.ordinary.hint}>
           <HeartIcon aria-hidden="true" />
@@ -235,7 +236,7 @@ export const atomStories = {
     ],
   },
   "atoms/input": {
-    summary: "A single-line text field, 44 px tall.",
+    summary: "A single-line text field, 32 px (h-8) visual height.",
     a11y: [
       "Every field has a visible label tied to it (for/id); the placeholder is a hint, never the label.",
       "An invalid field has aria-invalid and its message tied with aria-describedby.",
@@ -607,6 +608,11 @@ export const atomStories = {
         <Badge variant="secondary">{ctx.fixture.ordinary.badge}</Badge>
         <Badge variant="outline">{ctx.fixture.ordinary.badge}</Badge>
         <Badge variant="destructive">{ctx.fixture.ordinary.badge}</Badge>
+        <Badge variant="destructive-solid">{ctx.fixture.ordinary.badge}</Badge>
+        <Badge variant="success-light">{ctx.fixture.ordinary.badge}</Badge>
+        <Badge variant="warning-light">{ctx.fixture.ordinary.badge}</Badge>
+        <Badge variant="info-light">{ctx.fixture.ordinary.badge}</Badge>
+        <Badge variant="invert">{ctx.fixture.ordinary.badge}</Badge>
       </div>
     ),
     states: [
@@ -618,8 +624,34 @@ export const atomStories = {
       {
         id: "destructive",
         label: "Destructive",
-        description: "A solid fill: white on the destructive token is 4.77:1.",
+        description: "Tinted fill: destructive/10 background with destructive text (ReUI Nova).",
         render: (ctx) => <Badge variant="destructive">{ctx.fixture.ordinary.badge}</Badge>,
+      },
+      {
+        id: "destructive-solid",
+        label: "Destructive solid",
+        description: "Solid fill: white (destructive-solid-foreground) on the destructive token.",
+        render: (ctx) => <Badge variant="destructive-solid">{ctx.fixture.ordinary.badge}</Badge>,
+      },
+      {
+        id: "success-light",
+        label: "Success light",
+        render: (ctx) => <Badge variant="success-light">{ctx.fixture.ordinary.badge}</Badge>,
+      },
+      {
+        id: "warning-light",
+        label: "Warning light",
+        render: (ctx) => <Badge variant="warning-light">{ctx.fixture.ordinary.badge}</Badge>,
+      },
+      {
+        id: "info-light",
+        label: "Info light",
+        render: (ctx) => <Badge variant="info-light">{ctx.fixture.ordinary.badge}</Badge>,
+      },
+      {
+        id: "invert",
+        label: "Invert",
+        render: (ctx) => <Badge variant="invert">{ctx.fixture.ordinary.badge}</Badge>,
       },
       {
         id: "long-label",

@@ -95,7 +95,8 @@ describe("PaymentMethodsManager", () => {
         const button = within(form).getByRole("button", { name });
         expect(name.startsWith(words.makeDefault)).toBe(true);
         expect(button.textContent).toBe(words.makeDefault);
-        expect(button.className).toContain("min-h-11");
+        expect(button.className).toContain("min-h-8");
+        expect(button.className).toContain("after:-inset-y-[7px]");
         expect(form.querySelector(':scope > [role="status"]')?.textContent).toBe("");
       });
     },

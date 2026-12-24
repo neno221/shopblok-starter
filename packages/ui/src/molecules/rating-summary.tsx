@@ -59,7 +59,7 @@ function RatingSummary({
               <span
                 data-slot="rating-summary-average"
                 aria-hidden="true"
-                className="text-4xl leading-none font-semibold tabular-nums"
+                className="text-4xl leading-none font-semibold tracking-tight tabular-nums"
               >
                 {formatNumber(average, locale, {
                   minimumFractionDigits: 1,
@@ -80,7 +80,10 @@ function RatingSummary({
                 )}
               />
             </div>
-            <p data-slot="rating-summary-count" className="text-sm text-muted-foreground">
+            <p
+              data-slot="rating-summary-count"
+              className="text-sm text-muted-foreground tabular-nums"
+            >
               {countText}
             </p>
           </div>
@@ -88,7 +91,7 @@ function RatingSummary({
             role="list"
             aria-label={copy.distribution}
             className={cn(
-              "grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-2 text-sm",
+              "grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-2 text-xs font-medium",
               layout === "row" && "sm:w-72 sm:max-w-full sm:shrink-0",
             )}
           >
@@ -100,11 +103,11 @@ function RatingSummary({
               >
                 <span aria-hidden="true" className="inline-flex items-center gap-1 tabular-nums">
                   {formatNumber(row.stars, locale)}
-                  <StarIcon className="size-4 fill-rating text-rating" />
+                  <StarIcon className="size-3.5 fill-rating text-rating" />
                 </span>
                 <span
                   aria-hidden="true"
-                  className="block h-2 min-w-0 overflow-hidden rounded-full bg-muted"
+                  className="block h-1 min-w-0 overflow-hidden rounded-full bg-muted"
                 >
                   <span
                     data-slot="rating-summary-bar"
@@ -112,7 +115,10 @@ function RatingSummary({
                     style={{ width: `${Math.round((row.count / count) * 1000) / 10}%` }}
                   />
                 </span>
-                <span aria-hidden="true" className="text-end tabular-nums text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className="text-end font-normal text-muted-foreground tabular-nums"
+                >
                   {formatNumber(row.count, locale)}
                 </span>
                 <VisuallyHidden>

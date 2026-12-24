@@ -4,15 +4,16 @@
 import type { Messages } from "@shopblok/i18n";
 import { formatMessage } from "@shopblok/i18n/format";
 import type { WishlistEntry, WishlistPage } from "@shopblok/registry/contracts";
+import { Badge } from "@shopblok/ui/atoms/badge";
 import { Button, buttonVariants } from "@shopblok/ui/atoms/button";
 import { Image } from "@shopblok/ui/atoms/image";
-import { StockIndicator } from "@shopblok/ui/atoms/stock-indicator";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
 import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
 import { EmptyState } from "@shopblok/ui/molecules/empty-state";
 import { PriceBlock } from "@shopblok/ui/molecules/price-block";
-import { HeartIcon, ImageOffIcon } from "lucide-react";
+import { Card } from "@shopblok/ui/primitives/card";
+import { CircleCheckIcon, HeartIcon, ImageOffIcon, TriangleAlertIcon } from "lucide-react";
 import NextLink from "next/link";
 import type * as React from "react";
 import { FormAlert } from "../form-parts";
@@ -103,13 +104,31 @@ type WishlistContentProps = WishlistItemsProps & {
 
 const method = (action: FormAction) => (typeof action === "function" ? undefined : "post");
 
+function WishlistStockBadge({ inStock, copy }: { inStock: boolean; copy: WishlistCopy["stock"] }) {
+  const IconGlyph = inStock ? CircleCheckIcon : TriangleAlertIcon;
+  return (
+    <Badge
+      data-slot="stock-indicator"
+      data-status={inStock ? "in-stock" : "out"}
+      variant={inStock ? "success-light" : "warning-light"}
+      radius="full"
+      size="sm"
+    >
+      <IconGlyph aria-hidden="true" className="size-3 shrink-0" />
+      <span>{inStock ? copy.inStock : copy.outOfStock}</span>
+    </Badge>
+  );
+}
+
 function WishlistMedia({
   item,
   sizes,
+  ratio = "portrait",
   className,
 }: {
   item: WishlistEntry;
   sizes: string;
+  ratio?: "portrait" | "square";
   className?: string;
 }) {
   if (item.image === undefined) {
@@ -117,7 +136,8 @@ function WishlistMedia({
       <div
         aria-hidden="true"
         className={cn(
-          "flex aspect-[4/5] w-full items-center justify-center rounded-lg bg-muted text-muted-foreground",
+          "flex w-full items-center justify-center rounded-lg bg-muted text-muted-foreground",
+          ratio === "square" ? "aspect-square" : "aspect-[4/5]",
           className,
         )}
       >
@@ -130,7 +150,7 @@ function WishlistMedia({
       src={item.image.src}
       alt=""
       sizes={sizes}
-      ratio="portrait"
+      ratio={ratio}
       radius="lg"
       className={className}
     />
@@ -143,12 +163,16 @@ function WishlistItemActions({
   addToCartAction,
   removeAction,
   prefetch,
+  buttonSize = "default",
+  layout = "stack",
 }: {
   item: WishlistEntry;
   copy: WishlistCopy;
   addToCartAction?: FormAction;
   removeAction?: FormAction;
   prefetch?: boolean | null;
+  buttonSize?: "default" | "sm";
+  layout?: "stack" | "row";
 }) {
   const words = copy.wishlist;
   const directVariantId =
@@ -163,11 +187,15 @@ function WishlistItemActions({
     item.inStock &&
     directVariantId === undefined &&
     item.choices.length > 1;
+  const isRow = layout === "row";
 
   return (
-    <div data-slot="wishlist-item-actions" className="flex min-w-0 flex-col gap-2">
+    <div
+      data-slot="wishlist-item-actions"
+      className={cn("flex min-w-0 gap-2", isRow ? "flex-col sm:flex-row sm:items-center" : "flex-col")}
+    >
       {!item.availableInMarket ? (
-        <p data-slot="wishlist-unavailable" className="text-sm font-medium text-muted-foreground">
+        <p data-slot="wishlist-unavailable" className="text-xs font-medium text-muted-foreground">
           {words.unavailable}
         </p>
       ) : canAdd ? (
@@ -175,10 +203,11 @@ function WishlistItemActions({
           action={addToCartAction}
           method={method(addToCartAction)}
           data-slot="wishlist-add-form"
+          className={isRow ? "sm:shrink-0" : undefined}
         >
           <input type="hidden" name="variantId" value={directVariantId} />
           <input type="hidden" name="quantity" value="1" />
-          <Button type="submit" data-slot="wishlist-add-to-cart" className="w-full">
+          <Button type="submit" size={buttonSize} data-slot="wishlist-add-to-cart" className="w-full">
             {words.addToCart}
             <VisuallyHidden>: {item.title}</VisuallyHidden>
           </Button>
@@ -188,19 +217,32 @@ function WishlistItemActions({
           href={item.href as LinkHref}
           prefetch={prefetch}
           data-slot="wishlist-choose-options"
-          className={cn(buttonVariants({ variant: "outline" }), "w-full wrap-anywhere")}
+          className={cn(
+            buttonVariants({ variant: "outline", size: buttonSize }),
+            "relative wrap-anywhere",
+            isRow ? "w-full sm:w-auto sm:shrink-0" : "w-full",
+          )}
         >
           {words.chooseOptions}
           <VisuallyHidden>: {item.title}</VisuallyHidden>
         </NextLink>
       ) : null}
-      <form action={removeAction} method={method(removeAction)} data-slot="wishlist-remove-form">
+      <form
+        action={removeAction}
+        method={method(removeAction)}
+        data-slot="wishlist-remove-form"
+        className={isRow ? "sm:shrink-0" : undefined}
+      >
         <input type="hidden" name="productId" value={item.id} />
         <Button
           type="submit"
+          size={buttonSize}
           variant={item.availableInMarket ? "ghost" : "outline"}
           data-slot="wishlist-remove"
-          className={cn("w-full", item.availableInMarket ? "text-muted-foreground" : undefined)}
+          className={cn(
+            isRow ? "w-full sm:w-auto" : "w-full",
+            item.availableInMarket ? "text-muted-foreground" : undefined,
+          )}
         >
           {words.remove}
           <VisuallyHidden>: {item.title}</VisuallyHidden>
@@ -244,9 +286,9 @@ function WishlistGuestNoScript({
   prefetch?: boolean | null;
 }) {
   return (
-    <section
+    <Card
       data-slot="wishlist-guest-noscript"
-      className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-6 text-card-foreground"
+      className="min-w-0 gap-4 rounded-xl p-6 ring-1 ring-foreground/10"
     >
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground wrap-anywhere">
         {copy.wishlist.guestNoScript}
@@ -255,11 +297,11 @@ function WishlistGuestNoScript({
         href={loginHref as LinkHref}
         prefetch={prefetch}
         data-slot="wishlist-guest-signin"
-        className={cn(buttonVariants({ variant: "default", size: "lg" }), "self-start")}
+        className={cn(buttonVariants({ variant: "default", size: "lg" }), "relative self-start")}
       >
         {copy.wishlist.guestSignIn}
       </NextLink>
-    </section>
+    </Card>
   );
 }
 
@@ -275,64 +317,72 @@ function WishlistGridItems({
     <ul
       role="list"
       data-slot="wishlist-grid"
-      className="grid min-w-0 grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
     >
       {items.map((item) => (
         <li
           key={item.id}
           data-slot="wishlist-item"
           data-product-id={item.id}
-          className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground"
+          className="flex min-w-0"
         >
-          <WishlistMedia
-            item={item}
-            sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
-          />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            {item.availableInMarket ? (
-              <NextLink
-                href={item.href as LinkHref}
-                prefetch={prefetch}
-                data-slot="wishlist-item-title"
-                className="flex min-h-11 items-center text-base leading-snug font-medium text-foreground no-underline hover:underline"
-              >
-                <span className="wrap-anywhere">{item.title}</span>
-              </NextLink>
-            ) : (
-              <p
-                data-slot="wishlist-item-title"
-                className="text-base leading-snug font-medium wrap-anywhere"
-              >
-                {item.title}
-              </p>
-            )}
-            {item.chosenVariantLabel === undefined ? null : (
-              <p
-                data-slot="wishlist-item-variant"
-                className="text-sm text-muted-foreground wrap-anywhere"
-              >
-                {item.chosenVariantLabel}
-              </p>
-            )}
-            {item.availableInMarket && item.price !== undefined ? (
-              <PriceBlock price={item.price} copy={copy.price} locale={locale} size="sm" />
-            ) : null}
-            {item.availableInMarket ? (
-              <StockIndicator
-                status={item.inStock ? "in-stock" : "out"}
-                text={item.inStock ? copy.stock.inStock : copy.stock.outOfStock}
-              />
-            ) : null}
-            <div className="mt-auto pt-2">
-              <WishlistItemActions
-                item={item}
-                copy={copy}
-                addToCartAction={addToCartAction}
-                removeAction={removeAction}
-                prefetch={prefetch}
-              />
+          <Card className="w-full min-w-0 gap-3 rounded-xl p-3 ring-1 ring-foreground/10">
+            <WishlistMedia
+              item={item}
+              sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
+              ratio="portrait"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              {item.availableInMarket ? (
+                <NextLink
+                  href={item.href as LinkHref}
+                  prefetch={prefetch}
+                  data-slot="wishlist-item-title"
+                  className="inline-flex min-h-8 items-center text-sm leading-snug font-medium text-foreground no-underline hover:underline"
+                >
+                  <span className="wrap-anywhere">{item.title}</span>
+                </NextLink>
+              ) : (
+                <p
+                  data-slot="wishlist-item-title"
+                  className="text-sm leading-snug font-medium wrap-anywhere"
+                >
+                  {item.title}
+                </p>
+              )}
+              {item.chosenVariantLabel === undefined ? null : (
+                <p
+                  data-slot="wishlist-item-variant"
+                  className="text-xs text-muted-foreground wrap-anywhere"
+                >
+                  {item.chosenVariantLabel}
+                </p>
+              )}
+              {item.availableInMarket && item.price !== undefined ? (
+                <PriceBlock
+                  price={item.price}
+                  copy={copy.price}
+                  locale={locale}
+                  size="sm"
+                  className="tabular-nums"
+                />
+              ) : null}
+              {item.availableInMarket ? (
+                <WishlistStockBadge inStock={item.inStock} copy={copy.stock} />
+              ) : null}
+              <div className="mt-auto pt-2">
+                <WishlistItemActions
+                  item={item}
+                  copy={copy}
+                  addToCartAction={addToCartAction}
+                  removeAction={removeAction}
+                  prefetch={prefetch}
+                  buttonSize="default"
+                  layout="stack"
+                />
+              </div>
             </div>
-          </div>
+          </Card>
         </li>
       ))}
     </ul>
@@ -351,18 +401,18 @@ function WishlistListItems({
     <ul
       role="list"
       data-slot="wishlist-list"
-      className="flex min-w-0 flex-col divide-y rounded-xl border bg-card text-card-foreground"
+      className="flex min-w-0 flex-col divide-y divide-border border-y border-border"
     >
       {items.map((item) => (
         <li
           key={item.id}
           data-slot="wishlist-item"
           data-product-id={item.id}
-          className="flex min-w-0 flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between"
+          className="flex min-w-0 flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex min-w-0 flex-1 items-start gap-4">
             <div className="w-20 shrink-0">
-              <WishlistMedia item={item} sizes="80px" />
+              <WishlistMedia item={item} sizes="80px" ratio="square" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               {item.availableInMarket ? (
@@ -370,14 +420,14 @@ function WishlistListItems({
                   href={item.href as LinkHref}
                   prefetch={prefetch}
                   data-slot="wishlist-item-title"
-                  className="inline-flex min-h-11 items-center text-base leading-snug font-medium text-foreground no-underline hover:underline"
+                  className="inline-flex min-h-8 items-center text-sm leading-snug font-medium text-foreground no-underline hover:underline"
                 >
                   <span className="wrap-anywhere">{item.title}</span>
                 </NextLink>
               ) : (
                 <p
                   data-slot="wishlist-item-title"
-                  className="text-base leading-snug font-medium wrap-anywhere"
+                  className="text-sm leading-snug font-medium wrap-anywhere"
                 >
                   {item.title}
                 </p>
@@ -385,29 +435,34 @@ function WishlistListItems({
               {item.chosenVariantLabel === undefined ? null : (
                 <p
                   data-slot="wishlist-item-variant"
-                  className="text-sm text-muted-foreground wrap-anywhere"
+                  className="text-xs text-muted-foreground wrap-anywhere"
                 >
                   {item.chosenVariantLabel}
                 </p>
               )}
               {item.availableInMarket && item.price !== undefined ? (
-                <PriceBlock price={item.price} copy={copy.price} locale={locale} size="sm" />
+                <PriceBlock
+                  price={item.price}
+                  copy={copy.price}
+                  locale={locale}
+                  size="sm"
+                  className="tabular-nums"
+                />
               ) : null}
               {item.availableInMarket ? (
-                <StockIndicator
-                  status={item.inStock ? "in-stock" : "out"}
-                  text={item.inStock ? copy.stock.inStock : copy.stock.outOfStock}
-                />
+                <WishlistStockBadge inStock={item.inStock} copy={copy.stock} />
               ) : null}
             </div>
           </div>
-          <div className="w-full shrink-0 sm:w-48">
+          <div className="w-full shrink-0 sm:w-auto">
             <WishlistItemActions
               item={item}
               copy={copy}
               addToCartAction={addToCartAction}
               removeAction={removeAction}
               prefetch={prefetch}
+              buttonSize="sm"
+              layout="row"
             />
           </div>
         </li>
@@ -496,21 +551,28 @@ function WishlistFrame({
       data-slot="wishlist-template"
       data-variant={variant}
       className={cn(
-        "mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-4 py-6 sm:px-6 md:gap-8 md:py-8 lg:px-8",
+        "mx-auto flex w-full flex-1 flex-col gap-6 px-4 py-6 sm:px-6 md:gap-8 md:py-8 lg:px-8",
+        variant === "list" ? "max-w-5xl" : "max-w-6xl",
         className,
       )}
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
+      <header className="flex flex-wrap items-center gap-2.5">
         <h1
           data-slot="wishlist-title"
-          className="text-2xl leading-tight font-semibold wrap-anywhere md:text-3xl"
+          className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere"
         >
           {copy.wishlist.title}
         </h1>
         {showCount ? (
-          <p data-slot="wishlist-count" className="text-sm text-muted-foreground tabular-nums">
+          <Badge
+            data-slot="wishlist-count"
+            variant="default"
+            size="sm"
+            radius="full"
+            className="tabular-nums"
+          >
             {formatMessage(copy.wishlist.count, { count: items.length }, locale)}
-          </p>
+          </Badge>
         ) : null}
       </header>
       {slots?.body !== undefined && errorMessage !== undefined ? (

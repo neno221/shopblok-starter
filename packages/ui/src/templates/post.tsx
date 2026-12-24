@@ -69,7 +69,7 @@ function PostTemplate({
         <header className="flex min-w-0 flex-col gap-3">
           <h1
             data-slot="post-title"
-            className="text-3xl leading-tight font-semibold text-balance wrap-anywhere md:text-4xl"
+            className="text-3xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere md:text-4xl"
           >
             {title}
           </h1>
@@ -91,7 +91,7 @@ function PostTemplate({
             src={image.src}
             alt={image.alt}
             ratio="landscape"
-            radius="lg"
+            radius="xl"
             sizes="(min-width: 768px) 768px, 100vw"
             priority
           />

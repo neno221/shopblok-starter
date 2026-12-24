@@ -43,7 +43,7 @@ function FooterTwoTier(props: FooterProps) {
           </div>
         ) : null}
       </div>
-      <div data-slot="footer-bar" className="border-t">
+      <div data-slot="footer-bar" className="border-t border-border">
         <div
           className={cn(
             CONTAINER,

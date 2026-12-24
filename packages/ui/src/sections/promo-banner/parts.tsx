@@ -126,7 +126,7 @@ function PromoEnds({
         variant={variant === "badge" ? "destructive-solid" : "secondary"}
         radius="default"
         data-slot="promo-banner-ends"
-        className={cn("h-auto min-h-5 text-start wrap-anywhere", className)}
+        className={cn("h-auto min-h-5 py-1 text-start leading-snug wrap-anywhere", className)}
       >
         {ends}
       </Badge>

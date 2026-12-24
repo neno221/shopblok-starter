@@ -51,7 +51,7 @@ function MediaWithTextStandard({
         alt={image.alt}
         sizes="(min-width: 1024px) 50vw, 100vw"
         ratio="landscape"
-        radius="lg"
+        radius="xl"
         className={cn("w-full", imageSide === "end" && "lg:order-last")}
       />
       <div className="flex min-w-0 flex-col gap-6">

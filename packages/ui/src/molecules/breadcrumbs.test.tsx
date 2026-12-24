@@ -230,12 +230,11 @@ describe("Breadcrumbs", () => {
     expect(nav.className).toContain("mb-4");
   });
 
-  it("draws no dark variant and no tinted ring", () => {
+  it("draws no dark variant", () => {
     setup();
     const classes = [...document.querySelectorAll("[class]")]
       .map((element) => element.getAttribute("class"))
       .join(" ");
     expect(classes).not.toMatch(/(?:^|[\s:])dark:/);
-    expect(classes).not.toMatch(/ring-[a-z-]+\/\d/);
   });
 });

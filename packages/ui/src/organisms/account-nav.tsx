@@ -60,8 +60,9 @@ function AccountNav({
                 aria-current={here ? "page" : undefined}
                 data-slot="account-nav-link"
                 className={cn(
-                  "flex min-h-11 max-w-full items-center rounded-full border px-4 text-sm leading-snug wrap-anywhere text-foreground no-underline outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring md:rounded-md md:border-transparent md:px-3",
-                  here && "border-primary bg-muted font-semibold md:border-transparent",
+                  "flex min-h-11 max-w-full items-center rounded-full border border-border px-4 text-sm leading-snug wrap-anywhere text-muted-foreground no-underline outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-8 md:rounded-lg md:border-transparent md:px-2.5 md:py-1.5",
+                  here &&
+                    "border-primary bg-muted font-semibold text-foreground md:border-transparent",
                 )}
               >
                 {item.label}
@@ -75,7 +76,7 @@ function AccountNav({
           action={signOutAction}
           method={typeof signOutAction === "function" ? undefined : "post"}
           data-slot="account-nav-sign-out"
-          className="flex md:border-t md:pt-2"
+          className="flex md:border-t md:border-border md:pt-2"
         >
           <Button type="submit" variant="ghost" className="max-w-full justify-start">
             <Icon icon={LogOutIcon} />

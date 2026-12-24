@@ -433,10 +433,11 @@ describe("NewsletterForm", () => {
   });
 
   describe("sizes and long labels", () => {
-    it("makes the field and the button at least 44 px high (D32)", () => {
+    it("uses Nova compact 32 px height with ::after 44 px hit area on the button", () => {
       setup();
-      expect(field().className).toContain("h-11");
-      expect(submit().className).toContain("min-h-11");
+      expect(field().className).toContain("h-8");
+      expect(submit().className).toContain("min-h-8");
+      expect(submit().className).toContain("after:-inset-y-[7px]");
     });
 
     it("gives the privacy link, a link in running text, no box of its own to size", () => {
@@ -470,11 +471,10 @@ describe("NewsletterForm", () => {
       expect(container.querySelector("form")?.className).toContain("@container");
     });
 
-    it("uses the focus ring at full strength on the field and the button", () => {
+    it("uses the Nova focus ring (ring-ring/50) on the field and the button", () => {
       setup();
-      expect(field().className).toContain("focus-visible:ring-ring");
-      expect(submit().className).toContain("focus-visible:ring-ring");
-      expect(`${field().className} ${submit().className}`).not.toMatch(/ring-ring\/\d/);
+      expect(field().className).toContain("focus-visible:ring-ring/50");
+      expect(submit().className).toContain("focus-visible:ring-ring/50");
     });
   });
 

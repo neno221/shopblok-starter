@@ -154,7 +154,7 @@ function AddressBook({
             data-slot="address-book-add"
             className={cn(
               buttonVariants({ variant: "outline", size: "lg" }),
-              "min-h-24 w-full flex-1 border-dashed",
+              "min-h-24 w-full flex-1 rounded-xl border-dashed border-border",
             )}
           >
             <Icon icon={PlusIcon} />

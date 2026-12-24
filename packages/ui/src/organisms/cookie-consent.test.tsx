@@ -217,8 +217,8 @@ describe("CookieConsent", () => {
 
     it("keeps its colours to the tokens", () => {
       setup();
-      expect(banner().className).toContain("bg-background");
-      expect(banner().className).toContain("text-foreground");
+      expect(banner().className).toContain("bg-card");
+      expect(banner().className).toContain("text-card-foreground");
       expect(banner().className).toContain("border-border");
     });
 
@@ -317,7 +317,8 @@ describe("CookieConsent", () => {
     it("keeps every button at least 44 px high", () => {
       setup();
       for (const button of [accept(), reject(), choose()]) {
-        expect(button.className, button.textContent ?? "").toContain("min-h-11");
+        expect(button.className, button.textContent ?? "").toContain("min-h-8");
+        expect(button.className, button.textContent ?? "").toContain("after:-inset-y-[7px]");
       }
     });
 
@@ -361,7 +362,7 @@ describe("CookieConsent", () => {
       expect(differ(accept(), reject())).toBe(false);
       // And that is Button's default variant and size, not a quieter one.
       const wanted = buttonVariants({ variant: "default", size: "default" }).split(/\s+/);
-      for (const token of ["bg-primary", "text-primary-foreground", "min-h-11"]) {
+      for (const token of ["bg-primary", "text-primary-foreground", "min-h-8"]) {
         expect(wanted, token).toContain(token);
         expect(accept().classList.contains(token), token).toBe(true);
         expect(reject().classList.contains(token), token).toBe(true);
@@ -767,7 +768,7 @@ describe("CookieConsent's dialog", () => {
         const control = label.querySelector("[data-slot=cookie-consent-switch]") as HTMLElement;
         expect(control.closest("label")).toBe(label);
         // The track's own hit area is the Switch atom's `::after`, 44 px tall.
-        expect(control.className).toContain("after:-inset-y-[13px]");
+        expect(control.className).toContain("after:-inset-y-[14px]");
       }
     });
 
@@ -1397,7 +1398,10 @@ describe("CookieConsent with long words", () => {
       await openDialog(user);
       for (const name of ["accept", "reject", "save"]) {
         expect(slot(`cookie-consent-dialog-${name}`)?.className, `${locale} ${name}`).toContain(
-          "min-h-11",
+          "min-h-8",
+        );
+        expect(slot(`cookie-consent-dialog-${name}`)?.className, `${locale} ${name}`).toContain(
+          "after:-inset-y-[7px]",
         );
       }
       view.unmount();

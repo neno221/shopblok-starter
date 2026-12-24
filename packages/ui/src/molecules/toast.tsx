@@ -125,7 +125,7 @@ function Toast({
       data-slot="toast-card"
       data-kind={kind}
       className={cn(
-        "w-full max-w-sm rounded-2xl border bg-popover p-4 text-popover-foreground shadow-lg",
+        "w-full max-w-sm rounded-xl bg-popover p-4 text-popover-foreground shadow-lg ring-1 ring-foreground/10",
         toastLayout.content,
         className,
       )}

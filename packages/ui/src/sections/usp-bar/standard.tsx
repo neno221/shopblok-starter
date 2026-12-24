@@ -49,7 +49,7 @@ function UspBarStandard({ settings, items, className }: UspBarSectionProps) {
     >
       <ul
         className={cn(
-          "grid grid-cols-1 gap-6 sm:grid-cols-2",
+          "grid grid-cols-1 gap-3 sm:grid-cols-2",
           columns[Math.min(items.length, 4) - 1],
         )}
       >
@@ -59,13 +59,20 @@ function UspBarStandard({ settings, items, className }: UspBarSectionProps) {
             <li
               key={`${item.icon} ${item.title}`}
               data-slot="usp-item"
-              className="flex min-w-0 items-start gap-3"
+              className="flex min-w-0 items-start gap-3 rounded-xl border border-dashed border-border bg-card p-4 text-card-foreground"
             >
-              <Icon aria-hidden="true" className="mt-0.5 size-6 shrink-0" />
+              <span
+                aria-hidden="true"
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground"
+              >
+                <Icon className="size-4" />
+              </span>
               <div className="flex min-w-0 flex-col gap-0.5">
-                <p className="font-medium wrap-anywhere">{item.title}</p>
+                <p className="text-sm font-medium tracking-tight wrap-anywhere">{item.title}</p>
                 {item.text === undefined ? null : (
-                  <p className="text-sm text-muted-foreground wrap-anywhere">{item.text}</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground wrap-anywhere">
+                    {item.text}
+                  </p>
                 )}
               </div>
             </li>

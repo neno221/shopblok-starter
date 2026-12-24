@@ -38,8 +38,8 @@ function HeaderTwoTier(props: HeaderProps) {
             data-slot="header-bar"
             className={
               switcher
-                ? "border-b bg-secondary text-secondary-foreground"
-                : "hidden border-b bg-secondary text-secondary-foreground lg:block"
+                ? "border-b border-border bg-muted/40 text-foreground"
+                : "hidden border-b border-border bg-muted/40 text-foreground lg:block"
             }
           >
             <div className="mx-auto flex w-full max-w-page items-center justify-between gap-x-2 px-2 py-1 sm:px-4 lg:px-6">

@@ -113,7 +113,7 @@ const STILL_SHEET = "[--bleed:0px] duration-0";
 /** The classes of every variant's `<header>` but the transparent one's: sticky or not, and its rule. */
 function headerClass(sticky: boolean, className?: string): string {
   return cn(
-    "w-full border-b bg-background text-foreground",
+    "w-full border-b border-border bg-background text-foreground",
     sticky ? "sticky top-0 z-(--z-header)" : "relative z-(--z-header)",
     className,
   );
@@ -156,7 +156,7 @@ function SkipLink({ header }: { header: HeaderProps }) {
     <a
       href={`#${header.mainId ?? "main"}`}
       data-slot="skip-link"
-      className="sr-only rounded-md bg-background text-sm font-medium text-foreground shadow-md outline-none focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-(--z-toast) focus:min-h-11 focus:px-4 focus:py-3 focus-visible:ring-3 focus-visible:ring-ring"
+      className="sr-only rounded-lg bg-background text-sm font-medium text-foreground shadow-md ring-1 ring-foreground/10 outline-none focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-(--z-toast) focus:min-h-11 focus:px-4 focus:py-3 focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {header.copy.header.skipToContent}
     </a>
@@ -191,7 +191,7 @@ function HeaderLogo({ header, className }: { header: HeaderProps; className?: st
       aria-label={formatMessage(copy.header.home, { store: storeName }, locale)}
       data-slot="header-logo"
       className={cn(
-        "inline-flex min-h-11 max-w-full min-w-11 items-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring",
+        "relative inline-flex min-h-8 max-w-full min-w-8 items-center rounded-lg outline-none after:absolute after:-inset-[6px] after:content-[''] focus-visible:ring-3 focus-visible:ring-ring/50",
         className,
       )}
     >
@@ -378,7 +378,7 @@ function HeaderWideSearch({ header, className }: { header: HeaderProps; classNam
       prefetch={prefetch}
       data-slot="header-search"
       className={cn(
-        "inline-flex size-11 shrink-0 items-center justify-center gap-2 rounded-md text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring lg:h-auto lg:min-h-11 lg:w-full lg:justify-start lg:border lg:border-input lg:px-4 lg:text-muted-foreground",
+        "relative inline-flex size-8 shrink-0 items-center justify-center gap-2 rounded-lg text-sm outline-none after:absolute after:-inset-[7px] after:content-[''] hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 lg:h-auto lg:min-h-8 lg:w-full lg:justify-start lg:border lg:border-input lg:bg-muted/30 lg:px-2.5 lg:text-muted-foreground lg:after:inset-x-0 lg:after:-inset-y-[7px] lg:hover:bg-muted/60 lg:hover:text-foreground",
         className,
       )}
     >

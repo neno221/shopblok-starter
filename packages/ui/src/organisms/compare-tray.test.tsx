@@ -264,7 +264,10 @@ describe("CompareTray", () => {
         expect(classes).toContain(name);
       }
       expect(classes).toContain("max-h-(--bottom-bar-max,60dvh)");
-      expect(classes).toContain("bg-background");
+      expect(classes).toContain("bg-popover/95");
+      expect(classes).toContain("backdrop-blur-sm");
+      expect(classes).toContain("shadow-lg");
+      expect(classes).toContain("ring-1");
       expect(tokens(slot("compare-tray-items"))).toContain("overflow-y-auto");
       expect(tokens(slot("compare-tray-actions"))).toContain("shrink-0");
     });
@@ -282,12 +285,19 @@ describe("CompareTray", () => {
   });
 
   describe("the controls", () => {
-    it("are 44 px: the remove buttons, Remove all and the compare link", () => {
+    it("have Nova compact sizes with 44 px ::after hit areas: the remove buttons, Remove all and the compare link", () => {
       setup("en", states("en").three);
-      for (const button of removeButtons()) expect(tokens(button)).toContain("size-11");
-      // A word button is at least 44 px tall (`min-h-11`) and grows with its words.
-      expect(tokens(slot("compare-tray-clear"))).toContain("min-h-11");
-      expect(tokens(slot("compare-tray-compare"))).toContain("min-h-11");
+      for (const button of removeButtons()) {
+        expect(tokens(button)).toEqual(
+          expect.arrayContaining(["size-7", "relative", "after:-inset-[9px]"]),
+        );
+      }
+      expect(tokens(slot("compare-tray-clear"))).toEqual(
+        expect.arrayContaining(["min-h-7", "relative", "after:-inset-y-[9px]"]),
+      );
+      expect(tokens(slot("compare-tray-compare"))).toEqual(
+        expect.arrayContaining(["min-h-7", "relative", "after:-inset-y-[9px]"]),
+      );
     });
 
     it("keep the remove button out of the link: no control inside a control", () => {

@@ -75,9 +75,10 @@ describe("HeaderMegaMenu: the wide search", () => {
     expect(links).toHaveLength(1);
     const search = links[0] as HTMLElement;
     expect(search.getAttribute("data-slot")).toBe("header-search");
-    expect(search.className).toContain("size-11");
+    expect(search.className).toContain("size-8");
+    expect(search.className).toContain("after:-inset-[7px]");
     expect(search.className).toContain("lg:w-full");
-    expect(search.className).toContain("lg:min-h-11");
+    expect(search.className).toContain("lg:min-h-8");
     expect(search.className).toContain("lg:border-input");
     expect(hiddenBelowLg(search)).toBe(false);
     // The word is the link's name at every width, so a reader who sees the word hears the word.

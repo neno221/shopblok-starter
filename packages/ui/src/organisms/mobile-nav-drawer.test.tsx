@@ -113,12 +113,12 @@ describe("MobileNavDrawer: the menu button", () => {
     },
   );
 
-  it("is 44 px square, and takes the header's classes after its own", () => {
+  it("uses Nova compact 32 px trigger with ::after 44 px hit area, and merges classes", () => {
     render(drawer("en", { triggerClassName: "lg:hidden" }));
-    expect(menuButton().className).toContain("size-11");
+    expect(menuButton().className).toContain("size-8");
+    expect(menuButton().className).toContain("after:-inset-[7px]");
     expect(menuButton().className).toContain("lg:hidden");
-    expect(menuButton().className).toContain("focus-visible:ring-ring");
-    expect(menuButton().className).not.toMatch(/ring-ring\//);
+    expect(menuButton().className).toContain("focus-visible:ring-ring/50");
   });
 
   it("holds an icon that is hidden from a reader, and the name as text", () => {
@@ -148,7 +148,8 @@ describe("MobileNavDrawer: the open sheet", () => {
       expect(sheet.getAttribute("data-side")).toBe("inline-start");
       const close = within(sheet).getByRole("button", { name: copyOf(locale).close });
       expect(close.getAttribute("data-slot")).toBe("mobile-nav-close");
-      expect(close.className).toContain("size-11");
+      expect(close.className).toContain("size-8");
+      expect(close.className).toContain("after:-inset-[7px]");
       // The primitive's corner button is not drawn: this close button is the first control.
       expect(sheet.querySelectorAll('[data-slot="sheet-close"]')).toHaveLength(0);
       expect(sheet.querySelectorAll('[data-slot="mobile-nav-close"]')).toHaveLength(1);
@@ -396,7 +397,8 @@ describe("MobileNavDrawer: a level", () => {
       name: formatMessage(copyOf(locale).back, { label: copyOf(locale).title }, htmlLang[locale]),
     });
     expect(back.getAttribute("data-slot")).toBe("mobile-nav-back");
-    expect(back.className).toContain("min-h-11");
+    expect(back.className).toContain("min-h-8");
+    expect(back.className).toContain("after:-inset-y-[7px]");
     expect(back.className).toContain("text-start");
     const icon = back.querySelector("svg");
     expect(icon?.getAttribute("aria-hidden")).toBe("true");
@@ -474,15 +476,15 @@ describe("MobileNavDrawer: a level", () => {
     expect(body()?.scrollTop).toBe(0);
   });
 
-  it("has 44 px rows, links, buttons and a ring at full strength on every control", async () => {
+  it("uses Nova rows, links, and compact buttons with ring-ring/50 focus rings", async () => {
     await openSheet();
     const check = (controls: HTMLElement[]) => {
       expect(controls.length).toBeGreaterThan(8);
       for (const control of controls) {
         expect(control.className, plain(control.textContent)).toMatch(
-          /(?:^|\s)(?:min-h-11|size-11)(?:\s|$)/,
+          /(?:^|\s)(?:min-h-8|size-8|min-h-11|size-11)(?:\s|$)/,
         );
-        expect(control.className).not.toMatch(/ring-ring\//);
+        expect(control.className).toContain("focus-visible:ring-ring");
       }
     };
     check(stops());

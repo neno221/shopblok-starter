@@ -125,15 +125,16 @@ describe("Toast (one toast drawn)", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: copy.close }));
   });
 
-  it("has 44 px buttons and the focus ring at full strength", () => {
+  it("uses Nova compact 32 px buttons with ::after 44 px hit areas and ring-ring/50", () => {
     render(<Toast {...message("success", { actionLabel: "Undo" })} copy={copy} />);
     const action = screen.getByRole("button", { name: "Undo" });
     const close = screen.getByRole("button", { name: copy.close });
-    expect(action.className).toContain("min-h-11");
-    expect(close.className).toContain("size-11");
+    expect(action.className).toContain("min-h-8");
+    expect(action.className).toContain("after:-inset-y-[7px]");
+    expect(close.className).toContain("size-8");
+    expect(close.className).toContain("after:-inset-[7px]");
     for (const button of [action, close]) {
-      expect(button.className).toContain("focus-visible:ring-ring");
-      expect(button.className).not.toContain("ring-ring/");
+      expect(button.className).toContain("focus-visible:ring-ring/50");
     }
   });
 

@@ -37,7 +37,7 @@ function MediaWithTextOverlap({
         alt={image.alt}
         sizes="(min-width: 1024px) 60vw, 100vw"
         ratio="landscape"
-        radius="lg"
+        radius="xl"
         className={cn(
           "w-full lg:row-start-1",
           end ? "lg:col-span-7 lg:col-start-6" : "lg:col-span-7 lg:col-start-1",
@@ -46,7 +46,7 @@ function MediaWithTextOverlap({
       <div
         data-slot="media-with-text-card"
         className={cn(
-          "relative z-10 mx-4 -mt-12 flex min-w-0 flex-col gap-6 rounded-lg border bg-card p-6 text-card-foreground shadow-md md:mx-10 md:p-8 lg:row-start-1 lg:mx-0 lg:mt-0",
+          "relative z-10 mx-4 -mt-12 flex min-w-0 flex-col gap-6 rounded-xl bg-card p-6 text-card-foreground shadow-lg ring-1 ring-foreground/10 md:mx-10 md:p-8 lg:row-start-1 lg:mx-0 lg:mt-0",
           end ? "lg:col-span-6 lg:col-start-1" : "lg:col-span-6 lg:col-start-7",
         )}
       >

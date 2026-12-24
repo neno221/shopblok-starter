@@ -10,6 +10,7 @@
 import { formatDate, formatMessage, formatNumber, languageName } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type { Review } from "@shopblok/registry/contracts";
+import { Badge } from "@shopblok/ui/atoms/badge";
 import { Icon } from "@shopblok/ui/atoms/icon";
 import { Rating } from "@shopblok/ui/atoms/rating";
 import { BadgeCheckIcon } from "lucide-react";
@@ -55,7 +56,7 @@ function ReviewItem({
   return (
     <article
       data-slot="review-item"
-      className={cn("flex min-w-0 flex-col gap-3", className)}
+      className={cn("flex min-w-0 flex-col gap-2.5", className)}
       {...props}
     >
       <Rating
@@ -71,11 +72,11 @@ function ReviewItem({
       <Heading
         data-slot="review-heading"
         lang={otherLanguage && title !== undefined ? language : undefined}
-        className="text-base font-semibold wrap-anywhere"
+        className="text-sm leading-snug font-semibold wrap-anywhere"
       >
         {title ?? author}
       </Heading>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted-foreground">
         {title === undefined ? null : (
           <span data-slot="review-author" className="font-medium text-foreground wrap-anywhere">
             {author}
@@ -85,10 +86,16 @@ function ReviewItem({
           {formatDate(createdAt, locale, { dateStyle: "medium", timeZone: "UTC" })}
         </time>
         {verified ? (
-          <span data-slot="review-verified" className="inline-flex items-center gap-1 text-success">
-            <Icon icon={BadgeCheckIcon} size="sm" />
+          <Badge
+            data-slot="review-verified"
+            variant="success-light"
+            radius="full"
+            size="sm"
+            className="border-success/15 bg-success/10 text-success-foreground"
+          >
+            <Icon icon={BadgeCheckIcon} size="xs" />
             {copy.verified}
-          </span>
+          </Badge>
         ) : null}
         {languageLabel === undefined ? null : (
           <span data-slot="review-language" className="wrap-anywhere">
@@ -99,7 +106,7 @@ function ReviewItem({
       <div
         data-slot="review-body"
         lang={otherLanguage ? language : undefined}
-        className="flex max-w-prose flex-col gap-3"
+        className="flex max-w-prose flex-col gap-3 pt-0.5"
       >
         {paragraphs.map((paragraph, index) => (
           <p key={index} className="text-sm leading-relaxed whitespace-pre-line wrap-anywhere">

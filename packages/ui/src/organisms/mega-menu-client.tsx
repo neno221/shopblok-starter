@@ -152,7 +152,10 @@ function Column({ column, prefetch }: { column: MegaMenuColumnData; prefetch?: b
       data-slot="mega-menu-column"
       className="flex min-w-0 flex-col gap-1"
     >
-      <p id={titleId} className="px-2 text-sm font-semibold text-foreground wrap-anywhere">
+      <p
+        id={titleId}
+        className="px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase wrap-anywhere"
+      >
         {column.title}
       </p>
       <LinkList links={column.links} shopAll={column.shopAll} prefetch={prefetch} />
@@ -171,19 +174,19 @@ function Feature({
     <div
       data-slot="mega-menu-feature"
       // The whole tile shows the ring, because the link's `::after` covers it.
-      className="relative flex min-w-0 flex-col gap-1 rounded-lg has-focus-visible:ring-3 has-focus-visible:ring-ring"
+      className="relative flex min-w-0 flex-col gap-1 rounded-xl has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
     >
       <Image
         src={feature.image.src}
         alt={feature.image.alt}
         sizes="(min-width: 1024px) 320px, 90vw"
         ratio="landscape"
-        radius="lg"
+        radius="xl"
       />
       <NavigationMenuLink
         closeOnClick
         render={<NextLink href={feature.href as LinkHref} prefetch={prefetch} />}
-        className="font-medium wrap-anywhere after:absolute after:inset-0 after:rounded-lg"
+        className="font-medium wrap-anywhere after:absolute after:inset-0 after:rounded-xl"
       >
         {feature.title}
       </NavigationMenuLink>

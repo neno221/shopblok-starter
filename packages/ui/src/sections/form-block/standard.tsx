@@ -271,7 +271,7 @@ function FormBlockStandard({
                       defaultChecked={values === undefined ? field.defaultChecked : typed === "on"}
                       aria-invalid={error === undefined ? undefined : true}
                       aria-describedby={error === undefined ? undefined : errorId}
-                      className="size-4 shrink-0 accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                      className="size-4 shrink-0 rounded-sm accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     />
                     <span className="min-w-0 wrap-break-word">
                       {field.label}

@@ -92,7 +92,8 @@ describe("MarketSwitcher", () => {
 
     it("is a 44 px control that wraps instead of cutting a long name", () => {
       setup("de", { defaultOpen: false });
-      expect(trigger().className).toContain("min-h-11");
+      expect(trigger().className).toContain("min-h-8");
+      expect(trigger().className).toContain("after:-inset-y-[7px]");
       expect(trigger().className).not.toMatch(CLIPPING_CLASSES);
       expect(trigger().className).toContain("max-w-full");
       expect(trigger().querySelector(".wrap-anywhere")).not.toBeNull();

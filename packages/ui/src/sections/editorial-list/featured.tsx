@@ -37,18 +37,18 @@ function PostRow({
           src={post.image.src}
           alt=""
           ratio="landscape"
-          radius="md"
+          radius="xl"
           sizes="128px"
           className="w-28 shrink-0 md:w-32"
         />
       )}
       <div className="flex min-w-0 flex-col gap-1">
-        <Heading className="text-base leading-snug font-semibold text-balance wrap-anywhere">
+        <Heading className="text-base leading-snug font-semibold tracking-tight text-balance wrap-anywhere">
           <NextLink
             href={post.href as LinkHref}
             prefetch={prefetch}
             data-slot="post-row-link"
-            className="inline-flex min-h-11 items-center rounded-xs underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] group-hover:underline focus-visible:ring-3 focus-visible:ring-ring"
+            className="inline-flex min-h-11 items-center rounded-xs underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] group-hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {post.title}
           </NextLink>

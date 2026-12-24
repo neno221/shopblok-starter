@@ -4,6 +4,7 @@
 import { cn } from "@shopblok/ui/lib/utils";
 import { RatingSummary } from "@shopblok/ui/molecules/rating-summary";
 import { ReviewItem } from "@shopblok/ui/molecules/review-item";
+import { Card } from "@shopblok/ui/primitives/card";
 import {
   ReviewsEmpty,
   ReviewsPolicyNotice,
@@ -45,7 +46,7 @@ function ReviewsSectionCards({
       <Heading
         id={headingId}
         data-slot="reviews-section-title"
-        className="text-xl leading-snug font-semibold wrap-anywhere"
+        className="text-xl leading-snug font-semibold tracking-tight wrap-anywhere"
       >
         {words.title}
       </Heading>
@@ -59,9 +60,9 @@ function ReviewsSectionCards({
         <ReviewsEmpty words={words} write={write} />
       ) : (
         <div className="flex min-w-0 flex-col gap-6">
-          <div
+          <Card
             data-slot="reviews-section-summary"
-            className="flex min-w-0 flex-col gap-6 rounded-lg border bg-card p-5 sm:p-6 md:flex-row md:items-center md:justify-between"
+            className="min-w-0 flex-col gap-6 rounded-xl p-5 ring-1 ring-foreground/10 sm:p-6 md:flex-row md:items-center md:justify-between"
           >
             <RatingSummary
               summary={summary}
@@ -77,7 +78,7 @@ function ReviewsSectionCards({
                 className="md:shrink-0"
               />
             )}
-          </div>
+          </Card>
           <div data-slot="reviews-section-reviews" className="flex min-w-0 flex-col gap-6">
             {reviews.length === 0 ? null : (
               <ul
@@ -86,16 +87,15 @@ function ReviewsSectionCards({
                 className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
               >
                 {reviews.map((review) => (
-                  <li
-                    key={review.id}
-                    className="flex min-w-0 flex-col rounded-lg border bg-card p-5"
-                  >
-                    <ReviewItem
-                      review={review}
-                      copy={copy.reviewItem}
-                      locale={locale}
-                      headingLevel={reviewHeading}
-                    />
+                  <li key={review.id} className="flex min-w-0">
+                    <Card className="w-full min-w-0 gap-0 rounded-xl p-5 ring-1 ring-foreground/10">
+                      <ReviewItem
+                        review={review}
+                        copy={copy.reviewItem}
+                        locale={locale}
+                        headingLevel={reviewHeading}
+                      />
+                    </Card>
                   </li>
                 ))}
               </ul>
