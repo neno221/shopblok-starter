@@ -111,7 +111,7 @@ function ProductCollectionRanked(props: ProductCollectionSectionProps) {
                 {cardActions === undefined ? null : (
                   <div
                     data-slot="product-card-actions"
-                    className="relative z-20 flex shrink-0 items-center gap-1 empty:hidden"
+                    className="relative z-20 flex shrink-0 flex-col items-end gap-4 empty:hidden"
                   >
                     {cardActions(product)}
                   </div>

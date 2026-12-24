@@ -65,7 +65,7 @@ function HeaderTwoTier(props: HeaderProps) {
             header={props}
             className="hidden lg:col-start-2 lg:row-start-1 lg:flex lg:min-w-0"
           />
-          <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 lg:gap-2">
+          <div className="col-start-3 row-start-1 flex items-center justify-end gap-3">
             <HeaderSearch header={props} />
             <HeaderCart header={props} />
           </div>

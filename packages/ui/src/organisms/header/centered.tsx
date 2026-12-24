@@ -51,7 +51,7 @@ function HeaderCentered(props: HeaderProps) {
                 : "col-start-2 row-start-1 justify-self-center text-center lg:self-center"
             }
           />
-          <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 lg:w-full lg:gap-2">
+          <div className="col-start-3 row-start-1 flex items-center justify-end gap-3 lg:w-full">
             <HeaderSearch header={props} />
             <HeaderAccountIcons header={props} />
             <HeaderSwitcher header={props} compact />

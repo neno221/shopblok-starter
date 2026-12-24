@@ -22,7 +22,7 @@ describe("Badge", () => {
 
   it("supports ReUI Nova solid, light, and outline tone variants", () => {
     expect(badgeVariants({ variant: "destructive" })).toContain(
-      "bg-destructive/10 text-destructive",
+      "bg-destructive/10 text-destructive-foreground",
     );
     expect(badgeVariants({ variant: "destructive-solid" })).toContain(
       "bg-destructive text-destructive-solid-foreground",

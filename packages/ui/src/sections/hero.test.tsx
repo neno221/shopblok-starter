@@ -95,7 +95,9 @@ describe("HeroSection's members (T80)", () => {
     const eyebrow = container.querySelector("[data-slot=hero-eyebrow]") as HTMLElement;
     expect(eyebrow).not.toBeNull();
     expect(eyebrow.className).toContain("rounded-sm");
-    expect(eyebrow.className).toContain("bg-success");
+    expect(eyebrow.className).toContain("bg-card");
+    expect(eyebrow.className).toContain("border-success/25");
+    expect(eyebrow.className).toContain("text-success-foreground");
   });
 
   it.each(["mobile", "desktop"] as const)(

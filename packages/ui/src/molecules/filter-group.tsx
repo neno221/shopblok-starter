@@ -66,9 +66,9 @@ type FilterGroupProps = Omit<React.ComponentProps<"div">, "children"> & {
   hideLegend?: boolean;
 };
 
-/** An option row's label: compact Nova 32 px row, the name taking the room, a dead option muted. */
+/** An option row's label: 44 px tall so nested Checkbox/Switch `::after` hit areas never overlap adjacent rows. */
 const optionRow =
-  "min-h-8 w-full cursor-pointer gap-2.5 py-1 font-normal has-data-disabled:cursor-not-allowed has-data-disabled:text-muted-foreground has-data-disabled:opacity-100";
+  "min-h-11 w-full cursor-pointer gap-2.5 py-1 font-normal has-data-disabled:cursor-not-allowed has-data-disabled:text-muted-foreground has-data-disabled:opacity-100";
 
 /** Nothing is left for an option, and it is not chosen: it cannot be added. */
 const isDead = (count: number, selected: boolean) => count === 0 && !selected;
@@ -166,7 +166,7 @@ function OptionList({
 
   function list(options: typeof facet.options) {
     return (
-      <ul role="list" className="flex flex-col gap-1">
+      <ul role="list" className="flex flex-col gap-0">
         {options.map((option) =>
           facet.kind === "swatch" ? (
             <SwatchOption
@@ -197,9 +197,9 @@ function OptionList({
         <details
           data-slot="filter-more"
           open={rest.some((option) => option.selected)}
-          className="group/more mt-1"
+          className="group/more"
         >
-          <summary className="relative flex min-h-8 w-fit cursor-pointer list-none items-center gap-1 rounded-md py-1 text-xs font-medium text-muted-foreground outline-none select-none after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-[''] hover:text-foreground hover:underline hover:underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 rounded-md py-1 text-xs font-medium text-muted-foreground outline-none select-none hover:text-foreground hover:underline hover:underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
             <span className="group-open/more:hidden">
               {formatMessage(copy.showMore, { count: rest.length }, locale)}
             </span>

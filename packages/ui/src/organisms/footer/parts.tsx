@@ -19,8 +19,9 @@
 // design system's clipping check reports. A link that opens another site (`external`) opens a new
 // tab, through the Link atom, which says so to a screen reader after the link's text.
 //
-// Every control is 44 px at least (D32): the text links have a row of `min-h-11`, the social links
-// are `size-11`, the logo link has `min-h-11`. Long labels wrap and never truncate: the text links,
+// Every control has a 44 px hit area (D32): the text links inherit `min-h-11` from
+// `Link variant="standalone"`, the social links are `size-8` with `after:-inset-[6px]`, and the
+// logo link is `min-h-8` with `after:-inset-[6px]`. Long labels wrap and never truncate: the text links,
 // the logo and the copyright break words that are longer than their box (`wrap-anywhere`), and a
 // grid track shrinks (`minmax(0, ...)`) rather than push the page wider than the window. Colours are
 // tokens: the footer is `bg-muted`, whose text is `foreground` (and `muted-foreground` for the
@@ -281,11 +282,12 @@ function FooterNewsletter({ footer, className }: { footer: FooterProps; classNam
 }
 
 /**
- * The shop's profiles: a heading and a list of icon links, each a `size-11` target named "{store} on
- * {network}" (the network's own name, from the mark's title, since a brand's name is not translated)
- * and drawing the network's mark in `currentColor`, hidden from assistive technology. `hideHeading`
- * keeps the heading for a screen reader and leaves it off the screen, for a row that has no room for
- * words (the minimal footer's). Nothing without profiles.
+ * The shop's profiles: a heading and a list of icon links, each a `size-8` icon link with a 44 px
+ * `::after` hit area (`after:-inset-[6px]`) named "{store} on {network}" (the network's own name,
+ * from the mark's title, since a brand's name is not translated) and drawing the network's mark in
+ * `currentColor`, hidden from assistive technology. `hideHeading` keeps the heading for a screen
+ * reader and leaves it off the screen, for a row that has no room for words (the minimal footer's).
+ * Nothing without profiles.
  */
 function FooterSocial({
   footer,
@@ -303,7 +305,7 @@ function FooterSocial({
       <FooterHeading level={headingLevel} className={hideHeading ? "sr-only" : undefined}>
         {copy.social}
       </FooterHeading>
-      <ul className="m-0 flex list-none flex-wrap gap-1 p-0">
+      <ul className="m-0 flex list-none flex-wrap gap-3 p-0">
         {social.map((profile) => {
           const mark = socialMarks[profile.network];
           return (

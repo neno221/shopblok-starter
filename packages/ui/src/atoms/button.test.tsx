@@ -87,7 +87,7 @@ describe("Button", () => {
 
   it("draws tinted destructive and solid destructive-solid variants", () => {
     expect(buttonVariants({ variant: "destructive" })).toContain(
-      "bg-destructive/10 text-destructive",
+      "bg-destructive/10 text-destructive-foreground",
     );
     expect(buttonVariants({ variant: "destructive-solid" })).toContain(
       "bg-destructive text-destructive-solid-foreground",

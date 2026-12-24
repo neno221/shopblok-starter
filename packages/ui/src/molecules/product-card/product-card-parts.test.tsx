@@ -542,9 +542,7 @@ describe("the image-swap variant", () => {
       "[data-slot=product-card-badges]",
     ) as HTMLElement;
     expect(clearedBadges.className.split(/\s+/)).toContain("pe-14");
-    expect(clearedBadges.className.split(/\s+/)).toContain(
-      "group-has-[[data-slot=product-card-actions]>*:nth-child(2)]/media:pe-26",
-    );
+    expect(clearedBadges.className).not.toContain("pe-26");
     withActions.unmount();
 
     const horizontal = render(

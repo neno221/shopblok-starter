@@ -357,7 +357,7 @@ function CartLineControls({
   Pick<CartLineItemProps, "updateAction" | "removeAction" | "pending"> & { className?: string }) {
   const parts = { line, copy, locale, words };
   return (
-    <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-2", className)}>
+    <div className={cn("flex flex-wrap items-center gap-x-7 gap-y-2", className)}>
       <CartLineQuantityForm {...parts} updateAction={updateAction} pending={pending} />
       <CartLineRemoveForm {...parts} removeAction={removeAction} pending={pending} />
     </div>

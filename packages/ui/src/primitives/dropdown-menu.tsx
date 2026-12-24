@@ -4,7 +4,7 @@
 // py-1.5`; `side` takes the logical `inline-start` and `inline-end` and not `left` or `right` (a
 // submenu opens on `inline-end`), and the slide follows it; the submenu chevron turns with the
 // reading direction (`rtl:rotate-180`); a highlighted destructive item uses tinted `destructive/10`
-// with `destructive` text and icons (ReUI Nova); the positioner and popup sit on the `--z-popover` layer and the portals
+// with `destructive-foreground` text and icons (ReUI Nova, WCAG AA); the positioner and popup sit on the `--z-popover` layer and the portals
 // go to `usePortalContainer()` (D45); logical properties; light only (no `dark:`).
 // A `DropdownMenuLabel` must sit in a `DropdownMenuGroup` (Base UI throws otherwise).
 // A client component: Base UI's Menu keeps the open state, the highlighted item and the focus, and
@@ -105,7 +105,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "group/dropdown-menu-item relative flex min-h-8 cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:ps-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-destructive data-[variant=destructive]:focus:*:[svg]:text-destructive",
+        "group/dropdown-menu-item relative flex min-h-8 cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:ps-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-destructive data-[variant=destructive]:focus:*:[svg]:text-destructive-foreground",
         className,
       )}
       {...props}

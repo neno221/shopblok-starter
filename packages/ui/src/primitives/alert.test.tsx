@@ -59,6 +59,18 @@ describe("Alert", () => {
     expect(alert.className).toContain(expectedClass);
     const description = alert.querySelector("[data-slot=alert-description]");
     expect(description?.className).toContain(
+      "group-data-[variant=destructive]/alert:text-destructive-foreground/90",
+    );
+    expect(description?.className).toContain(
+      "group-data-[variant=info]/alert:text-info-foreground/90",
+    );
+    expect(description?.className).toContain(
+      "group-data-[variant=success]/alert:text-success-foreground/90",
+    );
+    expect(description?.className).toContain(
+      "group-data-[variant=warning]/alert:text-warning-foreground/90",
+    );
+    expect(description?.className).toContain(
       "group-data-[variant=invert]/alert:text-invert-foreground/90",
     );
   });

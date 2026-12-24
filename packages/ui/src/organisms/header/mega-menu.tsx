@@ -41,12 +41,12 @@ function HeaderMegaMenu(props: HeaderProps) {
             header={props}
             className="col-start-2 row-start-1 justify-self-center text-center lg:col-start-1 lg:max-w-64 lg:justify-self-start lg:text-start"
           />
-          <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 lg:contents">
+          <div className="col-start-3 row-start-1 flex items-center justify-end gap-3 lg:contents">
             <HeaderWideSearch
               header={props}
               className="lg:col-start-2 lg:row-start-1 lg:max-w-2xl lg:justify-self-center"
             />
-            <div className="flex items-center gap-2 lg:col-start-3 lg:row-start-1">
+            <div className="flex items-center gap-3 lg:col-start-3 lg:row-start-1">
               <HeaderAccountIcons header={props} />
               <HeaderSwitcher header={props} compact />
             </div>

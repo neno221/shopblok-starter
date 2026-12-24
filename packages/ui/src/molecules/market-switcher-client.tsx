@@ -59,8 +59,9 @@ type MarketSwitcherClientProps = {
   /** Classes for the popup (the popover's content, the sheet). */
   popupClassName?: string;
   /**
-   * Below `lg` the trigger shows the flag alone, in a 44 px square with no frame, the size of the
-   * header's other icons (W5: a header's narrow row has no room for the words). Its name is the same.
+   * Below `lg` the trigger shows the flag alone, in a 32 px square (`size-8`) with a 44 px `::after`
+   * hit area (`after:-inset-[7px]`) and no frame, the size of the header's other icons (W5: a
+   * header's narrow row has no room for the words). Its name is the same.
    */
   compact?: boolean;
 };

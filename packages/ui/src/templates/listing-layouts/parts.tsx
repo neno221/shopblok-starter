@@ -234,7 +234,7 @@ function ToggleFilters({ action, groups, params, copy, locale }: FiltersProps) {
             <legend className="mb-2 text-xs font-semibold tracking-tight text-muted-foreground wrap-anywhere">
               {group.label}
             </legend>
-            <ul className="flex flex-wrap gap-x-1.5 gap-y-3">
+            <ul className="flex flex-wrap gap-x-1.5 gap-y-3.5">
               {group.options.map((option) => {
                 const dead = option.count === 0 && !option.selected;
                 return (

@@ -202,7 +202,7 @@ function AnnouncementBarClient({
       }}
       className={cn("@container w-full", styles.bar, className)}
     >
-      <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-2 px-3 @lg:px-6">
+      <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-4 gap-y-2 px-3 @lg:px-6">
         <div
           data-slot="announcement-bar-messages"
           aria-live={several ? (running ? "off" : "polite") : undefined}
@@ -236,7 +236,7 @@ function AnnouncementBarClient({
           <div
             data-slot="announcement-bar-controls"
             className={cn(
-              "flex max-w-full flex-wrap items-center gap-0.5 noscript:hidden",
+              "flex max-w-full flex-wrap items-center gap-4 noscript:hidden",
               !dismissible && "@max-lg:mx-auto",
             )}
           >

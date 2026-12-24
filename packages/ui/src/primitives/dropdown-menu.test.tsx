@@ -167,14 +167,17 @@ describe("DropdownMenu", () => {
     ).toBe(true);
   });
 
-  it("draws a highlighted destructive item with Nova tinted focus (bg-destructive/10, text-destructive)", async () => {
+  it("draws a highlighted destructive item with Nova tinted focus (bg-destructive/10, text-destructive-foreground)", async () => {
     const user = userEvent.setup();
     render(<Example />);
     await user.click(screen.getByRole("button", { name: "Open" }));
     const item = await screen.findByRole("menuitem", { name: "Sign out" });
     expect(item.className).toContain("data-[variant=destructive]:focus:bg-destructive/10");
-    expect(item.className).toContain("data-[variant=destructive]:focus:text-destructive");
-    expect(item.className).not.toContain("data-[variant=destructive]:focus:text-destructive-foreground");
+    expect(item.className).toContain("data-[variant=destructive]:focus:text-destructive-foreground");
+    expect(item.className).toContain(
+      "data-[variant=destructive]:focus:*:[svg]:text-destructive-foreground",
+    );
+    expect(item.className).not.toContain("data-[variant=destructive]:focus:text-destructive ");
     expect(item.className).not.toContain("data-[variant=destructive]:focus:bg-destructive ");
   });
 

@@ -1,6 +1,6 @@
 // Vendored from shadcn/ui (`shadcn add toggle-group`, CLI 4.21.4, style base-vega), 2026-10-17. MIT,
-// see packages/ui/NOTICE.md. Edited (SETUP.md, "Primitives (T31)"): its items are `toggle`'s 44 px
-// ones (D32); the first and last item's rounding and the outline's border are logical
+// see packages/ui/NOTICE.md. Edited (SETUP.md, "Primitives (T31)"): its items use `toggle`'s Nova
+// visual heights with 44 px `::after` vertical hit areas (D32); the first and last item's rounding and the outline's border are logical
 // (`rounded-s-md`, `rounded-e-md`, `border-s`); the orientation and pressed variants are
 // `data-[orientation=…]` and `aria-pressed` (the kit's `data-horizontal`, `data-vertical` and
 // Radix's `data-[state=on]` match nothing Base UI renders); `orientation` is passed on to Base UI,

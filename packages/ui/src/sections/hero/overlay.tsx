@@ -73,7 +73,10 @@ function HeroOverlay({
             overlayTokens,
           )}
         >
-          <HeroEyebrow variant="success">{eyebrow}</HeroEyebrow>
+          {/* `bg-card` stays opaque white inside `overlayTokens` (`--background` is remapped to transparent). */}
+          <HeroEyebrow variant="success-light" className="border-success/25 bg-card">
+            {eyebrow}
+          </HeroEyebrow>
           <HeroHeading level={headingLevel}>{heading}</HeroHeading>
           <HeroSubheading>{subheading}</HeroSubheading>
           {countdown === undefined ? null : (

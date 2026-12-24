@@ -111,11 +111,11 @@ describe("FilterSwatchOption", () => {
     expect(box().querySelector("img")).toBeTruthy();
   });
 
-  it("is a compact Nova min-h-8 row with a size-sm 18 px swatch and 44 px hit area", () => {
+  it("is a min-h-11 row with a size-sm 18 px swatch and 44 px hit area contained in the row", () => {
     setup();
     const row = document.querySelector("[data-slot=filter-swatch-option]") as HTMLElement;
-    expect(row.className).toContain("min-h-8");
-    expect(document.querySelector("label")?.className).toContain("min-h-8");
+    expect(row.className).toContain("min-h-11");
+    expect(document.querySelector("label")?.className).toContain("min-h-11");
     expect(box().getAttribute("data-size")).toBe("sm");
     expect(box().className).toContain("size-4.5");
     expect(box().className).toContain("after:-inset-[14px]");

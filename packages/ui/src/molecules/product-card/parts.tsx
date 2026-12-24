@@ -252,17 +252,13 @@ function CardMedia({
       </div>
       <CardBadges
         badges={badges}
-        className={cn(
-          "absolute inset-x-2 top-2",
-          actions !== undefined &&
-            "pe-14 group-has-[[data-slot=product-card-actions]>*:nth-child(2)]/media:pe-26",
-        )}
+        className={cn("absolute inset-x-2 top-2", actions !== undefined && "pe-14")}
       />
       {actions === undefined ? null : (
         <div
           data-slot="product-card-actions"
           className={cn(
-            "absolute end-2 top-2 z-20 flex items-center gap-1.5 empty:hidden",
+            "absolute end-2 top-2 z-20 flex flex-col items-end gap-4 empty:hidden",
             CARD_ACTIONS_BUTTON_CLASS,
           )}
         >

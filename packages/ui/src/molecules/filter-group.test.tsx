@@ -176,10 +176,10 @@ describe("FilterGroup", () => {
       expect(document.activeElement?.className).toContain("focus-visible:ring-ring");
     });
 
-    it("gives every row a compact Nova min-h-8 height, and lets a long name wrap", () => {
+    it("gives every row a min-h-11 height for disjoint 44 px hit areas, and lets a long name wrap", () => {
       setup(size);
       for (const row of document.querySelectorAll("[data-slot=label]")) {
-        expect(row.className).toContain("min-h-8");
+        expect(row.className).toContain("min-h-11");
       }
       const name = checkbox("M, 11 products").closest("label")?.querySelector("span.flex-1");
       expect(name?.className).toContain("wrap-anywhere");
@@ -246,10 +246,9 @@ describe("FilterGroup", () => {
       expect(summary.textContent).toContain("Show 2 more");
       expect(summary.textContent).toContain("Show fewer");
       expect(summary.textContent).toContain(", Category");
-      // Compact Nova height with 44 px vertical hit box.
-      expect(summary.className).toContain("relative");
-      expect(summary.className).toContain("min-h-8");
-      expect(summary.className).toContain("after:-inset-y-[7px]");
+      // Native 44 px height so expanded rows never overlap.
+      expect(summary.className).toContain("min-h-11");
+      expect(summary.className).not.toContain("after:-inset-y-[7px]");
     });
 
     it("shows 'Show fewer' instead when the disclosure is open, by CSS on the native state", () => {
@@ -391,11 +390,11 @@ describe("FilterGroup", () => {
       expect(checked("Black, 8 products")).toBe("false");
     });
 
-    it("keeps a compact Nova min-h-8 row and lets a long colour name wrap", () => {
+    it("keeps a min-h-11 row for disjoint 44 px hit areas and lets a long colour name wrap", () => {
       setup(colour);
       const row = document.querySelector("[data-slot=filter-swatch-option]") as HTMLElement;
-      expect(row.className).toContain("min-h-8");
-      expect(row.querySelector("label")?.className).toContain("min-h-8");
+      expect(row.className).toContain("min-h-11");
+      expect(row.querySelector("label")?.className).toContain("min-h-11");
       expect(row.querySelector("label span")?.className).toContain("wrap-anywhere");
     });
 
@@ -470,7 +469,7 @@ describe("FilterGroup", () => {
       expect(document.querySelector("legend")).toBeNull();
       const toggle = switchOf("In stock, 11 products");
       expect(toggle.getAttribute("aria-checked")).toBe("true");
-      expect(toggle.closest("label")?.className).toContain("min-h-8");
+      expect(toggle.closest("label")?.className).toContain("min-h-11");
     });
 
     it("sends the facet's id with the value 1 when it is on, and nothing when off", async () => {

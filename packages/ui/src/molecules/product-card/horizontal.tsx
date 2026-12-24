@@ -56,7 +56,7 @@ function ProductCardHorizontal({
               <div
                 data-slot="product-card-actions"
                 className={cn(
-                  "relative z-20 ms-auto flex shrink-0 items-center gap-1.5 empty:hidden",
+                  "relative z-20 ms-auto flex shrink-0 flex-col items-end gap-4 empty:hidden",
                   CARD_ACTIONS_BUTTON_CLASS,
                 )}
               >
