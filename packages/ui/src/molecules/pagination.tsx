@@ -128,7 +128,7 @@ function Pagination({
                 href={hrefFor(item.page)}
                 isActive={item.page === page}
                 size="default"
-                className="min-w-11 px-2"
+                className="min-w-8 px-2 tabular-nums"
                 aria-label={
                   item.page === page
                     ? formatMessage(copy.current, { page: item.page, pageCount }, locale)

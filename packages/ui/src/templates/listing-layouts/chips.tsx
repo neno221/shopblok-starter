@@ -15,7 +15,9 @@ function ListingResultsChips(props: ListingResultsProps) {
         chips
         lead={
           filters === undefined ? undefined : (
-            <ToggleFilters {...filters} copy={copy} locale={locale} prefetch={prefetch} />
+            <div className="border-b border-border pb-4">
+              <ToggleFilters {...filters} copy={copy} locale={locale} prefetch={prefetch} />
+            </div>
           )
         }
       />

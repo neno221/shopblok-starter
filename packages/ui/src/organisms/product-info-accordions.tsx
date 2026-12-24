@@ -103,8 +103,10 @@ function Block({
         >
           {block.rows.map((row, index) => (
             <div key={index} className="grid gap-0.5 sm:col-span-2 sm:grid-cols-subgrid sm:gap-x-6">
-              <dt className="font-medium wrap-anywhere text-muted-foreground">{row.label}</dt>
-              <dd className="wrap-anywhere">{row.value}</dd>
+              <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase wrap-anywhere">
+                {row.label}
+              </dt>
+              <dd className="text-foreground tabular-nums wrap-anywhere">{row.value}</dd>
             </div>
           ))}
         </dl>
@@ -140,13 +142,14 @@ function ProductInfoAccordions({
       data-slot="product-info-accordions"
       className={cn("min-w-0", className)}
     >
-      <Accordion multiple keepMounted defaultValue={open}>
+      <Accordion multiple keepMounted defaultValue={open} className="border-y border-border">
         {sections.map((section) => (
           <AccordionItem
             key={section.id}
             value={section.id}
             title={section.title}
             headingLevel={headingLevel}
+            className="border-b border-border last:border-b-0 [&_[data-slot=accordion-trigger]]:items-center [&_[data-slot=accordion-trigger]]:py-2.5 [&_[data-slot=accordion-trigger]]:text-sm [&_[data-slot=accordion-trigger]]:font-medium [&_[data-slot=accordion-trigger]]:focus-visible:ring-ring/50"
           >
             <div className="flex flex-col gap-4">
               {section.blocks.map((block, index) => (

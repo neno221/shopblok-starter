@@ -578,21 +578,28 @@ describe("VariantSelector", () => {
   });
 
   describe("sizes and classes", () => {
-    it("makes every control at least 44 × 44 px (D32)", () => {
+    it("gives every control a 44 × 44 px hit area via ::after (ReUI Nova, D32)", () => {
       setup();
-      for (const each of colourGroup().querySelectorAll("[role=radio]"))
-        expect(each.className).toContain("size-11");
+      for (const each of colourGroup().querySelectorAll("[role=radio]")) {
+        expect(each.className).toContain("relative");
+        expect(each.className).toContain("size-7");
+        expect(each.className).toContain("after:absolute");
+        expect(each.className).toContain("after:-inset-[9px]");
+      }
       for (const each of sizeGroup().querySelectorAll("[role=radio]")) {
-        expect(each.className).toContain("min-h-11");
-        expect(each.className).toContain("min-w-11");
+        expect(each.className).toContain("relative");
+        expect(each.className).toContain("min-h-9");
+        expect(each.className).toContain("min-w-12");
+        expect(each.className).toContain("after:absolute");
+        expect(each.className).toContain("after:-inset-y-[5px]");
       }
     });
 
-    it("draws the focus ring at full strength", () => {
+    it("draws the ReUI Nova focus ring", () => {
       setup();
       for (const each of screen.getAllByRole("radio")) {
-        expect(each.className).toContain("focus-visible:ring-ring");
-        expect(each.className).not.toContain("ring-ring/");
+        expect(each.className).toContain("focus-visible:ring-3");
+        expect(each.className).toContain("focus-visible:ring-ring/50");
       }
     });
   });
@@ -653,8 +660,8 @@ describe("VariantSelector", () => {
       const pill = radio(sizeLine.value);
       expect(pill.className).toContain("wrap-anywhere");
       expect(pill.className).toContain("max-w-full");
-      // A pill that wraps onto two lines is a rounded rectangle, not a stadium that squeezes the text.
-      expect(pill.className).toContain("rounded-3xl");
+      // A size tile uses ReUI Nova's rounded-lg rectangle, not a stadium that squeezes wrapped text.
+      expect(pill.className).toContain("rounded-lg");
       expect(pill.className).not.toContain("rounded-full");
       for (const element of container.querySelectorAll("*")) {
         expect(String(element.getAttribute("class") ?? "")).not.toMatch(CLIPPING_CLASSES);

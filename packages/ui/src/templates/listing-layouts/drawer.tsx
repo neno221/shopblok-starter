@@ -26,7 +26,6 @@ function ListingResultsDrawer(props: ListingResultsProps) {
                 locale={locale}
                 prefetch={prefetch}
                 chips={false}
-                className="rounded-lg border p-4"
               />
             </noscript>
           )

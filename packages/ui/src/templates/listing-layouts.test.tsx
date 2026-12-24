@@ -258,9 +258,11 @@ describe("the listing's filter layouts (T84)", () => {
     expect(
       doc.querySelector('[data-slot="listing-products"] [data-slot="active-filter-chips"]'),
     ).not.toBeNull();
+    // Pick-count badges sit on triggers with active selections.
+    expect(doc.querySelectorAll('[data-slot="filter-disclosure-count"]').length).toBeGreaterThan(0);
   });
 
-  it("chips: every box and swatch option a 44 px pill holding a native box, no drawer", () => {
+  it("chips: every box and swatch option a compact rounded-lg pill with 44 px vertical hit box holding a native box, no drawer", () => {
     const { doc } = draw("chips");
     const pills = [...doc.querySelectorAll('[data-slot="filter-toggle"]')];
     const options = filters.groups.flatMap((g) =>
@@ -268,7 +270,9 @@ describe("the listing's filter layouts (T84)", () => {
     );
     expect(pills).toHaveLength(options.length);
     for (const pill of pills) {
-      expect(pill.className).toContain("min-h-11");
+      expect(pill.className).toContain("min-h-8");
+      expect(pill.className).toContain("after:-inset-y-[7px]");
+      expect(pill.className).toContain("rounded-lg");
       expect(pill.querySelector('input[type="checkbox"]')).not.toBeNull();
     }
     expect(doc.querySelector('[data-slot="filter-drawer-trigger"]')).toBeNull();

@@ -99,7 +99,28 @@ describe("PriceBlock", () => {
     view(regular, { size: "lg", className: "mt-2" });
     const block = screen.getByTestId("block");
     expect(block.querySelector("[data-slot=price]")?.className).toContain("text-xl");
+    expect(block.querySelector("[data-slot=price]")?.className).toContain("md:text-2xl");
     expect(block.className).toContain("mt-2");
+  });
+
+  it("shows a localized destructive-solid discount badge only for non-varying lg sales", () => {
+    const { rerender } = view(sale, { size: "lg" });
+    const badge = () => screen.getByTestId("block").querySelector("[data-slot=price-discount]");
+    expect(badge()?.textContent).toBe("-29%");
+    expect(badge()?.className).toContain("bg-destructive");
+    expect(badge()?.className).toContain("rounded-full");
+    rerender(
+      <PriceBlock
+        price={{ ...sale, varies: true }}
+        copy={copy}
+        locale="en-US"
+        size="lg"
+        data-testid="block"
+      />,
+    );
+    expect(badge()).toBeNull();
+    rerender(<PriceBlock price={sale} copy={copy} locale="en-US" size="default" data-testid="block" />);
+    expect(badge()).toBeNull();
   });
 
   it("never scales the amount: 12.5 is 12.50", () => {

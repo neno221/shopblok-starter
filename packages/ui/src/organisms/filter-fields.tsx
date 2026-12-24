@@ -24,7 +24,9 @@
 //   they open with the keyboard and without JavaScript, and a closed one's fields are still the
 //   form's, so it posts what is chosen in it. What is chosen shows as the chips above the products.
 import type { Messages } from "@shopblok/i18n";
+import { formatNumber } from "@shopblok/i18n/format";
 import type { FacetGroup, QueryParam } from "@shopblok/registry/contracts";
+import { Badge } from "@shopblok/ui/atoms/badge";
 import { AccordionItem } from "@shopblok/ui/molecules/accordion-item";
 import { FilterGroup } from "@shopblok/ui/molecules/filter-group";
 import { Accordion } from "@shopblok/ui/primitives/accordion";
@@ -68,31 +70,52 @@ function DisclosureFields({
   const first = groups.find((group) => group.kind !== "toggle");
   return (
     <div data-slot="filter-fields" data-open="first" className="flex w-full flex-col">
-      {groups.map((group) =>
-        group.kind === "toggle" ? (
-          <div key={group.id} data-slot="filter-toggle-row" className="border-b py-1">
-            <FilterGroup facet={group} copy={copy} locale={locale} />
-          </div>
-        ) : (
+      {groups.map((group) => {
+        if (group.kind === "toggle") {
+          return (
+            <div
+              key={group.id}
+              data-slot="filter-toggle-row"
+              className="not-last:border-b border-border py-1.5"
+            >
+              <FilterGroup facet={group} copy={copy} locale={locale} />
+            </div>
+          );
+        }
+        const count = chosenIn(group);
+        return (
           <details
             key={group.id}
             data-slot="filter-disclosure"
-            open={group === first || chosenIn(group) > 0}
-            className="group/filter not-last:border-b"
+            open={group === first || count > 0}
+            className="group/filter not-last:border-b border-border"
           >
-            <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-2 rounded-md py-4 text-start text-sm font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <summary className="relative flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-2 text-start text-sm font-semibold tracking-tight outline-none after:absolute after:inset-x-0 after:-inset-y-[4px] after:content-[''] hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 wrap-anywhere">{group.label}</span>
-              <ChevronDownIcon
-                aria-hidden="true"
-                className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open/filter:rotate-180 motion-reduce:transition-none"
-              />
+              <span className="ms-auto flex shrink-0 items-center gap-1.5">
+                {count > 0 ? (
+                  <Badge
+                    variant="secondary"
+                    size="sm"
+                    aria-hidden="true"
+                    data-slot="filter-disclosure-count"
+                    className="h-4.5 px-1.5 text-[0.625rem] tabular-nums"
+                  >
+                    {formatNumber(count, locale)}
+                  </Badge>
+                ) : null}
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open/filter:rotate-180 motion-reduce:transition-none"
+                />
+              </span>
             </summary>
-            <div className="pb-4 text-sm">
+            <div className="pb-3 text-sm">
               <FilterGroup facet={group} copy={copy} locale={locale} hideLegend />
             </div>
           </details>
-        ),
-      )}
+        );
+      })}
     </div>
   );
 }
@@ -123,7 +146,11 @@ function FilterFields({
       >
         {groups.map((group) =>
           group.kind === "toggle" ? (
-            <div key={group.id} data-slot="filter-toggle-row" className="border-b py-1">
+            <div
+              key={group.id}
+              data-slot="filter-toggle-row"
+              className="not-last:border-b border-border py-1.5"
+            >
               <FilterGroup facet={group} copy={copy} locale={locale} />
             </div>
           ) : (
@@ -132,6 +159,7 @@ function FilterFields({
               value={group.id}
               title={group.label}
               headingLevel={headingLevel}
+              className="border-border"
             >
               <FilterGroup facet={group} copy={copy} locale={locale} hideLegend />
             </AccordionItem>

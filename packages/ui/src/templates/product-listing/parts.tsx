@@ -110,15 +110,15 @@ function ProductListingFrame({
       data-slot="product-listing-template"
       data-variant={member}
       className={cn(
-        "mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-6 px-4 py-6 md:gap-8 md:px-6 md:py-8 lg:px-8",
+        "mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-5 px-4 py-6 md:gap-6 md:px-6 md:py-8 lg:px-8",
         className,
       )}
     >
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-3 border-b border-border pb-5">
         <Breadcrumbs {...breadcrumbs} copy={copy.breadcrumbs} />
         <h1
           data-slot="product-listing-title"
-          className="text-2xl leading-tight font-semibold wrap-anywhere md:text-3xl"
+          className="text-2xl leading-tight font-semibold tracking-tight wrap-anywhere md:text-3xl"
         >
           {title}
         </h1>
@@ -127,7 +127,7 @@ function ProductListingFrame({
             src={banner.src}
             alt={banner.alt}
             ratio="video"
-            radius="lg"
+            radius="xl"
             sizes="(min-width: 1280px) 1216px, 100vw"
             priority
             className="md:aspect-[3/1]"

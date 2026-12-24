@@ -78,14 +78,15 @@ describe("FilterSwatchOption", () => {
     expect(document.activeElement).toBe(box());
     await user.keyboard(" ");
     expect(box().getAttribute("aria-checked")).toBe("true");
-    expect(box().className).toContain("focus-visible:ring-ring");
-    expect(box().className).not.toMatch(/ring-ring\//);
+    expect(box().className).toContain("focus-visible:ring-ring/50");
   });
 
-  it("gives a checked swatch a thick edge in the primary colour", () => {
+  it("gives a checked swatch the Nova ring-2 ring-ring ring-offset-2 highlight", () => {
     setup({ defaultChecked: true });
-    expect(box().className).toContain("data-checked:border-2");
-    expect(box().className).toContain("data-checked:border-primary");
+    expect(box().className).toContain("data-checked:ring-2");
+    expect(box().className).toContain("data-checked:ring-ring");
+    expect(box().className).toContain("data-checked:ring-offset-2");
+    expect(box().className).toContain("data-checked:ring-offset-background");
     expect(box().hasAttribute("data-checked")).toBe(true);
   });
 
@@ -110,12 +111,14 @@ describe("FilterSwatchOption", () => {
     expect(box().querySelector("img")).toBeTruthy();
   });
 
-  it("is a 44 px row, and lets a long name wrap", () => {
+  it("is a compact Nova min-h-8 row with a size-sm 18 px swatch and 44 px hit area", () => {
     setup();
     const row = document.querySelector("[data-slot=filter-swatch-option]") as HTMLElement;
-    expect(row.className).toContain("min-h-11");
-    expect(document.querySelector("label")?.className).toContain("min-h-11");
-    expect(box().className).toContain("size-11");
+    expect(row.className).toContain("min-h-8");
+    expect(document.querySelector("label")?.className).toContain("min-h-8");
+    expect(box().getAttribute("data-size")).toBe("sm");
+    expect(box().className).toContain("size-4.5");
+    expect(box().className).toContain("after:-inset-[14px]");
   });
 
   it.each(longLabels)(

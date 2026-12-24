@@ -70,9 +70,27 @@ describe("FilterSidebar: the form", () => {
     render(element(locale));
     const apply = screen.getByRole("button", { name: copyOf(locale).apply });
     expect(apply.getAttribute("type")).toBe("submit");
-    expect(apply.className).toContain("min-h-11");
+    expect(apply.className).toContain("min-h-8");
+    expect(apply.className).toContain("after:-inset-y-[7px]");
     expect(apply.className).toContain("w-full");
-    expect(form().lastElementChild).toBe(apply);
+    const frame = slot("frame", form()) as HTMLElement;
+    const footer = slot("frame-footer", frame) as HTMLElement;
+    expect(frame.lastElementChild).toBe(footer);
+    expect(footer.contains(apply)).toBe(true);
+  });
+
+  it("supports optional card framing alongside the default ReUI Nova frame", () => {
+    const { rerender } = render(element("en"));
+    expect(form().getAttribute("data-framing")).toBe("frame");
+    expect(slot("frame", form())).not.toBeNull();
+    expect(slot("frame-panel", form())).not.toBeNull();
+    expect(slot("filter-sidebar-count", form())?.textContent).toBe(
+      String(panelOf("en").active?.filters.length),
+    );
+    rerender(element("en", { framing: "card" }));
+    expect(form().getAttribute("data-framing")).toBe("card");
+    expect(slot("card", form())).not.toBeNull();
+    expect(slot("card-footer", form())).not.toBeNull();
   });
 
   it("does not draw the count of results: that is the drawer's button", () => {

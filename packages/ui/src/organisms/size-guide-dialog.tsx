@@ -118,7 +118,15 @@ function SizeGuideDialog({
     <Dialog defaultOpen={defaultOpen === true} modal={modal ?? true}>
       <DialogTrigger
         data-slot="size-guide-trigger"
-        render={<Button variant="link" className={cn("px-2 underline", triggerClassName)} />}
+        render={
+          <Button
+            variant="link"
+            className={cn(
+              "px-1.5 text-xs font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground",
+              triggerClassName,
+            )}
+          />
+        }
       >
         {copy.open}
       </DialogTrigger>
@@ -126,10 +134,15 @@ function SizeGuideDialog({
         data-slot="size-guide"
         closeLabel={copy.close}
         initialFocus={defaultOpen === true ? takesFocusWhenOpenedByAReader : undefined}
-        className={cn("flex flex-col gap-4 motion-reduce:duration-0 sm:max-w-xl", popupClassName)}
+        className={cn(
+          "flex flex-col gap-4 rounded-xl bg-popover p-5 ring-1 ring-foreground/10 motion-reduce:duration-0 sm:max-w-xl",
+          popupClassName,
+        )}
       >
         <DialogHeader>
-          <DialogTitle className="wrap-anywhere">{copy.title}</DialogTitle>
+          <DialogTitle className="text-base font-semibold tracking-tight wrap-anywhere">
+            {copy.title}
+          </DialogTitle>
           <DialogDescription className="wrap-anywhere">{title}</DialogDescription>
         </DialogHeader>
         <ToggleGroup
@@ -157,22 +170,28 @@ function SizeGuideDialog({
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be keyboard-focusable (axe scrollable-region-focusable)
           tabIndex={0}
           aria-labelledby={captionId}
-          className="relative w-full overflow-x-auto rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          className="relative w-full overflow-x-auto rounded-lg border border-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <table data-slot="table" className="w-full caption-top text-sm">
-            <TableCaption id={captionId} className="mt-0 mb-2 text-start wrap-anywhere">
+            <TableCaption
+              id={captionId}
+              className="mt-0 border-b border-border bg-muted/30 px-3 py-2 text-start text-xs font-medium text-muted-foreground wrap-anywhere"
+            >
               {shown === "cm" ? copy.captionCm : copy.captionIn}
             </TableCaption>
-            <TableHeader>
+            <TableHeader className="bg-muted/40">
               <TableRow>
-                <TableHead scope="col" className="h-auto min-w-20 py-2 wrap-anywhere">
+                <TableHead
+                  scope="col"
+                  className="h-10 min-w-20 px-3 py-2 text-xs font-medium tracking-wide text-muted-foreground uppercase wrap-anywhere"
+                >
                   {copy.size}
                 </TableHead>
                 {rows.map((row) => (
                   <TableHead
                     key={row.id}
                     scope="col"
-                    className="h-auto min-w-20 py-2 wrap-anywhere"
+                    className="h-10 min-w-20 px-3 py-2 text-xs font-medium tracking-wide text-muted-foreground uppercase wrap-anywhere"
                   >
                     {row.label}
                   </TableHead>
@@ -182,13 +201,16 @@ function SizeGuideDialog({
             <TableBody>
               {sizes.map((size, index) => (
                 <TableRow key={size}>
-                  <TableHead scope="row" className="h-auto py-2 wrap-anywhere">
+                  <TableHead
+                    scope="row"
+                    className="h-10 px-3 py-2 font-medium text-foreground wrap-anywhere"
+                  >
                     {size}
                   </TableHead>
                   {rows.map((row) => {
                     const measure = row.cm[index];
                     return (
-                      <TableCell key={row.id} className="tabular-nums">
+                      <TableCell key={row.id} className="px-3 py-2.5 text-foreground tabular-nums">
                         {measure === undefined ? "" : formatMeasure(measure, shown, locale)}
                       </TableCell>
                     );
@@ -199,7 +221,7 @@ function SizeGuideDialog({
           </table>
         </div>
         {note === undefined ? null : (
-          <p data-slot="size-guide-note" className="text-sm wrap-anywhere text-muted-foreground">
+          <p data-slot="size-guide-note" className="text-xs wrap-anywhere text-muted-foreground">
             {note}
           </p>
         )}

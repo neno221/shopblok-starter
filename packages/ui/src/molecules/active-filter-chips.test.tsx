@@ -150,14 +150,13 @@ describe("ActiveFilterChips", () => {
       expect(document.querySelectorAll("[data-slot=chip]")).toHaveLength(filters.length);
     });
 
-    it("has a 44 px remove link in a chip that stays 32 px", () => {
+    it("has a compact remove link with a 44 px ::after hit area in a min-h-7 Nova chip", () => {
       setup();
       const remove = link("Remove Size: M");
-      expect(remove.className).toContain("size-11");
-      expect(remove.className).toContain("-my-1.5");
-      expect(remove.className).toContain("focus-visible:ring-ring");
-      expect(remove.className).not.toMatch(/ring-ring\//);
-      expect(remove.closest("[data-slot=chip]")?.className).toContain("min-h-8");
+      expect(remove.className).toContain("size-6");
+      expect(remove.className).toContain("after:-inset-[10px]");
+      expect(remove.className).toContain("focus-visible:ring-ring/50");
+      expect(remove.closest("[data-slot=chip]")?.className).toContain("min-h-7");
     });
 
     it("keeps its link out of any other link or button", () => {
@@ -184,12 +183,12 @@ describe("ActiveFilterChips", () => {
       expect(clear.getAttribute("aria-label")).toContain(clear.textContent);
     });
 
-    it("is a 44 px target with the ring at full strength", () => {
+    it("is a compact ghost sm target with a 44 px vertical hit area and Nova focus ring", () => {
       setup();
       const clear = link("Clear all filters");
-      expect(clear.className).toContain("min-h-11");
-      expect(clear.className).toContain("focus-visible:ring-ring");
-      expect(clear.className).not.toMatch(/ring-ring\//);
+      expect(clear.className).toContain("min-h-7");
+      expect(clear.className).toContain("after:-inset-y-[9px]");
+      expect(clear.className).toContain("focus-visible:ring-ring/50");
     });
   });
 
@@ -298,10 +297,11 @@ describe("ActiveFilterChips", () => {
         expect(chips[0]?.textContent).toContain(group);
         expect(chips[0]?.textContent).toContain(label);
         expect(chips[1]?.textContent).toBe(title);
-        // The remove links are 44 px and stay in the chip's row, however long the text.
+        // The remove links are compact 24 px with a 44 px hit area and stay in the chip's row.
         for (const remove of document.querySelectorAll("[data-slot=chip-remove]")) {
           expect(remove.className).toContain("shrink-0");
-          expect(remove.className).toContain("size-11");
+          expect(remove.className).toContain("size-6");
+          expect(remove.className).toContain("after:-inset-[10px]");
         }
       },
     );

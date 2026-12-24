@@ -52,7 +52,7 @@ function QuickViewCompact(props: QuickViewDialogProps) {
         initialFocus={defaultOpen === true ? takesFocusWhenOpenedByAReader : undefined}
         {...(finalFocus === undefined ? {} : { finalFocus })}
         className={cn(
-          "flex min-w-0 flex-col gap-0 overflow-hidden p-0 motion-reduce:duration-0 sm:max-w-xl",
+          "flex min-w-0 flex-col gap-0 overflow-hidden rounded-xl bg-popover p-0 ring-1 ring-foreground/10 motion-reduce:duration-0 sm:max-w-xl",
           props.popupClassName,
         )}
       >
@@ -68,8 +68,8 @@ function QuickViewCompact(props: QuickViewDialogProps) {
                   src={picture.src}
                   alt={picture.alt}
                   sizes={PICTURE_SIZES}
-                  radius="lg"
-                  className="absolute inset-0 aspect-auto h-full"
+                  radius="xl"
+                  className="absolute inset-0 aspect-auto h-full ring-1 ring-foreground/10"
                 />
               </div>
             )}

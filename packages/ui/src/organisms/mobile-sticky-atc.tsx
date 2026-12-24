@@ -135,7 +135,7 @@ function MobileStickyATC({
       data-slot="mobile-sticky-atc"
       data-status={status}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-(--z-sticky) max-h-[60dvh] overflow-y-auto overscroll-contain border-t border-border bg-background text-foreground",
+        "fixed inset-x-0 bottom-0 z-(--z-sticky) max-h-[60dvh] overflow-y-auto overscroll-contain border-t border-border bg-background/95 text-foreground shadow-md backdrop-blur-sm",
         !forceVisible && "md:hidden",
         className,
       )}
@@ -143,12 +143,19 @@ function MobileStickyATC({
       <div className="mx-auto flex w-full max-w-page min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-3">
           {image === undefined ? null : (
-            <Image src={image.src} alt="" sizes="48px" ratio="square" className="w-12 shrink-0" />
+            <Image
+              src={image.src}
+              alt=""
+              sizes="48px"
+              ratio="square"
+              radius="lg"
+              className="w-12 shrink-0 ring-1 ring-foreground/10"
+            />
           )}
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p
               data-slot="mobile-sticky-atc-title"
-              className="text-sm leading-snug font-medium wrap-anywhere"
+              className="text-sm leading-snug font-semibold tracking-tight wrap-anywhere"
             >
               {title}
             </p>
@@ -157,7 +164,7 @@ function MobileStickyATC({
               {choice.length === 0 ? null : (
                 <span
                   data-slot="mobile-sticky-atc-choice"
-                  className="min-w-0 text-sm text-muted-foreground wrap-anywhere"
+                  className="min-w-0 text-xs text-muted-foreground wrap-anywhere"
                 >
                   {formatList(choice, locale, "unit")}
                 </span>
@@ -170,6 +177,7 @@ function MobileStickyATC({
             <Button
               type="submit"
               form={formId}
+              size="lg"
               data-slot="mobile-sticky-atc-add"
               className="w-full max-w-full wrap-anywhere sm:w-auto"
             >
@@ -179,7 +187,10 @@ function MobileStickyATC({
             <a
               href={optionsHref}
               data-slot="mobile-sticky-atc-choose"
-              className={cn(buttonVariants(), "w-full max-w-full wrap-anywhere sm:w-auto")}
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "w-full max-w-full wrap-anywhere sm:w-auto",
+              )}
             >
               {words.choose}
             </a>

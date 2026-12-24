@@ -91,23 +91,26 @@ function GalleryZoom({
       initialFocus={startsOpen ? takesFocusWhenOpenedByAReader : undefined}
       onKeyDown={onKeyDown}
       className={cn(
-        "flex h-[calc(100dvh-2rem)] flex-col gap-3 p-3 motion-reduce:duration-0 sm:max-w-5xl",
+        "flex h-[calc(100dvh-2rem)] flex-col gap-3 rounded-xl bg-popover p-4 ring-1 ring-foreground/10 motion-reduce:duration-0 sm:max-w-5xl",
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <DialogTitle className="flex min-h-11 min-w-0 items-center text-sm wrap-anywhere">
+      <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+        <DialogTitle className="flex min-h-8 min-w-0 items-center text-sm font-semibold tracking-tight text-foreground wrap-anywhere">
           {formatMessage(copy.zoomTitle, { title }, locale)}
         </DialogTitle>
         <DialogClose
           data-slot="product-gallery-zoom-close"
-          render={<Button variant="ghost" size="icon" className="shrink-0" />}
+          render={<Button variant="ghost" size="icon-sm" className="shrink-0" />}
         >
           <Icon icon={XIcon} />
           <span className="sr-only">{copy.close}</span>
         </DialogClose>
       </div>
-      <div data-slot="product-gallery-zoom-stage" className="relative min-h-0 flex-1">
+      <div
+        data-slot="product-gallery-zoom-stage"
+        className="relative min-h-0 flex-1 overflow-hidden rounded-lg bg-muted/40"
+      >
         {picture === undefined ? null : (
           <Image
             src={picture.src}
@@ -122,7 +125,7 @@ function GalleryZoom({
       {several ? (
         <div
           data-slot="product-gallery-zoom-controls"
-          className="flex items-center justify-center gap-3"
+          className="flex items-center justify-center gap-3 border-t border-border pt-3"
         >
           <Button
             variant="outline"
@@ -131,7 +134,7 @@ function GalleryZoom({
             focusableWhenDisabled
             disabled={shown === 0}
             onClick={() => go(-1)}
-            className={ARROW}
+            className={cn(ARROW, "rounded-full")}
           >
             <Icon icon={ChevronLeftIcon} className="rtl:rotate-180" />
             <span className="sr-only">{copy.previous}</span>
@@ -139,7 +142,7 @@ function GalleryZoom({
           <p
             data-slot="product-gallery-zoom-position"
             role="status"
-            className="min-w-0 text-center text-sm text-muted-foreground tabular-nums"
+            className="min-w-0 text-center text-xs text-muted-foreground tabular-nums"
           >
             {position}
           </p>
@@ -150,7 +153,7 @@ function GalleryZoom({
             focusableWhenDisabled
             disabled={shown === last}
             onClick={() => go(1)}
-            className={ARROW}
+            className={cn(ARROW, "rounded-full")}
           >
             <Icon icon={ChevronRightIcon} className="rtl:rotate-180" />
             <span className="sr-only">{copy.next}</span>
