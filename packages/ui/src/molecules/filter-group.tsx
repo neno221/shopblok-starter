@@ -207,7 +207,7 @@ function OptionList({
             <ChevronDownIcon aria-hidden="true" className="size-3.5 group-open/more:rotate-180" />
             <VisuallyHidden>, {facet.label}</VisuallyHidden>
           </summary>
-          {list(rest)}
+          <div className="hidden group-open/more:block">{list(rest)}</div>
         </details>
       ) : null}
     </>

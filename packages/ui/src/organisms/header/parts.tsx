@@ -114,7 +114,7 @@ const STILL_SHEET = "[--bleed:0px] duration-0";
 /** The classes of every variant's `<header>` but the transparent one's: sticky or not, and its rule. */
 function headerClass(sticky: boolean, className?: string): string {
   return cn(
-    "w-full border-b border-border bg-background text-foreground",
+    "w-full border-b border-border bg-background text-foreground max-lg:[&>div:not([data-slot=header-bar])]:py-2 [&>[data-slot=header-bar]>div]:py-2",
     sticky ? "sticky top-0 z-(--z-header)" : "relative z-(--z-header)",
     className,
   );

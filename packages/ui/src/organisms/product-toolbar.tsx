@@ -72,7 +72,7 @@ function ViewToggle({
       role="group"
       aria-label={copy.view}
       data-slot="product-toolbar-view"
-      className="flex shrink-0 gap-1"
+      className="flex shrink-0 gap-3"
     >
       {choices.map((choice) => (
         <NextLink

@@ -149,12 +149,14 @@ describe("SearchField", () => {
       expect(document.activeElement).toBe(box());
     });
 
-    it("is a compact Nova icon button with ::after hit area, not a submit", () => {
+    it("is a compact Nova icon button with ::after hit area clear of the input, not a submit", () => {
       setup("en", "hoodie");
       const clear = clearButton() as HTMLElement;
       expect(clear.className).toMatch(/(?:^|\s)(?:size-8|size-7|size-6)(?:\s|$)/);
       expect(clear.getAttribute("type")).toBe("button");
       expect(clear.className).toContain("focus-visible:ring-ring");
+      expect(clear.parentElement?.className).toContain("ps-2");
+      expect(clear.parentElement?.className).toContain("has-[>button]:me-0");
     });
 
     it("starts again from a new query the server sends", () => {

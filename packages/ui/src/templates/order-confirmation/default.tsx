@@ -60,9 +60,9 @@ function OrderConfirmationDefault(props: OrderConfirmationTemplateProps) {
           defaultOpen
           prefetch={prefetch}
           className={cn(
-            "rounded-none border-0 bg-transparent p-0 ring-0",
+            "-mx-6 rounded-none border-0 bg-transparent p-0 ring-0 sm:-mx-8 [&>*]:px-6 sm:[&>*]:px-8",
             receiptSquareItemsClass,
-            "[&_[data-slot=order-summary-rows]]:-mx-6 [&_[data-slot=order-summary-rows]]:border-y [&_[data-slot=order-summary-rows]]:border-border [&_[data-slot=order-summary-rows]]:bg-muted/30 [&_[data-slot=order-summary-rows]]:px-6 [&_[data-slot=order-summary-rows]]:py-4 sm:[&_[data-slot=order-summary-rows]]:-mx-8 sm:[&_[data-slot=order-summary-rows]]:px-8",
+            "[&_[data-slot=order-summary-rows]]:border-y [&_[data-slot=order-summary-rows]]:border-border [&_[data-slot=order-summary-rows]]:bg-muted/30 [&_[data-slot=order-summary-rows]]:py-4",
           )}
         />
         <OrderTimeline

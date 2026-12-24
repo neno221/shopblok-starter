@@ -62,7 +62,7 @@ function ChosenCount({
         variant="secondary"
         size="sm"
         aria-hidden="true"
-        className="h-4.5 px-1.5 text-[0.625rem] tabular-nums"
+        className="min-h-5 px-1.5 text-[0.625rem] leading-none tabular-nums"
       >
         {formatNumber(count, locale)}
       </Badge>
@@ -100,7 +100,7 @@ function PopoverFilters({
       data-orientation={orientation}
       className={cn(
         "flex min-w-0",
-        rail ? "flex-col items-stretch gap-0.5" : "flex-wrap items-center gap-2",
+        rail ? "flex-col items-stretch gap-3.5" : "flex-wrap items-center gap-x-2 gap-y-3.5",
         className,
       )}
     >
@@ -301,7 +301,7 @@ function InlineFilters({ action, groups, params, active, copy, locale, prefetch 
   return (
     <details
       data-slot="filter-inline"
-      className="group/inline relative flex min-w-0 flex-col gap-[3px] rounded-xl border border-border bg-muted/50 p-[3px] [--frame-panel-border-color:var(--border)] [--frame-panel-bg:var(--card)] [--frame-panel-px:1rem] [--frame-panel-py:1rem] [--frame-panel-radius:calc(var(--radius-xl)-0.1875rem-1px)]"
+      className="group/inline relative min-w-0 rounded-xl border border-border bg-muted/50 p-[3px] [--frame-panel-border-color:var(--border)] [--frame-panel-bg:var(--card)] [--frame-panel-px:1rem] [--frame-panel-py:1rem] [--frame-panel-radius:calc(var(--radius-xl)-0.1875rem-1px)]"
     >
       <summary className="relative flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold tracking-tight outline-none after:absolute after:inset-x-0 after:-inset-y-[4px] after:content-[''] hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
         <Icon icon={SlidersHorizontalIcon} className="text-muted-foreground" />
@@ -318,7 +318,7 @@ function InlineFilters({ action, groups, params, active, copy, locale, prefetch 
             variant="secondary"
             size="sm"
             aria-hidden="true"
-            className="h-4.5 px-1.5 text-[0.625rem] tabular-nums"
+            className="min-h-5 px-1.5 text-[0.625rem] leading-none tabular-nums"
           >
             {formatNumber(count, locale)}
           </Badge>
@@ -333,7 +333,7 @@ function InlineFilters({ action, groups, params, active, copy, locale, prefetch 
         method="get"
         aria-label={copy.sidebar.title}
         data-slot="filter-inline-form"
-        className="flex min-w-0 flex-col gap-[3px]"
+        className="mt-[3px] hidden min-w-0 flex-col gap-[3px] group-open/inline:flex"
       >
         <HiddenParams params={params} />
         <FramePanel className="grid min-w-0 gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -343,7 +343,7 @@ function InlineFilters({ action, groups, params, active, copy, locale, prefetch 
             </div>
           ))}
         </FramePanel>
-        <FrameFooter className="flex-row flex-wrap items-center justify-end gap-2 px-3 py-2">
+        <FrameFooter className="flex-row flex-wrap items-center justify-end gap-x-2 gap-y-3.5 px-3 py-2">
           {active === undefined ? null : (
             <NextLink
               href={active.clearHref as LinkHref}

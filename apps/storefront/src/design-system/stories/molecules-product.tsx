@@ -509,7 +509,7 @@ const wishlistToggleStates: readonly DsState[] = [
     description: "High-contrast chip placed at the top-end corner over a product image.",
     render: (ctx) => (
       <div className="relative size-44 overflow-hidden rounded-lg bg-foreground/80">
-        <div className="absolute end-1.5 top-1.5 flex items-center gap-1">
+        <div className="absolute end-2 top-2 flex items-center gap-4">
           <WishlistToggle
             productTitle={fixtures(ctx).product.title}
             pressed={false}

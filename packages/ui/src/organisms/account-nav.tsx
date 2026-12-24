@@ -49,7 +49,7 @@ function AccountNav({
       className={cn("flex min-w-0 flex-col gap-2", className)}
       {...props}
     >
-      <ul role="list" className="flex min-w-0 flex-wrap gap-2 md:flex-col md:gap-1">
+      <ul role="list" className="flex min-w-0 flex-wrap gap-2 md:flex-col md:gap-0">
         {items.map((item) => {
           const here = item.id === current;
           return (
@@ -60,7 +60,7 @@ function AccountNav({
                 aria-current={here ? "page" : undefined}
                 data-slot="account-nav-link"
                 className={cn(
-                  "flex min-h-11 max-w-full items-center rounded-full border border-border px-4 text-sm leading-snug wrap-anywhere text-muted-foreground no-underline outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-8 md:rounded-lg md:border-transparent md:px-2.5 md:py-1.5",
+                  "flex min-h-11 max-w-full items-center rounded-full border border-border px-4 text-sm leading-snug wrap-anywhere text-muted-foreground no-underline outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:rounded-lg md:border-transparent md:px-2.5 md:py-1.5",
                   here &&
                     "border-primary bg-muted font-semibold text-foreground md:border-transparent",
                 )}

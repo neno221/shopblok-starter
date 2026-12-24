@@ -99,7 +99,7 @@ const statusEventKeys = {
   keyof Messages["organisms"]["orderTimeline"]["events"]
 >;
 
-/** Solid Nova status pill derived from the order's latest timeline event. */
+/** Nova status pill derived from the order's latest timeline event. */
 function ReceiptStatusPill({
   order,
   copy,
@@ -110,7 +110,7 @@ function ReceiptStatusPill({
   return (
     <Badge
       data-slot="order-confirmation-badge"
-      variant={canceled ? "destructive-solid" : "success"}
+      variant={canceled ? "destructive-solid" : "success-light"}
       radius="full"
       size="sm"
     >

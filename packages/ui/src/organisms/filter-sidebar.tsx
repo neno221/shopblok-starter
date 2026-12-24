@@ -104,7 +104,7 @@ function FilterSidebar({
         size="sm"
         aria-hidden="true"
         data-slot="filter-sidebar-count"
-        className="h-4.5 shrink-0 px-1.5 text-[0.625rem] tabular-nums"
+        className="min-h-5 shrink-0 px-1.5 text-[0.625rem] leading-none tabular-nums"
       >
         {formatNumber(activeCount, locale)}
       </Badge>
@@ -167,7 +167,7 @@ function FilterSidebar({
             {chipsBlock}
             {fieldsNode}
           </CardContent>
-          <CardFooter className="flex-col items-stretch gap-1.5 px-3 py-2.5">
+          <CardFooter className="flex-col items-stretch gap-3.5 px-3 py-2.5">
             {applyButton}
             {clearFooterLink}
           </CardFooter>
@@ -182,7 +182,7 @@ function FilterSidebar({
             {chipsBlock}
             {fieldsNode}
           </FramePanel>
-          <FrameFooter className="gap-1.5 px-2.5 py-2">
+          <FrameFooter className="gap-3.5 px-2.5 py-2">
             {applyButton}
             {clearFooterLink}
           </FrameFooter>

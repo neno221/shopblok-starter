@@ -202,7 +202,7 @@ function AnnouncementBarClient({
       }}
       className={cn("@container w-full", styles.bar, className)}
     >
-      <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-4 gap-y-2 px-3 @lg:px-6">
+      <div className="mx-auto flex min-h-11 w-full max-w-page flex-wrap items-center gap-x-4 gap-y-4 px-3 py-2.5 @lg:px-6">
         <div
           data-slot="announcement-bar-messages"
           aria-live={several ? (running ? "off" : "polite") : undefined}

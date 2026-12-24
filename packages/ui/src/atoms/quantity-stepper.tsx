@@ -1,6 +1,7 @@
 // Vendored from ReUI (`@reui/number-field`, shadcn CLI 4.21.4, style base-vega), 2026-10-16. MIT,
 // see packages/ui/NOTICE.md. Edited (ReUI Nova overhaul): compact ButtonGroup-style stepper with
-// `default` (`h-8`) and `sm` (`h-7`) heights, logical `border-e`/`border-s` dividers,
+// `h-8` (32 px) height using `ring-1 ring-border` so the input never shrinks below 32 px,
+// `default` (`w-8`) and `sm` (`w-7`) button widths, logical `border-e`/`border-s` dividers,
 // `rounded-lg`, `ring-ring/50`, `aria-invalid` ring, and outer non-overlapping `::after` 44 × 44 px
 // hit areas (no overlap with the center input); accessible labels required; Lucide icons; light only.
 "use client";
@@ -16,7 +17,7 @@ type QuantityStepperProps = Omit<NumberFieldPrimitive.Root.Props, "children" | "
   decrementLabel: string;
   /** The plus button's accessible name ("Increase quantity"). */
   incrementLabel: string;
-  /** Visual height: `default` (32 px) or `sm` (28 px). */
+  /** Button width density (`default` 32 px or `sm` 28 px); input height stays 32 px. */
   size?: "sm" | "default";
 };
 
@@ -45,10 +46,7 @@ function QuantityStepper({
     >
       <NumberFieldPrimitive.Group
         data-slot="quantity-stepper-group"
-        className={cn(
-          "relative flex w-fit max-w-full items-center justify-between rounded-lg border border-border bg-background transition-colors has-[:focus-visible]:border-ring has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50",
-          isSmall ? "h-7" : "h-8",
-        )}
+        className="relative flex h-8 w-fit max-w-full items-center justify-between rounded-lg bg-background ring-1 ring-border transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50"
       >
         <NumberFieldPrimitive.Decrement
           data-slot="quantity-stepper-decrement"
@@ -56,11 +54,11 @@ function QuantityStepper({
           className={cn(
             stepButton,
             "rounded-s-lg border-e border-border",
-            // Padding box inside bordered group: default is 31 × 30 px (+13 start, +7 y = 44 × 44);
-            // sm is 27 × 26 px (+17 start, +9 y = 44 × 44). Extends outward only to avoid the input.
+            // Padding box inside ring-framed h-8 group: default is 31 × 32 px (+13 start, +6 y = 44 × 44);
+            // sm is 27 × 32 px (+17 start, +6 y = 44 × 44). Extends outward only to avoid the input.
             isSmall
-              ? "w-7 after:-inset-y-[9px] after:-start-[17px] after:end-0 [&_svg]:size-3.5"
-              : "w-8 after:-inset-y-[7px] after:-start-[13px] after:end-0 [&_svg]:size-4",
+              ? "w-7 after:-inset-y-[6px] after:-start-[17px] after:end-0 [&_svg]:size-3.5"
+              : "w-8 after:-inset-y-[6px] after:-start-[13px] after:end-0 [&_svg]:size-4",
           )}
         >
           <MinusIcon aria-hidden="true" />
@@ -77,8 +75,8 @@ function QuantityStepper({
             stepButton,
             "rounded-e-lg border-s border-border",
             isSmall
-              ? "w-7 after:-inset-y-[9px] after:start-0 after:-end-[17px] [&_svg]:size-3.5"
-              : "w-8 after:-inset-y-[7px] after:start-0 after:-end-[13px] [&_svg]:size-4",
+              ? "w-7 after:-inset-y-[6px] after:start-0 after:-end-[17px] [&_svg]:size-3.5"
+              : "w-8 after:-inset-y-[6px] after:start-0 after:-end-[13px] [&_svg]:size-4",
           )}
         >
           <PlusIcon aria-hidden="true" />

@@ -338,7 +338,7 @@ function WishlistGridItems({
                   href={item.href as LinkHref}
                   prefetch={prefetch}
                   data-slot="wishlist-item-title"
-                  className="inline-flex min-h-8 items-center text-sm leading-snug font-medium text-foreground no-underline hover:underline"
+                  className="relative inline-flex min-h-8 items-center text-sm leading-snug font-medium text-foreground no-underline after:absolute after:inset-x-0 after:-inset-y-[6px] after:content-[''] hover:underline"
                 >
                   <span className="wrap-anywhere">{item.title}</span>
                 </NextLink>
@@ -420,7 +420,7 @@ function WishlistListItems({
                   href={item.href as LinkHref}
                   prefetch={prefetch}
                   data-slot="wishlist-item-title"
-                  className="inline-flex min-h-8 items-center text-sm leading-snug font-medium text-foreground no-underline hover:underline"
+                  className="relative inline-flex min-h-8 items-center text-sm leading-snug font-medium text-foreground no-underline after:absolute after:inset-x-0 after:-inset-y-[6px] after:content-[''] hover:underline"
                 >
                   <span className="wrap-anywhere">{item.title}</span>
                 </NextLink>

@@ -94,7 +94,7 @@ describe("PriceRange", () => {
     it("sets the thumbs apart enough for the 44 px hit areas to stay inside the column", () => {
       setup();
       const slider = document.querySelector("[data-slot=slider]") as HTMLElement;
-      expect(slider.parentElement?.className).toContain("px-4");
+      expect(slider.parentElement?.className).toContain("px-6");
     });
 
     it("makes the hidden range inputs as big as the thumb's 44 px hit area, centered identically in LTR and RTL (LOG-21)", () => {

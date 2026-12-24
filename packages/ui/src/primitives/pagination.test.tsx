@@ -117,19 +117,23 @@ describe("Pagination", () => {
     }
   });
 
-  it("uses Nova sizing with a 44 px vertical hit area and no horizontal overlap (D32)", () => {
+  it("uses Nova sizing with 44 px hit areas and 14 px gap for zero overlap (D32)", () => {
     render(<Pages />);
+    expect(document.querySelector("[data-slot=pagination-content]")?.className).toContain(
+      "gap-3.5",
+    );
     const [previous, one, two, nine, next] = screen.getAllByRole("link");
     for (const link of [one, two, nine]) {
       expect(link?.className).toContain("min-h-8");
       expect(link?.className).toContain("min-w-8");
       expect(link?.className).toContain("rounded-lg");
-      expect(link?.className).toContain("after:inset-x-0");
+      expect(link?.className).toContain("after:-inset-x-[7px]");
       expect(link?.className).toContain("after:-inset-y-[7px]");
     }
     for (const link of [previous, next]) {
       expect(link?.className).toContain("min-h-8");
       expect(link?.className).toContain("min-w-11");
+      expect(link?.className).toContain("after:-inset-x-[7px]");
       expect(link?.className).toContain("after:-inset-y-[7px]");
     }
     expect(document.querySelector("[data-slot=pagination-ellipsis]")?.className).toContain(

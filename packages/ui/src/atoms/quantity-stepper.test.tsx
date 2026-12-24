@@ -19,24 +19,29 @@ describe("QuantityStepper", () => {
     const plus = screen.getByRole("button", { name: "Increase quantity" });
     expect((input as HTMLInputElement).value).toBe("2");
     expect(group?.className).toContain("h-8");
+    expect(group?.className).toContain("ring-1");
+    expect(group?.className).not.toMatch(/(?:^|\s)border(?:\s|$)/);
     expect(minus.className).toContain("w-8");
+    expect(minus.className).toContain("after:-inset-y-[6px]");
     expect(minus.className).toContain("after:-start-[13px]");
     expect(minus.className).toContain("after:end-0");
     expect(plus.className).toContain("w-8");
+    expect(plus.className).toContain("after:-inset-y-[6px]");
     expect(plus.className).toContain("after:start-0");
     expect(plus.className).toContain("after:-end-[13px]");
   });
 
-  it("supports the compact sm size (28 px) with outer 44 px ::after hit areas", () => {
+  it("supports the compact sm button width (28 px) while keeping h-8 input height and outer 44 px ::after hit areas", () => {
     render(<QuantityStepper {...labels} size="sm" defaultValue={1} />);
     const group = document.querySelector("[data-slot=quantity-stepper-group]");
     const minus = screen.getByRole("button", { name: "Decrease quantity" });
     const plus = screen.getByRole("button", { name: "Increase quantity" });
-    expect(group?.className).toContain("h-7");
+    expect(group?.className).toContain("h-8");
     expect(minus.className).toContain("w-7");
-    expect(minus.className).toContain("after:-inset-y-[9px]");
+    expect(minus.className).toContain("after:-inset-y-[6px]");
     expect(minus.className).toContain("after:-start-[17px]");
     expect(plus.className).toContain("w-7");
+    expect(plus.className).toContain("after:-inset-y-[6px]");
     expect(plus.className).toContain("after:-end-[17px]");
   });
 

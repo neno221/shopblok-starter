@@ -40,9 +40,9 @@ const badgeVariants = cva(
         "invert-outline": "border-invert/30 bg-transparent text-invert",
       },
       size: {
-        xs: "min-h-4 min-w-4 gap-0.5 px-1 py-px text-[0.625rem] leading-none [&>svg]:size-2.5!",
-        sm: "min-h-4.5 min-w-4.5 gap-1 px-1.5 py-px text-[0.6875rem] leading-none [&>svg]:size-3!",
-        default: "min-h-5 min-w-5 gap-1 px-1.5 py-0.5 text-xs leading-none [&>svg]:size-3!",
+        xs: "min-h-4.5 min-w-4.5 gap-0.5 px-1 py-px text-[0.625rem] leading-none [&>svg]:size-2.5!",
+        sm: "min-h-5 min-w-5 gap-1 px-1.5 py-px text-[0.6875rem] leading-none [&>svg]:size-3!",
+        default: "min-h-5 min-w-5 gap-1 px-1.5 py-px text-xs leading-none [&>svg]:size-3!",
         lg: "min-h-6 min-w-6 gap-1.5 px-2 py-0.5 text-xs [&>svg]:size-3.5!",
         xl: "min-h-7 min-w-7 gap-1.5 px-2.5 py-0.5 text-sm [&>svg]:size-4!",
       },

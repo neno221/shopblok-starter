@@ -47,7 +47,7 @@ function CategoryShowcaseBanner({
                 href={tile.href as LinkHref}
                 prefetch={prefetch}
                 data-slot="category-tile"
-                className="group relative isolate flex aspect-[16/9] min-h-64 flex-col justify-end overflow-hidden rounded-xl bg-muted p-4 ring-1 ring-foreground/10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:p-6"
+                className="group relative isolate flex aspect-[16/9] min-h-64 w-full min-w-0 flex-col justify-end overflow-hidden rounded-xl bg-muted p-4 ring-1 ring-foreground/10 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:p-6"
               >
                 {tile.image === undefined ? null : (
                   <Image
@@ -67,7 +67,7 @@ function CategoryShowcaseBanner({
                     overlayTokens,
                   )}
                 >
-                  <span>{tile.label}</span>
+                  <span className="min-w-0">{tile.label}</span>
                   <ArrowRightIcon
                     aria-hidden="true"
                     className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none rtl:rotate-180 rtl:group-hover:-translate-x-0.5"

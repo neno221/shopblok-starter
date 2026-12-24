@@ -42,9 +42,9 @@ describe("Badge", () => {
   it("supports size and radius axes (defaulting to full pill)", () => {
     expect(badgeVariants({})).toContain("rounded-full");
     expect(badgeVariants({ radius: "default" })).toContain("rounded-sm");
-    expect(badgeVariants({ size: "xs" })).toContain("min-h-4");
+    expect(badgeVariants({ size: "xs" })).toContain("min-h-4.5");
     expect(badgeVariants({ size: "xs" })).toContain("leading-none");
-    expect(badgeVariants({ size: "sm" })).toContain("min-h-4.5");
+    expect(badgeVariants({ size: "sm" })).toContain("min-h-5");
     expect(badgeVariants({ size: "sm" })).toContain("leading-none");
     expect(badgeVariants({ size: "default" })).toContain("leading-none");
     expect(badgeVariants({ size: "lg" })).toContain("min-h-6");

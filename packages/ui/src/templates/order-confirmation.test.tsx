@@ -255,4 +255,18 @@ describe("the receipt's layouts (T86)", () => {
     renderConfirmation("en", { variant: "compact", ...withoutCity() });
     expect(row()).toBe(page.order.shippingMethod.name);
   });
+
+  it("uses success-light on receipt status pill and moves full-bleed margins off order-summary-rows", () => {
+    const { unmount } = renderConfirmation("en", { variant: "default" });
+    expect(slot("order-confirmation-badge")?.className).toContain("bg-success/10");
+    expect(slot("order-confirmation-badge")?.className).toContain("text-success-foreground");
+    expect(slot("order-summary")?.className).toContain("-mx-6");
+    expect(slot("order-summary")?.className).not.toContain("[&_[data-slot=order-summary-rows]]:-mx-6");
+    unmount();
+
+    renderConfirmation("en", { variant: "next-steps" });
+    expect(slot("order-confirmation-badge")?.className).toContain("bg-success/10");
+    expect(slot("order-summary")?.className).toContain("-mx-6");
+    expect(slot("order-summary")?.className).not.toContain("[&_[data-slot=order-summary-rows]]:-mx-6");
+  });
 });

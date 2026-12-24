@@ -36,22 +36,22 @@ function ProductCardHorizontal({
     <CardRoot
       product={product}
       variant="horizontal"
-      className={cn("flex flex-col rounded-xl", className)}
+      className={cn("@container flex flex-col rounded-xl", className)}
       {...props}
     >
-      <Card className="flex-row items-start gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:gap-5 sm:p-5">
+      <Card className="flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10 @xs:flex-row @xs:items-start @md:gap-5 @md:p-5">
         <CardMedia
           product={product}
           sizes={sizes}
           aspect="tall"
           radius="md"
-          className="w-28 shrink-0 sm:w-36"
+          className="w-28 max-w-full shrink-0 @md:w-36"
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex w-full min-w-0 flex-1 flex-col gap-2">
           {actions === undefined ? (
             <CardBadges badges={cardBadges(product, copy.card)} />
           ) : (
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <CardBadges badges={cardBadges(product, copy.card)} />
               <div
                 data-slot="product-card-actions"

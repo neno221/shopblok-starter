@@ -125,7 +125,7 @@ function FilterDrawerClient({
             size="sm"
             data-slot="filter-drawer-count"
             aria-hidden="true"
-            className="h-4.5 px-1.5 text-[0.625rem] tabular-nums"
+            className="min-h-5 px-1.5 text-[0.625rem] leading-none tabular-nums"
           >
             {chosen.badge}
           </Badge>

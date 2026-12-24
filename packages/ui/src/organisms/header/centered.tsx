@@ -37,7 +37,7 @@ function HeaderCentered(props: HeaderProps) {
       >
         <div
           data-slot="header-row"
-          className="mx-auto grid w-full max-w-page grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-x-2 px-2 py-1 sm:px-4 lg:flex lg:flex-col lg:gap-y-1 lg:px-6 lg:py-2"
+          className="mx-auto grid w-full max-w-page grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-x-2 px-2 py-2 sm:px-4 lg:flex lg:flex-col lg:gap-y-2 lg:px-6 lg:py-2"
         >
           <HeaderMenuButton
             header={props}

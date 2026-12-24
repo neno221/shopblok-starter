@@ -30,11 +30,11 @@
 //   next Tab would have gone (`focusAfter`, T35), before the tray is removed. "Remove all" does the
 //   same. The move waits for the products to change, because the page owns them and may remove one
 //   a moment later (a server action); a change that does not remove the product gives the move up.
-// - Layout. Each item is one link (picture and title) and, beside it, the remove button: never a
-//   control inside the link. Under `sm` an item is a column 5 rem wide, the picture over its title,
-//   with the remove button over the picture's corner (a 44 px button with a smaller disc inside it,
-//   so it does not cover the picture), because a phone's window is short: the cells are as many as
-//   `max`, one row. From `sm` an item is a row (a 56 px picture, the title beside it, the button at
+// - Layout. Each item is one link (picture and title) and, beside or below it, the remove button:
+//   never a control inside or overlapping the link. Under `sm` an item is a column up to 5 rem wide,
+//   the picture over its title, with the remove button centered below it on a 10 px gap so its 44 px
+//   hit box stays disjoint from the link and adjacent columns; the cells are as many as `max`, one
+//   row. From `sm` an item is a row (a 56 px picture, the title beside it, the button at the end on
 //   the end), two to a row up to `lg`, and from `lg` the cells share the row with the actions, each
 //   at most 16 rem. Titles wrap at any width and in any language (`wrap-anywhere`) and are never
 //   cut; the pictures and the cells shrink rather than widen the page. The empty slots are
@@ -176,7 +176,7 @@ function CompareTray({
         <ul
           data-slot="compare-tray-items"
           className={cn(
-            "grid min-h-0 min-w-0 content-start gap-x-2 gap-y-3 overflow-y-auto overscroll-contain max-sm:-mt-2 max-sm:-me-2 max-sm:pt-2 max-sm:pe-2 sm:gap-3 lg:max-h-full",
+            "grid min-h-0 w-full min-w-0 content-start gap-x-2 gap-y-3 overflow-y-auto overscroll-contain max-sm:pb-2.5 sm:gap-3 lg:max-h-full",
             columnsFor(max),
           )}
         >
@@ -185,7 +185,7 @@ function CompareTray({
               key={item.id}
               data-slot="compare-tray-item"
               data-item-id={item.id}
-              className="relative flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-1 sm:rounded-lg sm:border sm:border-border sm:bg-card sm:p-2"
+              className="relative flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3 sm:rounded-lg sm:border sm:border-border sm:bg-card sm:p-2 sm:pe-3"
             >
               <Link
                 href={item.href as LinkHref}
@@ -222,7 +222,7 @@ function CompareTray({
                 data-slot="compare-tray-remove"
                 data-item-id={item.id}
                 onClick={() => remove(index)}
-                className="relative z-10 rounded-full bg-background/95 shadow-xs hover:bg-muted max-sm:absolute max-sm:-end-2 max-sm:-top-2 sm:shrink-0"
+                className="relative z-10 rounded-full bg-background/95 shadow-xs hover:bg-muted max-sm:self-center sm:shrink-0"
               >
                 <XIcon className="size-3.5" />
               </IconButton>

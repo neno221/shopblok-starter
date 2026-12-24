@@ -2,9 +2,9 @@
 // see packages/ui/NOTICE.md. Edited for ReUI Nova (and SETUP.md "Primitives (T31)"): every string a
 // reader sees or hears is a required `label` prop in the page's language; `PaginationLink` is a
 // plain `<a>` with `buttonVariants`; visual sizing follows Nova (`min-h-8 min-w-8 rounded-lg`,
-// `size-8` ellipsis, `gap-0.5` content) with a 44 px vertical hit area on each link
-// (`after:inset-x-0 after:-inset-y-[7px]`: 30 px padding box + 14 px = 44 px, avoiding horizontal
-// overlap between adjacent links, D32); the current page is the filled `default` variant; padding
+// `size-8` ellipsis, `gap-3.5` content) with a 44 px hit area on each link
+// (`after:-inset-x-[7px] after:-inset-y-[7px]`: 30 px padding box + 14 px = 44 px, leaving 2 px
+// clearance within the 14 px gap on both axes, D32); the current page is the filled `default` variant; padding
 // is logical (`ps-2!`, `pe-2!`), and the chevrons turn with `rtl:rotate-180`. No "use client".
 import type * as React from "react";
 import type { VariantProps } from "class-variance-authority";
@@ -34,7 +34,7 @@ function PaginationContent({ className, ...props }: React.ComponentProps<"ul">) 
   return (
     <ul
       data-slot="pagination-content"
-      className={cn("flex items-center gap-0.5", className)}
+      className={cn("flex items-center gap-3.5", className)}
       {...props}
     />
   );
@@ -64,7 +64,7 @@ function PaginationLink({
       data-active={isActive}
       className={cn(
         buttonVariants({ variant: isActive ? "default" : "ghost", size: isIcon ? "default" : size }),
-        "relative min-h-8 min-w-8 rounded-lg after:absolute after:inset-x-0 after:-inset-y-[7px] after:content-['']",
+        "relative min-h-8 min-w-8 rounded-lg after:absolute after:-inset-x-[7px] after:-inset-y-[7px] after:content-['']",
         isIcon && "gap-0 px-0",
         className,
       )}

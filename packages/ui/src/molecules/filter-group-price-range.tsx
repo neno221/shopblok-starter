@@ -108,12 +108,13 @@ function PriceRange({
   return (
     <div data-slot="filter-range" className="flex min-w-0 flex-col gap-2.5">
       {max > min ? (
-        // The Nova thumbs' 44 px hit areas reach 17 px past the 10 px padding box at the track
-        // ends: `px-4` keeps them inside the column. A thumb's hidden `<input type="range">` is
-        // sized to the 12 px thumb (`size-3`), which the design-system check would read as a small
-        // control: `-inset-[17px]!` mirrors the thumb's own `after:-inset-[17px]` so the 44 px box
-        // is centered identically in both LTR and RTL, still clipped away and out of pointer reach.
-        <div className="px-4">
+        // The Nova thumbs' 44 px hit areas reach 22 px from the thumb center (5 px half padding
+        // box + 17 px outset) at the track ends: `px-6` (24 px) keeps them inside the column. A
+        // thumb's hidden `<input type="range">` is sized to the 12 px thumb (`size-3`), which the
+        // design-system check would read as a small control: `-inset-[17px]!` mirrors the thumb's
+        // own `after:-inset-[17px]` so the 44 px box is centered identically in both LTR and RTL,
+        // still clipped away and out of pointer reach.
+        <div className="px-6">
           <Slider
             className="[&_[data-slot=slider-thumb]>input]:-inset-[17px]! [&_[data-slot=slider-thumb]>input]:size-11!"
             // Whole bounds, so steps of 1 land on both ends with fractional prices (19.99): the

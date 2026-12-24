@@ -354,7 +354,7 @@ function BuyBox({
           >
             {copy.quantityStepper.label}
           </label>
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-4">
             <div data-slot="buy-box-quantity" className="shrink-0">
               <QuantityStepper
                 id={ids.quantity}

@@ -309,7 +309,10 @@ describe("CompareTray", () => {
       for (const button of removeButtons()) {
         expect(button.closest("a")).toBeNull();
         expect(button.querySelector("a, button")).toBeNull();
+        expect(tokens(button)).not.toContain("max-sm:absolute");
       }
+      expect(tokens(slot("compare-tray-items"))).toContain("w-full");
+      expect(tokens(slot("compare-tray-items"))).not.toContain("max-sm:-me-2");
     });
 
     it("name each remove button with its product, so that four of them are four things", () => {

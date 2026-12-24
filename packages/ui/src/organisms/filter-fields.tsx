@@ -99,7 +99,7 @@ function DisclosureFields({
                     size="sm"
                     aria-hidden="true"
                     data-slot="filter-disclosure-count"
-                    className="h-4.5 px-1.5 text-[0.625rem] tabular-nums"
+                    className="min-h-5 px-1.5 text-[0.625rem] leading-none tabular-nums"
                   >
                     {formatNumber(count, locale)}
                   </Badge>
@@ -110,7 +110,7 @@ function DisclosureFields({
                 />
               </span>
             </summary>
-            <div className="pb-3 text-sm">
+            <div className="hidden pb-3 text-sm group-open/filter:block">
               <FilterGroup facet={group} copy={copy} locale={locale} hideLegend />
             </div>
           </details>

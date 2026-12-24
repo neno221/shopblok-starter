@@ -32,6 +32,8 @@ describe("SizePill", () => {
     );
     const pill = screen.getByRole("button", { name: /^XL\s*,\s*Unavailable$/ });
     expect(pill.className).toContain("data-unavailable:line-through");
+    expect(pill.className).toContain("data-unavailable:not-data-selected:border-dashed");
+    expect(pill.className).not.toContain("opacity-45");
     expect(pill.getAttribute("data-unavailable")).toBe("");
     await user.tab();
     expect(document.activeElement).toBe(pill);

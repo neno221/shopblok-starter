@@ -118,7 +118,7 @@ function OrderTable({
       prefetch={prefetch}
       aria-label={formatMessage(copy.viewLabel, { number: number(order) }, locale)}
       data-slot="order-table-view"
-      className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-w-full")}
+      className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-11 max-w-full")}
     >
       <span className="min-w-0 wrap-anywhere">{copy.view}</span>
     </NextLink>
@@ -184,7 +184,7 @@ function OrderTable({
                 <TableCell className="px-4 py-3 text-end whitespace-nowrap tabular-nums">
                   {total(order)}
                 </TableCell>
-                <TableCell className="px-4 py-3 text-end">{view(order)}</TableCell>
+                <TableCell className="min-w-16 px-4 py-3 text-end">{view(order)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
