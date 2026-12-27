@@ -22,7 +22,7 @@ describe("InputGroup", () => {
     expect(source.split('"use client"')[0]).toMatch(/client component because/);
   });
 
-  it("is a group around an h-8 input, at least min-h-8 tall itself (ReUI Nova)", () => {
+  it("is a group around an h-8 input, at least min-h-8 tall itself (shadcn/ui base-nova)", () => {
     render(
       <InputGroup aria-label="Search">
         <InputGroupInput aria-label="Query" />

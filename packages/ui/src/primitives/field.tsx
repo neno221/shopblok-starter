@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add field`, CLI 4.21.4, style base-vega), 2026-10-17. MIT, see
-// packages/ui/NOTICE.md. Edited for ReUI Nova (and SETUP.md "Primitives (T31)"): spacing matches
+// packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): spacing matches
 // Nova (`gap-4` set, `gap-5` group, `gap-2` field, `gap-0.5` content), focus ring uses
 // `ring-ring/50`, light only (no `dark:`), logical properties (`text-start`, `ms-4`), the
 // description balances its text in a horizontal field through `data-[orientation=horizontal]`, and

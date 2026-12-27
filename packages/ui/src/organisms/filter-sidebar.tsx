@@ -1,6 +1,6 @@
-// Ours (T37, SETUP.md "Listing organisms (T37)"; SPEC §8.4: filters live in the URL, D42; ReUI Nova
-// overhaul). The filters of a listing as a framed panel (matching ReUI Nova `filter-sidebar-2` /
-// `card` option): an outer header with the heading and active count badge, the chosen filters as
+// Ours (T37, SETUP.md "Listing organisms (T37)"; SPEC §8.4: filters live in the URL, D42; styled for
+// shadcn/ui base-nova). The filters of a listing as a framed card panel: an outer header with the
+// heading and active count badge, the chosen filters as
 // chips with their way off ("Clear all" among them), every facet's group in an accordion, and a
 // footer holding "Apply filters" (plus "Clear all" when chips are rendered outside the sidebar).
 // One GET form to the listing's `action`: the groups' fields are the query, the listing's other
@@ -63,7 +63,7 @@ type FilterSidebarProps = Omit<
     open?: "all" | "first";
     /** `false` leaves the chosen filters' chips out: the page draws them above its products (T84). */
     chips?: boolean;
-    /** Outer shell style: ReUI Nova muted tray (`frame`, default) or ringed surface (`card`). */
+    /** Outer shell style: shadcn/ui base-nova muted tray (`frame`, default) or ringed surface (`card`). */
     framing?: "frame" | "card";
   };
 

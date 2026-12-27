@@ -65,7 +65,7 @@ type CartLineItemProps = Omit<React.ComponentProps<"article">, "children"> & {
    * is in view; the design system passes `false`, because the product pages do not exist before M3.
    */
   prefetch?: boolean | null;
-  /** Compact drawer styling: 54 px square thumbnail and tighter spacing (ReUI Nova mini-cart). */
+  /** Compact drawer styling: 54 px square thumbnail and tighter spacing (mini-cart). */
   compact?: boolean;
 };
 

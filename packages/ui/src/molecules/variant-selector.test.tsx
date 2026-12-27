@@ -578,7 +578,7 @@ describe("VariantSelector", () => {
   });
 
   describe("sizes and classes", () => {
-    it("gives every control a 44 × 44 px hit area via ::after (ReUI Nova, D32)", () => {
+    it("gives every control a 44 × 44 px hit area via ::after (shadcn/ui base-nova, D32)", () => {
       setup();
       for (const each of colourGroup().querySelectorAll("[role=radio]")) {
         expect(each.className).toContain("relative");
@@ -595,7 +595,7 @@ describe("VariantSelector", () => {
       }
     });
 
-    it("draws the ReUI Nova focus ring", () => {
+    it("draws the shadcn/ui base-nova focus ring", () => {
       setup();
       for (const each of screen.getAllByRole("radio")) {
         expect(each.className).toContain("focus-visible:ring-3");
@@ -660,7 +660,7 @@ describe("VariantSelector", () => {
       const pill = radio(sizeLine.value);
       expect(pill.className).toContain("wrap-anywhere");
       expect(pill.className).toContain("max-w-full");
-      // A size tile uses ReUI Nova's rounded-lg rectangle, not a stadium that squeezes wrapped text.
+      // A size tile uses shadcn/ui base-nova's rounded-lg rectangle, not a stadium that squeezes wrapped text.
       expect(pill.className).toContain("rounded-lg");
       expect(pill.className).not.toContain("rounded-full");
       for (const element of container.querySelectorAll("*")) {

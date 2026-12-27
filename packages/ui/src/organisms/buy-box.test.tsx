@@ -909,7 +909,7 @@ describe("BuyBox: long labels", () => {
 });
 
 describe("BuyBox: the 44 px rule and the classes", () => {
-  it("gives every control a 44 px hit area via ReUI Nova sizes and ::after", () => {
+  it("gives every control a 44 px hit area via shadcn/ui base-nova sizes and ::after", () => {
     render(element("en", "ready", { reviewsHref: "#reviews" }));
     expect(tokens(addButton())).toEqual(
       expect.arrayContaining(["relative", "min-h-9", "after:absolute", "after:-inset-y-[5px]"]),
@@ -919,7 +919,7 @@ describe("BuyBox: the 44 px rule and the classes", () => {
     );
     for (const name of ["Increase quantity", "Decrease quantity"]) {
       expect(tokens(screen.getByRole("button", { name }))).toEqual(
-        expect.arrayContaining(["relative", "w-8", "after:absolute", "after:-inset-y-[7px]"]),
+        expect.arrayContaining(["relative", "w-8", "after:absolute", "after:-inset-y-[6px]"]),
       );
     }
     expect(tokens(quantityInput())).toContain("h-full");

@@ -9,7 +9,7 @@ export const theme = {
   muted: "#f5f5f5",
   /** `--foreground`: text. */
   foreground: "#0a0a0a",
-  /** `--muted-foreground`: the small print (4.35:1 on `muted`, ReUI Nova exempt). */
+  /** `--muted-foreground`: the small print (4.35:1 on `muted`, shadcn/ui base-nova exempt). */
   mutedForeground: "#737373",
   /** `--border`. */
   border: "#e5e5e5",

@@ -61,7 +61,7 @@ export const CONTRACT = [
   "sidebar-ring",
 ] as const;
 
-/** SPEC §9.2's commerce and ReUI Nova additions. Each surface among them also has a `-foreground`. */
+/** SPEC §9.2's commerce and shadcn/ui base-nova additions. Each surface among them also has a `-foreground`. */
 export const COMMERCE = [
   "invert",
   "destructive-solid-foreground",
@@ -142,7 +142,7 @@ export type PairEntry = PairResult & {
   kind: "text" | "ui";
   /** The same pair with the kit's value in place of each override, if there is one. */
   kit?: { ratio: number; passes: boolean };
-  /** True when the pair is an intentional ReUI Nova Light structural contrast exception. */
+  /** True when the pair is an intentional shadcn/ui base-nova Light structural contrast exception. */
   novaExempt?: boolean;
 };
 

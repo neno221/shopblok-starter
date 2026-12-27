@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add switch`, CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (ReUI Nova overhaul): `default` (32 × 18.4 px) and optional `sm`
+// packages/ui/NOTICE.md. Edited (shadcn/ui base-nova): `default` (32 × 18.4 px) and optional `sm`
 // (24 × 14 px) tracks with exact invisible `::after` 44 × 44 px hit areas (padding-box math: 1 px
 // border subtracts 2 px), flat (no `shadow-xs`), `focus-visible:ring-ring/50`, `aria-invalid` ring,
 // RTL thumb motion, light only (no `dark:`). Put it in a `Label` for a bigger target and a name.

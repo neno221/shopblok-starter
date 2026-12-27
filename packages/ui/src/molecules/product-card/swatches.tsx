@@ -1,5 +1,5 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, swatches. ReUI Nova `product-card-2` /
-// `product-grid-1`: frameless 4:5 `radius="md"` picture, display-only 18px colour discs above the
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, swatches (styled for shadcn/ui base-nova):
+// frameless 4:5 `radius="md"` picture, display-only 18px colour discs above the
 // title, bold tabular-nums price and rating. A server component: no state, no event.
 import { cn } from "@shopblok/ui/lib/utils";
 import {

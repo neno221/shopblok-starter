@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add accordion`, CLI 4.21.4, style base-vega), 2026-10-17. MIT, see
-// packages/ui/NOTICE.md. Edited for ReUI Nova (and SETUP.md "Primitives (T31)"): trigger is
+// packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): trigger is
 // `min-h-10` with a 44 px vertical hit area (`after:-inset-y-[3px]`: 38 px padding box + 6 px =
 // 44 px, D32) and wraps a long label; focus ring uses Nova `ring-3 ring-ring/50`; logical
 // properties (`text-start`, `ms-auto`); the chevrons are hidden from assistive technology; light

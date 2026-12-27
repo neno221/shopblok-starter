@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add pagination`, CLI 4.21.4, style base-vega), 2026-10-17. MIT,
-// see packages/ui/NOTICE.md. Edited for ReUI Nova (and SETUP.md "Primitives (T31)"): every string a
+// see packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): every string a
 // reader sees or hears is a required `label` prop in the page's language; `PaginationLink` is a
 // plain `<a>` with `buttonVariants`; visual sizing follows Nova (`min-h-8 min-w-8 rounded-lg`,
 // `size-8` ellipsis, `gap-3.5` content) with a 44 px hit area on each link

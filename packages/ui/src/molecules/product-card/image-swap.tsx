@@ -1,4 +1,4 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, image swap. ReUI Nova `product-grid-6`
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, image swap (styled for shadcn/ui base-nova)
 // Shop-the-Look: 4:5 `radius="lg"` picture that cross-fades (`duration-500 ease-out`) to the
 // product's second image while hovered or focused, with CSS only (`group-hover`, `group-focus-within`).
 // The second picture is `display: none` unless the screen has hover and motion is not reduced, so a

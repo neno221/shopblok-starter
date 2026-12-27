@@ -1,4 +1,4 @@
-// Ours — modeled on ReUI Nova item primitive (light only, logical properties, token colors).
+// Ours — item primitive styled for shadcn/ui base-nova (light only, logical properties, token colors).
 // No "use client": pure layout markup with no hooks or event handlers (renders the Separator atom).
 import type * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";

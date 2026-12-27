@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add input`, CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (ReUI Nova overhaul): `h-8`, `rounded-lg`, flat (no `shadow-xs`),
+// packages/ui/NOTICE.md. Edited (shadcn/ui base-nova): `h-8`, `rounded-lg`, flat (no `shadow-xs`),
 // `focus-visible:ring-ring/50`, `disabled:bg-input/50`, `aria-invalid` ring, light only (no `dark:`).
 import * as React from "react";
 import { Input as InputPrimitive } from "@base-ui/react/input";

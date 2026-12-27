@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add select`, CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (ReUI Nova overhaul): compact `min-h-8` trigger with invisible
+// packages/ui/NOTICE.md. Edited (shadcn/ui base-nova): compact `min-h-8` trigger with invisible
 // `::after` 44 px vertical hit area (padding-box math: 1 px border subtracts 2 px), `rounded-lg`
 // trigger & popup (`p-1`), `min-h-8` `rounded-md` items, `focus-visible:ring-ring/50`, flat (no
 // `shadow-xs`); logical `side` and properties; `data-truncate` value; light only; `usePortalContainer()`.

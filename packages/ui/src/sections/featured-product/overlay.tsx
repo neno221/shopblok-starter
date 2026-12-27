@@ -1,4 +1,4 @@
-// Ours (T81, SETUP.md "Catalog block variants (T81)"; M5 plan §1a, D100). ReUI Nova full-bleed
+// Ours (T81, SETUP.md "Catalog block variants (T81)"; M5 plan §1a, D100). shadcn/ui base-nova full-bleed
 // `overlay` spotlight: `rounded-xl overflow-hidden` image filling a grid cell with a semantic
 // bottom gradient scrim (`from-overlay`) and `overlayTokens` (plus price token remaps) so overlaid
 // text, rating, price and the `lg` button keep WCAG AA contrast over bright photos. A server

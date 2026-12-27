@@ -1,4 +1,4 @@
-// Ours — modeled on ReUI Nova frame primitive (light only, logical properties, token colors).
+// Ours — framed container primitive styled with shadcn/ui base-nova tokens (light only, logical properties).
 // No "use client": pure layout markup with no hooks or event handlers.
 import type * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";

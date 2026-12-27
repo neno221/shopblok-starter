@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add dialog`, CLI 4.21.4, style base-vega), 2026-10-17. MIT, see
-// packages/ui/NOTICE.md. Edited for ReUI Nova (and SETUP.md "Primitives (T31)"): the backdrop is
+// packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): the backdrop is
 // `bg-foreground/10 backdrop-blur-xs`, and backdrop and popup sit on the `--z-modal` layer; the
 // close button matches Nova `icon-sm` (`size-7 rounded-md`) with a 44 px hit area (`after:-inset-[9px]`,
 // D32) and a required `closeLabel`, not English; the popup is centred with `inset-x-0 mx-auto`,

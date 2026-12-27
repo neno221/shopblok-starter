@@ -1,8 +1,8 @@
 // Vendored from shadcn/ui (`shadcn add sheet`, CLI 4.21.4, style base-vega), 2026-10-17. MIT, see
-// packages/ui/NOTICE.md. Edited for ReUI Nova (and SETUP.md "Primitives (T31)"): `side` is `top`,
+// packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): `side` is `top`,
 // `bottom`, `inline-start` or `inline-end` (default `inline-end`), with its slide mirrored by
 // `rtl:`; optional `inset` (default `false`) floats the sheet off the viewport edge with rounded
-// corners matching ReUI cart/filter drawers; the backdrop is `bg-foreground/10 backdrop-blur-xs`,
+// corners matching cart/filter drawers; the backdrop is `bg-foreground/10 backdrop-blur-xs`,
 // and backdrop and popup sit on the `--z-modal` layer; the close button matches Nova `icon-sm`
 // (`size-7 rounded-md`) with a 44 px hit area (`after:-inset-[9px]`, D32) and a required
 // `closeLabel`, not English; the portal goes to `usePortalContainer()` (D45); logical properties;
@@ -67,7 +67,7 @@ function SheetContent({
 }: SheetPrimitive.Popup.Props &
   CloseButtonProps & {
     side?: SheetSide;
-    /** Float the panel inset from the viewport edges with rounded corners (ReUI Nova drawers). */
+    /** Float the panel inset from the viewport edges with rounded corners. */
     inset?: boolean;
     keepMounted?: SheetPrimitive.Portal.Props["keepMounted"];
   }) {

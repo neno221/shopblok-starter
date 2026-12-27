@@ -1,4 +1,4 @@
-// Ours, on the tokens (T23, T32; ReUI Nova overhaul). One colour or one image of a product's colour
+// Ours, on the tokens (T23, T32; shadcn/ui base-nova). One colour or one image of a product's colour
 // option in `sm` (18 px), `default` (28 px), or `lg` (32 px) visual sizes, each with an invisible
 // `::after` 44 × 44 px hit area (padding-box math: 1 px border subtracts 2 px). `selected` adds
 // `ring-2 ring-ring ring-offset-2` and `aria-pressed`; given a `role` (VariantSelector renders it as

@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add toggle-group` brought it in as a registry dependency; CLI
-// 4.21.4, style base-vega), 2026-10-17. MIT, see packages/ui/NOTICE.md. Edited for ReUI Nova (and
+// 4.21.4, style base-vega), 2026-10-17. MIT, see packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and
 // SETUP.md "Primitives (T31)"): visual heights match Nova (`sm`: `min-h-7`, `default`: `min-h-8`,
 // `lg`: `min-h-9`) with a 1 px border and `::after` extending each size to a 44 px vertical hit
 // area (`-inset-y-[9px]`, `-inset-y-[7px]`, `-inset-y-[5px]`, D32); long labels wrap (no

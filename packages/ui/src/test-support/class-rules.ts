@@ -1,4 +1,4 @@
-// The rules every file in src/atoms/ keeps (plan T21 step 5; SETUP.md, "shadcn and ReUI (T21)"),
+// The rules every file in src/atoms/ keeps (plan T21 step 5; SETUP.md (T21)),
 // checked on the class names in its string literals:
 // - logical, not physical, directions (`ps-`, `me-`, `start-`, `text-end`…), so a right-to-left
 //   market needs no second set of classes;

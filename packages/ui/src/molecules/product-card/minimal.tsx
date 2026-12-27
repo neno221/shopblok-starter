@@ -1,4 +1,4 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, minimal. ReUI Nova `product-card-1`
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, minimal (styled for shadcn/ui base-nova),
 // ultra-clean: centered `flex flex-col gap-2.5`, square `radius="md"` `bg-muted` picture, crisp
 // title and bold tabular-nums price only, with no rating, no swatches, and no badges but sold out.
 // A server component: no state, no event.

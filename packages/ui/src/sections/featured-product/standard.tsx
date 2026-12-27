@@ -1,4 +1,4 @@
-// Ours (T64, SETUP.md "Commerce blocks (T64)"; SPEC §7.4 `featuredProduct`). ReUI Nova `product-card-5`
+// Ours (T64, SETUP.md "Commerce blocks (T64)"; SPEC §7.4 `featuredProduct`; styled for shadcn/ui base-nova)
 // spotlight: `Card` (`p-5 md:p-6 rounded-xl ring-1 ring-foreground/10`), split 2-col with tall
 // `bg-muted rounded-lg` photo (subtle hover zoom), Nova badges, rating, large bold price, editor's
 // words and `lg` button link. The section's heading, when present, is `<h2>` and the product name

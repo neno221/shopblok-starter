@@ -1,4 +1,4 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, horizontal. ReUI Nova `product-card-3`
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, horizontal (styled for shadcn/ui base-nova)
 // Quick Buy Card: composed with the `Card` primitive (`p-4 sm:p-5 ring-1 ring-foreground/10
 // rounded-xl`), 3:4 picture at the inline start, badges, `text-base font-medium` title, large bold
 // price, rating, and an optional quick-add form when `action` is supplied. `Card` is static so the

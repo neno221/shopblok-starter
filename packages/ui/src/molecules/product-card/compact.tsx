@@ -1,4 +1,4 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, compact. ReUI Nova `product-grid-2`
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, compact (styled for shadcn/ui base-nova)
 // Frame tray: `Frame` (`bg-muted/50 rounded-xl p-[3px] gap-[3px]`) wrapping a flush square
 // `FramePanel` photo above a crisp `FramePanel` with one-line title, small price, sold-out badge
 // and swatches. `Frame` and `FramePanel` override `relative` with `static` so the stretched link

@@ -79,7 +79,7 @@ describe("FilterSidebar: the form", () => {
     expect(footer.contains(apply)).toBe(true);
   });
 
-  it("supports optional card framing alongside the default ReUI Nova frame", () => {
+  it("supports optional card framing alongside the default shadcn/ui base-nova frame", () => {
     const { rerender } = render(element("en"));
     expect(form().getAttribute("data-framing")).toBe("frame");
     expect(slot("frame", form())).not.toBeNull();

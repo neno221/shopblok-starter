@@ -20,7 +20,7 @@ describe("Badge", () => {
     expect(link.className).toContain("focus-visible:ring-ring/50");
   });
 
-  it("supports ReUI Nova solid, light, and outline tone variants", () => {
+  it("supports shadcn/ui base-nova solid, light, and outline tone variants", () => {
     expect(badgeVariants({ variant: "destructive" })).toContain(
       "bg-destructive/10 text-destructive-foreground",
     );

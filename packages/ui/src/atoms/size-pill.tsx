@@ -1,4 +1,4 @@
-// Ours, on the tokens (T23, T32; ReUI Nova overhaul). One size option ("M", "42", "One size") as a
+// Ours, on the tokens (T23, T32; shadcn/ui base-nova). One size option ("M", "42", "One size") as a
 // rectangular tile (`min-h-9 min-w-12`, `rounded-lg`) with an invisible `::after` 44 px vertical
 // hit area (padding-box math: 34 px + 2 × 5 px = 44 px). `selected` is a solid primary fill and
 // `aria-pressed`; given a `role` (VariantSelector renders it as a radio through Base UI's `render`

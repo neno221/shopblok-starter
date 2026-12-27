@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add button`, CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (ReUI Nova overhaul): compact visual heights (24/28/32/36 px) with
+// packages/ui/NOTICE.md. Edited (shadcn/ui base-nova): compact visual heights (24/28/32/36 px) with
 // invisible `::after` 44 px hit areas (padding-box math: 1 px border subtracts 2 px), Nova
 // `rounded-lg`/`ring-ring/50` styling, `destructive` (tinted) + `destructive-solid`, `xs`/`sm`/
 // `icon-xs`/`icon-sm` sizes, wrapping labels (no `whitespace-nowrap`), logical properties, light only.

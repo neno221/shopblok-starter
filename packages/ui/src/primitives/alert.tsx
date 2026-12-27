@@ -1,4 +1,4 @@
-// Ours — modeled on ReUI Nova alert primitive (light only, logical properties, token colors).
+// Ours — alert primitive styled for shadcn/ui base-nova (light only, logical properties, token colors).
 // No "use client": pure layout markup with no hooks or event handlers.
 import type * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";

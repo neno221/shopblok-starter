@@ -1,42 +1,42 @@
 {
   "primitive": {
-    "reui-destructive": {
+    "nova-destructive": {
       "$type": "color",
       "$value": "#e40014",
-      "$description": "Exact ReUI Nova Light destructive (#e40014). The kit's Red-600 is #e7000b.",
+      "$description": "Exact shadcn/ui base-nova Light destructive (#e40014). The kit's Red-600 is #e7000b.",
       "$extensions": {
         "com.shopblok": {
-          "reason": "Matches ReUI Nova (style-nova, base-color-neutral) Light exactly."
+          "reason": "Matches shadcn/ui base-nova (style-nova, base-color-neutral) Light exactly."
         }
       }
     },
-    "reui-emerald-500": {
+    "nova-emerald-500": {
       "$type": "color",
       "$value": "#00bb7f",
-      "$description": "Exact ReUI Nova Light success (#00bb7f). The kit's Emerald-500 is #00bc7d.",
+      "$description": "Exact shadcn/ui base-nova Light success (#00bb7f). The kit's Emerald-500 is #00bc7d.",
       "$extensions": {
         "com.shopblok": {
-          "reason": "Matches ReUI Nova (style-nova, base-color-neutral) Light exactly."
+          "reason": "Matches shadcn/ui base-nova (style-nova, base-color-neutral) Light exactly."
         }
       }
     },
-    "reui-emerald-900": {
+    "nova-emerald-900": {
       "$type": "color",
       "$value": "#004e3b",
-      "$description": "Exact ReUI Nova Light success-foreground (#004e3b). The kit's Emerald-900 is #004f3b.",
+      "$description": "Exact shadcn/ui base-nova Light success-foreground (#004e3b). The kit's Emerald-900 is #004f3b.",
       "$extensions": {
         "com.shopblok": {
-          "reason": "Matches ReUI Nova (style-nova, base-color-neutral) Light exactly."
+          "reason": "Matches shadcn/ui base-nova (style-nova, base-color-neutral) Light exactly."
         }
       }
     },
-    "reui-yellow-500": {
+    "nova-yellow-500": {
       "$type": "color",
       "$value": "#edb200",
-      "$description": "Exact ReUI Nova Light warning (#edb200). The kit's Yellow-500 is #f0b100.",
+      "$description": "Exact shadcn/ui base-nova Light warning (#edb200). The kit's Yellow-500 is #f0b100.",
       "$extensions": {
         "com.shopblok": {
-          "reason": "Matches ReUI Nova (style-nova, base-color-neutral) Light exactly."
+          "reason": "Matches shadcn/ui base-nova (style-nova, base-color-neutral) Light exactly."
         }
       }
     }
@@ -49,7 +49,7 @@
     "foreground": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}",
-      "$description": "ReUI Nova Light foreground (#0a0a0a)."
+      "$description": "shadcn/ui base-nova Light foreground (#0a0a0a)."
     },
     "card": {
       "$type": "color",
@@ -58,7 +58,7 @@
     "card-foreground": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}",
-      "$description": "ReUI Nova Light card-foreground (#0a0a0a)."
+      "$description": "shadcn/ui base-nova Light card-foreground (#0a0a0a)."
     },
     "popover": {
       "$type": "color",
@@ -67,52 +67,52 @@
     "popover-foreground": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}",
-      "$description": "ReUI Nova Light popover-foreground (#0a0a0a)."
+      "$description": "shadcn/ui base-nova Light popover-foreground (#0a0a0a)."
     },
     "primary": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-900}",
-      "$description": "ReUI Nova Light primary (#171717)."
+      "$description": "shadcn/ui base-nova Light primary (#171717)."
     },
     "primary-foreground": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-50}",
-      "$description": "ReUI Nova Light primary-foreground (#fafafa)."
+      "$description": "shadcn/ui base-nova Light primary-foreground (#fafafa)."
     },
     "secondary": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-100}",
-      "$description": "ReUI Nova Light secondary (#f5f5f5)."
+      "$description": "shadcn/ui base-nova Light secondary (#f5f5f5)."
     },
     "secondary-foreground": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-900}",
-      "$description": "ReUI Nova Light secondary-foreground (#171717)."
+      "$description": "shadcn/ui base-nova Light secondary-foreground (#171717)."
     },
     "muted": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-100}",
-      "$description": "ReUI Nova Light muted (#f5f5f5)."
+      "$description": "shadcn/ui base-nova Light muted (#f5f5f5)."
     },
     "muted-foreground": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-500}",
-      "$description": "ReUI Nova Light muted-foreground (#737373). 4.74:1 on background, 4.35:1 on muted (novaExempt)."
+      "$description": "shadcn/ui base-nova Light muted-foreground (#737373). 4.74:1 on background, 4.35:1 on muted (novaExempt)."
     },
     "accent": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-100}",
-      "$description": "ReUI Nova Light accent (#f5f5f5)."
+      "$description": "shadcn/ui base-nova Light accent (#f5f5f5)."
     },
     "accent-foreground": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-900}",
-      "$description": "ReUI Nova Light accent-foreground (#171717)."
+      "$description": "shadcn/ui base-nova Light accent-foreground (#171717)."
     },
     "destructive": {
       "$type": "color",
-      "$value": "{primitive.reui-destructive}",
-      "$description": "ReUI Nova Light destructive (#e40014)."
+      "$value": "{primitive.nova-destructive}",
+      "$description": "shadcn/ui base-nova Light destructive (#e40014)."
     },
     "destructive-foreground": {
       "$type": "color",
@@ -127,12 +127,12 @@
     "input": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-200}",
-      "$description": "ReUI Nova Light input border (#e5e5e5). 1.26:1 on background (novaExempt)."
+      "$description": "shadcn/ui base-nova Light input border (#e5e5e5). 1.26:1 on background (novaExempt)."
     },
     "ring": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Neutral.Neutral-400}",
-      "$description": "ReUI Nova Light focus ring (#a1a1a1). 2.58:1 on background (novaExempt)."
+      "$description": "shadcn/ui base-nova Light focus ring (#a1a1a1). 2.58:1 on background (novaExempt)."
     },
     "chart-1": {
       "$type": "color",
@@ -185,17 +185,17 @@
     "sidebar-ring": {
       "$type": "color",
       "$value": "{Mode.sidebar.ring}",
-      "$description": "ReUI Nova Light sidebar ring (#a1a1a1). 2.48:1 on sidebar (novaExempt)."
+      "$description": "shadcn/ui base-nova Light sidebar ring (#a1a1a1). 2.48:1 on sidebar (novaExempt)."
     },
     "invert": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Zinc.Zinc-900}",
-      "$description": "ReUI Nova Light inverted surface (#18181b)."
+      "$description": "shadcn/ui base-nova Light inverted surface (#18181b)."
     },
     "invert-foreground": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Zinc.Zinc-50}",
-      "$description": "ReUI Nova Light inverted surface foreground (#fafafa)."
+      "$description": "shadcn/ui base-nova Light inverted surface foreground (#fafafa)."
     },
     "destructive-solid-foreground": {
       "$type": "color",
@@ -226,23 +226,23 @@
     },
     "rating": {
       "$type": "color",
-      "$value": "{primitive.reui-yellow-500}",
-      "$description": "Star fill: ReUI Nova yellow-500 (#edb200). 1.91:1 on white (novaExempt)."
+      "$value": "{primitive.nova-yellow-500}",
+      "$description": "Star fill: shadcn/ui base-nova yellow-500 (#edb200). 1.91:1 on white (novaExempt)."
     },
     "success": {
       "$type": "color",
-      "$value": "{primitive.reui-emerald-500}",
-      "$description": "ReUI Nova Light success (#00bb7f)."
+      "$value": "{primitive.nova-emerald-500}",
+      "$description": "shadcn/ui base-nova Light success (#00bb7f)."
     },
     "success-foreground": {
       "$type": "color",
-      "$value": "{primitive.reui-emerald-900}",
+      "$value": "{primitive.nova-emerald-900}",
       "$description": "Text on light-tinted success alerts and badges (`bg-success/10`)."
     },
     "warning": {
       "$type": "color",
-      "$value": "{primitive.reui-yellow-500}",
-      "$description": "ReUI Nova Light warning (#edb200)."
+      "$value": "{primitive.nova-yellow-500}",
+      "$description": "shadcn/ui base-nova Light warning (#edb200)."
     },
     "warning-foreground": {
       "$type": "color",
@@ -252,7 +252,7 @@
     "info": {
       "$type": "color",
       "$value": "{TailwindCSS - Colors.Violet.Violet-500}",
-      "$description": "ReUI Nova Light info (#8e51ff)."
+      "$description": "shadcn/ui base-nova Light info (#8e51ff)."
     },
     "info-foreground": {
       "$type": "color",
@@ -261,7 +261,7 @@
     },
     "badge-sale": {
       "$type": "color",
-      "$value": "{primitive.reui-destructive}"
+      "$value": "{primitive.nova-destructive}"
     },
     "badge-sale-foreground": {
       "$type": "color",
@@ -277,7 +277,7 @@
     },
     "stock-in": {
       "$type": "color",
-      "$value": "{primitive.reui-emerald-900}"
+      "$value": "{primitive.nova-emerald-900}"
     },
     "stock-low": {
       "$type": "color",
@@ -347,7 +347,7 @@
           "minimum": 4.5,
           "novaExempt": true
         },
-        "$description": "Intentional ReUI Nova Light structural pair: #737373 on #f5f5f5 is 4.35:1."
+        "$description": "Intentional shadcn/ui base-nova Light structural pair: #737373 on #f5f5f5 is 4.35:1."
       },
       "muted-foreground-on-background": {
         "$type": "contrast",
@@ -491,7 +491,7 @@
           "minimum": 4.5,
           "novaExempt": true
         },
-        "$description": "Intentional ReUI Nova Light solid status fill: #ffffff on #00bb7f is 2.50:1."
+        "$description": "Intentional shadcn/ui base-nova Light solid status fill: #ffffff on #00bb7f is 2.50:1."
       },
       "warning-foreground-on-warning-tint": {
         "$type": "contrast",
@@ -523,7 +523,7 @@
           "minimum": 4.5,
           "novaExempt": true
         },
-        "$description": "Intentional ReUI Nova Light solid status fill: #ffffff on #8e51ff is 4.40:1."
+        "$description": "Intentional shadcn/ui base-nova Light solid status fill: #ffffff on #8e51ff is 4.40:1."
       },
       "badge-sale-foreground-on-badge-sale": {
         "$type": "contrast",
@@ -585,7 +585,7 @@
           "minimum": 3,
           "novaExempt": true
         },
-        "$description": "Intentional ReUI Nova Light structural border: #e5e5e5 on #ffffff is 1.26:1."
+        "$description": "Intentional shadcn/ui base-nova Light structural border: #e5e5e5 on #ffffff is 1.26:1."
       },
       "ring-on-background": {
         "$type": "contrast",
@@ -596,7 +596,7 @@
           "alpha": 1,
           "novaExempt": true
         },
-        "$description": "Intentional ReUI Nova Light focus ring: #a1a1a1 on #ffffff is 2.58:1."
+        "$description": "Intentional shadcn/ui base-nova Light focus ring: #a1a1a1 on #ffffff is 2.58:1."
       },
       "sidebar-ring-on-sidebar": {
         "$type": "contrast",
@@ -607,7 +607,7 @@
           "alpha": 1,
           "novaExempt": true
         },
-        "$description": "Intentional ReUI Nova Light sidebar ring: #a1a1a1 on #fafafa is 2.48:1."
+        "$description": "Intentional shadcn/ui base-nova Light sidebar ring: #a1a1a1 on #fafafa is 2.48:1."
       },
       "primary-on-background": {
         "$type": "contrast",
@@ -625,7 +625,7 @@
           "minimum": 3,
           "novaExempt": true
         },
-        "$description": "Intentional ReUI Nova Light rating star fill: #edb200 on #ffffff is 1.91:1."
+        "$description": "Intentional shadcn/ui base-nova Light rating star fill: #edb200 on #ffffff is 1.91:1."
       }
     }
   },

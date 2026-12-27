@@ -1,4 +1,4 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, editorial. ReUI Nova `product-grid-4`
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, editorial (styled for shadcn/ui base-nova)
 // editorial story: tall 2:3 picture (`radius="lg"`), hairline `border-t border-border pt-3`,
 // `text-base font-medium` title, large bold price and rating. A server component: no state, no
 // event.

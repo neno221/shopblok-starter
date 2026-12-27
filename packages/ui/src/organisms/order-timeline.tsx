@@ -1,5 +1,5 @@
 // Ours (T39, SETUP.md "Cart, checkout and account organisms (T39)"; SPEC §8.4, SBP
-// order-confirmation.md), on ReUI's timeline primitive (`primitives/timeline.tsx`). An order's history
+// order-confirmation.md), on our timeline primitive (`primitives/timeline.tsx`). An order's history
 // as an ordered list named "Order history", oldest first, one item per event: its words by kind
 // ("Order placed", "Shipped", "Delivered"), the date and time as a `<time>` with its ISO value
 // (`formatDate` in the market's locale and time zone, D65, UTC unless given, so the server and

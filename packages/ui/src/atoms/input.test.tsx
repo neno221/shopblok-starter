@@ -6,7 +6,7 @@ import { Input } from "./input";
 import { Label } from "./label";
 
 describe("Input", () => {
-  it("is a text field named by its label, 32 px tall (ReUI Nova)", () => {
+  it("is a text field named by its label, 32 px tall (shadcn/ui base-nova)", () => {
     render(
       <>
         <Label htmlFor="email">Email</Label>

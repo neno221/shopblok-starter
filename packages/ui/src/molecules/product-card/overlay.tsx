@@ -1,4 +1,4 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, overlay. ReUI Nova `product-card-10`
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, overlay (styled for shadcn/ui base-nova)
 // Fashion Lookbook: full-bleed 4:5 `rounded-xl overflow-hidden` card with a semantic bottom
 // gradient scrim (`from-overlay`) and `overlayTokens` (plus price token remaps) so light overlaid
 // text keeps WCAG AA contrast over bright photos. The picture and panel share one grid cell, so the

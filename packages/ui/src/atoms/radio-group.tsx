@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add radio-group`, CLI 4.21.4, style base-vega), 2026-10-16. MIT,
-// see packages/ui/NOTICE.md. Edited (ReUI Nova overhaul): 16 px circle with invisible `::after`
+// see packages/ui/NOTICE.md. Edited (shadcn/ui base-nova): 16 px circle with invisible `::after`
 // 44 × 44 px hit area (padding-box math: 14 px + 2 × 15 px = 44 px), `focus-visible:ring-ring/50`,
 // `aria-invalid` ring, dot centred without physical offsets, light only (no `dark:`). Put each item
 // in a `Label` for a bigger target and a name.

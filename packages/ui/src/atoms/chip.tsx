@@ -1,4 +1,4 @@
-// Ours, on the tokens (T23, T33; ReUI Nova overhaul). A compact pill chip (`min-h-7`, `text-xs`,
+// Ours, on the tokens (T23, T33; shadcn/ui base-nova). A compact pill chip (`min-h-7`, `text-xs`,
 // `font-medium`) with optional active `selected` state and optional remove control (`onRemove` or
 // `removeHref`). When removable, the remove control (`size-6`, borderless) carries an invisible
 // `::after` 44 × 44 px hit area (`after:-inset-[10px]`); otherwise the chip itself expands

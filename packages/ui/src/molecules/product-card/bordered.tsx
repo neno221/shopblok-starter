@@ -1,5 +1,5 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, bordered. ReUI Nova `product-card-2` /
-// `product-grid-1`: composed with the `Card` primitive (`rounded-xl ring-1 ring-foreground/10`, no
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, bordered (styled for shadcn/ui base-nova):
+// composed with the `Card` primitive (`rounded-xl ring-1 ring-foreground/10`, no
 // heavy hover shadow), flush 4:5 top picture, and `p-4` details with title, price, rating and
 // swatches. `Card` is static so the stretched link's focus ring frames the whole card. A server
 // component: no state, no event.

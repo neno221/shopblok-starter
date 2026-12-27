@@ -1,6 +1,6 @@
 // Vendored from shadcn/ui (`shadcn add badge`, CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (ReUI Nova overhaul): full `@reui/badge` Nova spec with solid,
-// light, and outline tone variants, `size` (`xs`–`xl`), and `radius` (`default` | `full`, default
+// packages/ui/NOTICE.md. Edited: Shopblok `solid`, `light`, and `outline` semantic tone variants
+// styled for shadcn/ui base-nova, plus `size` (`xs`–`xl`) and `radius` (`default` | `full`, default
 // `full`). Long text wraps (no `whitespace-nowrap`), logical properties, light only (no `dark:`).
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";

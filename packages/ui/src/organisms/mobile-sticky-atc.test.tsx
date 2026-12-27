@@ -491,7 +491,7 @@ describe("MobileStickyATC: the box and the 44 px controls", () => {
     expect(tokens(region()).indexOf("absolute")).toBeGreaterThan(tokens(region()).indexOf("fixed"));
   });
 
-  it("gives its button and its link a 44 px hit area (ReUI Nova size=lg)", () => {
+  it("gives its button and its link a 44 px hit area (shadcn/ui base-nova size=lg)", () => {
     const { rerender } = render(<Page state="ready" props={{ forceVisible: true }} />);
     expect(tokens(slot("mobile-sticky-atc-add"))).toEqual(
       expect.arrayContaining(["relative", "min-h-9", "after:absolute", "after:-inset-y-[5px]"]),
@@ -502,7 +502,7 @@ describe("MobileStickyATC: the box and the 44 px controls", () => {
     );
   });
 
-  it("gives the link and the button the ReUI Nova focus ring", () => {
+  it("gives the link and the button the shadcn/ui base-nova focus ring", () => {
     const { rerender } = render(<Page state="ready" props={{ forceVisible: true }} />);
     expect(tokens(slot("mobile-sticky-atc-add"))).toContain("focus-visible:ring-ring/50");
     rerender(<Page state="incomplete" props={{ forceVisible: true }} />);

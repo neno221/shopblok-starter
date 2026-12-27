@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add checkbox`, CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (ReUI Nova overhaul): 16 px box with invisible `::after` 44 × 44 px
+// packages/ui/NOTICE.md. Edited (shadcn/ui base-nova): 16 px box with invisible `::after` 44 × 44 px
 // hit area (padding-box math: 14 px + 2 × 15 px = 44 px), flat (no `shadow-xs`),
 // `focus-visible:ring-ring/50`, `aria-invalid` ring, light only (no `dark:`). Put it in a `Label`
 // for a bigger target and a name.

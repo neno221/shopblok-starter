@@ -173,7 +173,7 @@ export const atomStories = {
       "A native button: Enter and Space press it, Tab reaches it.",
       "Compact visual heights (24/28/32/36 px) with invisible ::after hit areas reaching 44 × 44 px (D32); long labels wrap instead of being cut.",
       "An icon-only button needs an accessible name (aria-label); the icon is aria-hidden.",
-      "The focus ring pairs border-ring with ring-3 ring-ring/50 (ReUI Nova).",
+      "The focus ring pairs border-ring with ring-3 ring-ring/50 (shadcn/ui base-nova).",
     ],
     live: (ctx) => (
       <div className="flex flex-wrap gap-3">
@@ -624,7 +624,7 @@ export const atomStories = {
       {
         id: "destructive",
         label: "Destructive",
-        description: "Tinted fill: destructive/10 background with destructive text (ReUI Nova).",
+        description: "Tinted fill: destructive/10 background with destructive text (shadcn/ui base-nova).",
         render: (ctx) => <Badge variant="destructive">{ctx.fixture.ordinary.badge}</Badge>,
       },
       {

@@ -1,5 +1,5 @@
 // Ours (T82, SETUP.md "Content and promotion block variants (T82)"; M5 plan §1a). The promo
-// banner's `ticket` member: a ReUI Nova Frame coupon card centred in the section, with the offer
+// banner's `ticket` member: Shopblok's `Frame` coupon card styled with shadcn/ui base-nova tokens, centred in the section, with the offer
 // inside `FramePanel` and the copyable code and action link in `FrameFooter`. The small print
 // follows the frame. No picture. A server component; the code's copy button is the only island.
 import { Frame, FrameFooter, FramePanel } from "@shopblok/ui/primitives/frame";

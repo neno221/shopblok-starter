@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add input-group`, CLI 4.21.4, style base-vega), 2026-10-17. MIT,
-// see packages/ui/NOTICE.md. Edited for ReUI Nova (and SETUP.md "Primitives (T31)"): the group is
+// see packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): the group is
 // `min-h-8 rounded-lg border border-input bg-transparent` around the `h-8` InputGroupInput, an
 // addon that holds a button has no vertical padding, and `InputGroupButton` keeps `default` and
 // `icon` sizes and may shrink so a long label wraps; focus ring uses Nova `ring-3 ring-ring/50`

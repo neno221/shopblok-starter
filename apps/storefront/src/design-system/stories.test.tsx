@@ -181,9 +181,9 @@ describe("the Foundations pages", () => {
     return renderToStaticMarkup(<EntryBody entry={entry} ctx={createContext(locale)} />);
   };
 
-  it("matches the ReUI Nova kit tokens with no overrides", () => {
+  it("matches the shadcn/ui base-nova kit tokens with no overrides", () => {
     const markup = html("foundations/colors");
-    // Under ReUI Nova, muted-foreground uses the kit's #737373 directly (0 overrides).
+    // Under shadcn/ui base-nova, muted-foreground uses the kit's #737373 directly (0 overrides).
     expect(markup).toContain("#737373");
     expect(markup).not.toContain("Kit: <code>");
     expect(markup).not.toContain("Fails 4.5:1 on `muted`.");

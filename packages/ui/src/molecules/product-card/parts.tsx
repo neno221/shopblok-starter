@@ -1,5 +1,5 @@
 // Ours (T32, SETUP.md "Product molecules (T32)"): the parts the ten ProductCard variants are built
-// from. ReUI Nova overhaul: Nova Badge tones, 500ms hover zoom, 18px swatch discs with optional
+// from. Styled for shadcn/ui base-nova: Shopblok extended Badge tones, 500ms hover zoom, 18px swatch discs with optional
 // active ring, compact 32px Button quick-add, 28px floating action button slots, and ring-ring/50
 // stretched-link focus. The card is one link: the title's, stretched over the card by its `::after`
 // (the root is the positioned box, so no part between the root and the link may be positioned, and
@@ -124,8 +124,8 @@ function cardBadges(
   return found.slice(0, max);
 }
 
-// ReUI Nova Badge tone variants; `low-stock` uses `warning-light` when passed by a caller with
-// localized stock copy.
+// Shopblok extended Badge tone variants styled for shadcn/ui base-nova; `low-stock` uses
+// `warning-light` when passed by a caller with localized stock copy.
 const badgeStyles: Record<
   CardBadge["kind"],
   { variant: "default" | "secondary" | "destructive-solid" | "warning-light"; classes: string }
@@ -138,7 +138,7 @@ const badgeStyles: Record<
   "low-stock": { variant: "warning-light", classes: "" },
 };
 
-// `radius="full"` matches ReUI Nova single-line pills; `rounded-xl` keeps corners off text if a long
+// `radius="full"` matches shadcn/ui base-nova single-line pills; `rounded-xl` keeps corners off text if a long
 // localized custom label wraps across multiple lines (a single 20px-tall line still renders a pill).
 function CardBadges({ badges, className }: { badges: CardBadge[]; className?: string }) {
   if (badges.length === 0) return null;

@@ -1,4 +1,4 @@
-// Ours, on the tokens (T23; ReUI Nova overhaul). Button's icon sizes: `xs` (24 px), `sm` (28 px),
+// Ours, on the tokens (T23; shadcn/ui base-nova). Button's icon sizes: `xs` (24 px), `sm` (28 px),
 // `default` (32 px), `lg` (36 px), each with an invisible 44 × 44 px `::after` hit area. Its
 // accessible name, `label`, is a required prop (D30), and the icon inside is decoration.
 import type * as React from "react";

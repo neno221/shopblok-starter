@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add kbd`, CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (SETUP.md, "shadcn and ReUI (T21)"): light only (no `dark:`). Not
+// packages/ui/NOTICE.md. Edited (SETUP.md (T21)): light only (no `dark:`). Not
 // interactive (`pointer-events-none`), so D32's 44 px does not apply.
 import type * as React from "react";
 import { cn } from "@shopblok/ui/lib/utils";

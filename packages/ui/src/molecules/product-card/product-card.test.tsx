@@ -348,7 +348,7 @@ describe("the badges", () => {
     expect(badges?.className).not.toMatch(/(^|\s)(left|right)-/);
   });
 
-  it("draws the sale, new and sold-out badges with ReUI Nova Badge variants", () => {
+  it("draws the sale, new and sold-out badges with Shopblok extended Badge variants styled for base-nova", () => {
     const { container } = render(
       <ProductCardStandard
         {...setup("en", { ...base, badges: [{ kind: "sale" }, { kind: "new" }] })}

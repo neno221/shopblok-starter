@@ -1,5 +1,5 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, quick add. ReUI Nova `product-grid-3` /
-// `product-card-7`: frameless 4:5 `radius="md"` picture, title, rating, bold price, subtle dashed
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, quick add (styled for shadcn/ui base-nova):
+// frameless 4:5 `radius="md"` picture, title, rating, bold price, subtle dashed
 // divider, and full-width 32px `Button` quick-add form outside and above the stretched link. T83: a
 // listing whose quick view is on passes its trigger (`quickView`), drawn in the form's place.
 // A server component: the status comes from the caller.

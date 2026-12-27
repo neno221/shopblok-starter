@@ -14,7 +14,7 @@ describe("Button", () => {
     expect(button.getAttribute("data-slot")).toBe("button");
   });
 
-  it("supports all ReUI Nova sizes with exact padding-box ::after 44 px hit areas", () => {
+  it("supports all shadcn/ui base-nova sizes with exact padding-box ::after 44 px hit areas", () => {
     expect(buttonVariants({ size: "xs" })).toContain("min-h-6");
     expect(buttonVariants({ size: "xs" })).toContain("after:-inset-y-[11px]");
     expect(buttonVariants({ size: "sm" })).toContain("min-h-7");

@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add tabs`, CLI 4.21.4, style base-vega), 2026-10-17. MIT, see
-// packages/ui/NOTICE.md. Edited for ReUI Nova (and SETUP.md "Primitives (T31)"): visual height
+// packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): visual height
 // follows Nova (`min-h-8` list, `min-h-7` triggers) with a 44 px vertical hit area on each trigger
 // (`after:-inset-y-[9px]`: 26 px padding box + 18 px = 44 px) and `min-w-11` width floor (D32);
 // active `line` uses `border-b-2` (or `border-e-2` when vertical) so `::after` stays free for the

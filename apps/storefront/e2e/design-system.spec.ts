@@ -55,7 +55,7 @@ const axeScan = (page: Page) =>
 // The size D32 asks of an interactive element, in CSS px.
 const MIN_SIZE = 44;
 // Void text/select form elements (`select`, `textarea`, and non-button/toggle `input`) cannot
-// render `::after` pseudo-elements in browsers, so D32 checks them against ReUI Nova's `h-8`
+// render `::after` pseudo-elements in browsers, so D32 checks them against shadcn/ui base-nova's `h-8`
 // (32 px) control height (and width) rather than 44 px.
 const MIN_VOID_INPUT_HEIGHT = 32;
 
@@ -113,7 +113,7 @@ type Finding = { selector: string; detail: string };
  * box or associated `<label>`). Void text/select form elements (`select`, `textarea`, and `input`
  * whose `type` is not `checkbox`, `radio`, `button`, `submit`, `reset`, `range`, `color`, `image`)
  * cannot render `::after` in browsers, so they are checked against `minVoidInput` (32 px, matching
- * ReUI Nova's `h-8`). Runs in the page.
+ * shadcn/ui base-nova's `h-8`). Runs in the page.
  */
 async function undersizedControls(
   page: Page,

@@ -51,7 +51,7 @@ describe("Rating", () => {
     ]);
   });
 
-  it("draws the empty stars in the border token (ReUI Nova)", () => {
+  it("draws the empty stars in the border token (shadcn/ui base-nova)", () => {
     const { container } = render(<Rating value={1} label="a" />);
     const empty = container.querySelector("[data-slot=rating-star-empty]");
     expect(empty?.getAttribute("class")).toContain("text-border");

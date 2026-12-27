@@ -16,8 +16,5 @@
     "utils": "@shopblok/ui/lib/utils",
     "hooks": "@shopblok/ui/hooks",
     "lib": "@shopblok/ui/lib"
-  },
-  "registries": {
-    "@reui": "https://reui.io/r/{style}/{name}.json"
   }
 }

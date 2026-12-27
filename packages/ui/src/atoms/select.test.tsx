@@ -68,7 +68,7 @@ describe("Select", () => {
     await waitFor(() => expect(trigger.textContent).toContain("Medium"));
   });
 
-  it("gives each option ReUI Nova compact height", async () => {
+  it("gives each option shadcn/ui base-nova compact height", async () => {
     const user = userEvent.setup();
     render(<Sizes />);
     await user.click(screen.getByRole("combobox", { name: "Size" }));

@@ -1,4 +1,4 @@
-// Ours (T81, SETUP.md "Catalog block variants (T81)"; M5 plan §1a, D100). ReUI Nova spotlight
+// Ours (T81, SETUP.md "Catalog block variants (T81)"; M5 plan §1a, D100). shadcn/ui base-nova spotlight
 // `gallery` member: `Card` (`p-5 md:p-6 rounded-xl ring-1 ring-foreground/10`) framing the main
 // `rounded-lg bg-muted` picture and up to four thumbnails beside Nova badges, heading, name,
 // rating, large bold price, editor's words and `lg` button link. All pictures render at once with

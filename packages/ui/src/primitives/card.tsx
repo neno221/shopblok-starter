@@ -1,4 +1,4 @@
-// Ours — modeled on ReUI Nova card primitive (light only, logical properties, token colors).
+// Ours — card primitive styled for shadcn/ui base-nova (light only, logical properties, token colors).
 // No "use client": pure layout markup with no hooks or event handlers.
 import type * as React from "react";
 import { cn } from "@shopblok/ui/lib/utils";

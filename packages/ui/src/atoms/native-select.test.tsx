@@ -19,7 +19,7 @@ function Sizes(props: React.ComponentProps<typeof NativeSelect>) {
 }
 
 describe("NativeSelect", () => {
-  it("is a combobox named by its label, 32 px tall (ReUI Nova), and says it truncates (D34)", () => {
+  it("is a combobox named by its label, 32 px tall (shadcn/ui base-nova), and says it truncates (D34)", () => {
     render(<Sizes />);
     const select = screen.getByRole("combobox", { name: "Size" });
     expect(select.className).toContain("h-8");

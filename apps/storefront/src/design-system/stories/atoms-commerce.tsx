@@ -480,7 +480,7 @@ export const commerceAtomStories = {
     ],
   },
   "atoms/rating": {
-    summary: "A read-only rating out of five, halves included (ReUI).",
+    summary: "A read-only rating out of five, halves included.",
     a11y: [
       'One image named by `label` ("4,5 out of 5", in the page\'s language); the stars are hidden from assistive technology.',
       "The value is shown to the nearest half star and also as text when `valueText` is given, so it is never colour alone (WCAG 1.4.1).",
@@ -772,7 +772,7 @@ export const commerceAtomStories = {
     ],
   },
   "atoms/quantity-stepper": {
-    summary: "A number field with minus and plus buttons (ReUI's number-field on Base UI).",
+    summary: "A number field with minus and plus buttons (on Base UI NumberField).",
     a11y: [
       "The input is named by `label`, the buttons by `decrementLabel` and `incrementLabel` (D30).",
       "Tab reaches the input; ArrowUp and ArrowDown (Shift for 10) change the value, and what is typed is clamped to the minimum and maximum. The buttons are for pointers and take no Tab stop, as Base UI's number field has it.",

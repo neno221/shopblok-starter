@@ -52,7 +52,7 @@ describe("tokens.css", () => {
     expect(css.match(/:root \{/g)).toHaveLength(1);
   });
 
-  it("declares every variable of shadcn's contract and every commerce/ReUI Nova token", () => {
+  it("declares every variable of shadcn's contract and every commerce/shadcn/ui base-nova token", () => {
     for (const name of [...CONTRACT, ...COMMERCE]) {
       expect(root, `--${name} in :root`).toMatch(new RegExp(`^ {2}--${name}: `, "m"));
       expect(theme, `--color-${name} in @theme inline`).toContain(
@@ -63,7 +63,7 @@ describe("tokens.css", () => {
       expect(root).toMatch(new RegExp(`^ {2}--${name}-foreground: `, "m"));
   });
 
-  it("matches exact ReUI Nova Light (style-nova, base-color-neutral) semantic values", () => {
+  it("matches exact shadcn/ui base-nova Light (style-nova, base-color-neutral) semantic values", () => {
     const colorValue = (name: string) => model.colors.find((c) => c.name === name)?.value;
     const expected: Record<string, string> = {
       background: "#ffffff",
@@ -180,7 +180,7 @@ describe("the gate", () => {
     expect(readFileSync(PATHS.fonts, "utf8")).toContain(`variable: "${model.font.variable}"`);
   });
 
-  it("passes every non-exempt contrast pair and records explicit ReUI Nova structural exceptions", () => {
+  it("passes every non-exempt contrast pair and records explicit shadcn/ui base-nova structural exceptions", () => {
     expect(model.pairs.length).toBeGreaterThanOrEqual(35);
     const exempt = model.pairs.filter((p) => p.novaExempt).map((p) => p.id);
     expect(exempt.sort()).toEqual([...NOVA_EXEMPT_IDS].sort());

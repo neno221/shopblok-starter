@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add slider`, CLI 4.21.4, style base-vega), 2026-10-17. MIT, see
-// packages/ui/NOTICE.md. Edited for ReUI Nova (and SETUP.md "Primitives (T31)"): uses
+// packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): uses
 // `thumbAlignment="center"` by default so the active indicator and thumbs render immediately on
 // SSR and first paint without waiting for Base UI's `edge` measurement (`visibility: hidden`); the
 // thumb keeps its 12 px (`size-3`) Nova look with `z-1` above the `z-0` track (so Base UI's inline

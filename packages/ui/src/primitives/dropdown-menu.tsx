@@ -1,10 +1,10 @@
 // Vendored from shadcn/ui (`shadcn add dropdown-menu`, CLI 4.21.4, style base-vega), 2026-10-17. MIT, see
-// packages/ui/NOTICE.md. Edited for ReUI Nova (and SETUP.md "Primitives (T31)"): menu popups use
+// packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): menu popups use
 // `rounded-lg` and items, checkbox items, radio items and submenu triggers use `min-h-8 rounded-md
 // py-1.5`; `side` takes the logical `inline-start` and `inline-end` and not `left` or `right` (a
 // submenu opens on `inline-end`), and the slide follows it; the submenu chevron turns with the
 // reading direction (`rtl:rotate-180`); a highlighted destructive item uses tinted `destructive/10`
-// with `destructive-foreground` text and icons (ReUI Nova, WCAG AA); the positioner and popup sit on the `--z-popover` layer and the portals
+// with `destructive-foreground` text and icons (shadcn/ui base-nova, WCAG AA); the positioner and popup sit on the `--z-popover` layer and the portals
 // go to `usePortalContainer()` (D45); logical properties; light only (no `dark:`).
 // A `DropdownMenuLabel` must sit in a `DropdownMenuGroup` (Base UI throws otherwise).
 // A client component: Base UI's Menu keeps the open state, the highlighted item and the focus, and

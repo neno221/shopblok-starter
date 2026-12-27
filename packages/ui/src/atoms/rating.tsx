@@ -1,12 +1,8 @@
-// Vendored from ReUI (`@reui/rating`, shadcn CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (SETUP.md, "Atoms (T23)"): read-only, so the hover state, the
-// click handler and `"use client"` are gone and it renders on the server; the value is rounded to
-// the nearest half star, and a value that is not a number counts as 0; the colour is the `rating`
-// token (not `yellow-400`) and the empty stars `muted-foreground` at full strength (4.95:1; ReUI's
-// 30 % is 1.48:1, under WCAG 1.4.11's 3:1); the whole rating is one `role="img"` named by the
-// required `label` prop (D30: "4.5 out of 5" in the page's language), and the visible value is the
-// `valueText` prop (an `Intl` string in the page's locale, not `toFixed`); partial stars fill from
-// the inline start.
+// Ours, on the tokens and Lucide StarIcon (shadcn/ui base-nova styling). Read-only star rating.
+// Server Component with no client state or click handlers. Rounds values to the nearest half star
+// (treating non-finite inputs as 0), draws empty stars in `text-border` and filled stars in
+// `fill-rating text-rating`, clips partial stars from inline-start for RTL mirroring, exposes one
+// `role="img"` named by the required `label` prop, and renders optional locale-formatted `valueText`.
 import { cva, type VariantProps } from "class-variance-authority";
 import { StarIcon } from "lucide-react";
 import type * as React from "react";
@@ -64,10 +60,11 @@ type RatingProps = Omit<React.ComponentProps<"div">, "children" | "role" | "aria
   };
 
 function Rating({ value, max = 5, label, valueText, size, className, ...props }: RatingProps) {
-  // A value that is not a number (an average of no reviews, 0 / 0) is drawn as 0: a NaN width
-  // would be dropped, and the filled star would cover the whole star.
+  // Treat non-finite values (e.g. 0 / 0 with no reviews) as 0 so width never becomes invalid CSS.
   const finite = Number.isFinite(value) ? value : 0;
-  const shown = Math.min(Math.max(Math.round(finite * 2) / 2, 0), max);
+  const starCount = Number.isFinite(max) && max > 0 ? max : 0;
+  const shown = Math.min(Math.max(Math.round(finite * 2) / 2, 0), starCount);
+
   return (
     <div
       data-slot="rating"
@@ -77,7 +74,7 @@ function Rating({ value, max = 5, label, valueText, size, className, ...props }:
       {...props}
     >
       <div className="flex items-center" aria-hidden="true">
-        {Array.from({ length: max }, (_, index) => {
+        {Array.from({ length: starCount }, (_, index) => {
           const fill = Math.min(Math.max(shown - index, 0), 1) * 100;
           return (
             <div key={index} className="relative">

@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add tooltip`, CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (SETUP.md, "shadcn and ReUI (T21)"): `side` takes the logical
+// packages/ui/NOTICE.md. Edited (SETUP.md (T21)): `side` takes the logical
 // `inline-start` and `inline-end` and not `left` or `right`, so the arrow and the animation follow
 // the page's direction; logical properties; light only (no `dark:`). A tooltip only repeats what is
 // already on screen or names an icon; nothing a reader needs may live only in it (touch screens
