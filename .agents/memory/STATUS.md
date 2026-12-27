@@ -1,7 +1,7 @@
 # Project Status
 
 - **Last Updated**: 2026-12-27
-- **Active Goal**: **Option #1 — Pure shadcn/ui `base-nova` refactor (pixel-identical Nova visuals, zero ReUI code/registry/component attribution)** on `feat/reui-nova-design-system` (pushed to `origin` for fresh-session handoff; no PR opened). The ReUI Nova overhaul and 13-category eCommerce overhaul on `feat/reui-nova-design-system` (branched from `main` at `cac67e5`) are COMPLETE and verified, including the standalone comparison canvas artifact (`reui_nova_canvas.html`). **`main` remains at M9 Audit Remediation (`T129`–`T142`, `docs/plans/M9.md`) COMPLETE** — all 66 audit findings from `docs/AUDIT-2026-12-04.md` closed across Phases 1–4; G11 staging deploy / M7 deploy phase (`T115`, `T116`, `W9` part 1) and Windows PC checkpoints (`W8`, `W9` part 2, `W10`) remain paused awaiting owner direction.
+- **Active Goal**: **Option #1 — Pure shadcn/ui `base-nova` refactor COMPLETE** on `feat/reui-nova-design-system` (pushed to `origin`; no PR opened yet). Zero ReUI code, registry, or component attribution remains (`@reui` registry removed, 4 primitives/atoms clean-room rebuilt on `@base-ui/react` + Tailwind/`cva`/`lucide-react`, 4 `primitive.reui-*` tokens renamed to `primitive.nova-*` with zero hex changes, 37 `// Vendored from shadcn/ui` headers and 3 CC BY 4.0 `figma.tokens.json` credits preserved, all Wave 4 review findings resolved). **`main` remains at M9 Audit Remediation (`T129`–`T142`, `docs/plans/M9.md`) COMPLETE** — all 66 audit findings from `docs/AUDIT-2026-12-04.md` closed across Phases 1–4; G11 staging deploy / M7 deploy phase (`T115`, `T116`, `W9` part 1) and Windows PC checkpoints (`W8`, `W9` part 2, `W10`) remain paused awaiting owner direction.
 
 ## Completed
 
@@ -45,25 +45,33 @@
 - **`pnpm audit --prod --audit-level=high`**: **0** (blocking CI gate).
 - **Supply Chain & Licensing**: Root MIT `LICENSE`, 13/13 `"license": "MIT"` manifests, root `NOTICE.md` (`libaddressinput` Apache-2.0, `monaco-editor@0.55.1` MIT), root `SECURITY.md`, Neon `aws-eu-central-1` Payload Postgres (`sslmode=verify-full`), CodeQL + Trivy + SBOM.
 
-## Active Feature Branch — ReUI Nova Design System (`feat/reui-nova-design-system`)
+## Active Feature Branch — Pure shadcn/ui `base-nova` Design System (`feat/reui-nova-design-system`)
 
-- **Branch**: `feat/reui-nova-design-system` (branched from `main` at `cac67e5`, **pushed to `origin` for new-session handoff / no PR opened**).
-- **Scope (`4737796`..`5d5a0fb`)**:
-  - Nova light design tokens + 7 documented `novaExempt` structural contrast pairs (`4737796`).
-  - 6 new server-component primitives (`Card`, `Frame`, `Item`, `Alert`, `ButtonGroup`, `Empty`) and 20 atoms / 20 primitives overhauled with `::after` 44×44px hit areas + `MIN_VOID_INPUT_HEIGHT = 32` void inputs (`5ed71a8`).
-  - All 13 eCommerce block families + headers/footers/shell/supporting surfaces overhauled across Waves 3–7 (`3a91b81`, `c890cc3`, `8395e81`, `fc73bee`, `2d01b83`).
-  - `@shopblok/emails` theme sync, optical `PaymentIcon` viewBoxes, compare table header & card alignment (`52628c8`), test alignment (`bd4d7f3`), code-review contrast/hit-box fixes (`77fdcdb`), and Chromium 131+ `<details>` `hidden group-open:*` + Playwright audit fixes (`5d5a0fb`).
-  - **IP / Paywall compliance**: All 87 ReUI eCommerce blocks are Pro-gated on the `Code` tab — **zero paywalls bypassed**; implementation is original code grounded in public `.style-nova` tokens, MIT ReUI primitives, and public live previews.
-- **Verification**:
-  - `pnpm tokens`: 0 drift, 56 colors, 18 primitives, 37 contrast pairs (0 kit overrides; 7 `novaExempt`).
-  - `typecheck`: 11/11; `lint`: 11/11 (0 errors).
-  - Unit/story tests: `@shopblok/ui` 208/208 (6,452 tests), `@shopblok/registry` 14/14 (243), `@shopblok/scripts` 39/39 (811), `@shopblok/storefront` 288/288 (incl. `stories.test.tsx` 1,019 & `ui-strings.test.ts` 934 exact), `@shopblok/emails` 5/5 (51).
-  - Production build (`DESIGN_SYSTEM_ENABLED=true`): 3,350/3,350 static pages, exit 0.
-  - `D168` First-Load JS (`check:first-load`): listings `324.8 / 340 KB gz` (15.2 KB headroom), PDP `323.8 / 339 KB gz` (15.2 KB headroom), 50/50 `keptOut` lazy-island chunks clean.
-  - Playwright 711-cell structural/a11y/D32 audit (`237 × [375, 768, 1440]`): 711/711 HTTP 200, 0 overflow, 0 clipped, 0 sideways, 0 `nestedInteractive`, 0 `undersizedControls`, 0 intercepted hit-boxes (`hitTop=A`), 0 console/page/request errors, 0 non-contrast WCAG 2.2 AA violations, 0 non-exempt contrast bugs (remaining 138 cells are the intentional `novaExempt` `#737373` on `#f5f5f5`/`#f3f3f3` pairs; 9 `hitTop=none` drawer/2px cart-line notes).
-  - Browser visual sign-off: 22/22 PASS on live production build (`5d5a0fb`).
-  - Standalone side-by-side comparison canvas artifact delivered & verified via Playwright Chromium (`reui_nova_canvas.html`).
-- **Cleanliness / Deferred**: 0 modified PNGs under `apps/storefront/e2e/__screenshots__/design-system/` or `apps/storefront/public/registry/`, 0 diffs in `apps/storefront/src/payload-types.ts` or `packages/i18n/`. **`D51` CI baseline PNG regeneration (`update-baselines: true`) remains deferred pending owner visual sign-off.**
+- **Branch**: `feat/reui-nova-design-system` (branched from `main` at `cac67e5`, **pushed to `origin` / no PR opened yet**).
+- **Prior design overhaul (`4737796`..`5d5a0fb`)**:
+  - Nova light design tokens + 7 documented `novaExempt` structural contrast pairs (`4737796`), 6 server-component primitives (`Card`, `Frame`, `Item`, `Alert`, `ButtonGroup`, `Empty`), 20 atoms / 20 primitives with `::after` 44×44px hit areas + `MIN_VOID_INPUT_HEIGHT = 32` (`5ed71a8`), all 13 eCommerce block families + headers/footers/shell/supporting surfaces (`3a91b81`..`2d01b83`), `@shopblok/emails` theme sync + `PaymentIcon` viewBoxes (`52628c8`), tests (`bd4d7f3`), code-review fixes (`77fdcdb`), Chromium 131+ `<details>` `hidden group-open:*` + Playwright audit fixes (`5d5a0fb`), and `reui_nova_canvas.html`.
+- **Option #1 — Pure shadcn/ui `base-nova` refactor (COMPLETE)**:
+  - Removed `@reui` registry from `packages/ui/components.json` and `apps/storefront/components.json`; aligned `apps/storefront/components.json` `style` from `base-vega` to `base-nova`; removed `"ReUI"` from `packages/ui/package.json` `description`.
+  - Clean-room replaced the 4 former `@reui/*` components directly on `@base-ui/react` + Tailwind/`cva`/`lucide-react` (`packages/ui/src/atoms/quantity-stepper.tsx`, `packages/ui/src/atoms/rating.tsx`, `packages/ui/src/primitives/stepper.tsx`, `packages/ui/src/primitives/timeline.tsx`), preserving exported symbols, props, `data-slot` attrs, keyboard/a11y/RTL behavior, 44×44 px hit areas, and pixel-identical visuals.
+  - Renamed the 4 `primitive.reui-*` tokens in `packages/ui/tokens/shopblok.tokens.json` to `primitive.nova-*` with zero hex changes (`#e40014`, `#00bb7f`, `#004e3b`, `#edb200`), regenerated `tokens.css` & `tokens.ts`, and updated `scripts/lib/tokens/{model.ts,committed.test.ts}` (comment/description lines only, no reformatting noise).
+  - Removed `## ReUI — MIT` from `packages/ui/NOTICE.md`; kept ONLY the 3 CC BY 4.0 `figma.tokens.json` credits (`packages/ui/NOTICE.md`, `README.md`, `apps/storefront/src/design-system/foundations/icons.tsx`).
+  - Preserved all `37` `// Vendored from shadcn/ui` line-1 headers; fixed stale `packages/ui/src/organisms/buy-box.test.tsx:922` (`after:-inset-y-[6px]`, left over from `5d5a0fb`).
+  - Fixed all Wave 4 review findings: removed 12 non-existent `product-card-N`/`product-grid-N`/`filter-sidebar-2` block IDs from component headers; clarified `Frame`, `promo-banner/ticket.tsx`, `{alert,button-group,card,empty,item}.tsx`, and extended `Badge` tone provenance (`badge.tsx`, `product-card/parts.tsx`, `product-card.test.tsx`); reverted unrelated Prettier noise in `scripts/lib/tokens/{model.ts,committed.test.ts}`; aligned `stepper.tsx` cross-reference comments (`primitives/stepper.tsx`, `molecules/stepper.tsx`, `molecules-checkout.tsx`); fixed 4 `primitives/stepper.tsx` edge cases (`isDisabled` guards + `[aria-disabled='true']` selector, module-level `EMPTY_INDICATORS`, conditional `data-loading`, `??` indicator fallback); tightened per-component credits in `foundations/icons.tsx`; guarded non-finite/non-positive `max` in `rating.tsx`.
+- **Verification (Wave 3 + Wave 5)**:
+  - Residual ReUI check: **only** the 3 CC BY 4.0 `figma.tokens.json` credits remain; **37** `// Vendored from shadcn/ui` headers intact; **0** `product-card-N`/`product-grid-N`/`filter-sidebar-N` block IDs; **307/307** `packages/ui/src/{atoms,primitives,molecules,organisms,sections}/**/*.tsx` files have valid `// (Vendored from|Ours|From)` line-1 headers.
+  - `pnpm tokens`: 0 drift, 56 colours, 18 primitives, 37 contrast pairs all pass, 0 kit overrides (7 `novaExempt`), 628/1,135 unmapped.
+  - `pnpm check:workspace`: ok (React 19.3.1, 19 Payload packages aligned, all workspace deps ok); `pnpm check:keys`: no key in 2,523 files.
+  - `typecheck`: **11/11**; `lint`: **11/11** (0 errors; 4 pre-existing warnings in `apps/backend`).
+  - Unit/story tests (Wave 5): `@shopblok/scripts` **39/39** (**811** tests), `@shopblok/ui` **208/208** (**6,453** tests, incl. `molecules/stepper.test.tsx` 46, `primitives/stepper.test.tsx` 23, `atoms/quantity-stepper.test.tsx` 10, `organisms/order-timeline.test.tsx` 21, `atoms/rating.test.tsx` 13, `primitives/timeline.test.tsx` 10), `@shopblok/registry` **14/14** (**243**), `@shopblok/emails` **5/5** (**51**), `@shopblok/storefront` **288/288** (**5,555** tests, incl. `stories.test.tsx` 1,019 & `ui-strings.test.ts` exact **934** UI strings).
+  - Production build (`DESIGN_SYSTEM_ENABLED=true`): **3,350/3,350** static pages in 94s, exit 0.
+  - `D168` First-Load JS (`check:first-load`): listings `324.8 / 340 KB gz` (15.2 KB headroom), PDP `323.8 / 339 KB gz` (15.2 KB headroom), **50/50** `keptOut` lazy-island chunks clean.
+  - Live Chromium spot-check (Wave 3; Wave 5 made comment/edge-case edits only with zero CSS/layout changes): **18/18** cells PASS. Prior 711-cell Playwright structural/a11y/D32 audit & 22/22 visual sign-off at `5d5a0fb` remain baseline.
+- **Cleanliness & Deferred Follow-ups (out of scope for Option #1)**:
+  - **Cleanliness**: 0 modified PNGs under `apps/storefront/e2e/__screenshots__/design-system/` or `apps/storefront/public/registry/`, 0 diffs in `packages/i18n/`, `apps/storefront/src/payload-types.ts`, `docs/` (incl. `docs/SETUP.md`), or `apps/storefront/AGENTS.md`.
+  - **`D51` CI baseline PNG regeneration (`update-baselines: true`)**: deferred pending owner visual sign-off.
+  - **Pre-existing a11y note**: `apps/storefront/src/design-system/foundations/colors.tsx:114` `scrollable-region-focusable` on `.overflow-x-auto` at `375px` (also `block-table.tsx:16`, `props-table.tsx:54`).
+  - **Pre-existing e2e selector mismatch**: `apps/storefront/e2e/integrations/stripe-express.spec.ts:313` queries `[data-slot="quantity-stepper-increase"]` (actual attribute is `quantity-stepper-increment`).
+  - **Paused tracks**: G11 staging deploy / M7 deploy phase (`T115`, `T116`, `W9` part 1) & Windows PC checkpoints (`W8`, `W9` part 2, `W10`).
 
 ## In Progress & Paused Tracks
 
@@ -82,24 +90,9 @@
 
 ## Exact Next Steps
 
-1. **Checkout branch**: `git fetch origin && git checkout feat/reui-nova-design-system` (confirm HEAD includes the handoff memory commit; leave pre-existing unstaged `apps/storefront/AGENTS.md` untouched if present).
-2. **Remove `@reui` registry & update package metadata**:
-   - Delete `"registries": { "@reui": "https://reui.io/r/{style}/{name}.json" }` from `packages/ui/components.json` (keep `"style": "base-nova"`, `"baseColor": "neutral"`, `"iconLibrary": "lucide"`).
-   - Remove `"ReUI"` from `description` in `packages/ui/package.json`.
-3. **Clean-room replace the 4 `@reui/*`-vendored files with pure shadcn / `@base-ui/react` implementations** (preserving 100% of exported symbols, props, `data-slot` attributes, DOM/keyboard/a11y/RTL behavior, 44×44 px hit areas, and pixel-identical visuals):
-   - `packages/ui/src/atoms/quantity-stepper.tsx`: clean-room directly on `@base-ui/react/number-field` + `lucide-react` (`MinusIcon`, `PlusIcon`); keep `h-8`, `ring-1 ring-border`, `size` (`default`/`sm`), outward `::after` 44×44 px hit boxes; line-1 header `// Ours ...`.
-   - `packages/ui/src/atoms/rating.tsx`: clean-room RSC star display on `class-variance-authority` + `lucide-react` `StarIcon`; keep `role="img"`, half-star rounding, `label`/`valueText`, inline-start partial fill; line-1 header `// Ours ...`.
-   - `packages/ui/src/primitives/stepper.tsx`: clean-room multi-step primitive directly on `@base-ui/react/{direction-provider,merge-props,use-render}` + React Context; preserve DOM-order keyboard nav (RTL-aware arrows, Home/End, Enter/Space), unique `useId()` tab/tabpanel ids, `role` override & `render` prop for `molecules/stepper.tsx`; line-1 header `// Ours ...`.
-   - `packages/ui/src/primitives/timeline.tsx`: clean-room timeline primitive directly on `@base-ui/react/{merge-props,use-render}` + React Context; preserve logical RTL positioning and `data-active`/`data-completed` styling; line-1 header `// Ours ...`.
-   - Keep `packages/ui/src/primitives/frame.tsx` (our own ~60-line Tailwind muted tray) and extended semantic status tokens (`--success`, `--warning`, `--info`, `--invert` + `*-light`/`*-outline` badge/alert variants) so the visual appearance remains pixel-identical.
-4. **Scrub remaining ReUI naming/attribution (zero visual/hex changes)**:
-   - Rename the 4 `primitive.reui-*` keys in `packages/ui/tokens/shopblok.tokens.json` to `primitive.nova-*` (exact same hex values `#e40014`, `#00bb7f`, `#004e3b`, `#edb200`), run `pnpm tokens` to regenerate `packages/ui/src/styles/tokens.css` & `packages/ui/src/tokens.ts`, and update `scripts/lib/tokens/committed.test.ts` + `scripts/lib/tokens/model.ts`.
-   - Update `packages/ui/NOTICE.md`: remove the `## ReUI — MIT` section once the 4 vendored files are clean-room replaced. Keep `## The design kit — CC BY 4.0` as long as `packages/ui/tokens/figma.tokens.json` (`D24`/`D25`) remains the Style Dictionary base (or clarify with owner if they also want to replace `figma.tokens.json` later).
-   - Update remaining `"ReUI"` comments/test names/DS story copy across `packages/ui/src/**`, `packages/emails/src/theme.ts`, and `apps/storefront/src/design-system/**` to refer to **shadcn/ui `base-nova`** (preserving `// Vendored from shadcn/ui` headers on the 37 shadcn files and keeping `packages/i18n/` untouched at exact `934` UI strings).
-5. **Verify all gates (zero regressions, pixel-identical visuals)**:
-   - `pnpm tokens` (0 drift), `pnpm -r --sort --if-present run typecheck` (11/11), `pnpm -r --if-present run lint` (11/11).
-   - Unit tests for `@shopblok/ui`, `@shopblok/registry`, `@shopblok/scripts`, `@shopblok/emails`, `@shopblok/storefront` (including `quantity-stepper.test.tsx`, `rating.test.tsx`, `stepper.test.tsx`, `timeline.test.tsx`, `stories.test.tsx`, `ui-strings.test.ts`).
-   - Production build (`DESIGN_SYSTEM_ENABLED=true`) + `check:first-load` (`D168`).
-   - Browser/Playwright spot-check of `quantity-stepper`, `rating`, `stepper`, `timeline`, `checkout`, `order-confirmation`, and `product-card` stories confirming pixel-identical layout and 0 console/axe errors.
-   - Confirm zero modified PNGs under `apps/storefront/e2e/__screenshots__/design-system/` (defer `D51` CI baseline PNG regeneration `update-baselines: true` until owner sign-off) and zero diffs in `packages/i18n/` or `payload-types.ts`.
-6. **Commit on `feat/reui-nova-design-system`**, update `.agents/memory/STATUS.md`, and await owner direction on opening a PR / running `D51` CI baseline regeneration (plus paused G11 staging deploy & Windows PC checkpoints).
+1. **Owner visual review & PR decision**: Review `feat/reui-nova-design-system` (Option #1 pure shadcn/ui `base-nova` refactor complete and pushed to `origin`) and confirm when to open a PR against `main`.
+2. **`D51` CI baseline PNG regeneration** (on owner sign-off): Trigger `update-baselines: true` in CI to update `apps/storefront/e2e/__screenshots__/design-system/` (currently untouched at 187.24 / 200 MB).
+3. **Optional small follow-ups (out of scope for Option #1)**:
+   - Address `scrollable-region-focusable` on `.overflow-x-auto` at `375px` (`apps/storefront/src/design-system/foundations/colors.tsx:114`, `block-table.tsx:16`, `props-table.tsx:54`).
+   - Update `apps/storefront/e2e/integrations/stripe-express.spec.ts:313` selector from `[data-slot="quantity-stepper-increase"]` to `[data-slot="quantity-stepper-increment"]`.
+4. **Paused tracks**: Resume G11 staging deploy / M7 deploy phase (`T115`, `T116`, `W9` part 1) and Windows PC checkpoints (`W8`, `W9` part 2, `W10`) only on owner direction.
