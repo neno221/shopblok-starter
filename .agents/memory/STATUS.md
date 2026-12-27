@@ -1,7 +1,7 @@
 # Project Status
 
-- **Last Updated**: 2026-12-24
-- **Active Goal**: **ReUI Nova Design System & 13-category eCommerce overhaul complete on local branch `feat/reui-nova-design-system`** (branched from `main` at `cac67e5`, NOT pushed / no PR opened), awaiting owner visual sign-off and `D51` CI baseline PNG regeneration. **`main` remains at M9 Audit Remediation (`T129`–`T142`, `docs/plans/M9.md`) COMPLETE** — all 66 audit findings from `docs/AUDIT-2026-12-04.md` closed across Phases 1–4; G11 staging deploy / M7 deploy phase (`T115`, `T116`, `W9` part 1) and Windows PC checkpoints (`W8`, `W9` part 2, `W10`) remain paused awaiting owner direction.
+- **Last Updated**: 2026-12-27
+- **Active Goal**: **Option #1 — Pure shadcn/ui `base-nova` refactor (pixel-identical Nova visuals, zero ReUI code/registry/component attribution)** on `feat/reui-nova-design-system` (pushed to `origin` for fresh-session handoff; no PR opened). The ReUI Nova overhaul and 13-category eCommerce overhaul on `feat/reui-nova-design-system` (branched from `main` at `cac67e5`) are COMPLETE and verified, including the standalone comparison canvas artifact (`reui_nova_canvas.html`). **`main` remains at M9 Audit Remediation (`T129`–`T142`, `docs/plans/M9.md`) COMPLETE** — all 66 audit findings from `docs/AUDIT-2026-12-04.md` closed across Phases 1–4; G11 staging deploy / M7 deploy phase (`T115`, `T116`, `W9` part 1) and Windows PC checkpoints (`W8`, `W9` part 2, `W10`) remain paused awaiting owner direction.
 
 ## Completed
 
@@ -47,7 +47,7 @@
 
 ## Active Feature Branch — ReUI Nova Design System (`feat/reui-nova-design-system`)
 
-- **Branch**: `feat/reui-nova-design-system` (branched from `main` at `cac67e5`, **NOT pushed / no PR opened**).
+- **Branch**: `feat/reui-nova-design-system` (branched from `main` at `cac67e5`, **pushed to `origin` for new-session handoff / no PR opened**).
 - **Scope (`4737796`..`5d5a0fb`)**:
   - Nova light design tokens + 7 documented `novaExempt` structural contrast pairs (`4737796`).
   - 6 new server-component primitives (`Card`, `Frame`, `Item`, `Alert`, `ButtonGroup`, `Empty`) and 20 atoms / 20 primitives overhauled with `::after` 44×44px hit areas + `MIN_VOID_INPUT_HEIGHT = 32` void inputs (`5ed71a8`).
@@ -62,6 +62,7 @@
   - `D168` First-Load JS (`check:first-load`): listings `324.8 / 340 KB gz` (15.2 KB headroom), PDP `323.8 / 339 KB gz` (15.2 KB headroom), 50/50 `keptOut` lazy-island chunks clean.
   - Playwright 711-cell structural/a11y/D32 audit (`237 × [375, 768, 1440]`): 711/711 HTTP 200, 0 overflow, 0 clipped, 0 sideways, 0 `nestedInteractive`, 0 `undersizedControls`, 0 intercepted hit-boxes (`hitTop=A`), 0 console/page/request errors, 0 non-contrast WCAG 2.2 AA violations, 0 non-exempt contrast bugs (remaining 138 cells are the intentional `novaExempt` `#737373` on `#f5f5f5`/`#f3f3f3` pairs; 9 `hitTop=none` drawer/2px cart-line notes).
   - Browser visual sign-off: 22/22 PASS on live production build (`5d5a0fb`).
+  - Standalone side-by-side comparison canvas artifact delivered & verified via Playwright Chromium (`reui_nova_canvas.html`).
 - **Cleanliness / Deferred**: 0 modified PNGs under `apps/storefront/e2e/__screenshots__/design-system/` or `apps/storefront/public/registry/`, 0 diffs in `apps/storefront/src/payload-types.ts` or `packages/i18n/`. **`D51` CI baseline PNG regeneration (`update-baselines: true`) remains deferred pending owner visual sign-off.**
 
 ## In Progress & Paused Tracks
@@ -71,13 +72,34 @@
 
 ## Blockers & Standing Rules
 
-- **Zero-Work Main Orchestrator**: Main chat orchestrator does zero direct work (no reads/edits/builds/tests/git/gh). Only subagents (`Model: "inherit"`, `Workspace: "inherit"`) execute tasks (`self` implementers/plan scribe, `research` independent code reviewers).
+- **Zero-Work Main Orchestrator**: Main chat orchestrator does zero direct work (no reads/edits/builds/tests/git/gh). Only subagents execute tasks (`self` implementers/plan scribe, `research` independent code reviewers).
+- **Subagent Model Preference**: Owner requested `"use neon extra subagents"` — pass `Model: "pro"` and `Workspace: "inherit"` on `invoke_subagent` calls.
+- **VM `turbo 2.11.7` Gotcha**: `turbo` fails in this VM with `Exec format error (os error 8)` spawning `/opt/nvm/current/bin/pnpm` (lacks `#!` shebang). Run `pnpm -r --sort --if-present run typecheck` and `pnpm -r --if-present run lint` directly instead of `turbo`.
 - **Red Vercel check**: Expected on every PR until G11 (`doctor --strict` fails without staging keys); merge on green GitHub Actions CI.
 - **No Stripe test keys in CI/local `.env`**: Live Stripe specs skip cleanly via `skipWithoutKeys`. Never ask for or print secrets.
+- **Pre-existing unstaged file**: Leave `apps/storefront/AGENTS.md` untouched and uncommitted if modified in the working tree.
+- **Handoff Reference**: `v1/default/jetski_remote_agents_3p_devbox/b1529978-f24c-4044-98f1-ec40520fa632` (optional lookup only).
 
 ## Exact Next Steps
 
-1. **Owner visual sign-off on `feat/reui-nova-design-system`** (local, unpushed): approve pushing / opening PR and running `D51` CI baseline PNG regeneration (`update-baselines: true`).
-2. **Await owner direction** for:
-   - **G11 staging deploy & M7 deploy phase (`T115`, `T116`, `W9` part 1)** once the owner creates/configures staging accounts (Neon `aws-eu-central-1` per `D172`, Railway, Vercel, Cloudflare R2) and enters tokens.
-   - **Windows PC checkpoints (`W8`, `W9` part 2, `W10`)** when the owner chooses to run them locally.
+1. **Checkout branch**: `git fetch origin && git checkout feat/reui-nova-design-system` (confirm HEAD includes the handoff memory commit; leave pre-existing unstaged `apps/storefront/AGENTS.md` untouched if present).
+2. **Remove `@reui` registry & update package metadata**:
+   - Delete `"registries": { "@reui": "https://reui.io/r/{style}/{name}.json" }` from `packages/ui/components.json` (keep `"style": "base-nova"`, `"baseColor": "neutral"`, `"iconLibrary": "lucide"`).
+   - Remove `"ReUI"` from `description` in `packages/ui/package.json`.
+3. **Clean-room replace the 4 `@reui/*`-vendored files with pure shadcn / `@base-ui/react` implementations** (preserving 100% of exported symbols, props, `data-slot` attributes, DOM/keyboard/a11y/RTL behavior, 44×44 px hit areas, and pixel-identical visuals):
+   - `packages/ui/src/atoms/quantity-stepper.tsx`: clean-room directly on `@base-ui/react/number-field` + `lucide-react` (`MinusIcon`, `PlusIcon`); keep `h-8`, `ring-1 ring-border`, `size` (`default`/`sm`), outward `::after` 44×44 px hit boxes; line-1 header `// Ours ...`.
+   - `packages/ui/src/atoms/rating.tsx`: clean-room RSC star display on `class-variance-authority` + `lucide-react` `StarIcon`; keep `role="img"`, half-star rounding, `label`/`valueText`, inline-start partial fill; line-1 header `// Ours ...`.
+   - `packages/ui/src/primitives/stepper.tsx`: clean-room multi-step primitive directly on `@base-ui/react/{direction-provider,merge-props,use-render}` + React Context; preserve DOM-order keyboard nav (RTL-aware arrows, Home/End, Enter/Space), unique `useId()` tab/tabpanel ids, `role` override & `render` prop for `molecules/stepper.tsx`; line-1 header `// Ours ...`.
+   - `packages/ui/src/primitives/timeline.tsx`: clean-room timeline primitive directly on `@base-ui/react/{merge-props,use-render}` + React Context; preserve logical RTL positioning and `data-active`/`data-completed` styling; line-1 header `// Ours ...`.
+   - Keep `packages/ui/src/primitives/frame.tsx` (our own ~60-line Tailwind muted tray) and extended semantic status tokens (`--success`, `--warning`, `--info`, `--invert` + `*-light`/`*-outline` badge/alert variants) so the visual appearance remains pixel-identical.
+4. **Scrub remaining ReUI naming/attribution (zero visual/hex changes)**:
+   - Rename the 4 `primitive.reui-*` keys in `packages/ui/tokens/shopblok.tokens.json` to `primitive.nova-*` (exact same hex values `#e40014`, `#00bb7f`, `#004e3b`, `#edb200`), run `pnpm tokens` to regenerate `packages/ui/src/styles/tokens.css` & `packages/ui/src/tokens.ts`, and update `scripts/lib/tokens/committed.test.ts` + `scripts/lib/tokens/model.ts`.
+   - Update `packages/ui/NOTICE.md`: remove the `## ReUI — MIT` section once the 4 vendored files are clean-room replaced. Keep `## The design kit — CC BY 4.0` as long as `packages/ui/tokens/figma.tokens.json` (`D24`/`D25`) remains the Style Dictionary base (or clarify with owner if they also want to replace `figma.tokens.json` later).
+   - Update remaining `"ReUI"` comments/test names/DS story copy across `packages/ui/src/**`, `packages/emails/src/theme.ts`, and `apps/storefront/src/design-system/**` to refer to **shadcn/ui `base-nova`** (preserving `// Vendored from shadcn/ui` headers on the 37 shadcn files and keeping `packages/i18n/` untouched at exact `934` UI strings).
+5. **Verify all gates (zero regressions, pixel-identical visuals)**:
+   - `pnpm tokens` (0 drift), `pnpm -r --sort --if-present run typecheck` (11/11), `pnpm -r --if-present run lint` (11/11).
+   - Unit tests for `@shopblok/ui`, `@shopblok/registry`, `@shopblok/scripts`, `@shopblok/emails`, `@shopblok/storefront` (including `quantity-stepper.test.tsx`, `rating.test.tsx`, `stepper.test.tsx`, `timeline.test.tsx`, `stories.test.tsx`, `ui-strings.test.ts`).
+   - Production build (`DESIGN_SYSTEM_ENABLED=true`) + `check:first-load` (`D168`).
+   - Browser/Playwright spot-check of `quantity-stepper`, `rating`, `stepper`, `timeline`, `checkout`, `order-confirmation`, and `product-card` stories confirming pixel-identical layout and 0 console/axe errors.
+   - Confirm zero modified PNGs under `apps/storefront/e2e/__screenshots__/design-system/` (defer `D51` CI baseline PNG regeneration `update-baselines: true` until owner sign-off) and zero diffs in `packages/i18n/` or `payload-types.ts`.
+6. **Commit on `feat/reui-nova-design-system`**, update `.agents/memory/STATUS.md`, and await owner direction on opening a PR / running `D51` CI baseline regeneration (plus paused G11 staging deploy & Windows PC checkpoints).
