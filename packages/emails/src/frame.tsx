@@ -51,6 +51,9 @@ export function EmailFrame({
               align="center"
               style={{
                 maxWidth: "600px",
+                // `align` centres it in mail clients; the margin does it where a stylesheet zeroes
+                // margins (a web view, the design system's preview).
+                margin: "0 auto",
                 backgroundColor: theme.background,
                 border: `1px solid ${theme.border}`,
                 borderRadius: theme.radius,
@@ -77,7 +80,7 @@ export function EmailFrame({
                 </tr>
               </tbody>
             </table>
-            <table {...presentation} align="center" style={{ maxWidth: "600px" }}>
+            <table {...presentation} align="center" style={{ maxWidth: "600px", margin: "0 auto" }}>
               <tbody>
                 <tr>
                   <td style={{ padding: "16px 24px 0" }}>

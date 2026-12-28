@@ -390,6 +390,20 @@ describe("the express-rail layout's rail (T86; M6 T102)", () => {
     expect(screen.getByText("toString ending in 4242")).toBeTruthy();
   });
 
+  it("keeps the last four digits with the method's name when there is no brand", () => {
+    render(
+      <PaymentLine
+        payment={{ name: "Card", last4: "4444" }}
+        copy={{
+          ...checkoutCopy(catalogs.en).payment,
+          card: "{brand} ending in {last4}",
+        }}
+        locale="en-US"
+      />,
+    );
+    expect(screen.getByText("Card ending in 4444")).toBeTruthy();
+  });
+
   it("matches CheckoutStepFocus ids with selector special chars without throwing (SEC-21)", () => {
     const weirdId = 'step"foo]bar';
     const locationSpy = vi.spyOn(window, "location", "get").mockReturnValue({

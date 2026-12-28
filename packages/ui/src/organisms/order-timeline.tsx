@@ -79,7 +79,7 @@ function OrderTimeline({
       value={events.length}
       data-slot="order-timeline"
       render={<ol aria-label={label ?? copy.label} />}
-      className={cn("min-w-0 ps-6", className)}
+      className={cn("min-w-0", className)}
       {...props}
     >
       {events.map((event, index) => {

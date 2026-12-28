@@ -865,7 +865,9 @@ function compare(ctx: DsContext, mainId: string, state: "filled" | "empty") {
     <CompareTemplate
       title={copy.compare.title}
       products={products}
-      rows={sectionFixtures[ctx.locale].comparison.section.rows}
+      // The comparison section's own attribute rows (material, care), one value per column: the
+      // template draws price and availability itself.
+      rows={sectionFixtures[ctx.locale].comparison.section.rows.slice(1)}
       storeHref={storeHref}
       copy={copy}
       locale={lang(ctx)}

@@ -29,6 +29,7 @@
 // the constants below), so nothing is cut.
 import { commerceFixtures } from "@shopblok/fixtures";
 import { catalogs } from "@shopblok/i18n";
+import { formatMessage } from "@shopblok/i18n/format";
 import type { EntryId } from "@shopblok/registry";
 import type { CompareTray as CompareTrayContent } from "@shopblok/registry/contracts";
 import { CompareTray, type CompareTrayProps } from "@shopblok/ui/organisms/compare-tray";
@@ -374,7 +375,10 @@ const compareTrayStates: readonly DsState[] = [
             <div className="mx-auto flex w-full max-w-page flex-col gap-3 px-4 py-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
               <div className="min-w-0 space-y-1 text-sm">
                 <p className="font-semibold wrap-anywhere">{consent.title}</p>
-                <p className="text-muted-foreground wrap-anywhere">{consent.message}</p>
+                <p className="text-muted-foreground wrap-anywhere">
+                  {/* The banner's own sentence, its `{policy}` slot filled as CookieConsent does. */}
+                  {formatMessage(consent.message, { policy: consent.policyLink }, ctx.locale)}
+                </p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
                 <span className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium">

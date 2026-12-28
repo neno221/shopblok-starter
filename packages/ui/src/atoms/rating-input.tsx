@@ -77,7 +77,10 @@ function RatingInput({
       <legend className="mb-1 text-sm leading-snug font-medium wrap-break-word">
         {legend ?? copy.legend}
       </legend>
-      <div data-slot="rating-input-stars" className="flex w-fit max-w-full flex-wrap items-center">
+      <div
+        data-slot="rating-input-stars"
+        className="-ms-2.5 flex w-fit max-w-full flex-wrap items-center"
+      >
         {STARS.map((stars) => {
           const starId = `${baseId}-${stars}`;
           const label = formatMessage(

@@ -25,7 +25,7 @@ function FaqItems({ items, defaultOpen = [] }: Pick<FaqSectionProps, "items" | "
             <span className="min-w-0 wrap-anywhere">{item.title}</span>
             <ChevronDownIcon
               aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open/faq:rotate-180 motion-reduce:transition-none"
+              className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open/faq:rotate-180 motion-reduce:transition-none"
             />
           </summary>
           <div className="flex flex-col gap-4 pb-4">
