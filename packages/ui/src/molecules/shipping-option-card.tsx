@@ -81,17 +81,18 @@ function ShippingOptionCard({ option, copy, locale, disabled, ...props }: Shippi
       <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span
           id={nameId}
-          className="min-w-0 flex-1 basis-32 leading-snug font-medium wrap-break-word"
+          className="min-w-0 flex-1 basis-32 text-sm leading-snug font-medium wrap-break-word"
         >
           {option.name}
         </span>
-        <span id={priceId} className="shrink-0 font-medium tabular-nums">
+        <span id={priceId} className="shrink-0 text-sm font-semibold tabular-nums">
           {option.price.amount === 0 ? (
-            <span data-slot="shipping-option-free" className="text-success">
+            <span data-slot="shipping-option-free" className="text-success-foreground">
               {copy.free}
             </span>
           ) : (
             <Price
+              size="sm"
               amount={option.price.amount}
               currency={option.price.currencyCode}
               locale={locale}
@@ -100,12 +101,12 @@ function ShippingOptionCard({ option, copy, locale, disabled, ...props }: Shippi
         </span>
       </span>
       {estimate === undefined ? null : (
-        <span id={estimateId} className="text-sm text-muted-foreground">
+        <span id={estimateId} className="text-xs text-muted-foreground">
           {estimateText(estimate, copy, locale)}
         </span>
       )}
       {pickup === undefined ? null : (
-        <span id={pickupId} className="flex flex-col text-sm text-muted-foreground">
+        <span id={pickupId} className="flex flex-col text-xs text-muted-foreground">
           <span className="wrap-break-word">
             {formatMessage(copy.pickup, { location: pickup.locationName }, locale)}
           </span>
@@ -115,8 +116,11 @@ function ShippingOptionCard({ option, copy, locale, disabled, ...props }: Shippi
         </span>
       )}
       {unavailable ? (
-        <span id={reasonId} className="mt-1 flex items-start gap-1.5 text-sm font-medium">
-          <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <span
+          id={reasonId}
+          className="mt-0.5 flex items-start gap-1.5 text-xs font-medium text-destructive-foreground"
+        >
+          <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           <span className="min-w-0 wrap-break-word">{copy.unavailable}</span>
         </span>
       ) : null}

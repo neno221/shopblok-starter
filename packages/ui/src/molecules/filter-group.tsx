@@ -66,9 +66,9 @@ type FilterGroupProps = Omit<React.ComponentProps<"div">, "children"> & {
   hideLegend?: boolean;
 };
 
-/** An option row's label: the 44 px target, the name taking the room, a dead option muted. */
+/** An option row's label: 44 px tall so nested Checkbox/Switch `::after` hit areas never overlap adjacent rows. */
 const optionRow =
-  "min-h-11 w-full cursor-pointer gap-3 py-1 font-normal has-data-disabled:cursor-not-allowed has-data-disabled:text-muted-foreground has-data-disabled:opacity-100";
+  "min-h-11 w-full cursor-pointer gap-2.5 py-1 font-normal has-data-disabled:cursor-not-allowed has-data-disabled:text-muted-foreground has-data-disabled:opacity-100";
 
 /** Nothing is left for an option, and it is not chosen: it cannot be added. */
 const isDead = (count: number, selected: boolean) => count === 0 && !selected;
@@ -80,7 +80,7 @@ function Count({ count, copy, locale }: { count: number; copy: FilterGroupCopy; 
       <span
         data-slot="filter-count"
         aria-hidden="true"
-        className="shrink-0 text-sm text-muted-foreground tabular-nums"
+        className="ms-auto shrink-0 text-xs font-medium text-muted-foreground tabular-nums"
       >
         {formatNumber(count, locale)}
       </span>
@@ -166,7 +166,7 @@ function OptionList({
 
   function list(options: typeof facet.options) {
     return (
-      <ul role="list" className="flex flex-col">
+      <ul role="list" className="flex flex-col gap-0">
         {options.map((option) =>
           facet.kind === "swatch" ? (
             <SwatchOption
@@ -199,15 +199,15 @@ function OptionList({
           open={rest.some((option) => option.selected)}
           className="group/more"
         >
-          <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 rounded-md text-sm font-medium outline-none select-none hover:underline hover:underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 rounded-md py-1 text-xs font-medium text-muted-foreground outline-none select-none hover:text-foreground hover:underline hover:underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
             <span className="group-open/more:hidden">
               {formatMessage(copy.showMore, { count: rest.length }, locale)}
             </span>
             <span className="hidden group-open/more:inline">{copy.showFewer}</span>
-            <ChevronDownIcon aria-hidden="true" className="size-4 group-open/more:rotate-180" />
+            <ChevronDownIcon aria-hidden="true" className="size-3.5 group-open/more:rotate-180" />
             <VisuallyHidden>, {facet.label}</VisuallyHidden>
           </summary>
-          {list(rest)}
+          <div className="hidden group-open/more:block">{list(rest)}</div>
         </details>
       ) : null}
     </>
@@ -232,6 +232,7 @@ function ToggleRow({
       <Switch
         // Drawn anew when the applied state changes: `defaultChecked` is read only on mount.
         key={String(facet.selected)}
+        size="sm"
         aria-labelledby={labelId}
         name={facet.id}
         value={TOGGLE_VALUE}
@@ -295,7 +296,10 @@ function FilterGroup({
         <FieldSet className="min-w-0 gap-0">
           <FieldLegend
             variant="label"
-            className={cn("mb-1 wrap-anywhere", hideLegend && "sr-only")}
+            className={cn(
+              "mb-1.5 text-sm font-semibold tracking-tight wrap-anywhere",
+              hideLegend && "sr-only",
+            )}
           >
             {facet.label}
           </FieldLegend>

@@ -284,7 +284,7 @@ describe("ReviewsSection", () => {
       expect(write.tagName).toBe("A");
       expect(write.getAttribute("role")).toBeNull();
       expect(tokens(write)).toEqual(
-        expect.arrayContaining(["min-h-11", "border", "bg-background"]),
+        expect.arrayContaining(["min-h-7", "relative", "border", "bg-background"]),
       );
       expect(tokens(write)).toEqual(
         expect.arrayContaining(["w-fit", "max-w-full", "wrap-anywhere"]),
@@ -326,11 +326,11 @@ describe("ReviewsSection", () => {
   });
 
   describe("the layout", () => {
-    it("is one column, and from lg the ratings are a column of 20 rem at the start", () => {
+    it("is one column, and from lg the ratings are a column of 18 rem at the start", () => {
       setup("en");
       const grid = slot("reviews-section-summary")?.parentElement as HTMLElement;
       expect(tokens(grid)).toEqual(
-        expect.arrayContaining(["grid", "min-w-0", "lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]"]),
+        expect.arrayContaining(["grid", "min-w-0", "lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"]),
       );
       // The markup order is the reading order, the tab order and the order the eye takes.
       expect([...grid.children].map((child) => child.getAttribute("data-slot"))).toEqual([

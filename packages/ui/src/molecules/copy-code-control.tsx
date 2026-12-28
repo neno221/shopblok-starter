@@ -94,17 +94,21 @@ function CopyCodeControl({
       {/* The button goes under the code when both do not fit, so a short code is never broken
           (W7 review item 6: "WELCOME1" / "0" in the Greek popup at 375 px); only a code too long
           for the line on its own breaks. */}
-      <div className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-1 rounded-lg border border-dashed border-input bg-background p-1 ps-3">
+      <div
+        data-slot="copy-code-chip-box"
+        className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 rounded-md border border-dashed border-border bg-background p-1 ps-2.5"
+      >
         <code
           ref={codeRef}
           data-slot="copy-code-chip-code"
-          className="min-w-0 py-2 font-mono text-sm leading-snug font-semibold tracking-wide wrap-anywhere select-all"
+          className="min-w-0 py-1 font-mono text-sm leading-snug font-semibold tracking-[0.14em] uppercase wrap-anywhere select-all"
         >
           {code}
         </code>
         <Button
           type="button"
           variant="secondary"
+          size="sm"
           aria-label={label}
           onClick={copy}
           className="shrink-0"
@@ -117,11 +121,11 @@ function CopyCodeControl({
         role="status"
         aria-live="polite"
         data-slot="copy-code-chip-status"
-        className="mt-1.5 flex min-h-5 items-start gap-1.5 text-sm leading-5"
+        className="mt-1.5 flex min-h-5 items-start gap-1.5 text-xs leading-5"
       >
         {status === "copied" ? (
           <Fragment key={presses}>
-            <CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+            <CheckIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-success" />
             <span className="min-w-0 wrap-break-word">{copiedText}</span>
           </Fragment>
         ) : null}

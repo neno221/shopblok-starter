@@ -36,7 +36,7 @@ function ProductCollectionLookbook(props: ProductCollectionSectionProps) {
       settings={settings}
       slot="product-collection-section"
       className={className}
-      innerClassName="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12"
+      innerClassName="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-10"
     >
       <Image
         src={image.src}
@@ -44,22 +44,18 @@ function ProductCollectionLookbook(props: ProductCollectionSectionProps) {
         ratio="portrait"
         radius="xl"
         sizes="(min-width: 1024px) 60vw, 100vw"
-        className="w-full"
+        className="w-full overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10"
         data-slot="product-collection-look"
       />
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-5">
         <ProductCollectionIntro heading={heading} intro={intro} />
         <ul
           aria-label={copy.products.grid.label}
           data-slot="product-grid"
-          className="flex flex-col"
+          className="flex flex-col divide-y divide-border border-t border-border"
         >
           {products.slice(0, LOOKBOOK_PRODUCTS).map((product) => (
-            <li
-              key={product.id}
-              data-slot="product-grid-item"
-              className="min-w-0 border-b border-border py-4 first:pt-0"
-            >
+            <li key={product.id} data-slot="product-grid-item" className="min-w-0 py-3.5 last:pb-0">
               <ProductCardHorizontal
                 product={product}
                 copy={copy.products}

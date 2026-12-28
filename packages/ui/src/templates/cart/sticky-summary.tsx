@@ -9,10 +9,11 @@ import { CartFrame, CartFreeShipping, CartLines, CartSummary, type CartTemplateP
 function CartStickySummary(props: CartTemplateProps) {
   return (
     <CartFrame props={props} variant="sticky-summary">
-      <div className="grid min-w-0 grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] md:items-start md:gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] lg:gap-x-10">
+      <div className="grid min-w-0 grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] md:items-start md:gap-x-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-10">
         <CartLines props={props} />
         <CartSummary
           props={props}
+          surface="frame"
           top={<CartFreeShipping props={props} />}
           className="md:sticky md:top-24 md:max-h-[calc(100dvh-7rem)] md:overflow-y-auto md:overscroll-contain"
         />

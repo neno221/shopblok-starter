@@ -46,7 +46,7 @@ function AccordionItem({
       >
         <AccordionPrimitive.Trigger
           data-slot="accordion-trigger"
-          className="group/accordion-trigger relative flex min-h-11 flex-1 items-start justify-between gap-2 rounded-md border border-transparent py-4 text-start text-sm font-medium transition-all outline-none hover:underline focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          className="group/accordion-trigger relative flex min-h-11 flex-1 items-start justify-between gap-2 rounded-lg border border-transparent py-3 text-start text-sm font-medium transition-all outline-none hover:underline focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:pointer-events-none aria-disabled:opacity-50"
         >
           <span className="min-w-0 wrap-anywhere">{title}</span>
           <ChevronDownIcon

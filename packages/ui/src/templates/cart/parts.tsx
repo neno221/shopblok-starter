@@ -15,6 +15,8 @@ import { EmptyState } from "@shopblok/ui/molecules/empty-state";
 import { FreeShippingProgress } from "@shopblok/ui/molecules/free-shipping-progress";
 import { OrderSummaryRow } from "@shopblok/ui/molecules/order-summary-row";
 import { PromoCodeField, type PromoCodeError } from "@shopblok/ui/molecules/promo-code-field";
+import { Card } from "@shopblok/ui/primitives/card";
+import { Frame, FrameFooter, FrameHeader, FramePanel } from "@shopblok/ui/primitives/frame";
 import { CircleAlertIcon, ShoppingBagIcon } from "lucide-react";
 import NextLink from "next/link";
 import type * as React from "react";
@@ -123,18 +125,21 @@ function CartFrame({
       data-slot="cart-template"
       data-variant={variant}
       className={cn(
-        "mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-6 px-4 py-8 md:px-6 md:py-12 lg:px-8",
+        "mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6 px-4 py-8 md:px-6 md:py-12 lg:px-8",
         className,
         props.className,
       )}
     >
       <h1
         id={ids.title}
-        className="flex flex-wrap items-baseline gap-x-3 text-2xl leading-tight font-semibold wrap-anywhere md:text-3xl"
+        className="flex flex-wrap items-baseline gap-x-3 text-2xl leading-tight font-semibold tracking-tight wrap-anywhere"
       >
         <span>{words.title}</span>
         {empty ? null : (
-          <span data-slot="cart-count" className="text-base font-normal text-muted-foreground">
+          <span
+            data-slot="cart-count"
+            className="text-sm font-normal text-muted-foreground tabular-nums"
+          >
             {formatMessage(words.count, { count: cart.itemCount }, locale)}
           </span>
         )}
@@ -143,7 +148,7 @@ function CartFrame({
         <p
           role="alert"
           data-slot="cart-error"
-          className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm leading-snug text-foreground"
+          className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm leading-snug text-foreground"
         >
           <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
           <span className="min-w-0 wrap-break-word">
@@ -193,10 +198,10 @@ function CartLines({ props, className }: { props: CartTemplateProps; className?:
       role="list"
       aria-label={copy.page.lines}
       data-slot="cart-lines"
-      className={cn("flex min-w-0 flex-col divide-y border-y", className)}
+      className={cn("flex min-w-0 flex-col divide-y divide-border border-y border-border", className)}
     >
       {cart.lines.map((line) => (
-        <li key={line.id} className="py-4">
+        <li key={line.id} className="py-5">
           <CartLineItem
             line={line}
             copy={copy.line}
@@ -212,7 +217,7 @@ function CartLines({ props, className }: { props: CartTemplateProps; className?:
   );
 }
 
-/** The way to the checkout, the primary 44 px link, full width. */
+/** The way to the checkout, the primary 36 px Nova lg link (44 px hit area), full width. */
 function CartCheckoutLink({
   props,
   slot = "cart-checkout",
@@ -236,15 +241,17 @@ function CartCheckoutLink({
 /**
  * The summary, a section named by its `<h2>`: `top` first (the sticky member's bar to free
  * shipping), the promotion codes, the rows in one `<dl>`, the note, the way to the checkout and
- * "Continue shopping".
+ * "Continue shopping". Framed in a Nova `Card` by default, or `Frame` + `FramePanel` (`frame`).
  */
 function CartSummary({
   props,
   top,
+  surface = "card",
   className,
 }: {
   props: CartTemplateProps;
   top?: React.ReactNode;
+  surface?: "card" | "frame";
   className?: string;
 }) {
   const {
@@ -262,49 +269,49 @@ function CartSummary({
   const ids = cartIds(mainId);
   const words = copy.page;
   const discountDetail = cart.promoCodes.map((promo) => promo.code).join(", ");
-  return (
-    <section
-      data-slot="cart-summary"
-      aria-labelledby={ids.summary}
-      className={cn(
-        "flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 text-card-foreground",
-        className,
-      )}
-    >
-      <h2 id={ids.summary} className="text-base leading-snug font-semibold">
-        {words.summary}
-      </h2>
-      {top}
-      <PromoCodeField
-        entry={{ applied: cart.promoCodes, code: promoCode }}
-        copy={copy.promo}
-        locale={locale}
-        applyAction={applyCodeAction}
-        removeAction={removeCodeAction}
-        error={promoError}
-      />
-      <dl data-slot="cart-summary-rows" className="flex flex-col border-t pt-2">
-        <OrderSummaryRow kind="subtotal" amount={cart.subtotal} copy={copy.rows} locale={locale} />
-        {cart.discountTotal.amount > 0 ? (
-          <OrderSummaryRow
-            kind="discount"
-            amount={cart.discountTotal}
-            {...(discountDetail === "" ? {} : { detail: discountDetail })}
-            copy={copy.rows}
-            locale={locale}
-          />
-        ) : null}
-        <OrderSummaryRow kind="total" amount={cart.total} copy={copy.rows} locale={locale} />
-      </dl>
-      <p className="text-sm leading-snug text-muted-foreground">{words.note}</p>
-      {props.slots?.express === undefined || props.slots.express === null ? null : (
-        <div
-          data-slot="cart-express"
-          className="flex min-w-0 flex-col has-[[data-express=hidden]]:hidden"
-        >
-          {props.slots.express}
-        </div>
-      )}
+  const heading = (
+    <h2 id={ids.summary} className="text-base leading-snug font-semibold tracking-tight">
+      {words.summary}
+    </h2>
+  );
+  const promo = (
+    <PromoCodeField
+      entry={{ applied: cart.promoCodes, code: promoCode }}
+      copy={copy.promo}
+      locale={locale}
+      applyAction={applyCodeAction}
+      removeAction={removeCodeAction}
+      error={promoError}
+    />
+  );
+  const rows = (
+    <dl data-slot="cart-summary-rows" className="flex flex-col border-t border-border pt-2">
+      <OrderSummaryRow kind="subtotal" amount={cart.subtotal} copy={copy.rows} locale={locale} />
+      {cart.discountTotal.amount > 0 ? (
+        <OrderSummaryRow
+          kind="discount"
+          amount={cart.discountTotal}
+          {...(discountDetail === "" ? {} : { detail: discountDetail })}
+          copy={copy.rows}
+          locale={locale}
+        />
+      ) : null}
+      <OrderSummaryRow kind="total" amount={cart.total} copy={copy.rows} locale={locale} />
+    </dl>
+  );
+  const note = <p className="text-xs leading-snug text-muted-foreground">{words.note}</p>;
+  const express =
+    props.slots?.express === undefined || props.slots.express === null ? null : (
+      <div
+        data-slot="cart-express"
+        className="flex min-w-0 flex-col has-[[data-express=hidden]]:hidden"
+      >
+        {props.slots.express}
+      </div>
+    );
+  const actions = (
+    <>
+      {express}
       <CartCheckoutLink props={props} />
       <NextLink
         href={continueHref as LinkHref}
@@ -314,6 +321,37 @@ function CartSummary({
       >
         {words.continue}
       </NextLink>
+    </>
+  );
+  return (
+    <section
+      data-slot="cart-summary"
+      aria-labelledby={ids.summary}
+      className={cn("min-w-0", className)}
+    >
+      {surface === "frame" ? (
+        <Frame>
+          <FrameHeader className="gap-3 px-4 py-3">
+            {heading}
+            {top}
+          </FrameHeader>
+          <FramePanel className="flex flex-col gap-4">
+            {promo}
+            {rows}
+            {note}
+          </FramePanel>
+          <FrameFooter className="gap-2 p-3">{actions}</FrameFooter>
+        </Frame>
+      ) : (
+        <Card className="gap-4 p-5">
+          {heading}
+          {top}
+          {promo}
+          {rows}
+          {note}
+          {actions}
+        </Card>
+      )}
     </section>
   );
 }

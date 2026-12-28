@@ -47,12 +47,13 @@ function Example({
 const popup = () => document.querySelector<HTMLElement>("[data-slot=sheet-content]");
 
 describe("Sheet", () => {
-  it("draws the overlay token on the modal layer, with no black or white", async () => {
+  it("draws the Nova backdrop on the modal layer, with no black or white", async () => {
     const user = userEvent.setup();
     render(<Example />);
     await user.click(screen.getByRole("button", { name: "Open" }));
     const overlay = document.querySelector("[data-slot=sheet-overlay]");
-    expect(overlay?.className).toContain("bg-overlay");
+    expect(overlay?.className).toContain("bg-foreground/10");
+    expect(overlay?.className).toContain("backdrop-blur-xs");
     expect(overlay?.className).toContain("z-(--z-modal)");
     expect(overlay?.className).not.toMatch(/bg-(?:black|white)/);
     expect(popup()?.className).toContain("z-(--z-modal)");
@@ -70,6 +71,22 @@ describe("Sheet", () => {
       expect(popup()?.getAttribute("data-side")).toBe(side);
       view.unmount();
     }
+  });
+
+  it("supports optional floating inset styling without changing default edge-docked sheets", async () => {
+    const user = userEvent.setup();
+    render(
+      <Sheet>
+        <SheetTrigger render={<Button />}>Open inset</SheetTrigger>
+        <SheetContent inset closeLabel="Close">
+          <SheetTitle>Cart</SheetTitle>
+        </SheetContent>
+      </Sheet>,
+    );
+    await user.click(screen.getByRole("button", { name: "Open inset" }));
+    expect(popup()?.getAttribute("data-inset")).toBe("true");
+    expect(popup()?.className).toContain("rounded-xl");
+    expect(popup()?.className).toContain("data-[side=inline-end]:end-4");
   });
 
   it("takes only logical sides (a type error, checked by tsc)", () => {
@@ -112,12 +129,14 @@ describe("Sheet", () => {
     expect(classes).not.toMatch(/(?:^|[\s:])(?:left|right)-|border-[lr](?:\s|$|-)/);
   });
 
-  it("names its close button with the closeLabel prop, at 44 px (D32)", async () => {
+  it("names its close button with the closeLabel prop, Nova icon-sm with 44 px hit area (D32)", async () => {
     const user = userEvent.setup();
     render(<Example closeLabel="Fermer" />);
     await user.click(screen.getByRole("button", { name: "Open" }));
     const close = await screen.findByRole("button", { name: "Fermer" });
-    expect(close.className).toContain("size-11");
+    expect(close.className).toContain("size-7");
+    expect(close.className).toContain("rounded-md");
+    expect(close.className).toContain("after:-inset-[9px]");
     expect(close.className).toContain("end-2");
     expect(popup()?.textContent).not.toContain("Close");
   });

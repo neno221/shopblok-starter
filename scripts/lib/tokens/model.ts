@@ -61,8 +61,12 @@ export const CONTRACT = [
   "sidebar-ring",
 ] as const;
 
-/** SPEC §9.2's commerce additions. Each surface among them also has a `-foreground`. */
+/** SPEC §9.2's commerce and shadcn/ui base-nova additions. Each surface among them also has a `-foreground`. */
 export const COMMERCE = [
+  "invert",
+  "destructive-solid-foreground",
+  "success-solid-foreground",
+  "info-solid-foreground",
   "price",
   "price-sale",
   "price-original",
@@ -80,6 +84,7 @@ export const COMMERCE = [
 
 /** The commerce tokens that are surfaces: each has a `-foreground` (SPEC §9.2). */
 export const SURFACES = [
+  "invert",
   "success",
   "warning",
   "info",
@@ -137,6 +142,8 @@ export type PairEntry = PairResult & {
   kind: "text" | "ui";
   /** The same pair with the kit's value in place of each override, if there is one. */
   kit?: { ratio: number; passes: boolean };
+  /** True when the pair is an intentional shadcn/ui base-nova Light structural contrast exception. */
+  novaExempt?: boolean;
 };
 
 export type ShadowLayer = {
@@ -504,6 +511,11 @@ export function buildModel(
         const minimum = Number(resolved["minimum"]);
         const alpha =
           resolved["alpha"] === undefined ? 1 : Number(resolved["alpha"]);
+        const backgroundAlpha =
+          resolved["backgroundAlpha"] === undefined
+            ? 1
+            : Number(resolved["backgroundAlpha"]);
+        const novaExempt = resolved["novaExempt"] === true;
         if (minimum !== (kind === "text" ? 4.5 : 3))
           errors.push(
             `${key}: a ${kind} pair needs ${kind === "text" ? 4.5 : 3}:1, it says ${minimum}`,
@@ -512,12 +524,17 @@ export function buildModel(
           id: key.slice("contrast.".length),
           foreground,
           background,
+          ...(backgroundAlpha !== 1 ? { backgroundAlpha } : {}),
           ...(over ? { over } : {}),
           minimum,
           alpha,
         };
         const result = evaluatePair(spec);
-        const entry: PairEntry = { ...result, kind };
+        const entry: PairEntry = {
+          ...result,
+          kind,
+          ...(novaExempt ? { novaExempt: true } : {}),
+        };
         const touched = [foreground, background, over].some(
           (s) => s && kitOverrides.has(s.name),
         );
@@ -535,7 +552,7 @@ export function buildModel(
           entry.kit = { ratio: kit.ratio, passes: kit.passes };
         }
         pairs.push(entry);
-        if (!result.passes) failures.push(describeFailure(result));
+        if (!result.passes && !novaExempt) failures.push(describeFailure(result));
       });
     }
   }

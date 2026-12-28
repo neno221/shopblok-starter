@@ -25,7 +25,7 @@ function FooterNewsletterFirst(props: FooterProps) {
       className={footerClass(props.className)}
     >
       {props.newsletter === undefined ? null : (
-        <div data-slot="footer-band" className="border-b bg-background">
+        <div data-slot="footer-band" className="border-b border-border bg-background">
           <div className={cn(CONTAINER, "py-10 lg:py-12")}>
             <FooterNewsletter footer={props} className="mx-auto max-w-2xl" />
           </div>

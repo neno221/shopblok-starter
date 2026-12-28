@@ -117,14 +117,14 @@ describe("FilterDrawer: the button", () => {
     expect(screen.getByRole("button", { name: named("Filters, 1 filter chosen") })).toBeTruthy();
   });
 
-  it("is 44 px tall, draws a hidden icon, and takes the page's classes after its own", () => {
+  it("is compact Nova 32 px with a 44 px hit box, draws a hidden icon, and takes the page's classes after its own", () => {
     render(element("en", { triggerClassName: "lg:hidden" }));
     const button = trigger();
-    expect(button.className).toContain("min-h-11");
+    expect(button.className).toContain("min-h-8");
+    expect(button.className).toContain("after:-inset-y-[7px]");
     expect(button.className).toContain("lg:hidden");
     expect(button.className).toContain("max-w-full");
-    expect(button.className).toContain("focus-visible:ring-ring");
-    expect(button.className).not.toMatch(/ring-ring\//);
+    expect(button.className).toContain("focus-visible:ring-ring/50");
     expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   });
 
@@ -222,6 +222,7 @@ describe("FilterDrawer: the sheet", () => {
     expect(classes).not.toContain("data-[side=inline-start]:w-3/4");
     expect(classes).not.toContain("data-[side=inline-start]:sm:max-w-sm");
     expect(sheet()?.getAttribute("data-side")).toBe("inline-start");
+    expect(sheet()?.hasAttribute("data-inset")).toBe(true);
     expect(classes).toContain("motion-reduce:transition-none");
   });
 });
@@ -237,7 +238,8 @@ describe("FilterDrawer: the foot", () => {
     const submit = screen.getByRole("button", { name: label });
     expect(submit).toBe(slot("filter-drawer-submit"));
     expect(submit.getAttribute("type")).toBe("submit");
-    expect(submit.className).toContain("min-h-11");
+    expect(submit.className).toContain("min-h-8");
+    expect(submit.className).toContain("after:-inset-y-[7px]");
     expect(slot("filter-drawer-foot")?.lastElementChild).toBe(submit);
   });
 
@@ -258,7 +260,8 @@ describe("FilterDrawer: the foot", () => {
     expect(clear).toBe(slot("filter-drawer-clear"));
     expect(clear.getAttribute("href")).toBe(panelOf(locale).active?.clearHref);
     expect(clear.getAttribute("data-prefetch")).toBe("false");
-    expect(clear.className).toContain("min-h-11");
+    expect(clear.className).toContain("min-h-8");
+    expect(clear.className).toContain("after:-inset-y-[7px]");
     expect(slot("filter-drawer-foot")?.firstElementChild).toBe(clear);
   });
 

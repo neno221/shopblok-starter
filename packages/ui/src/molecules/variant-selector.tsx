@@ -139,7 +139,10 @@ function OptionGroup({
     <span
       id={labelId}
       data-slot="variant-selector-label"
-      className="text-sm font-medium wrap-anywhere"
+      className={cn(
+        "text-xs font-medium tracking-wide uppercase wrap-anywhere",
+        chosenValue === undefined ? "text-muted-foreground" : "text-foreground",
+      )}
     >
       {chosenValue === undefined
         ? option.title
@@ -147,7 +150,7 @@ function OptionGroup({
     </span>
   );
   return (
-    <div data-slot="variant-selector-option" className="flex min-w-0 flex-col gap-2">
+    <div data-slot="variant-selector-option" className="flex min-w-0 flex-col gap-2.5">
       {end === undefined || end === null || end === false ? (
         label
       ) : (
@@ -166,7 +169,7 @@ function OptionGroup({
         onValueChange={(next) => {
           if (next !== null) onChoose(next);
         }}
-        className={cn("flex flex-wrap", option.kind === "color" ? "-ms-1.5 gap-1" : "gap-2")}
+        className={cn("flex flex-wrap", option.kind === "color" ? "gap-[18px]" : "gap-2")}
       >
         {option.values.map((candidate) => {
           const selected = candidate.id === chosenValue?.id;
@@ -182,6 +185,7 @@ function OptionGroup({
                 option.kind === "color" &&
                 (candidate.hex !== undefined || candidate.image !== undefined) ? (
                   <Swatch
+                    size="default"
                     label={candidate.label}
                     colour={candidate.hex}
                     image={candidate.image?.src}
@@ -189,11 +193,7 @@ function OptionGroup({
                     {...unavailable}
                   />
                 ) : (
-                  <SizePill
-                    selected={selected}
-                    className="max-w-full rounded-3xl wrap-anywhere"
-                    {...unavailable}
-                  >
+                  <SizePill selected={selected} className="max-w-full wrap-anywhere" {...unavailable}>
                     {candidate.label}
                   </SizePill>
                 )

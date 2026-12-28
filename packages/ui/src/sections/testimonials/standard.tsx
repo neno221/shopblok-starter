@@ -31,7 +31,7 @@ function TestimonialsStandard({
       {heading === undefined ? null : <SectionHeading>{heading}</SectionHeading>}
       <ul
         className={cn(
-          "grid grid-cols-1 gap-6",
+          "grid grid-cols-1 gap-5",
           quotes.length > 1 && "md:grid-cols-2",
           columns[Math.min(quotes.length, 3) - 1],
         )}

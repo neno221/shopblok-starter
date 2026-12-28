@@ -80,16 +80,18 @@ function AddressCard({
       data-slot="address-card"
       aria-labelledby={nameId}
       className={cn(
-        "flex w-full min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground",
+        "flex w-full min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card p-3.5 text-card-foreground transition-colors",
         className,
       )}
       {...props}
     >
       {marks.length === 0 ? null : (
-        <ul data-slot="address-card-marks" className="flex flex-wrap gap-2">
+        <ul data-slot="address-card-marks" className="flex flex-wrap gap-1.5">
           {marks.map((mark) => (
             <li key={mark} className="flex max-w-full">
-              <Badge variant="secondary">{mark}</Badge>
+              <Badge variant="secondary" size="sm">
+                {mark}
+              </Badge>
             </li>
           ))}
         </ul>
@@ -100,7 +102,7 @@ function AddressCard({
             key={index}
             id={line.kind === "name" ? nameId : undefined}
             data-kind={line.kind}
-            className={cn("block", line.kind === "name" && "text-base font-semibold")}
+            className={cn("block", line.kind === "name" && "text-sm font-semibold")}
           >
             {line.text}
           </span>

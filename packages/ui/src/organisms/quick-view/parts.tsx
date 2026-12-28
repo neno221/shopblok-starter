@@ -128,7 +128,7 @@ function QuickViewBody({ className, children }: { className?: string; children: 
       <div
         data-slot="quick-view-body"
         className={cn(
-          "relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6 sm:pb-6",
+          "relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 sm:px-6 sm:pb-6",
           className,
         )}
       >
@@ -167,15 +167,17 @@ function QuickViewDetails({
         headingLevel={2}
         titleId={state.titleId}
       />
-      <Link
-        href={(detailsHref?.(state.chosen) ?? product.href) as LinkHref}
-        prefetch={prefetch}
-        variant="standalone"
-        data-slot="quick-view-details"
-        className="self-start text-sm wrap-anywhere"
-      >
-        {copy.quickViewDialog.details}
-      </Link>
+      <div className="border-t border-border pt-3">
+        <Link
+          href={(detailsHref?.(state.chosen) ?? product.href) as LinkHref}
+          prefetch={prefetch}
+          variant="standalone"
+          data-slot="quick-view-details"
+          className="self-start text-sm wrap-anywhere"
+        >
+          {copy.quickViewDialog.details}
+        </Link>
+      </div>
     </div>
   );
 }

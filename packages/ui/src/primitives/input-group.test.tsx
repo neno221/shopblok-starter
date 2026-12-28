@@ -22,28 +22,27 @@ describe("InputGroup", () => {
     expect(source.split('"use client"')[0]).toMatch(/client component because/);
   });
 
-  it("is a group around a 44 px input, at least 44 px tall itself (D32)", () => {
+  it("is a group around an h-8 input, at least min-h-8 tall itself (shadcn/ui base-nova)", () => {
     render(
       <InputGroup aria-label="Search">
         <InputGroupInput aria-label="Query" />
       </InputGroup>,
     );
     const group = screen.getByRole("group", { name: "Search" });
-    expect(group.className).toContain("min-h-11");
+    expect(group.className).toContain("min-h-8");
     expect(group.className).not.toMatch(/(?:^|\s)h-9(?:\s|$)/);
-    expect(screen.getByRole("textbox", { name: "Query" }).className).toContain("h-11");
+    expect(screen.getByRole("textbox", { name: "Query" }).className).toContain("h-8");
   });
 
-  it("draws the focus ring on the group at full strength, and no tinted ring when invalid (D35)", () => {
+  it("draws the Nova focus ring on the group, and no ring when invalid", () => {
     render(
       <InputGroup>
         <InputGroupInput aria-label="Coupon" aria-invalid="true" />
       </InputGroup>,
     );
     const classes = screen.getByRole("group").className;
-    expect(classes).toContain("has-[[data-slot=input-group-control]:focus-visible]:ring-ring");
+    expect(classes).toContain("has-[[data-slot=input-group-control]:focus-visible]:ring-ring/50");
     expect(classes).toContain("has-[[data-slot][aria-invalid=true]]:border-destructive");
-    expect(classes).not.toMatch(/ring-[a-z-]+\/\d/);
     expect(classes).not.toMatch(/(?:^|[\s:])dark:/);
     expect(classes).not.toContain("aria-invalid=true]]:ring-3");
     // The input inside draws no ring of its own: the group does.
@@ -155,7 +154,7 @@ describe("InputGroup", () => {
 });
 
 describe("InputGroupButton", () => {
-  it("is a 44 px button by default and 44 × 44 as an icon button (D32)", () => {
+  it("is Nova default height (min-h-8) and icon size (size-8) with 44 px ::after hit areas (D32)", () => {
     render(
       <>
         <InputGroupButton>Apply</InputGroupButton>
@@ -165,21 +164,23 @@ describe("InputGroupButton", () => {
       </>,
     );
     const text = screen.getByRole("button", { name: "Apply" });
-    expect(text.className).toContain("min-h-11");
+    expect(text.className).toContain("min-h-8");
+    expect(text.className).toContain("after:-inset-y-[7px]");
     expect(text.getAttribute("data-size")).toBe("default");
     expect(text.getAttribute("type")).toBe("button");
     const icon = screen.getByRole("button", { name: "Search" });
-    expect(icon.className).toContain("size-11");
+    expect(icon.className).toContain("size-8");
+    expect(icon.className).toContain("after:-inset-[7px]");
     expect(icon.getAttribute("data-size")).toBe("icon");
   });
 
-  it("has no size under 44 px: xs, sm, icon-xs and icon-sm are gone", () => {
+  it("restricts its TypeScript size prop to default and icon while Button supplies ::after hit areas", () => {
     for (const size of ["xs", "sm", "icon-xs", "icon-sm"]) {
-      // @ts-expect-error -- the sizes were removed on purpose (D32).
+      // @ts-expect-error -- InputGroupButton narrows size to "default" | "icon".
       render(<InputGroupButton size={size}>x</InputGroupButton>);
     }
     for (const button of screen.getAllByRole("button")) {
-      expect(button.className).not.toMatch(/(?:^|\s)(?:h-6|size-6|size-8|h-8)(?:\s|$)/);
+      expect(button.className).toMatch(/after:-inset(?:-y)?-\[\d+px\]/);
     }
   });
 

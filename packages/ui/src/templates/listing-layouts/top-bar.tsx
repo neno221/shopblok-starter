@@ -21,7 +21,7 @@ function ListingResultsTopBar(props: ListingResultsProps) {
               locale={locale}
               prefetch={prefetch}
               orientation="bar"
-              className="max-lg:hidden"
+              className="border-b border-border pb-3 max-lg:hidden"
             />
           )
         }

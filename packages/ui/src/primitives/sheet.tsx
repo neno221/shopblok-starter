@@ -1,11 +1,12 @@
 // Vendored from shadcn/ui (`shadcn add sheet`, CLI 4.21.4, style base-vega), 2026-10-17. MIT, see
-// packages/ui/NOTICE.md. Edited (SETUP.md, "Primitives (T31)"): `side` is `top`, `bottom`,
-// `inline-start` or `inline-end` (default `inline-end`), so a sheet opens on the reading end of the
-// page in either direction, with its slide mirrored by `rtl:`; the backdrop is the `overlay` token,
-// and backdrop and popup sit on the `--z-modal` layer; the close button is 44 px (Button size
-// `icon`) and its text is a required `closeLabel`, not English; the portal goes to
-// `usePortalContainer()` (D45); logical properties; light only (no `dark:`); `SheetContent` passes an
-// optional `keepMounted` to the portal, for a sheet that keeps what is in it while closed (audit H26).
+// packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): `side` is `top`,
+// `bottom`, `inline-start` or `inline-end` (default `inline-end`), with its slide mirrored by
+// `rtl:`; optional `inset` (default `false`) floats the sheet off the viewport edge with rounded
+// corners matching cart/filter drawers; the backdrop is `bg-foreground/10 backdrop-blur-xs`,
+// and backdrop and popup sit on the `--z-modal` layer; the close button matches Nova `icon-sm`
+// (`size-7 rounded-md`) with a 44 px hit area (`after:-inset-[9px]`, D32) and a required
+// `closeLabel`, not English; the portal goes to `usePortalContainer()` (D45); logical properties;
+// light only (no `dark:`); `SheetContent` passes an optional `keepMounted` to the portal (audit H26).
 // A client component: it is Base UI's Dialog, which keeps the open state, moves focus and takes
 // function props (`onOpenChange`, `render`) that only a client module can receive.
 "use client";
@@ -46,7 +47,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
     <SheetPrimitive.Backdrop
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-(--z-modal) bg-overlay transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
+        "fixed inset-0 z-(--z-modal) bg-foreground/10 backdrop-blur-xs transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0",
         className,
       )}
       {...props}
@@ -58,6 +59,7 @@ function SheetContent({
   className,
   children,
   side = "inline-end",
+  inset = false,
   showCloseButton = true,
   closeLabel,
   keepMounted,
@@ -65,6 +67,8 @@ function SheetContent({
 }: SheetPrimitive.Popup.Props &
   CloseButtonProps & {
     side?: SheetSide;
+    /** Float the panel inset from the viewport edges with rounded corners. */
+    inset?: boolean;
     keepMounted?: SheetPrimitive.Portal.Props["keepMounted"];
   }) {
   return (
@@ -73,14 +77,16 @@ function SheetContent({
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-side={side}
+        data-inset={inset || undefined}
         className={cn(
-          "fixed z-(--z-modal) flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0",
-          // Top and bottom: a full-width strip that slides vertically.
-          "data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem]",
-          // Start and end: a side panel on the reading start or end; it slides toward its own edge,
-          // which `rtl:` mirrors.
-          "data-[side=inline-start]:inset-y-0 data-[side=inline-start]:start-0 data-[side=inline-start]:h-full data-[side=inline-start]:w-3/4 data-[side=inline-start]:border-e data-[side=inline-start]:data-ending-style:translate-x-[-2.5rem] data-[side=inline-start]:data-starting-style:translate-x-[-2.5rem] data-[side=inline-start]:sm:max-w-sm rtl:data-[side=inline-start]:data-ending-style:translate-x-[2.5rem] rtl:data-[side=inline-start]:data-starting-style:translate-x-[2.5rem]",
-          "data-[side=inline-end]:inset-y-0 data-[side=inline-end]:end-0 data-[side=inline-end]:h-full data-[side=inline-end]:w-3/4 data-[side=inline-end]:border-s data-[side=inline-end]:data-ending-style:translate-x-[2.5rem] data-[side=inline-end]:data-starting-style:translate-x-[2.5rem] data-[side=inline-end]:sm:max-w-sm rtl:data-[side=inline-end]:data-ending-style:translate-x-[-2.5rem] rtl:data-[side=inline-end]:data-starting-style:translate-x-[-2.5rem]",
+          "fixed z-(--z-modal) flex flex-col gap-4 border-border bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0",
+          // Slide offsets follow the panel's edge and mirror with `rtl:`.
+          "data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem]",
+          "data-[side=inline-start]:data-ending-style:translate-x-[-2.5rem] data-[side=inline-start]:data-starting-style:translate-x-[-2.5rem] rtl:data-[side=inline-start]:data-ending-style:translate-x-[2.5rem] rtl:data-[side=inline-start]:data-starting-style:translate-x-[2.5rem]",
+          "data-[side=inline-end]:data-ending-style:translate-x-[2.5rem] data-[side=inline-end]:data-starting-style:translate-x-[2.5rem] rtl:data-[side=inline-end]:data-ending-style:translate-x-[-2.5rem] rtl:data-[side=inline-end]:data-starting-style:translate-x-[-2.5rem]",
+          inset
+            ? "rounded-xl border border-border data-[side=bottom]:inset-x-4 data-[side=bottom]:bottom-4 data-[side=bottom]:h-auto data-[side=top]:inset-x-4 data-[side=top]:top-4 data-[side=top]:h-auto data-[side=inline-start]:inset-y-4 data-[side=inline-start]:start-4 data-[side=inline-start]:h-auto data-[side=inline-start]:w-[calc(100%-2rem)] data-[side=inline-start]:sm:max-w-sm data-[side=inline-end]:inset-y-4 data-[side=inline-end]:end-4 data-[side=inline-end]:h-auto data-[side=inline-end]:w-[calc(100%-2rem)] data-[side=inline-end]:sm:max-w-sm"
+            : "data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:border-border data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:border-border data-[side=inline-start]:inset-y-0 data-[side=inline-start]:start-0 data-[side=inline-start]:h-full data-[side=inline-start]:w-3/4 data-[side=inline-start]:border-e data-[side=inline-start]:border-border data-[side=inline-start]:sm:max-w-sm data-[side=inline-end]:inset-y-0 data-[side=inline-end]:end-0 data-[side=inline-end]:h-full data-[side=inline-end]:w-3/4 data-[side=inline-end]:border-s data-[side=inline-end]:border-border data-[side=inline-end]:sm:max-w-sm",
           className,
         )}
         {...props}
@@ -89,7 +95,7 @@ function SheetContent({
         {showCloseButton && (
           <SheetPrimitive.Close
             data-slot="sheet-close"
-            render={<Button variant="ghost" className="absolute end-2 top-2" size="icon" />}
+            render={<Button variant="ghost" size="icon-sm" className="absolute end-2 top-2" />}
           >
             <XIcon aria-hidden="true" />
             <span className="sr-only">{closeLabel}</span>

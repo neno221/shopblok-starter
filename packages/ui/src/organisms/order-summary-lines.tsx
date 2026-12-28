@@ -36,7 +36,7 @@ function OrderSummaryLines({ copy, defaultOpen, children }: OrderSummaryLinesPro
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((was) => !was)}
-        className="-mx-2 flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-md px-2 text-start text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring lg:hidden noscript:hidden"
+        className="-mx-2 flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-lg px-2 text-start text-sm font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 lg:hidden noscript:hidden"
       >
         <span className="min-w-0 wrap-anywhere">
           {open ? copy.hide : copy.show}

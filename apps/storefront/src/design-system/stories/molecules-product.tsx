@@ -509,7 +509,7 @@ const wishlistToggleStates: readonly DsState[] = [
     description: "High-contrast chip placed at the top-end corner over a product image.",
     render: (ctx) => (
       <div className="relative size-44 overflow-hidden rounded-lg bg-foreground/80">
-        <div className="absolute end-1.5 top-1.5 flex items-center gap-1">
+        <div className="absolute end-2 top-2 flex items-center gap-4">
           <WishlistToggle
             productTitle={fixtures(ctx).product.title}
             pressed={false}
@@ -560,7 +560,7 @@ export const productMoleculeStories = {
       "Each option is a radio group (Base UI): Tab enters it at the chosen value, or the first, the arrow keys move and select, Space selects and Tab leaves it.",
       "The group is named by the line above it, which also says the choice (“Color: Oatmeal”, an ICU message of the copy), so the name is read once.",
       "A value with no available variant for the other options' choice is unavailable: struck through and “…, Unavailable” in its name, so colour and a line are not the only sign (WCAG 1.4.1). It stays focusable and selectable.",
-      "Swatches and pills are at least 44 × 44 px (D32) and draw the ring at full strength. `name` makes the hidden radio inputs submit as `{name}.{option id}` without JavaScript.",
+      "Swatches (28 px default) and pills (36 px tall) use invisible ::after hit areas reaching 44 × 44 px (D32) and draw the ring at full strength. `name` makes the hidden radio inputs submit as `{name}.{option id}` without JavaScript.",
     ],
     live: (ctx) => (
       <div className="max-w-md">
@@ -617,9 +617,9 @@ export const productMoleculeStories = {
   },
   "molecules/compare-toggle": {
     summary:
-      "A 44 × 44 px toggle button (`aria-pressed`) that adds or removes a product from the market's comparison list, shown as a chip over card corners or a labeled button in the BuyBox.",
+      "A toggle button (`aria-pressed`), visually 28 × 28 px (chip) or 28 px tall (button) with an invisible 44 px ::after hit area, that adds or removes a product from the market's comparison list.",
     a11y: [
-      'Minimum 44 × 44 px target in both chip and button appearances (`size="icon"` / `min-h-11`).',
+      'Visually 28 × 28 px (`size="icon-sm"`) for chip or 28 px tall (`size="sm"`) for button, with an invisible ::after hit area reaching 44 × 44 px (D32).',
       'Announces the first addition, subsequent additions, removals, and the 4-item limit through a polite `role="status"` live region.',
       "Accessible name carries the action verb followed by the product title so sibling buttons on listing grids are distinct.",
     ],
@@ -634,9 +634,9 @@ export const productMoleculeStories = {
   },
   "molecules/wishlist-toggle": {
     summary:
-      "A 44 × 44 px heart toggle button (`aria-pressed`) that saves or removes a product in the shopper's wishlist, rendered as a high-contrast chip over card corners or a labeled button in the BuyBox.",
+      "A heart toggle button (`aria-pressed`), visually 28 × 28 px (chip) or 32 px tall (button) with an invisible 44 px ::after hit area, that saves or removes a product in the shopper's wishlist.",
     a11y: [
-      'Minimum 44 × 44 px target in both chip and button appearances (`size="icon"` / `min-h-11`).',
+      'Visually 28 × 28 px (`size="icon-sm"`) for chip or 32 px tall (`size="default"`) for button, with an invisible ::after hit area reaching 44 × 44 px (D32).',
       "Uses `aria-pressed` and fills the heart icon when saved; uses `focusableWhenDisabled` (`aria-disabled`) while busy so keyboard focus is preserved.",
       'Polite `role="status"` live region announces saves, removals, 100-item cap, and request errors.',
     ],

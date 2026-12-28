@@ -167,7 +167,7 @@ function CookieConsent({
       aria-label={copy.region}
       data-slot="cookie-consent"
       className={cn(
-        "fixed inset-x-0 bottom-(--bar-offset,0px) z-(--z-overlay) max-h-(--bottom-bar-max,60dvh) overflow-y-auto overscroll-contain border-t border-border bg-background text-foreground",
+        "fixed inset-x-0 bottom-(--bar-offset,0px) z-(--z-overlay) max-h-(--bottom-bar-max,60dvh) overflow-y-auto overscroll-contain border-t border-border bg-card text-card-foreground shadow-lg ring-1 ring-foreground/10",
         className,
       )}
     >
@@ -175,7 +175,7 @@ function CookieConsent({
         <div className="flex min-w-0 flex-col gap-1">
           <h2
             data-slot="cookie-consent-title"
-            className="text-base leading-snug font-semibold wrap-break-word"
+            className="text-sm leading-snug font-semibold tracking-tight wrap-break-word"
           >
             {copy.title}
           </h2>

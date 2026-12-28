@@ -78,6 +78,10 @@ describe("WishlistTemplate (M8 T126)", () => {
         screen.getAllByRole("button", { name: new RegExp(copy.wishlist.remove) }),
       ).toHaveLength(3);
       expect(screen.getByText(copy.wishlist.unavailable)).toBeTruthy();
+      for (const link of document.querySelectorAll('a[data-slot="wishlist-item-title"]')) {
+        expect(link.className).toContain("relative");
+        expect(link.className).toContain("after:-inset-y-[6px]");
+      }
       unmount();
     }
   });

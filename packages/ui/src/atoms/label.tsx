@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add label`, CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (SETUP.md, "shadcn and ReUI (T21)"): long labels wrap instead of
+// packages/ui/NOTICE.md. Edited (SETUP.md (T21)): long labels wrap instead of
 // overflowing (`leading-snug`, not `leading-none`), and the disabled state follows Base UI's
 // `data-disabled` on the control as well as `:disabled`. A label around a Checkbox, Radio or Switch
 // is their 44 px target (D32): give it `min-h-11`.

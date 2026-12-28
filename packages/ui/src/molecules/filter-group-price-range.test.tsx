@@ -84,24 +84,24 @@ describe("PriceRange", () => {
       expect(highField().getAttribute("aria-describedby")).toBe(bounds.id);
     });
 
-    it("labels each field with a visible label, 44 px tall controls", () => {
+    it("labels each field with a visible label, compact Nova h-8 controls", () => {
       setup();
       expect(screen.getByText("Minimum price", { selector: "label" })).toBeTruthy();
-      expect(lowField().className).toContain("h-11");
-      expect(highField().className).toContain("h-11");
+      expect(lowField().className).toContain("h-8");
+      expect(highField().className).toContain("h-8");
     });
 
     it("sets the thumbs apart enough for the 44 px hit areas to stay inside the column", () => {
       setup();
       const slider = document.querySelector("[data-slot=slider]") as HTMLElement;
-      expect(slider.parentElement?.className).toContain("px-4");
+      expect(slider.parentElement?.className).toContain("px-6");
     });
 
     it("makes the hidden range inputs as big as the thumb's 44 px hit area, centered identically in LTR and RTL (LOG-21)", () => {
       setup();
       const classes = document.querySelector("[data-slot=slider]")?.className ?? "";
       expect(classes).toContain("[&_[data-slot=slider-thumb]>input]:size-11!");
-      expect(classes).toContain("[&_[data-slot=slider-thumb]>input]:-inset-[15px]!");
+      expect(classes).toContain("[&_[data-slot=slider-thumb]>input]:-inset-[17px]!");
       expect(classes).not.toContain("-translate-x-");
     });
 

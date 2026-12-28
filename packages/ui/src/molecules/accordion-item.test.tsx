@@ -86,7 +86,8 @@ describe("AccordionItem", () => {
       const { container } = render(<Faq />);
       const wrappers = container.querySelectorAll("[data-slot=accordion-item]");
       expect(wrappers).toHaveLength(5);
-      expect(wrappers[0]?.className).toContain("not-last:border-b");
+      expect(wrappers[0]?.className).toContain("border-b");
+      expect(wrappers[0]?.className).toContain("last:border-b-0");
     });
 
     it("takes the caller's class on the item, and passes other props to it", () => {
@@ -203,11 +204,10 @@ describe("AccordionItem", () => {
       }
     });
 
-    it("draws the focus ring at full strength", () => {
+    it("draws the Nova focus ring (ring-ring/50)", () => {
       render(<Faq />);
       const className = trigger(commerceFixtures.en.site.faq.items[0]?.title ?? "").className;
-      expect(className).toContain("focus-visible:ring-ring");
-      expect(className).not.toContain("ring-ring/");
+      expect(className).toContain("focus-visible:ring-ring/50");
     });
 
     it("hides the chevron from assistive technology, and turns it when open", () => {

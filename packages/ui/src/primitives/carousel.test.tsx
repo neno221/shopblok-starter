@@ -102,12 +102,12 @@ describe("Carousel", () => {
     );
   });
 
-  it("makes the previous and next buttons 44 × 44 px (D32): the kit's icon-sm is gone", () => {
+  it("makes the previous and next buttons Nova icon size (size-8) with 44 × 44 hit area (D32)", () => {
     render(<Slides />);
     for (const name of ["Previous slide", "Next slide"]) {
       const button = screen.getByRole("button", { name });
-      expect(button.className).toContain("size-11");
-      expect(button.className).not.toMatch(/size-(?:8|9)(?:\s|$)/);
+      expect(button.className).toContain("size-8");
+      expect(button.className).toContain("after:-inset-[7px]");
     }
     // The icon is decoration: the button's name is the label alone.
     expect(
@@ -282,13 +282,12 @@ describe("Carousel", () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
-  it("draws no dark variant, no tinted ring and no physical direction", () => {
+  it("draws no dark variant and no physical direction", () => {
     render(<Slides />);
     const classes = [...document.querySelectorAll("[class]")]
       .map((element) => element.getAttribute("class"))
       .join(" ");
     expect(classes).not.toMatch(/(?:^|[\s:])dark:/);
-    expect(classes).not.toMatch(/ring-[a-z-]+\/\d/);
     expect(classes).not.toMatch(/(?:^|\s)(?:-?[ml][lr]-\d|-?left-|-?right-)/);
   });
 

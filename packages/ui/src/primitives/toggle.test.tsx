@@ -14,12 +14,13 @@ describe("Toggle", () => {
     expect(source).not.toMatch(/^\s*["']use client["']/m);
   });
 
-  it("is a button with aria-pressed, named by its content, at least 44 × 44 px (D32)", () => {
+  it("is a button with aria-pressed, named by its content, Nova min-h-8 with 44 px vertical hit area (D32)", () => {
     render(<Toggle>Bold</Toggle>);
     const toggle = screen.getByRole("button", { name: "Bold" });
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
-    expect(toggle.className).toContain("min-h-11");
-    expect(toggle.className).toContain("min-w-11");
+    expect(toggle.className).toContain("min-h-8");
+    expect(toggle.className).toContain("min-w-8");
+    expect(toggle.className).toContain("after:-inset-y-[7px]");
     expect(toggle.getAttribute("data-slot")).toBe("toggle");
   });
 
@@ -29,18 +30,17 @@ describe("Toggle", () => {
         <BoldIcon aria-hidden="true" />
       </Toggle>,
     );
-    expect(screen.getByRole("button", { name: "Bold" }).className).toContain("min-w-11");
+    expect(screen.getByRole("button", { name: "Bold" }).className).toContain("min-w-8");
   });
 
-  it("has no size under 44 px: the large one is 48 px and the kit's sm is gone", () => {
-    expect(toggleVariants({ size: "default" })).toContain("min-h-11");
-    expect(toggleVariants({ size: "lg" })).toContain("min-h-12");
-    expect(toggleVariants({ size: "lg" })).toContain("min-w-12");
-    // @ts-expect-error -- the size was removed on purpose (D32).
-    expect(toggleVariants({ size: "sm" })).not.toMatch(/\bh-(?:8|9|10)\b|\bmin-w-(?:8|9|10)\b/);
-    expect(toggleVariants()).not.toMatch(
-      /(?:^|\s)(?:h-8|h-9|h-10|min-w-8|min-w-9|min-w-10)(?:\s|$)/,
-    );
+  it("provides Nova sm, default, and lg sizes with 44 px vertical ::after hit areas (D32)", () => {
+    expect(toggleVariants({ size: "sm" })).toContain("min-h-7");
+    expect(toggleVariants({ size: "sm" })).toContain("after:-inset-y-[9px]");
+    expect(toggleVariants({ size: "default" })).toContain("min-h-8");
+    expect(toggleVariants({ size: "default" })).toContain("after:-inset-y-[7px]");
+    expect(toggleVariants({ size: "lg" })).toContain("min-h-9");
+    expect(toggleVariants({ size: "lg" })).toContain("min-w-9");
+    expect(toggleVariants({ size: "lg" })).toContain("after:-inset-y-[5px]");
   });
 
   it("toggles with a click, Space and Enter, and tells the change", async () => {
@@ -83,16 +83,15 @@ describe("Toggle", () => {
     expect(toggle.className).not.toContain("aria-pressed:bg-muted");
   });
 
-  it("draws the focus ring at full strength and marks invalid by its border alone (D35)", () => {
+  it("draws the Nova focus ring and marks invalid by its border alone", () => {
     render(
       <Toggle aria-invalid="true" variant="outline">
         Bold
       </Toggle>,
     );
     const classes = screen.getByRole("button", { name: "Bold" }).className;
-    expect(classes).toContain("focus-visible:ring-ring");
+    expect(classes).toContain("focus-visible:ring-ring/50");
     expect(classes).toContain("aria-invalid:border-destructive");
-    expect(classes).not.toMatch(/ring-[a-z-]+\/\d/);
     expect(classes).not.toMatch(/(?:^|[\s:])dark:/);
     expect(classes).toContain("border-input");
   });
@@ -106,6 +105,6 @@ describe("Toggle", () => {
     render(<Toggle>{strings.toggleLabel}</Toggle>);
     const toggle = screen.getByRole("button", { name: strings.toggleLabel });
     expect(toggle.className).not.toMatch(CLIPPING_CLASSES);
-    expect(toggle.className).toContain("min-h-11");
+    expect(toggle.className).toContain("min-h-8");
   });
 });

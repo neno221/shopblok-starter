@@ -1,6 +1,7 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, standard. A 3:4 picture with the badges
-// top-start over it, then the title (two lines at most), the price and the rating. The card is
-// one link, the title's, stretched over the whole card. A server component: no state, no event.
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, standard (styled for shadcn/ui base-nova):
+// frameless 4:5 picture (`radius="md"`) with badges top-start over it, then title (two lines at
+// most), bold tabular-nums price and rating. The card is one link, stretched over the whole card.
+// A server component: no state, no event.
 import { cn } from "@shopblok/ui/lib/utils";
 import {
   CardMedia,
@@ -34,7 +35,8 @@ function ProductCardStandard({
       <CardMedia
         product={product}
         sizes={sizes}
-        aspect="tall"
+        aspect="portrait"
+        radius="md"
         badges={cardBadges(product, copy.card)}
         {...(actions === undefined ? {} : { actions })}
       />

@@ -125,7 +125,9 @@ describe("Drawer", () => {
     render(<Example closeText="Fermer" />);
     await user.click(screen.getByRole("button", { name: "Open" }));
     const dialog = await screen.findByRole("dialog");
-    expect(screen.getByRole("button", { name: "Fermer" }).className).toContain("min-h-11");
+    const close = screen.getByRole("button", { name: "Fermer" });
+    expect(close.className).toContain("min-h-8");
+    expect(close.className).toContain("after:-inset-y-[7px]");
     expect(dialog.textContent).not.toMatch(/close/i);
   });
 

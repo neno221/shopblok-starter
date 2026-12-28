@@ -55,7 +55,7 @@ function VideoStandard({
             playsInline
             poster={poster?.src}
             aria-label={title}
-            className="aspect-video w-full rounded-lg bg-muted"
+            className="aspect-video w-full rounded-xl bg-muted ring-1 ring-foreground/10"
           >
             <source src={source.src} type={source.type} />
             {source.tracks.map((track) => (

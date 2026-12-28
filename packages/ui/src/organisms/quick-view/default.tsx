@@ -60,7 +60,7 @@ function QuickViewDefault(props: QuickViewDialogProps) {
         initialFocus={defaultOpen === true ? takesFocusWhenOpenedByAReader : undefined}
         {...(finalFocus === undefined ? {} : { finalFocus })}
         className={cn(
-          "flex min-w-0 flex-col gap-0 overflow-hidden p-0 motion-reduce:duration-0 sm:max-w-xl md:max-w-4xl",
+          "flex min-w-0 flex-col gap-0 overflow-hidden rounded-xl bg-popover p-0 ring-1 ring-foreground/10 motion-reduce:duration-0 sm:max-w-xl md:max-w-4xl",
           props.popupClassName,
         )}
       >

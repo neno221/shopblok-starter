@@ -47,7 +47,12 @@ function ExpressCheckout({
       data-placement={placement}
       data-express={state}
       {...(methodsText !== undefined && methodsText !== "" ? { "data-methods": methodsText } : {})}
-      className={cn("flex min-w-0 flex-col gap-2", className)}
+      className={cn(
+        "flex min-w-0 flex-col gap-3",
+        placement !== "checkout" &&
+          "rounded-xl bg-card p-5 text-card-foreground ring-1 ring-foreground/10",
+        className,
+      )}
     >
       {placement === "checkout" ? null : (
         <p
@@ -76,7 +81,7 @@ function ExpressCheckout({
           ))}
         </div>
       )}
-      <p role="status" className="text-sm font-medium text-destructive empty:hidden">
+      <p role="status" className="text-xs font-medium text-destructive empty:hidden">
         {shownError}
       </p>
     </div>

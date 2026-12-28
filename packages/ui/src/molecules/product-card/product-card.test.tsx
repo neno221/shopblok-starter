@@ -143,13 +143,12 @@ describe.each(variants)("ProductCard · $name", ({ name, Card, extra = {}, lines
         expect(element.getAttribute("class") ?? "").not.toMatch(CLIPPING_CLASSES);
   });
 
-  it("is a 44 px target, with the focus ring on the whole card at full strength", () => {
+  it("is a 44 px target, with the Nova focus ring on the whole card", () => {
     const { container } = draw("en", commerceFixtures.en.products[0]!);
     const link = within(container).getByRole("link");
     expect(link.className).toContain("min-h-11");
-    expect(link.className).toContain("focus-visible:after:ring-ring");
+    expect(link.className).toContain("focus-visible:after:ring-ring/50");
     expect(link.className).toContain("focus-visible:after:ring-3");
-    expect(link.className).not.toContain("ring-ring/");
     // The atom's own ring on the title's text is off: the card's is the one drawn.
     expect(link.className).toContain("focus-visible:ring-0");
   });
@@ -349,17 +348,29 @@ describe("the badges", () => {
     expect(badges?.className).not.toMatch(/(^|\s)(left|right)-/);
   });
 
-  it("draws the sale and new badges in the badge tokens", () => {
+  it("draws the sale, new and sold-out badges with Shopblok extended Badge variants styled for base-nova", () => {
     const { container } = render(
       <ProductCardStandard
         {...setup("en", { ...base, badges: [{ kind: "sale" }, { kind: "new" }] })}
       />,
     );
-    expect(container.querySelector("[data-kind=sale]")?.className).toContain("bg-badge-sale");
+    expect(container.querySelector("[data-kind=sale]")?.className).toContain("bg-destructive");
     expect(container.querySelector("[data-kind=sale]")?.className).toContain(
-      "text-badge-sale-foreground",
+      "text-destructive-solid-foreground",
     );
-    expect(container.querySelector("[data-kind=new]")?.className).toContain("bg-badge-new");
+    expect(container.querySelector("[data-kind=new]")?.className).toContain("bg-primary");
+    expect(container.querySelector("[data-kind=new]")?.className).toContain(
+      "text-primary-foreground",
+    );
+    const soldOut = render(
+      <ProductCardStandard {...setup("en", product("en", "garment-dyed-hoodie"))} />,
+    );
+    expect(soldOut.container.querySelector("[data-kind=sold-out]")?.className).toContain(
+      "bg-secondary",
+    );
+    expect(soldOut.container.querySelector("[data-kind=sold-out]")?.className).toContain(
+      "text-secondary-foreground",
+    );
   });
 
   it.each(["de", "el"] as const)("wraps a long %s custom label inside its badge", (locale) => {
@@ -428,37 +439,46 @@ describe("the variants differ", () => {
     expect(shapes.size).toBe(variants.length);
   });
 
-  it("lays out the horizontal card as a row with the picture first, and the compact one small", () => {
+  it("lays out the horizontal card as a Nova Card split, and the compact one as a static Frame", () => {
     const hoodie = commerceFixtures.en.products[0]!;
     const horizontal = render(<ProductCardHorizontal {...setup("en", hoodie)} />);
-    const row = horizontal.container.querySelector("article") as HTMLElement;
-    expect(row.className).toContain("flex");
-    expect(row.className).not.toContain("flex-col");
-    expect(row.firstElementChild?.getAttribute("data-slot")).toBe("product-card-media");
-    expect(row.firstElementChild?.className).toContain("w-24");
+    const hCard = horizontal.container.querySelector("[data-slot=card]") as HTMLElement;
+    expect(hCard.className).toContain("flex-row");
+    expect(hCard.className).toContain("ring-1");
+    expect(hCard.className).toContain("ring-foreground/10");
+    expect(hCard.firstElementChild?.getAttribute("data-slot")).toBe("product-card-media");
+    expect(hCard.firstElementChild?.className).toContain("w-28");
     horizontal.unmount();
     const compact = render(<ProductCardCompact {...setup("en", hoodie)} />);
-    expect(compact.container.querySelector("[data-slot=product-card-media]")?.className).toContain(
-      "w-16",
-    );
+    const frame = compact.container.querySelector("[data-slot=frame]") as HTMLElement;
+    expect(frame.className.split(/\s+/)).toContain("static");
+    expect(frame.className.split(/\s+/)).not.toContain("relative");
+    const panels = compact.container.querySelectorAll("[data-slot=frame-panel]");
+    expect(panels).toHaveLength(2);
+    for (const panel of panels) {
+      expect(panel.className.split(/\s+/)).toContain("static");
+      expect(panel.className.split(/\s+/)).not.toContain("relative");
+    }
   });
 
-  it("draws the editorial picture 2:3 and the title large", () => {
+  it("draws the editorial picture 2:3 with Nova title and large price", () => {
     const hoodie = commerceFixtures.en.products[0]!;
     const { container } = render(<ProductCardEditorial {...setup("en", hoodie)} />);
     const frame = container.querySelector("[data-slot=image]");
     expect(frame?.className).toContain("aspect-[2/3]");
     expect(frame?.className).not.toContain("aspect-[3/4]");
-    expect(container.querySelector("h3")?.className).toContain("text-xl");
+    expect(container.querySelector("h3")?.className).toContain("text-base");
+    expect(container.querySelector("h3")?.className).toContain("font-medium");
     expect(container.querySelector("[data-slot=price]")?.className).toContain("text-xl");
   });
 
-  it("puts the bordered card in a bordered, padded box on the card tokens", () => {
+  it("composes the bordered card with the Nova Card primitive and no heavy shadow hover", () => {
     const hoodie = commerceFixtures.en.products[0]!;
     const { container } = render(<ProductCardBordered {...setup("en", hoodie)} />);
-    const article = container.querySelector("article");
-    for (const token of ["border", "p-3", "bg-card", "rounded-xl"])
-      expect(article?.className).toContain(token);
+    const card = container.querySelector("[data-slot=card]");
+    for (const token of ["ring-1", "ring-foreground/10", "bg-card", "rounded-xl", "overflow-hidden"])
+      expect(card?.className).toContain(token);
+    expect(card?.className).not.toContain("shadow-md");
     expect(within(container).getByRole("link").className).toContain("after:rounded-xl");
   });
 
@@ -479,12 +499,14 @@ describe("the overlay card", () => {
     return view.container;
   };
 
-  it("sets the title and the price on an opaque panel of the page's background", () => {
+  it("sets the title and the price on a semantic overlay gradient scrim", () => {
     const container = draw(commerceFixtures.en.products[0]!);
     const panel = container.querySelector("[data-slot=product-card-panel]") as HTMLElement;
-    expect(panel.className).toContain("bg-background");
-    expect(panel.className).not.toMatch(/bg-background\/|bg-black|bg-white/);
-    expect(panel.className).toContain("text-foreground");
+    expect(panel.className).toContain("bg-linear-to-t");
+    expect(panel.className).toContain("from-overlay");
+    expect(panel.className).not.toMatch(/bg-black|bg-white/);
+    expect(panel.className).toContain("text-overlay-foreground");
+    expect(panel.className).toContain("[--price:var(--overlay-foreground)]");
     expect(within(panel).getByRole("link")).toBeTruthy();
     expect(panel.querySelector("[data-slot=price-block]")).not.toBeNull();
   });

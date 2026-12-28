@@ -149,12 +149,14 @@ describe("SearchField", () => {
       expect(document.activeElement).toBe(box());
     });
 
-    it("is a 44 × 44 px button of its own, not a submit", () => {
+    it("is a compact Nova icon button with ::after hit area clear of the input, not a submit", () => {
       setup("en", "hoodie");
       const clear = clearButton() as HTMLElement;
-      expect(clear.className).toContain("size-11");
+      expect(clear.className).toMatch(/(?:^|\s)(?:size-8|size-7|size-6)(?:\s|$)/);
       expect(clear.getAttribute("type")).toBe("button");
       expect(clear.className).toContain("focus-visible:ring-ring");
+      expect(clear.parentElement?.className).toContain("ps-2");
+      expect(clear.parentElement?.className).toContain("has-[>button]:me-0");
     });
 
     it("starts again from a new query the server sends", () => {
@@ -258,11 +260,14 @@ describe("SearchField", () => {
   });
 
   describe("sizes", () => {
-    it("makes the input, the submit button and the clear button at least 44 px tall", () => {
+    it("uses Nova compact 32 px height on the input group and submit button", () => {
       setup("en", "hoodie");
-      expect(box().className).toContain("h-11");
-      expect(screen.getByRole("button", { name: "Search" }).className).toContain("min-h-11");
-      expect(document.querySelector("[data-slot=input-group]")?.className).toContain("min-h-11");
+      expect(box().className).toContain("h-8");
+      expect(screen.getByRole("button", { name: "Search" }).className).toContain("min-h-8");
+      expect(screen.getByRole("button", { name: "Search" }).className).toContain(
+        "after:-inset-y-[7px]",
+      );
+      expect(document.querySelector("[data-slot=input-group]")?.className).toContain("h-8");
     });
 
     it("draws the ring at full strength on the group, the button and the clear button", () => {

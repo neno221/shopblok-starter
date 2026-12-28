@@ -23,7 +23,9 @@ function LogoCloudStandard({ settings, heading, logos, copy, className }: LogoCl
       innerClassName="flex flex-col items-center gap-8"
     >
       {heading === undefined ? null : (
-        <SectionHeading className="text-center text-lg md:text-xl">{heading}</SectionHeading>
+        <SectionHeading className="text-center text-lg tracking-tight md:text-xl">
+          {heading}
+        </SectionHeading>
       )}
       <ul className="flex flex-wrap items-center justify-center gap-x-10 gap-y-6">
         {logos.map((logo) => {
@@ -46,7 +48,7 @@ function LogoCloudStandard({ settings, heading, logos, copy, className }: LogoCl
                   href={logo.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 min-w-11 items-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                  className="inline-flex min-h-11 min-w-11 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {picture}
                   <VisuallyHidden> ({copy.newTab})</VisuallyHidden>

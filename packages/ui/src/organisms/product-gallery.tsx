@@ -61,8 +61,8 @@ import type {
   ProductGallery as ProductGalleryContent,
   ProductMedia,
 } from "@shopblok/registry/contracts";
-import { Button } from "@shopblok/ui/atoms/button";
 import { Icon } from "@shopblok/ui/atoms/icon";
+import { IconButton } from "@shopblok/ui/atoms/icon-button";
 import { Image } from "@shopblok/ui/atoms/image";
 import { cn } from "@shopblok/ui/lib/utils";
 import {
@@ -112,7 +112,8 @@ const THUMBNAIL_SIZES = "80px";
 type CarouselOptions = NonNullable<React.ComponentProps<typeof Carousel>["opts"]>;
 
 /** The previous and next buttons: inside the picture, and still focusable where they are dimmed. */
-const ARROW = "z-10 aria-disabled:pointer-events-none aria-disabled:opacity-50";
+const ARROW =
+  "z-10 bg-background/90 shadow-xs backdrop-blur-xs hover:bg-background aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 /** The picture to show first: the first that shows a chosen value, or the first. */
 function mainIndexOf(media: ProductMedia[], selectedValueIds: string[]): number {
@@ -141,8 +142,8 @@ function Picture({ item, sizes, priority }: PictureProps) {
         alt={item.alt}
         sizes={sizes}
         priority={priority}
-        radius="lg"
-        className="absolute inset-0 aspect-auto h-full"
+        radius="xl"
+        className="absolute inset-0 aspect-auto h-full ring-1 ring-foreground/10"
       />
     </div>
   );
@@ -196,18 +197,14 @@ function Thumbnails({ media, current, onSelect, position, layout }: ThumbnailsPr
                 aria-current={isCurrent ? "true" : undefined}
                 onClick={() => onSelect(index)}
                 className={cn(
-                  "relative block min-h-11 overflow-hidden rounded-md border-2 bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring",
+                  "relative block min-h-11 overflow-hidden rounded-lg border-2 bg-muted transition-opacity outline-none focus-visible:ring-3 focus-visible:ring-ring",
                   layout === "side" ? "w-full" : "w-16",
                   isCurrent
                     ? "border-foreground"
-                    : "border-transparent opacity-70 hover:opacity-100",
+                    : "border-transparent opacity-75 hover:opacity-100",
                 )}
               >
-                <span
-                  aria-hidden="true"
-                  className="relative block min-h-11 w-full"
-                  style={ratioOf(item)}
-                >
+                <span aria-hidden="true" className="relative block aspect-square min-h-11 w-full">
                   <NextImage
                     src={item.src}
                     alt=""
@@ -296,12 +293,16 @@ function ProductGallery({
     <DialogTrigger
       data-slot="product-gallery-zoom-trigger"
       render={
-        <Button variant="outline" size="icon" className="absolute end-2 top-2 z-10 rounded-full" />
+        <IconButton
+          variant="outline"
+          size="default"
+          label={copy.zoom}
+          className="absolute end-3 top-3 z-10 rounded-full bg-background/90 shadow-xs backdrop-blur-xs hover:bg-background"
+        >
+          <Icon icon={ZoomInIcon} />
+        </IconButton>
       }
-    >
-      <Icon icon={ZoomInIcon} />
-      <span className="sr-only">{copy.zoom}</span>
-    </DialogTrigger>
+    />
   ) : null;
 
   const first = media[0];
@@ -338,15 +339,15 @@ function ProductGallery({
           <CarouselPrevious
             label={copy.previous}
             focusableWhenDisabled
-            className={cn(ARROW, "start-2")}
+            className={cn(ARROW, "start-3")}
           />
-          <CarouselNext label={copy.next} focusableWhenDisabled className={cn(ARROW, "end-2")} />
+          <CarouselNext label={copy.next} focusableWhenDisabled className={cn(ARROW, "end-3")} />
           {zoomButton}
         </div>
         <p
           data-slot="product-gallery-position"
           role="status"
-          className="text-center text-sm text-muted-foreground tabular-nums"
+          className="text-center text-xs text-muted-foreground tabular-nums"
         >
           {placeOf(current)}
         </p>

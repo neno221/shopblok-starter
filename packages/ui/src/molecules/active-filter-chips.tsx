@@ -15,9 +15,10 @@
 import { formatMessage } from "@shopblok/i18n/format";
 import type { Messages } from "@shopblok/i18n";
 import type { ActiveFilters } from "@shopblok/registry/contracts";
+import { buttonVariants } from "@shopblok/ui/atoms/button";
 import { Chip } from "@shopblok/ui/atoms/chip";
-import { Link } from "@shopblok/ui/atoms/link";
 import { cn } from "@shopblok/ui/lib/utils";
+import NextLink from "next/link";
 import type * as React from "react";
 
 type ActiveFilterChipsProps = Omit<React.ComponentProps<"ul">, "children" | "aria-label"> & {
@@ -34,7 +35,7 @@ type ActiveFilterChipsProps = Omit<React.ComponentProps<"ul">, "children" | "ari
   prefetch?: boolean | null;
 };
 
-type LinkHref = React.ComponentProps<typeof Link>["href"];
+type LinkHref = React.ComponentProps<typeof NextLink>["href"];
 const toHref = (href: string) => href as LinkHref;
 
 function ActiveFilterChips({
@@ -72,15 +73,17 @@ function ActiveFilterChips({
         );
       })}
       <li className="max-w-full min-w-0">
-        <Link
-          variant="standalone"
+        <NextLink
           href={toHref(active.clearHref)}
           prefetch={prefetch}
           aria-label={copy.clearAllLabel}
-          className="px-1 text-sm"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "max-w-full text-xs text-muted-foreground hover:text-foreground",
+          )}
         >
-          {copy.clearAll}
-        </Link>
+          <span className="min-w-0 wrap-anywhere">{copy.clearAll}</span>
+        </NextLink>
       </li>
     </ul>
   );

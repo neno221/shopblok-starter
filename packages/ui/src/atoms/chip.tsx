@@ -1,11 +1,8 @@
-// Ours, on the tokens (T23, SETUP.md "Atoms (T23)"; T33, "Discovery and site-wide molecules (T33)").
-// A short tag, such as an applied filter, with an optional remove control. The control's box is
-// 44 × 44 px (D32): the margins pull it back so the chip itself stays 32 px tall. Its name,
-// `removeLabel`, is a prop (D30); the chip's text is the children and wraps when it is long. The
-// control is a button when the chip is removed by a handler (`onRemove`), and a link when it is
-// removed by going somewhere (`removeHref`, T33: an applied filter is removed by loading the
-// listing without it, which works without JavaScript); the link is `next/link`, so Next does the
-// navigation, and takes its `prefetch`.
+// Ours, on the tokens (T23, T33; shadcn/ui base-nova). A compact pill chip (`min-h-7`, `text-xs`,
+// `font-medium`) with optional active `selected` state and optional remove control (`onRemove` or
+// `removeHref`). When removable, the remove control (`size-6`, borderless) carries an invisible
+// `::after` 44 × 44 px hit area (`after:-inset-[10px]`); otherwise the chip itself expands
+// vertically to 44 px (`after:-inset-y-[9px]`, padding-box math: 26 px + 2 × 9 px = 44 px).
 import NextLink from "next/link";
 import { XIcon } from "lucide-react";
 import type * as React from "react";
@@ -14,6 +11,8 @@ import { cn } from "@shopblok/ui/lib/utils";
 type ChipProps = Omit<React.ComponentProps<"span">, "children"> & {
   children: React.ReactNode;
   variant?: "secondary" | "outline";
+  /** Marks the chip active/selected with primary fill. */
+  selected?: boolean;
 } & (
     | {
         onRemove?: undefined;
@@ -45,11 +44,12 @@ type ChipProps = Omit<React.ComponentProps<"span">, "children"> & {
 type LinkHref = React.ComponentProps<typeof NextLink>["href"];
 
 const removeClasses =
-  "-my-1.5 flex size-11 shrink-0 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring [&_svg]:size-4";
+  "relative flex size-6 shrink-0 items-center justify-center rounded-full outline-none transition-colors after:absolute after:-inset-[10px] after:content-[''] hover:bg-muted group-data-selected/chip:hover:bg-primary-foreground/15 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-3.5";
 
 function Chip({
   className,
   variant = "secondary",
+  selected = false,
   onRemove,
   removeHref,
   removeLabel,
@@ -61,11 +61,16 @@ function Chip({
   return (
     <span
       data-slot="chip"
+      data-selected={selected ? "" : undefined}
       className={cn(
-        "inline-flex min-h-8 max-w-full items-center gap-1 rounded-2xl border border-transparent ps-3 text-sm leading-snug",
-        removable ? "pe-1" : "pe-3",
-        variant === "secondary" && "bg-secondary text-secondary-foreground",
-        variant === "outline" && "border-border text-foreground",
+        "group/chip relative inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full border border-transparent ps-3 text-xs leading-snug font-medium transition-colors",
+        !removable && "after:absolute after:inset-x-0 after:-inset-y-[9px] after:content-['']",
+        removable ? "pe-0.5" : "pe-3",
+        selected
+          ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
+          : variant === "outline"
+            ? "border-border bg-transparent text-foreground hover:bg-muted"
+            : "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
         className,
       )}
       {...props}

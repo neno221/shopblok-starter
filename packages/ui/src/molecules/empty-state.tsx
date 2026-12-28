@@ -12,6 +12,13 @@ import type { EmptyStateContent } from "@shopblok/registry/contracts";
 import { buttonVariants } from "@shopblok/ui/atoms/button";
 import { Icon } from "@shopblok/ui/atoms/icon";
 import { cn } from "@shopblok/ui/lib/utils";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+} from "@shopblok/ui/primitives/empty";
 import NextLink from "next/link";
 import type * as React from "react";
 
@@ -46,47 +53,44 @@ function EmptyState({
 }: EmptyStateProps) {
   const Heading = `h${headingLevel}` as const;
   return (
-    <div
+    <Empty
       data-slot="empty-state"
-      className={cn("flex min-w-0 flex-col items-center gap-4 px-4 py-10 text-center", className)}
+      className={cn("min-w-0 px-6 py-10", className)}
       {...props}
     >
-      {icon === undefined ? null : (
-        <span
-          data-slot="empty-state-icon"
-          aria-hidden="true"
-          className="flex size-14 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
-        >
-          <Icon icon={icon} size="xl" />
-        </span>
-      )}
-      <div className="flex max-w-prose min-w-0 flex-col gap-2">
+      <EmptyHeader className="max-w-prose min-w-0">
+        {icon === undefined ? null : (
+          <EmptyMedia variant="icon" data-slot="empty-state-icon" aria-hidden="true">
+            <Icon icon={icon} size="md" />
+          </EmptyMedia>
+        )}
         <Heading
           data-slot="empty-state-title"
-          className="text-lg font-semibold text-balance wrap-anywhere"
+          className="text-base font-medium tracking-tight text-balance wrap-anywhere"
         >
           {title}
         </Heading>
         {text === undefined ? null : (
-          <p
-            data-slot="empty-state-text"
-            className="text-sm text-balance wrap-anywhere text-muted-foreground"
-          >
-            {text}
-          </p>
+          <EmptyDescription className="text-balance wrap-anywhere">
+            <p data-slot="empty-state-text" className="wrap-anywhere">
+              {text}
+            </p>
+          </EmptyDescription>
         )}
-      </div>
+      </EmptyHeader>
       {action === undefined ? null : (
-        <NextLink
-          href={action.href as LinkHref}
-          prefetch={prefetch}
-          data-slot="empty-state-action"
-          className={cn(buttonVariants(), "max-w-full")}
-        >
-          {action.label}
-        </NextLink>
+        <EmptyContent>
+          <NextLink
+            href={action.href as LinkHref}
+            prefetch={prefetch}
+            data-slot="empty-state-action"
+            className={cn(buttonVariants(), "max-w-full")}
+          >
+            {action.label}
+          </NextLink>
+        </EmptyContent>
       )}
-    </div>
+    </Empty>
   );
 }
 

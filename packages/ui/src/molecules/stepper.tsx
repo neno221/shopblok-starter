@@ -1,4 +1,4 @@
-// Ours (T34, SETUP.md "Cart, checkout and account molecules (T34)"), on the ReUI stepper primitive
+// Ours (T34, SETUP.md "Cart, checkout and account molecules (T34)"), on the stepper primitive
 // (`primitives/stepper.tsx`). The steps of a flow and where the reader is: checkout's, or any
 // other's (the label of the list is a prop). It is navigation, not a set of tabs, so it is a `nav`
 // named by the copy ("Checkout steps") around an ordered list, one `li` per step, with
@@ -7,9 +7,10 @@
 // screen reader reads after its name (", completed") and by a check in its circle; the current
 // step is text, in bold, in a filled circle with a ring and its number, and reads "Step 2 of 4:"
 // before its name; a step to come is text in a hollow circle. Done, current and to come therefore
-// differ by shape, weight and words, never by colour alone. The primitive needed three small changes
-// for this (its root's `role`, a `nav` that can be named, an item that can be an `li`; the
-// primitive's header says which). From a container's width up the labels are all drawn beside their
+// differ by shape, weight and words, never by colour alone. The primitive supports this navigation
+// mode via three capabilities documented in its header (`role` override on the root, pass-through
+// props such as `aria-label` on `StepperNav`, and `render` on `StepperItem` for `<li>` rendering).
+// From a container's width up the labels are all drawn beside their
 // circles and the connecting lines grow between them; below it (the container's, so a stepper in a
 // narrow column is compact too, not only on a phone) only the current step keeps its label and the
 // others are circles in a row, their names kept for assistive technology, which is what lets five
@@ -91,7 +92,7 @@ function Stepper({
     <StepperRoot
       value={currentIndex + 1}
       role="none"
-      indicators={{ completed: <CheckIcon aria-hidden="true" className="size-4" /> }}
+      indicators={{ completed: <CheckIcon aria-hidden="true" className="size-3.5" /> }}
       className={cn("@container", className)}
       {...props}
     >
@@ -103,13 +104,13 @@ function Stepper({
             const number = formatNumber(index + 1, locale);
             const body = (
               <>
-                <StepperIndicator className="size-8 border border-input text-sm font-medium tabular-nums data-[state=active]:border-primary data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-2 data-[state=active]:ring-offset-background data-[state=completed]:border-primary">
+                <StepperIndicator className="size-6 border border-border bg-background text-xs font-medium text-muted-foreground tabular-nums data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:ring-2 data-[state=active]:ring-primary data-[state=active]:ring-offset-2 data-[state=active]:ring-offset-background data-[state=completed]:border-primary data-[state=completed]:bg-primary data-[state=completed]:text-primary-foreground">
                   <span aria-hidden="true">{number}</span>
                 </StepperIndicator>
                 <span
                   data-slot="stepper-label"
                   className={cn(
-                    "min-w-0 text-sm leading-snug wrap-anywhere",
+                    "min-w-0 text-xs leading-snug wrap-anywhere",
                     isCurrent && "font-semibold text-foreground",
                     done && "font-medium text-foreground",
                     !done && !isCurrent && "text-muted-foreground",

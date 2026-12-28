@@ -439,8 +439,9 @@ describe("ActiveFilterChips' states", () => {
     expect(markup).toContain(
       `aria-label="${plain(formatMessage(copy.label, { count: 6 }, htmlLang(locale)))}"`,
     );
-    expect(markup).toContain(`aria-label="${plain(copy.clearAllLabel)}" href="${clearHref}"`);
-    expect(markup).toContain(`>${plain(copy.clearAll)}</a>`);
+    expect(markup).toContain(`aria-label="${plain(copy.clearAllLabel)}"`);
+    expect(markup).toContain(`href="${clearHref}"`);
+    expect(markup).toContain(`>${plain(copy.clearAll)}</span></a>`);
     for (const filter of filters) {
       expect(markup).toContain(`href="${filter.removeHref}"`);
     }

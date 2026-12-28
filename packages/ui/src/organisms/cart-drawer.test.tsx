@@ -119,11 +119,13 @@ describe("CartDrawer: the button", () => {
     expect(screen.getByRole("button", { name: named("Cart, 120 items") })).toBeTruthy();
   });
 
-  it("is 44 px, draws a hidden icon and takes the page's classes", () => {
+  it("uses Nova size-8 with 44 px ::after hit area, draws a hidden icon and takes the page's classes", () => {
     render(element("en", "full", { triggerClassName: "md:hidden" }));
-    expect(trigger().className).toContain("size-11");
+    expect(trigger().className).toContain("size-8");
+    expect(trigger().className).toContain("after:-inset-[7px]");
+    expect(trigger().className).toContain("relative");
     expect(trigger().className).toContain("md:hidden");
-    expect(trigger().className).toContain("focus-visible:ring-ring");
+    expect(trigger().className).toContain("focus-visible:ring-ring/50");
     expect(trigger().querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   });
 
@@ -205,7 +207,9 @@ describe("CartDrawer: the sheet", () => {
       expect(view.getAttribute("href")).toBe(drawerOf(locale).cartHref);
       for (const link of [checkout, view]) {
         expect(link.getAttribute("data-prefetch")).toBe("false");
-        expect(link.className).toContain("min-h-12");
+        expect(link.className).toContain("min-h-9");
+        expect(link.className).toContain("after:-inset-y-[5px]");
+        expect(link.className).toContain("relative");
       }
       await user.click(checkout);
       expect(followed).toEqual([drawerOf(locale).checkoutHref]);

@@ -27,7 +27,7 @@ const inlineBadgeClass =
   "inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] leading-none font-semibold text-primary-foreground tabular-nums";
 
 const drawerRowClass =
-  "flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-start text-base font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring";
+  "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-start text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function WishlistButton({
   href,

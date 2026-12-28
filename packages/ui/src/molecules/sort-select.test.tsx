@@ -273,10 +273,11 @@ describe("SortSelect", () => {
   });
 
   describe("sizes", () => {
-    it("makes the select and the button at least 44 px tall (D32)", () => {
+    it("uses compact Nova h-8 sizing on the select and button (with 44 px button hit area)", () => {
       setup();
-      expect(select().className).toContain("h-11");
-      expect(applyButton().className).toContain("min-h-11");
+      expect(select().className).toContain("h-8");
+      expect(applyButton().className).toContain("min-h-8");
+      expect(applyButton().className).toContain("after:-inset-y-[7px]");
     });
 
     it("wraps its row when the room is short, and lets the select take the line", () => {

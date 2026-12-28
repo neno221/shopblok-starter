@@ -1,7 +1,7 @@
 // Ours (M8 T125, D164; WCAG 4.1.3, 2.5.8). A toggle button that saves or removes a product from
-// the shopper's wishlist (`aria-pressed`), 44 x 44 px (`Button` `icon` or `default` size), with a
-// filled heart when saved, a high-contrast chip over product pictures, and a polite `role="status"`
-// live region announcing updates and errors.
+// the shopper's wishlist (`aria-pressed`), visually 28 x 28 px (`icon-sm`) or 32 px (`default`)
+// with a 44 px `::after` hit area, a filled heart when saved, a high-contrast chip over product
+// pictures, and a polite `role="status"` live region announcing updates and errors.
 "use client";
 
 import type { Messages } from "@shopblok/i18n";
@@ -116,7 +116,7 @@ function WishlistToggle({
         <Button
           type="button"
           variant={pressed ? "default" : "outline"}
-          size="icon"
+          size="icon-sm"
           aria-pressed={pressed}
           disabled={busy}
           focusableWhenDisabled={busy}
@@ -129,23 +129,24 @@ function WishlistToggle({
           data-slot="wishlist-toggle-button"
           onClick={handleClick}
           className={cn(
-            "rounded-full shadow-xs aria-disabled:pointer-events-none aria-disabled:opacity-60",
-            !pressed && overPicture && "bg-background hover:bg-muted",
+            "relative rounded-full shadow-xs aria-disabled:pointer-events-none aria-disabled:opacity-60",
+            !pressed && overPicture && "bg-background/90 backdrop-blur-sm hover:bg-muted",
           )}
         >
-          <HeartIcon aria-hidden="true" className={cn("size-4", pressed && "fill-current")} />
+          <HeartIcon aria-hidden="true" className={cn("size-3.5", pressed && "fill-current")} />
         </Button>
       ) : (
         <Button
           type="button"
           variant={pressed ? "default" : "outline"}
+          size="default"
           aria-pressed={pressed}
           disabled={busy}
           focusableWhenDisabled={busy}
           aria-busy={busy || undefined}
           data-slot="wishlist-toggle-button"
           onClick={handleClick}
-          className="max-w-full wrap-anywhere aria-disabled:pointer-events-none aria-disabled:opacity-60"
+          className="relative max-w-full wrap-anywhere aria-disabled:pointer-events-none aria-disabled:opacity-60"
         >
           <HeartIcon aria-hidden="true" className={cn("size-4", pressed && "fill-current")} />
           <span data-slot="wishlist-toggle-label">

@@ -250,6 +250,7 @@ describe("the cart molecules' stories", () => {
             "name",
             "pending",
             "quantity",
+            "size",
           ].filter((key) => key in props || key === "name"),
         );
       }

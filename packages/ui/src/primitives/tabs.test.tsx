@@ -29,20 +29,23 @@ function Example({
 }
 
 describe("Tabs", () => {
-  it("has tabs at least 44 × 44 px (D32), with the ring at full strength (D35)", () => {
+  it("has tabs with Nova height and 44 px vertical hit area (D32), and Nova ring-ring/50", () => {
     render(<Example />);
     for (const tab of screen.getAllByRole("tab")) {
-      expect(tab.className).toContain("min-h-11");
+      expect(tab.className).toContain("min-h-7");
       expect(tab.className).toContain("min-w-11");
-      expect(tab.className).toContain("focus-visible:ring-ring");
-      expect(tab.className).not.toContain("ring-ring/");
+      expect(tab.className).toContain("after:-inset-y-[9px]");
+      expect(tab.className).toContain("focus-visible:ring-ring/50");
       expect(tab.className).not.toContain("outline-1");
     }
   });
 
-  it("has no fixed list height that a 44 px tab would overflow", () => {
+  it("has no fixed list height and styles line variant with a bottom border", () => {
+    expect(tabsListVariants()).toContain("min-h-8");
     expect(tabsListVariants()).not.toMatch(/(?:^|\s|:)h-9(?:\s|$)/);
     expect(tabsListVariants({ variant: "line" })).toContain("gap-1");
+    expect(tabsListVariants({ variant: "line" })).toContain("border-b");
+    expect(tabsListVariants({ variant: "line" })).toContain("border-border");
   });
 
   it("styles orientation from Base UI's data-orientation, not the kit's data-horizontal", () => {
@@ -56,7 +59,9 @@ describe("Tabs", () => {
     expect(all).toContain("group-data-[orientation=vertical]/tabs:flex-col");
     expect(all).not.toMatch(/data-horizontal|data-vertical|group-data-(?:horizontal|vertical)/);
     expect(all).not.toMatch(/dark:|-right-|\bpr-|\bpl-/);
-    expect(all).toContain("group-data-[orientation=vertical]/tabs:after:-end-1");
+    expect(all).toContain(
+      "group-data-[orientation=vertical]/tabs:group-data-[variant=line]/tabs-list:border-e-2",
+    );
   });
 
   it("passes its orientation to Base UI: aria-orientation and the arrow keys follow it", async () => {

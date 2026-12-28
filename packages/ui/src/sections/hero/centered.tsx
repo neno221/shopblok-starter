@@ -35,9 +35,9 @@ function HeroCentered({
       settings={settings}
       slot="hero-section"
       className={className}
-      innerClassName="flex flex-col items-center gap-10"
+      innerClassName="flex flex-col items-center gap-8 lg:gap-10"
     >
-      <div className="flex w-full max-w-3xl min-w-0 flex-col items-center gap-4 text-center md:gap-6">
+      <div className="flex w-full max-w-3xl min-w-0 flex-col items-center gap-4 text-center md:gap-5">
         <HeroEyebrow>{eyebrow}</HeroEyebrow>
         <HeroHeading level={headingLevel}>{heading}</HeroHeading>
         <HeroSubheading>{subheading}</HeroSubheading>
@@ -49,7 +49,7 @@ function HeroCentered({
           timeZone={timeZone}
           frozen={frozen}
           prefetch={prefetch}
-          className="justify-center"
+          className="justify-center pt-1"
         />
       </div>
       {image === undefined ? null : (
@@ -60,18 +60,22 @@ function HeroCentered({
           radius="xl"
           sizes="(min-width: 1280px) 1216px, 100vw"
           priority={headingLevel === 1}
-          className="w-full"
+          className="w-full ring-1 ring-foreground/10"
           data-slot="hero-image"
         />
       )}
-      <HeroProducts
-        products={products}
-        copy={copy}
-        locale={locale}
-        headingLevel={headingLevel}
-        prefetch={prefetch}
-        className="w-full"
-      />
+      {products.length === 0 ? null : (
+        <div className="w-full border-t border-border pt-8">
+          <HeroProducts
+            products={products}
+            copy={copy}
+            locale={locale}
+            headingLevel={headingLevel}
+            prefetch={prefetch}
+            className="w-full"
+          />
+        </div>
+      )}
     </SectionFrame>
   );
 }

@@ -55,11 +55,8 @@ export function IconsAndCredits() {
           icons (ISC). The notices are in <code>packages/ui/NOTICE.md</code>.
         </li>
         <li>
-          Rating and QuantityStepper are vendored from{" "}
-          <a className="underline" href="https://reui.io">
-            ReUI
-          </a>{" "}
-          (MIT). PaymentIcon draws marks from{" "}
+          Rating uses Lucide (ISC), Stepper and Timeline use Base UI (MIT), and QuantityStepper uses
+          both (Shopblok components). PaymentIcon draws marks from{" "}
           <a className="underline" href="https://simpleicons.org">
             Simple Icons
           </a>{" "}

@@ -35,13 +35,13 @@ function ProductCollectionWithBanner(props: ProductCollectionSectionProps) {
       settings={settings}
       slot="product-collection-section"
       className={className}
-      innerClassName="flex flex-col gap-6 md:gap-8"
+      innerClassName="flex flex-col gap-6 lg:gap-8"
     >
-      <SectionHeading>{heading}</SectionHeading>
+      <SectionHeading className="tracking-tight">{heading}</SectionHeading>
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-x-6 lg:gap-y-8">
         <div
           data-slot="product-collection-banner"
-          className="relative isolate flex min-h-80 flex-col justify-end overflow-hidden rounded-xl bg-muted md:min-h-96"
+          className="relative isolate flex min-h-80 flex-col justify-end overflow-hidden rounded-xl border border-border bg-muted/50 md:min-h-96"
         >
           <Image
             src={image.src}
@@ -53,12 +53,12 @@ function ProductCollectionWithBanner(props: ProductCollectionSectionProps) {
           {intro === undefined && link === undefined ? null : (
             <div
               className={cn(
-                "m-4 flex max-w-md min-w-0 flex-col items-start gap-4 rounded-xl bg-overlay p-5 md:m-6 md:p-6",
+                "m-4 flex max-w-md min-w-0 flex-col items-start gap-4 rounded-xl border border-overlay-foreground/15 bg-overlay p-5 backdrop-blur-xs md:m-6 md:p-6",
                 overlayTokens,
               )}
             >
               {intro === undefined ? null : (
-                <p className="text-base text-pretty wrap-anywhere md:text-lg">{intro}</p>
+                <p className="text-sm text-pretty wrap-anywhere md:text-base">{intro}</p>
               )}
               <ProductCollectionLink link={link} copy={copy} prefetch={prefetch} />
             </div>
@@ -75,7 +75,7 @@ function ProductCollectionWithBanner(props: ProductCollectionSectionProps) {
           prefetch={prefetch}
           {...(cardActions === undefined ? {} : { cardActions })}
           // Two across beside the picture: the listing's columns would be four half-width ones.
-          className="md:grid-cols-2 lg:grid-cols-2"
+          className="gap-x-6 gap-y-8 md:grid-cols-2 lg:grid-cols-2"
         />
       </div>
     </SectionFrame>

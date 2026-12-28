@@ -6,7 +6,7 @@ import { Input } from "./input";
 import { Label } from "./label";
 
 describe("Input", () => {
-  it("is a text field named by its label, 44 px tall (D32)", () => {
+  it("is a text field named by its label, 32 px tall (shadcn/ui base-nova)", () => {
     render(
       <>
         <Label htmlFor="email">Email</Label>
@@ -14,10 +14,12 @@ describe("Input", () => {
       </>,
     );
     const field = screen.getByRole("textbox", { name: "Email" });
-    expect(field.className).toContain("h-11");
+    expect(field.className).toContain("h-8");
+    expect(field.className).toContain("rounded-lg");
+    expect(field.className).not.toContain("shadow-xs");
   });
 
-  it("takes focus and typing, with the ring at full strength", async () => {
+  it("takes focus and typing, with the Nova focus ring", async () => {
     const user = userEvent.setup();
     render(<Input aria-label="Email" />);
     await user.tab();
@@ -25,15 +27,15 @@ describe("Input", () => {
     expect(document.activeElement).toBe(field);
     await user.keyboard("anna@example.com");
     expect((field as HTMLInputElement).value).toBe("anna@example.com");
-    expect(field.className).toContain("focus-visible:ring-ring");
+    expect(field.className).toContain("focus-visible:ring-ring/50");
   });
 
-  it("marks an invalid field with its border and keeps the focus ring at full strength", () => {
+  it("marks an invalid field with its border and destructive ring", () => {
     render(<Input aria-label="Email" aria-invalid />);
     const classes = screen.getByRole("textbox", { name: "Email" }).className;
     expect(classes).toContain("aria-invalid:border-destructive");
-    expect(classes).toContain("focus-visible:ring-ring");
-    expect(classes).not.toMatch(/aria-invalid:ring-/);
+    expect(classes).toContain("aria-invalid:ring-destructive/20");
+    expect(classes).toContain("focus-visible:ring-ring/50");
   });
 
   it("ignores typing when disabled", async () => {

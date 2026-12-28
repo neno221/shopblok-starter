@@ -607,9 +607,10 @@ describe("VerificationNotice", () => {
   });
 
   describe("sizes and long labels", () => {
-    it("makes the button at least 44 px high (D32)", () => {
+    it("uses Nova compact 32 px button with ::after 44 px hit area (D32)", () => {
       setup("en", requests("en").ready);
-      expect(resend().className).toContain("min-h-11");
+      expect(resend().className).toContain("min-h-8");
+      expect(resend().className).toContain("after:-inset-y-[7px]");
     });
 
     it("lays the button out at its own width when the notice is wide, and across when narrow", () => {
@@ -620,10 +621,9 @@ describe("VerificationNotice", () => {
       ).toContain("@md:items-start");
     });
 
-    it("uses the focus ring at full strength on the button", () => {
+    it("uses the Nova focus ring (ring-ring/50) on the button", () => {
       setup("en", requests("en").ready);
-      expect(resend().className).toContain("focus-visible:ring-ring");
-      expect(resend().className).not.toMatch(/ring-ring\/\d/);
+      expect(resend().className).toContain("focus-visible:ring-ring/50");
     });
 
     it("dims an unavailable button without hiding it, and ignores the pointer on it", () => {

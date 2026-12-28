@@ -10,7 +10,9 @@ import type {
 import { Link } from "@shopblok/ui/atoms/link";
 import { Rating } from "@shopblok/ui/atoms/rating";
 import { cn } from "@shopblok/ui/lib/utils";
+import { Card } from "@shopblok/ui/primitives/card";
 import type { SectionsCopy } from "@shopblok/ui/sections/section-copy";
+import { QuoteIcon } from "lucide-react";
 import NextImage from "next/image";
 import type * as React from "react";
 
@@ -30,6 +32,14 @@ type TestimonialCardProps = {
   quote: Testimonial;
   copy: Pick<SectionsCopy, "rating">;
   locale: string;
+  /** Wrap the quote in a Nova Card (false for the single pull-quote). */
+  framed?: boolean;
+  /** `sm` = 32 px avatar (cards); `lg` = 40 px avatar (single pull-quote). */
+  avatarSize?: "sm" | "lg";
+  /** Render a subtle muted quote-mark accent (`wall`, `single`). */
+  showQuoteAccent?: boolean;
+  /** Hairline divider above the author row (`single`). */
+  showFooterDivider?: boolean;
   /** The card's own classes (the single quote's size). */
   className?: string;
   /** The quote's own classes. */
@@ -37,52 +47,95 @@ type TestimonialCardProps = {
 };
 
 /** One quote: its stars, the words in a blockquote, and who said them. */
-function TestimonialCard({ quote, copy, locale, className, quoteClassName }: TestimonialCardProps) {
-  return (
+function TestimonialCard({
+  quote,
+  copy,
+  locale,
+  framed = true,
+  avatarSize = "sm",
+  showQuoteAccent = false,
+  showFooterDivider = false,
+  className,
+  quoteClassName,
+}: TestimonialCardProps) {
+  const avatarPx = avatarSize === "lg" ? 40 : 32;
+  const figure = (
     <figure
       data-slot="testimonial"
       className={cn(
-        "flex h-full flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground",
-        className,
+        "flex h-full min-w-0 flex-col gap-4",
+        !framed && className,
       )}
     >
-      {quote.rating === undefined ? null : (
-        <Rating
-          size="sm"
-          value={quote.rating}
-          max={MAX_STARS}
-          label={formatMessage(
-            copy.rating,
-            {
-              value: formatNumber(quote.rating, locale),
-              max: formatNumber(MAX_STARS, locale),
-            },
-            locale,
+      {showQuoteAccent || quote.rating !== undefined ? (
+        <div
+          className={cn(
+            "flex min-w-0 items-center gap-3",
+            framed ? "justify-between" : "justify-center",
           )}
-        />
-      )}
-      <blockquote className={cn("flex-1 text-base leading-7 wrap-anywhere", quoteClassName)}>
+        >
+          {quote.rating === undefined ? null : (
+            <Rating
+              size="sm"
+              value={quote.rating}
+              max={MAX_STARS}
+              label={formatMessage(
+                copy.rating,
+                {
+                  value: formatNumber(quote.rating, locale),
+                  max: formatNumber(MAX_STARS, locale),
+                },
+                locale,
+              )}
+            />
+          )}
+          {showQuoteAccent ? (
+            <QuoteIcon
+              aria-hidden="true"
+              className="size-5 shrink-0 text-muted-foreground/40"
+            />
+          ) : null}
+        </div>
+      ) : null}
+      <blockquote
+        className={cn("flex-1 text-sm leading-relaxed wrap-anywhere", quoteClassName)}
+      >
         <p>{quote.quote}</p>
       </blockquote>
-      <figcaption className="flex min-w-0 items-center gap-3">
+      <figcaption
+        className={cn(
+          "flex min-w-0 items-center gap-3",
+          showFooterDivider && "w-full justify-center border-t border-border pt-6",
+        )}
+      >
         {quote.avatar === undefined ? null : (
           <NextImage
             src={quote.avatar.src}
             alt=""
-            width={40}
-            height={40}
-            sizes="40px"
-            className="size-10 shrink-0 rounded-full object-cover"
+            width={avatarPx}
+            height={avatarPx}
+            sizes={`${avatarPx}px`}
+            className={cn(
+              "shrink-0 rounded-full object-cover ring-1 ring-border",
+              avatarSize === "lg" ? "size-10" : "size-8",
+            )}
           />
         )}
-        <span className="flex min-w-0 flex-col">
-          <span className="font-medium wrap-anywhere">{quote.author}</span>
+        <span className="flex min-w-0 flex-col text-start">
+          <span className="text-sm font-medium wrap-anywhere">{quote.author}</span>
           {quote.role === undefined ? null : (
-            <span className="text-sm text-muted-foreground wrap-anywhere">{quote.role}</span>
+            <span className="text-xs text-muted-foreground wrap-anywhere">{quote.role}</span>
           )}
         </span>
       </figcaption>
     </figure>
+  );
+
+  if (!framed) return figure;
+  return (
+    <Card className={cn("h-full min-w-0 gap-0 rounded-xl p-6 ring-1 ring-foreground/10", className)}>
+      {figure}
+    </Card>
   );
 }
 
@@ -102,7 +155,10 @@ function TestimonialsPolicyNote({
   return (
     <p
       data-slot="testimonials-policy"
-      className={cn("max-w-prose text-sm text-muted-foreground wrap-anywhere", className)}
+      className={cn(
+        "max-w-prose text-xs leading-relaxed text-muted-foreground wrap-anywhere",
+        className,
+      )}
     >
       {note.text}
       {note.link === undefined ? null : (

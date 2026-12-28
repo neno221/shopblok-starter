@@ -1,7 +1,8 @@
 // Ours (M8 T123, D165; WCAG 4.1.3, 2.5.8). A toggle button that adds or removes a product from
-// the shopper's comparison list (`aria-pressed`), 44 x 44 px (`Button` `icon` or `default` size),
-// with a polite `role="status"` live region that announces additions (including the first one,
-// since `CompareTray`'s status region arrives already filled), removals, and the 4-item limit.
+// the shopper's comparison list (`aria-pressed`), visually 28 x 28 px (`icon-sm`) or 28 px (`sm`)
+// with a 44 px `::after` hit area, and a polite `role="status"` live region that announces
+// additions (including the first one, since `CompareTray`'s status region arrives already filled),
+// removals, and the 4-item limit.
 // - A client component, whole: keeps the last announcement in state so screen readers hear every
 //   press, and formats messages at run time with `@shopblok/i18n/format` (never importing the
 //   four catalogs).
@@ -106,7 +107,7 @@ function CompareToggle({
         <Button
           type="button"
           variant={pressed ? "default" : "outline"}
-          size="icon"
+          size="icon-sm"
           aria-pressed={pressed}
           aria-label={formatMessage(
             pressed ? copy.removeLabel : copy.addLabel,
@@ -115,20 +116,24 @@ function CompareToggle({
           )}
           data-slot="compare-toggle-button"
           onClick={handleClick}
-          className={cn("rounded-full shadow-xs", !pressed && "bg-background hover:bg-muted")}
+          className={cn(
+            "relative rounded-full shadow-xs",
+            !pressed && "bg-background/90 backdrop-blur-sm hover:bg-muted",
+          )}
         >
-          <ScaleIcon aria-hidden="true" className="size-4" />
+          <ScaleIcon aria-hidden="true" className="size-3.5" />
         </Button>
       ) : (
         <Button
           type="button"
           variant={pressed ? "default" : "outline"}
+          size="sm"
           aria-pressed={pressed}
           data-slot="compare-toggle-button"
           onClick={handleClick}
-          className="max-w-full wrap-anywhere"
+          className="relative max-w-full wrap-anywhere"
         >
-          <ScaleIcon aria-hidden="true" className="size-4" />
+          <ScaleIcon aria-hidden="true" className="size-3.5" />
           <span data-slot="compare-toggle-label">{pressed ? copy.comparing : copy.add}</span>
           <VisuallyHidden>, {productTitle}</VisuallyHidden>
         </Button>

@@ -317,8 +317,10 @@ describe("MarketSuggestionBanner", () => {
     it("keeps both controls at 44 px, in every locale", () => {
       for (const locale of LOCALES) {
         const view = setup(locale, suggestions(locale).copy);
-        expect(go().className).toContain("min-h-11");
-        expect(stay().className).toContain("min-h-11");
+        expect(go().className).toContain("min-h-8");
+        expect(go().className).toContain("after:-inset-y-[7px]");
+        expect(stay().className).toContain("min-h-8");
+        expect(stay().className).toContain("after:-inset-y-[7px]");
         view.unmount();
       }
     });

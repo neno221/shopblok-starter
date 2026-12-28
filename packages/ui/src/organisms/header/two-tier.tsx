@@ -38,8 +38,8 @@ function HeaderTwoTier(props: HeaderProps) {
             data-slot="header-bar"
             className={
               switcher
-                ? "border-b bg-secondary text-secondary-foreground"
-                : "hidden border-b bg-secondary text-secondary-foreground lg:block"
+                ? "border-b border-border bg-muted/40 text-foreground"
+                : "hidden border-b border-border bg-muted/40 text-foreground lg:block"
             }
           >
             <div className="mx-auto flex w-full max-w-page items-center justify-between gap-x-2 px-2 py-1 sm:px-4 lg:px-6">
@@ -65,7 +65,7 @@ function HeaderTwoTier(props: HeaderProps) {
             header={props}
             className="hidden lg:col-start-2 lg:row-start-1 lg:flex lg:min-w-0"
           />
-          <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 lg:gap-2">
+          <div className="col-start-3 row-start-1 flex items-center justify-end gap-3">
             <HeaderSearch header={props} />
             <HeaderCart header={props} />
           </div>

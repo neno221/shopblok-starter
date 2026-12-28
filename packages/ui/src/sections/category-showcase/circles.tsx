@@ -11,7 +11,7 @@ import { cn } from "@shopblok/ui/lib/utils";
 import { SectionFrame } from "@shopblok/ui/sections/section-frame";
 import NextLink from "next/link";
 import { useId, type CSSProperties } from "react";
-import { CategoryShowcaseIntro, CategoryShowcaseLink, namedBy, type LinkHref } from "./parts";
+import { CategoryShowcaseHeader, namedBy, type LinkHref } from "./parts";
 import type { CategoryShowcaseSectionProps } from "./standard";
 
 /** The circles in each row from `lg`: at most eight, the rows as even as they can be. */
@@ -37,9 +37,16 @@ function CategoryShowcaseCircles({
       settings={settings}
       slot="category-showcase-section"
       className={className}
-      innerClassName="flex flex-col gap-6 md:gap-8"
+      innerClassName="flex flex-col gap-6 lg:gap-8"
     >
-      <CategoryShowcaseIntro heading={heading} intro={intro} headingId={headingId} />
+      <CategoryShowcaseHeader
+        heading={heading}
+        intro={intro}
+        headingId={headingId}
+        link={link}
+        copy={copy}
+        prefetch={prefetch}
+      />
       <ul
         data-slot="category-circles"
         {...namedBy(headingId, heading, copy.categoryShowcase.label)}
@@ -47,7 +54,7 @@ function CategoryShowcaseCircles({
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
         className={cn(
-          "-mx-1 flex snap-x gap-4 overflow-x-auto rounded-md px-1 pt-1 pb-2 outline-none focus-visible:ring-3 focus-visible:ring-ring",
+          "-mx-1 flex snap-x gap-4 overflow-x-auto rounded-md px-1 pt-1 pb-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           "md:flex-wrap md:justify-center md:gap-x-8 md:gap-y-6 md:overflow-visible",
           // From `lg`, the rows are balanced: at most eight circles a row, as many in each row as
           // can be, so eight are one row and nine are five and four, never one alone on a second
@@ -62,10 +69,13 @@ function CategoryShowcaseCircles({
               href={tile.href as LinkHref}
               prefetch={prefetch}
               data-slot="category-tile"
-              className="group flex flex-col items-center gap-2 rounded-lg text-center outline-none focus-visible:ring-3 focus-visible:ring-ring"
+              className="group flex flex-col items-center gap-2.5 rounded-lg text-center outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {tile.image === undefined ? (
-                <span aria-hidden="true" className="aspect-square w-full rounded-full bg-muted" />
+                <span
+                  aria-hidden="true"
+                  className="aspect-square w-full rounded-full bg-muted ring-1 ring-foreground/10"
+                />
               ) : (
                 <Image
                   src={tile.image.src}
@@ -73,18 +83,17 @@ function CategoryShowcaseCircles({
                   ratio="square"
                   radius="full"
                   sizes="128px"
-                  className="w-full"
-                  imageClassName="transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                  className="w-full ring-1 ring-foreground/10"
+                  imageClassName="transition-transform duration-500 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                 />
               )}
-              <span className="flex min-h-11 items-start text-sm font-medium text-balance wrap-anywhere underline-offset-4 group-hover:underline md:text-base">
+              <span className="flex min-h-11 items-start justify-center text-center text-sm font-medium text-foreground text-balance wrap-anywhere underline-offset-4 group-hover:underline">
                 {tile.label}
               </span>
             </NextLink>
           </li>
         ))}
       </ul>
-      <CategoryShowcaseLink link={link} copy={copy} prefetch={prefetch} />
     </SectionFrame>
   );
 }

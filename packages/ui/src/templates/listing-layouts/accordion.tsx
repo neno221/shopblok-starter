@@ -12,7 +12,7 @@ function ListingResultsAccordion(props: ListingResultsProps) {
   return (
     <ResultsRoot
       layout="accordion"
-      className={cn(filters !== undefined && "lg:grid-cols-[16rem_minmax(0,1fr)]", className)}
+      className={cn(filters !== undefined && "lg:grid-cols-[19rem_minmax(0,1fr)]", className)}
     >
       {filters === undefined ? null : (
         <div data-slot="listing-filters" className="min-w-0 max-lg:hidden">
@@ -25,6 +25,7 @@ function ListingResultsAccordion(props: ListingResultsProps) {
             prefetch={prefetch}
             open="first"
             chips={false}
+            className="max-w-xs lg:sticky lg:top-4"
           />
         </div>
       )}

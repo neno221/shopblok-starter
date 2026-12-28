@@ -117,100 +117,114 @@ function PaymentStep({
       action={action}
       method={typeof action === "function" ? undefined : "post"}
       aria-busy={pending ? true : undefined}
-      className={cn("group/payment flex min-w-0 flex-col gap-6", className)}
+      className={cn("group/payment flex min-w-0 flex-col gap-5", className)}
       {...props}
     >
       {/* Enter in a field submits a form; a disabled default button stops it while it is sent. */}
       {pending ? <button type="submit" disabled hidden tabIndex={-1} aria-hidden="true" /> : null}
-      <fieldset
-        data-slot="payment-step-methods"
-        aria-describedby={error === undefined ? undefined : errorId}
-        aria-invalid={error === "required" ? true : undefined}
-        className="flex min-w-0 flex-col gap-4"
+      <div
+        data-slot="payment-step-panel"
+        className="flex min-w-0 flex-col gap-5 rounded-xl bg-card p-5 text-card-foreground ring-1 ring-foreground/10 sm:p-6"
       >
-        <legend className="mb-3 text-base leading-snug font-semibold wrap-anywhere">
-          {words.legend}
-        </legend>
-        {saved.length === 0 ? null : (
-          <div role="group" aria-labelledby={savedId} className="flex min-w-0 flex-col gap-2">
-            <p id={savedId} className="text-sm font-medium text-muted-foreground wrap-anywhere">
-              {words.saved}
-            </p>
-            {saved.map((card) => (
-              <SavedCardOption
-                key={card.id}
-                card={card}
-                name={name}
-                checked={selected === card.id}
-                copy={copy}
-                locale={locale}
-                now={now}
-              />
-            ))}
-          </div>
-        )}
-        {methods.length === 0 ? null : (
+        <fieldset
+          data-slot="payment-step-methods"
+          aria-describedby={error === undefined ? undefined : errorId}
+          aria-invalid={error === "required" ? true : undefined}
+          className="flex min-w-0 flex-col gap-4"
+        >
+          <legend className="mb-3 text-sm leading-snug font-semibold wrap-anywhere">
+            {words.legend}
+          </legend>
+          {saved.length === 0 ? null : (
+            <div role="group" aria-labelledby={savedId} className="flex min-w-0 flex-col gap-2">
+              <p
+                id={savedId}
+                className="text-xs font-medium tracking-wide text-muted-foreground uppercase wrap-anywhere"
+              >
+                {words.saved}
+              </p>
+              {saved.map((card) => (
+                <SavedCardOption
+                  key={card.id}
+                  card={card}
+                  name={name}
+                  checked={selected === card.id}
+                  copy={copy}
+                  locale={locale}
+                  now={now}
+                />
+              ))}
+            </div>
+          )}
+          {methods.length === 0 ? null : (
+            <div
+              role="group"
+              aria-labelledby={saved.length === 0 ? undefined : methodsId}
+              className="flex min-w-0 flex-col gap-2"
+            >
+              {saved.length === 0 ? null : (
+                <p
+                  id={methodsId}
+                  className="text-xs font-medium tracking-wide text-muted-foreground uppercase wrap-anywhere"
+                >
+                  {words.methods}
+                </p>
+              )}
+              {methods.map((method: PaymentMethod) => (
+                <PaymentMethodCard
+                  key={method.id}
+                  method={method}
+                  name={name}
+                  required
+                  checked={selected === method.id}
+                  copy={{ card: copy.method, brands: copy.brands }}
+                  locale={locale}
+                />
+              ))}
+            </div>
+          )}
+          {system ? <SystemOption name={name} copy={words} /> : null}
+        </fieldset>
+        {takesCards ? (
           <div
-            role="group"
-            aria-labelledby={saved.length === 0 ? undefined : methodsId}
-            className="flex min-w-0 flex-col gap-2"
+            data-slot="payment-step-details"
+            className="hidden min-w-0 flex-col gap-3 rounded-lg border border-dashed border-border bg-muted/30 p-4 group-has-[[data-kind=card]_input:checked]/payment:flex"
           >
-            {saved.length === 0 ? null : (
-              <p id={methodsId} className="text-sm font-medium text-muted-foreground wrap-anywhere">
-                {words.methods}
+            <p className="text-sm font-medium wrap-anywhere">{words.details}</p>
+            {paymentElement ?? (
+              <p
+                data-slot="payment-step-no-script"
+                className="text-xs leading-relaxed text-muted-foreground wrap-break-word"
+              >
+                {words.noScript}
               </p>
             )}
-            {methods.map((method: PaymentMethod) => (
-              <PaymentMethodCard
-                key={method.id}
-                method={method}
-                name={name}
-                required
-                checked={selected === method.id}
-                copy={{ card: copy.method, brands: copy.brands }}
-                locale={locale}
-              />
-            ))}
+            {canSave ? (
+              <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  name="saveForLater"
+                  value="true"
+                  defaultChecked={saveForLater}
+                  className="size-4 shrink-0 rounded accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                />
+                <span className="min-w-0 wrap-anywhere">{words.save}</span>
+              </label>
+            ) : null}
           </div>
-        )}
-        {system ? <SystemOption name={name} copy={words} /> : null}
-      </fieldset>
-      {takesCards ? (
-        <div
-          data-slot="payment-step-details"
-          className="hidden min-w-0 flex-col gap-4 rounded-xl border border-dashed p-4 group-has-[[data-kind=card]_input:checked]/payment:flex"
-        >
-          <p className="text-sm font-medium wrap-anywhere">{words.details}</p>
-          {paymentElement ?? (
-            <p
-              data-slot="payment-step-no-script"
-              className="text-sm text-muted-foreground wrap-break-word"
-            >
-              {words.noScript}
-            </p>
-          )}
-          {canSave ? (
-            <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 text-sm">
-              <input
-                type="checkbox"
-                name="saveForLater"
-                value="true"
-                defaultChecked={saveForLater}
-                className="size-4 shrink-0 accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring"
-              />
-              <span className="min-w-0 wrap-anywhere">{words.save}</span>
-            </label>
-          ) : null}
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       <div role="status" aria-live="polite" data-slot="payment-step-status">
         {error === undefined ? null : (
           <p
             id={errorId}
             tabIndex={-1}
-            className="flex scroll-mt-4 items-start gap-2 text-sm leading-snug text-destructive outline-none"
+            className="flex scroll-mt-4 items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm leading-snug text-destructive-foreground outline-none"
           >
-            <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <CircleAlertIcon
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-destructive"
+            />
             <span className="min-w-0 wrap-break-word">
               {error === "declined"
                 ? formatMessage(words.errors.declined, { reason: errorReason ?? "" }, locale)
@@ -226,7 +240,7 @@ function PaymentStep({
         focusableWhenDisabled={pending}
         aria-busy={pending ? true : undefined}
         data-slot="payment-step-submit"
-        className="max-w-full self-start aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        className="w-full max-w-full aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
         {pending ? <Spinner aria-hidden="true" label={words.submitting} /> : null}
         <span className="min-w-0 wrap-anywhere">

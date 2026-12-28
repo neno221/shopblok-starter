@@ -1,5 +1,5 @@
 // Ours (T39, SETUP.md "Cart, checkout and account organisms (T39)"; SPEC §8.4, SBP
-// order-confirmation.md), on ReUI's timeline primitive (`primitives/timeline.tsx`). An order's history
+// order-confirmation.md), on our timeline primitive (`primitives/timeline.tsx`). An order's history
 // as an ordered list named "Order history", oldest first, one item per event: its words by kind
 // ("Order placed", "Shipped", "Delivered"), the date and time as a `<time>` with its ISO value
 // (`formatDate` in the market's locale and time zone, D65, UTC unless given, so the server and
@@ -97,7 +97,7 @@ function OrderTimeline({
             <TimelineHeader className="flex min-w-0 flex-col">
               <TimelineSeparator />
               {/* In the market's time zone (D65), UTC unless given: the same on every server. */}
-              <TimelineDate dateTime={event.at} className="order-2 mt-0.5 mb-0">
+              <TimelineDate dateTime={event.at} className="order-2 mt-0.5 mb-0 tabular-nums">
                 {formatDate(event.at, locale, {
                   dateStyle: "medium",
                   timeStyle: "short",
@@ -113,19 +113,30 @@ function OrderTimeline({
                 )}
               >
                 <span>{copy.events[eventKeys[event.kind]]}</span>
-                {latest ? <Badge variant="secondary">{copy.latest}</Badge> : null}
+                {latest ? (
+                  <Badge variant={canceled ? "destructive-light" : "secondary"} size="sm">
+                    {copy.latest}
+                  </Badge>
+                ) : null}
               </TimelineTitle>
-              <TimelineIndicator className={cn(latest && "bg-primary")} />
+              <TimelineIndicator
+                className={cn(
+                  latest && "border-primary bg-primary",
+                  latest &&
+                    canceled &&
+                    "border-destructive bg-destructive group-data-active/timeline-item:ring-destructive",
+                )}
+              />
             </TimelineHeader>
             {event.carrier === undefined &&
             event.trackingNumber === undefined &&
             event.trackingUrl === undefined ? null : (
-              <TimelineContent className="mt-1 flex min-w-0 flex-col gap-0.5 wrap-anywhere">
+              <TimelineContent className="mt-1 flex min-w-0 flex-col gap-0.5 text-xs wrap-anywhere">
                 {event.carrier === undefined ? null : (
                   <span>{formatMessage(copy.carrier, { carrier: event.carrier }, locale)}</span>
                 )}
                 {event.trackingNumber === undefined ? null : (
-                  <span>
+                  <span className="tabular-nums">
                     {formatMessage(copy.tracking, { number: event.trackingNumber }, locale)}
                   </span>
                 )}

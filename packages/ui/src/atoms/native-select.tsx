@@ -1,8 +1,7 @@
 // Vendored from shadcn/ui (`shadcn add native-select`, CLI 4.21.4, style base-vega), 2026-10-16. MIT,
-// see packages/ui/NOTICE.md. Edited (SETUP.md, "shadcn and ReUI (T21)"): 44 px tall and no `sm`
-// size (D32), the focus ring at full strength (D35, also when invalid), logical properties, the options on the popover
-// tokens instead of the system colours `Canvas` and `CanvasText`, light only (no `dark:`). The
-// browser cuts the chosen option to the box, so the select says so (`data-truncate`, D34).
+// see packages/ui/NOTICE.md. Edited (shadcn/ui base-nova): `h-8`, `rounded-lg`, flat (no
+// `shadow-xs`), `focus-visible:ring-ring/50`, `disabled:bg-input/50`, `aria-invalid` ring, logical
+// properties, popover option tokens, `data-truncate`, light only (no `dark:`).
 import * as React from "react";
 import { cn } from "@shopblok/ui/lib/utils";
 import { ChevronDownIcon } from "lucide-react";
@@ -25,13 +24,13 @@ function NativeSelect({ className, selectClassName, ...props }: NativeSelectProp
         data-slot="native-select"
         data-truncate=""
         className={cn(
-          "h-11 w-full min-w-0 appearance-none rounded-md border border-input bg-transparent py-1 ps-3 pe-9 text-base shadow-xs transition-[color,box-shadow] outline-none select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive md:text-sm",
+          "h-8 w-full min-w-0 appearance-none rounded-lg border border-input bg-transparent py-1 ps-2.5 pe-8 text-base transition-colors outline-none select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm",
           selectClassName,
         )}
         {...props}
       />
       <ChevronDownIcon
-        className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground select-none"
+        className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground select-none"
         aria-hidden="true"
         data-slot="native-select-icon"
       />

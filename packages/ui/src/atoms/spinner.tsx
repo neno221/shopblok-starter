@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add spinner`, CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (SETUP.md, "shadcn and ReUI (T21)"): its accessible name is a
+// packages/ui/NOTICE.md. Edited (SETUP.md (T21)): its accessible name is a
 // required `label` prop instead of the hard-coded English "Loading" (D30: atoms take every string
 // as a prop), and it turns slower for readers who ask for reduced motion.
 import type * as React from "react";

@@ -1,7 +1,6 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, swatches. The standard card with the
-// product's colours as a row of small discs under the price. The discs are display only: a colour
-// you can press is the product page's VariantSelector, and a control in the card would sit in the
-// link's area. A server component: no state, no event.
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, swatches (styled for shadcn/ui base-nova):
+// frameless 4:5 `radius="md"` picture, display-only 18px colour discs above the
+// title, bold tabular-nums price and rating. A server component: no state, no event.
 import { cn } from "@shopblok/ui/lib/utils";
 import {
   CardMedia,
@@ -35,14 +34,15 @@ function ProductCardSwatches({
       <CardMedia
         product={product}
         sizes={sizes}
-        aspect="tall"
+        aspect="portrait"
+        radius="md"
         badges={cardBadges(product, copy.card)}
         {...(actions === undefined ? {} : { actions })}
       />
       <div className="flex min-w-0 flex-col gap-1.5">
+        <CardSwatches product={product} copy={copy} locale={locale} className="py-0.5" />
         <CardTitle product={product} heading={heading} prefetch={prefetch} />
         <CardPrice product={product} copy={copy} locale={locale} />
-        <CardSwatches product={product} copy={copy} locale={locale} className="py-0.5" />
         <CardRating product={product} copy={copy} locale={locale} />
       </div>
     </CardRoot>

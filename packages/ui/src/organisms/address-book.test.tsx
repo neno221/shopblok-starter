@@ -89,7 +89,8 @@ describe("AddressBook", () => {
         expect(name.startsWith(words.makeDefault)).toBe(true);
         expect(button.textContent).toBe(words.makeDefault);
         expect(button.getAttribute("type")).toBe("submit");
-        expect(button.className).toContain("min-h-11");
+        expect(button.className).toContain("min-h-8");
+        expect(button.className).toContain("after:-inset-y-[7px]");
       });
       // The regions are there from the first render, empty.
       for (const form of forms)

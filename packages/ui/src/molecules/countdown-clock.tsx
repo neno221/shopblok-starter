@@ -232,7 +232,7 @@ function CountdownClock({
           <p
             id={labelId}
             data-slot="countdown-timer-label"
-            className="mb-2 text-sm leading-snug wrap-break-word text-muted-foreground"
+            className="mb-2 text-xs leading-snug font-medium wrap-break-word text-muted-foreground"
           >
             {label}
           </p>
@@ -247,14 +247,14 @@ function CountdownClock({
                 <div
                   key={part.unit}
                   data-unit={part.unit}
-                  className="flex min-w-0 flex-col items-center rounded-md bg-muted px-1 py-2 text-center"
+                  className="flex min-w-0 flex-col items-center rounded-md border border-border bg-muted/40 px-1.5 py-2 text-center"
                 >
-                  <span className="text-2xl leading-none font-semibold tabular-nums">
+                  <span className="font-mono text-2xl leading-none font-semibold tracking-tight tabular-nums">
                     {part.digits}
                   </span>
                   <span
                     suppressHydrationWarning
-                    className="mt-1.5 max-w-full text-xs leading-tight wrap-anywhere text-muted-foreground"
+                    className="mt-1.5 max-w-full text-xs leading-tight font-medium tracking-wider uppercase wrap-anywhere text-muted-foreground"
                   >
                     {part.name}
                   </span>
@@ -267,7 +267,7 @@ function CountdownClock({
       )}
       <p role="status" aria-live="polite" data-slot="countdown-timer-ended">
         {ended ? (
-          <span className="inline-flex rounded-md bg-muted px-3 py-2 text-sm leading-snug wrap-break-word text-muted-foreground">
+          <span className="inline-flex rounded-md border border-border bg-muted px-3 py-1.5 text-xs leading-snug font-medium wrap-break-word text-muted-foreground">
             {endedText}
           </span>
         ) : null}

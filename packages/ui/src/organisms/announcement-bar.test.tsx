@@ -206,9 +206,10 @@ describe("AnnouncementBar", () => {
       expect(shown()).toBe(messages[1]?.message);
     });
 
-    it("has a 44 px pause control with an icon that is not its name", () => {
+    it("has a compact 28 px pause control with a 44 px ::after hit area and an icon that is not its name", () => {
       setup("en", announcements("en").rotating);
-      expect(pause().className).toContain("size-11");
+      expect(pause().className).toContain("size-7");
+      expect(pause().className).toContain("after:-inset-[9px]");
       expect(pause().getAttribute("aria-label")).toBe("Pause announcements");
       expect(pause().querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
       // Words, not only a picture: the button is named, and the icon changes with the action.
@@ -489,10 +490,11 @@ describe("AnnouncementBar", () => {
       expect(slot("announcement-bar-position")?.getAttribute("aria-hidden")).toBe("true");
     });
 
-    it("has 44 px previous and next buttons whose arrows turn in a right-to-left page", () => {
+    it("has compact 28 px previous and next buttons with 44 px ::after hit areas whose arrows turn in a right-to-left page", () => {
       setup("en", announcements("en").rotating);
       for (const button of [previous(), next()]) {
-        expect(button.className).toContain("size-11");
+        expect(button.className).toContain("size-7");
+        expect(button.className).toContain("after:-inset-[9px]");
         expect(button.querySelector("svg")?.getAttribute("class")).toContain("rtl:rotate-180");
       }
     });
@@ -600,13 +602,14 @@ describe("AnnouncementBar", () => {
       );
     }
 
-    it("has a 44 px close button only when the shop allows it", () => {
+    it("has a compact 28 px close button with a 44 px ::after hit area only when the shop allows it", () => {
       const view = setup("en", announcements("en").single);
       expect(dismissButton()).toBeNull();
       view.unmount();
       setup("en", announcements("en").long);
       expect(screen.getByRole("button", { name: "Close announcements" })).toBe(dismissButton());
-      expect(dismissButton().className).toContain("size-11");
+      expect(dismissButton().className).toContain("size-7");
+      expect(dismissButton().className).toContain("after:-inset-[9px]");
     });
 
     it.each(LOCALES)("names the close button in %s", (locale) => {
@@ -687,7 +690,8 @@ describe("AnnouncementBar", () => {
           ],
         });
         for (const button of [pause(), previous(), next(), dismissButton()]) {
-          expect(button.className).toContain("size-11");
+          expect(button.className).toContain("size-7");
+          expect(button.className).toContain("after:-inset-[9px]");
         }
         const link = slot("announcement-bar-link") as HTMLElement;
         expect(link.className).toContain("min-h-11");
@@ -836,7 +840,7 @@ describe("AnnouncementBar", () => {
     it("passes className to the region", () => {
       setup("en", announcements("en").single, { className: "sticky top-0" });
       expect(bar().className).toContain("sticky top-0");
-      expect(bar().className).toContain("bg-primary");
+      expect(bar().className).toContain("bg-invert");
     });
 
     it("leaves each link's prefetch to Next unless the caller says", () => {
@@ -855,13 +859,25 @@ describe("AnnouncementBar", () => {
       }
     });
 
-    it("keeps its colours to the tokens: primary ground, primary-foreground text", () => {
+    it("keeps its colours to the tokens: invert ground and invert-foreground text by default", () => {
       setup("en", announcements("en").rotating);
-      expect(bar().className).toContain("bg-primary");
-      expect(bar().className).toContain("text-primary-foreground");
+      expect(bar().getAttribute("data-tone")).toBe("inverse");
+      expect(bar().className).toContain("bg-invert");
+      expect(bar().className).toContain("text-invert-foreground");
       const link = within(bar()).getAllByRole("link")[0] as HTMLElement;
-      expect(link.className).toContain("text-primary-foreground");
+      expect(link.className).toContain("text-invert-foreground");
       expect(link.className).not.toContain("text-primary ");
+    });
+
+    it("supports muted default tone with bottom border and foreground text", () => {
+      setup("en", announcements("en").rotating, { tone: "default" });
+      expect(bar().getAttribute("data-tone")).toBe("default");
+      expect(bar().className).toContain("bg-muted");
+      expect(bar().className).toContain("text-foreground");
+      expect(bar().className).toContain("border-b");
+      expect(bar().className).toContain("border-border");
+      const link = within(bar()).getAllByRole("link")[0] as HTMLElement;
+      expect(link.className).toContain("text-foreground");
     });
   });
 });

@@ -45,22 +45,21 @@ const positionerBox = () => document.querySelector<HTMLElement>("[data-base-ui-p
 const popupBox = () => positionerBox()?.firstElementChild as HTMLElement | null | undefined;
 
 describe("NavigationMenu", () => {
-  it("has triggers and links at least 44 px tall (D32), with the ring at full strength (D35)", async () => {
+  it("has triggers and links at least 44 px tall (D32), with the Nova focus ring", async () => {
     const user = userEvent.setup();
     render(<Example />);
     const trigger = screen.getByRole("button", { name: "Women" });
     const sale = screen.getByRole("link", { name: "Sale" });
     for (const control of [trigger, sale]) {
       expect(control.className).toContain("min-h-11");
-      expect(control.className).toContain("focus-visible:ring-ring");
-      expect(control.className).not.toContain("ring-ring/");
+      expect(control.className).toContain("focus-visible:ring-ring/50");
       expect(control.className).not.toMatch(/(?:^|\s)h-9(?:\s|$)/);
     }
     expect(navigationMenuTriggerStyle()).toContain("min-h-11");
     await user.click(trigger);
     const dresses = await screen.findByRole("link", { name: "Dresses" });
     expect(dresses.className).toContain("min-h-11");
-    expect(dresses.className).toContain("focus-visible:ring-ring");
+    expect(dresses.className).toContain("focus-visible:ring-ring/50");
   });
 
   it("does not switch the focus ring off inside its content", async () => {

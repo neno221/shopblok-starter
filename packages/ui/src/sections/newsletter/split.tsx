@@ -29,7 +29,7 @@ function NewsletterSplit({
       slot="newsletter-section"
       className={className}
     >
-      <div className="grid grid-cols-1 overflow-hidden rounded-xl border bg-card text-card-foreground md:grid-cols-2">
+      <div className="grid grid-cols-1 overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10 md:grid-cols-2">
         {image === undefined ? null : (
           <Image
             src={image.src}

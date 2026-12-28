@@ -64,10 +64,16 @@ function FreeShippingProgress({
       {...props}
     >
       <div role="status" aria-live="polite" data-slot="free-shipping-message">
-        <p id={messageId} className="flex items-start gap-2 text-sm leading-snug font-medium">
+        <p
+          id={messageId}
+          className={cn(
+            "flex items-start gap-2 text-xs leading-snug font-medium tabular-nums",
+            reached && "text-success-foreground",
+          )}
+        >
           <Icon
             aria-hidden="true"
-            className={cn("mt-0.5 size-4 shrink-0", reached && "text-success")}
+            className={cn("mt-0.5 size-3.5 shrink-0", reached && "text-success")}
           />
           <span className="min-w-0 wrap-break-word">{message}</span>
         </p>

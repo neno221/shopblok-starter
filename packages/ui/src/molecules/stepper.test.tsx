@@ -369,11 +369,10 @@ describe("Stepper", () => {
       }
     });
 
-    it("draws a ring at full strength on a link's focus", () => {
+    it("draws the Nova focus ring on a link's focus", () => {
       setup("en", flow("en").review);
       for (const link of screen.getAllByRole("link")) {
-        expect(link.className).toContain("focus-visible:ring-ring");
-        expect(link.className).not.toMatch(/ring-ring\/\d/);
+        expect(link.className).toContain("focus-visible:ring-ring/50");
       }
     });
 

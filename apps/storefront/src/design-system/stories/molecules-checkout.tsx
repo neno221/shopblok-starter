@@ -331,7 +331,7 @@ export const checkoutMoleculeStories = {
       'A `<nav>` named “Checkout steps” (or by a `label` prop) around an `<ol>`, one `<li>` per step, with `aria-current="step"` on the current one. It is navigation and not a set of tabs: no `tablist`, no `tab`, no arrow-key roving.',
       "A step done is a link back to it (a 44 px target, with a visible focus ring), marked in words after its name (“, completed”) and by a check in its circle; the current step reads “Step 2 of 3:” before its name, and is text; a step to come is text. Done, current and to come differ by shape, weight and words, never by colour alone. Tab visits only the links.",
       "From the stepper's own width up (a container query: 32 rem for three steps, 48 rem for four or more) every label is drawn beside its circle and the lines grow between them; below it only the current step's label is drawn and the others are circles in a row, their names kept for assistive technology, so five steps with long German labels fit 343 px. Where even the circles do not fit side by side, the row wraps.",
-      "The ReUI stepper primitive is tabs-oriented; it got three small changes (a `role` on its root, a nav that can be named, an item that can be an `li`) and the molecule uses none of its triggers.",
+      "The stepper primitive supports navigation mode via three capabilities documented in `primitives/stepper.tsx`'s header (`role` override on the root, pass-through props such as `aria-label` on `StepperNav`, and `render` on `StepperItem` for `<li>` rendering); this molecule uses none of its triggers.",
     ],
     live: (ctx) => stepper(ctx, flow(ctx).steps.delivery),
     states: stepperStates,

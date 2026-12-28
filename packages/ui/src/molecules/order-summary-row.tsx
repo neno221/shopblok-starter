@@ -60,7 +60,7 @@ function OrderSummaryRow({
       data-kind={kind}
       className={cn(
         "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2",
-        total && "border-t pt-3",
+        total && "border-t border-border pt-3",
         className,
       )}
       {...props}
@@ -108,10 +108,10 @@ function Value({
       </span>
     );
   if (kind === "shipping" && amount.amount === 0)
-    return <span className="font-medium text-success">{copy.free}</span>;
+    return <span className="font-medium text-success-foreground">{copy.free}</span>;
   if (kind === "discount" && amount.amount !== 0)
     return (
-      <span className="font-medium text-success tabular-nums">
+      <span className="font-medium text-success-foreground tabular-nums">
         {formatNegative(amount, locale)}
       </span>
     );

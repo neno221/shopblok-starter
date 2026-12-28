@@ -14,7 +14,7 @@
 // While `pending` the field is read-only: it keeps focus and its value, and changes nothing.
 "use client";
 
-import { QuantityStepper } from "@shopblok/ui/atoms/quantity-stepper";
+import { QuantityStepper, type QuantityStepperProps } from "@shopblok/ui/atoms/quantity-stepper";
 import { useEffect, useRef, useState } from "react";
 
 /** Milliseconds after the last change before the form is sent. */
@@ -31,6 +31,8 @@ type CartLineQuantityProps = {
   disabled?: boolean;
   /** The line is being updated: the field is read-only and sends nothing. */
   pending?: boolean;
+  /** Visual height matching QuantityStepper (`sm` 28 px default for Nova cart rows). */
+  size?: QuantityStepperProps["size"];
   /** A BCP 47 tag such as `el-CY`: how the number is written. */
   locale: string;
   /** The three names, each with the line's in it ("Quantity, Heritage Hoodie"). */
@@ -45,6 +47,7 @@ function CartLineQuantity({
   max,
   disabled,
   pending = false,
+  size = "sm",
   locale,
   label,
   decrementLabel,
@@ -141,6 +144,7 @@ function CartLineQuantity({
         onValueCommitted={send}
         min={1}
         max={max}
+        size={size}
         locale={locale}
         disabled={disabled}
         readOnly={pending}

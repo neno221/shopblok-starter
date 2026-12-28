@@ -57,7 +57,8 @@ describe("MediaWithTextSection", () => {
     const press = screen.getByRole("link", { name: "Press (Opens in a new tab)" });
     expect(press.getAttribute("target")).toBe("_blank");
     expect(press.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(press.className).toContain("min-h-11");
+    expect(press.className).toContain("min-h-8");
+    expect(press.className).toContain("after:-inset-y-[7px]");
   });
 
   it("has no heading, and no list, without a heading or links", () => {

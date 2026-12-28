@@ -44,15 +44,15 @@ function PromoCodeDisclosure({
     >
       <summary
         data-slot="promo-code-summary"
-        className="flex min-h-11 w-full cursor-pointer list-none items-center justify-between gap-2 rounded-md text-sm font-medium underline-offset-4 outline-none select-none hover:underline focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+        className="relative flex min-h-8 w-full cursor-pointer list-none items-center justify-between gap-2 rounded-md text-sm font-medium underline-offset-4 outline-none select-none after:absolute after:inset-x-0 after:-inset-y-[6px] after:content-[''] hover:underline focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden"
       >
         <span className="min-w-0 wrap-anywhere">{summary}</span>
         <ChevronDownIcon
           aria-hidden="true"
-          className="size-4 shrink-0 transition-transform group-open/promo:rotate-180 motion-reduce:transition-none"
+          className="size-4 shrink-0 text-muted-foreground transition-transform group-open/promo:rotate-180 motion-reduce:transition-none"
         />
       </summary>
-      <div className="pt-1 pb-1">{children}</div>
+      <div className="pt-2 pb-1">{children}</div>
     </details>
   );
 }

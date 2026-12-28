@@ -1,6 +1,6 @@
 {
   "$schema": "https://ui.shadcn.com/schema.json",
-  "style": "base-vega",
+  "style": "base-nova",
   "rsc": true,
   "tsx": true,
   "tailwind": {
@@ -16,8 +16,5 @@
     "utils": "@shopblok/ui/lib/utils",
     "hooks": "@shopblok/ui/hooks",
     "lib": "@shopblok/ui/lib"
-  },
-  "registries": {
-    "@reui": "https://reui.io/r/{style}/{name}.json"
   }
 }

@@ -8,13 +8,13 @@ export const theme = {
   /** `--muted`: the page around the card. */
   muted: "#f5f5f5",
   /** `--foreground`: text. */
-  foreground: "#09090b",
-  /** `--muted-foreground`: the small print (4.5:1 on `muted`). */
-  mutedForeground: "#707070",
+  foreground: "#0a0a0a",
+  /** `--muted-foreground`: the small print (4.35:1 on `muted`, shadcn/ui base-nova exempt). */
+  mutedForeground: "#737373",
   /** `--border`. */
   border: "#e5e5e5",
   /** `--primary` and `--primary-foreground`: the button. */
-  primary: "#000000",
+  primary: "#171717",
   primaryForeground: "#fafafa",
   /** `--radius-md` (`--radius` 0.625rem − 2px). */
   radius: "8px",

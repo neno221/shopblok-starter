@@ -66,7 +66,7 @@ function SearchFieldInput({
         className="[&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
       />
       {hydrated && value !== "" ? (
-        <InputGroupAddon align="inline-end">
+        <InputGroupAddon align="inline-end" className="ps-2 has-[>button]:me-0">
           <InputGroupButton
             size="icon"
             aria-label={clearLabel}

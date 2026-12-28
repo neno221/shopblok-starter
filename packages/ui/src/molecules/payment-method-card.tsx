@@ -86,12 +86,12 @@ function PaymentMethodCard({ method, copy, locale, ...props }: PaymentMethodCard
       <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span
           id={nameId}
-          className="min-w-0 flex-1 basis-32 leading-snug font-medium wrap-break-word"
+          className="min-w-0 flex-1 basis-32 text-sm leading-snug font-medium wrap-break-word"
         >
           {method.name}
         </span>
         {method.brands.length === 0 ? null : (
-          <span aria-hidden="true" className="-my-1.5 flex shrink-0 flex-wrap items-center gap-2">
+          <span aria-hidden="true" className="flex shrink-0 flex-wrap items-center gap-1.5">
             {method.brands.map((brand, index) => (
               <PaymentIcon
                 key={brand}
@@ -110,7 +110,7 @@ function PaymentMethodCard({ method, copy, locale, ...props }: PaymentMethodCard
         </VisuallyHidden>
       ) : null}
       {redirects ? (
-        <span id={redirectId} className="text-sm text-muted-foreground wrap-break-word">
+        <span id={redirectId} className="text-xs text-muted-foreground wrap-break-word">
           {formatMessage(copy.card.redirect, { name: method.name }, locale)}
         </span>
       ) : null}

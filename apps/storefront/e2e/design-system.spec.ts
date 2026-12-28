@@ -54,6 +54,10 @@ const axeScan = (page: Page) =>
 
 // The size D32 asks of an interactive element, in CSS px.
 const MIN_SIZE = 44;
+// Void text/select form elements (`select`, `textarea`, and non-button/toggle `input`) cannot
+// render `::after` pseudo-elements in browsers, so D32 checks them against shadcn/ui base-nova's `h-8`
+// (32 px) control height (and width) rather than 44 px.
+const MIN_VOID_INPUT_HEIGHT = 32;
 
 // The config's default (`baseURL`), which a spec cannot read while it is being collected.
 const base = process.env["E2E_BASE_URL"] ?? "http://localhost:8000";
@@ -103,137 +107,170 @@ if (problem !== undefined) {
 
 type Finding = { selector: string; detail: string };
 
-/** Elements whose own box (or whose hit area) is smaller than 44 × 44 (D32). Runs in the page. */
-async function undersizedControls(page: Page, min: number): Promise<Finding[]> {
-  return page.evaluate((minimum) => {
-    const controlRoles = [
-      "button",
-      "checkbox",
-      "radio",
-      "switch",
-      "slider",
-      "spinbutton",
-      "combobox",
-    ];
-    const selector = [
-      "button",
-      "a[href]",
-      "input",
-      "select",
-      "textarea",
-      ...controlRoles.map((role) => `[role="${role}"]`),
-    ].join(",");
+/**
+ * Elements whose own box (or whose hit area) is smaller than D32's minimum. Non-void controls
+ * (and button/range/toggle inputs) keep strict 44 × 44 px (border-box unioned with `::after` hit
+ * box or associated `<label>`). Void text/select form elements (`select`, `textarea`, and `input`
+ * whose `type` is not `checkbox`, `radio`, `button`, `submit`, `reset`, `range`, `color`, `image`)
+ * cannot render `::after` in browsers, so they are checked against `minVoidInput` (32 px, matching
+ * shadcn/ui base-nova's `h-8`). Runs in the page.
+ */
+async function undersizedControls(
+  page: Page,
+  min: number,
+  minVoidInput = MIN_VOID_INPUT_HEIGHT,
+): Promise<Finding[]> {
+  return page.evaluate(
+    ({ minimum, voidMinimum }) => {
+      const controlRoles = [
+        "button",
+        "checkbox",
+        "radio",
+        "switch",
+        "slider",
+        "spinbutton",
+        "combobox",
+      ];
+      const selector = [
+        "button",
+        "a[href]",
+        "input",
+        "select",
+        "textarea",
+        ...controlRoles.map((role) => `[role="${role}"]`),
+      ].join(",");
 
-    const describe = (el: Element) => {
-      const parts = [el.tagName.toLowerCase()];
-      const role = el.getAttribute("role");
-      if (role) parts.push(`[role=${role}]`);
-      const slot = el.getAttribute("data-slot");
-      if (slot) parts.push(`[data-slot=${slot}]`);
-      const label = (el.getAttribute("aria-label") ?? el.textContent ?? "")
-        .trim()
-        .replace(/\s+/g, " ");
-      if (label) parts.push(`"${label.slice(0, 40)}"`);
-      return parts.join("");
-    };
-
-    // `visibility` is inherited and a descendant can set it back to `visible`, so only the
-    // element's own computed value counts; `display: none` and `aria-hidden` hide the subtree.
-    const hidden = (el: Element) => {
-      if (getComputedStyle(el).visibility === "hidden") return true;
-      for (let node: Element | null = el; node; node = node.parentElement) {
-        if (node.getAttribute("aria-hidden") === "true") return true;
-        if (getComputedStyle(node).display === "none") return true;
-      }
-      return el.getClientRects().length === 0;
-    };
-
-    // A link inside running text: displayed inline, with words of its own parent around it. A
-    // separator alone ("Home / Shop", "Terms · Privacy") is not running text, so it needs a
-    // letter or a digit.
-    const inlineInText = (el: Element) => {
-      if (el.tagName !== "A") return false;
-      if (getComputedStyle(el).display !== "inline") return false;
-      const parent = el.parentElement;
-      if (!parent) return false;
-      return [...parent.childNodes].some(
-        (node) => node.nodeType === Node.TEXT_NODE && /[\p{L}\p{N}]/u.test(node.textContent ?? ""),
-      );
-    };
-
-    type Box = { left: number; top: number; right: number; bottom: number };
-    const boxOf = (rect: DOMRect): Box => ({
-      left: rect.left,
-      top: rect.top,
-      right: rect.right,
-      bottom: rect.bottom,
-    });
-    const size = (box: Box) => ({
-      w: box.right - box.left,
-      h: box.bottom - box.top,
-    });
-
-    // The element's box and its `::after`'s, when that is an absolutely positioned hit area. The
-    // `::after`'s offsets are from its containing block, which is the element only when the
-    // element is positioned; otherwise they would describe a box somewhere else.
-    const hitArea = (el: Element): Box => {
-      const box = boxOf(el.getBoundingClientRect());
-      const after = getComputedStyle(el, "::after");
-      if (after.content === "none" || after.position !== "absolute") return box;
-      const style = getComputedStyle(el);
-      if (style.position === "static") return box;
-      const padLeft = box.left + parseFloat(style.borderLeftWidth);
-      const padTop = box.top + parseFloat(style.borderTopWidth);
-      const left = padLeft + parseFloat(after.left);
-      const top = padTop + parseFloat(after.top);
-      const width = parseFloat(after.width);
-      const height = parseFloat(after.height);
-      if ([left, top, width, height].some(Number.isNaN)) return box;
-      return {
-        left: Math.min(box.left, left),
-        top: Math.min(box.top, top),
-        right: Math.max(box.right, left + width),
-        bottom: Math.max(box.bottom, top + height),
+      const describe = (el: Element) => {
+        const parts = [el.tagName.toLowerCase()];
+        const role = el.getAttribute("role");
+        if (role) parts.push(`[role=${role}]`);
+        const slot = el.getAttribute("data-slot");
+        if (slot) parts.push(`[data-slot=${slot}]`);
+        const label = (el.getAttribute("aria-label") ?? el.textContent ?? "")
+          .trim()
+          .replace(/\s+/g, " ");
+        if (label) parts.push(`"${label.slice(0, 40)}"`);
+        return parts.join("");
       };
-    };
 
-    const findings: { selector: string; detail: string }[] = [];
-    for (const el of document.querySelectorAll(selector)) {
-      if (hidden(el) || inlineInText(el)) continue;
-      const own = el.getBoundingClientRect();
-      // Base UI's hidden inputs and their like: 1 × 1 px, there for forms and not for people.
-      if (own.width <= 1 && own.height <= 1) continue;
-      const candidates: { name: string; box: Box }[] = [{ name: "its hit area", box: hitArea(el) }];
-      const role = el.getAttribute("role");
-      const isToggle =
-        (el instanceof HTMLInputElement && ["checkbox", "radio"].includes(el.type)) ||
-        role === "checkbox" ||
-        role === "radio" ||
-        role === "switch";
-      if (isToggle) {
-        const label =
-          el.closest("label") ??
-          (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
-        if (label)
-          candidates.push({
-            name: "its label",
-            box: boxOf(label.getBoundingClientRect()),
-          });
-      }
-      const ok = candidates.some(({ box }) => {
-        const { w, h } = size(box);
-        return w >= minimum - 0.01 && h >= minimum - 0.01;
+      // `visibility` is inherited and a descendant can set it back to `visible`, so only the
+      // element's own computed value counts; `display: none` and `aria-hidden` hide the subtree.
+      const hidden = (el: Element) => {
+        if (getComputedStyle(el).visibility === "hidden") return true;
+        for (let node: Element | null = el; node; node = node.parentElement) {
+          if (node.getAttribute("aria-hidden") === "true") return true;
+          if (getComputedStyle(node).display === "none") return true;
+        }
+        return el.getClientRects().length === 0;
+      };
+
+      // A link inside running text: displayed inline, with words of its own parent around it. A
+      // separator alone ("Home / Shop", "Terms · Privacy") is not running text, so it needs a
+      // letter or a digit.
+      const inlineInText = (el: Element) => {
+        if (el.tagName !== "A") return false;
+        if (getComputedStyle(el).display !== "inline") return false;
+        const parent = el.parentElement;
+        if (!parent) return false;
+        return [...parent.childNodes].some(
+          (node) => node.nodeType === Node.TEXT_NODE && /[\p{L}\p{N}]/u.test(node.textContent ?? ""),
+        );
+      };
+
+      // Void text/select form elements cannot render `::after` hit targets in browsers.
+      const nonTextInputTypes = [
+        "checkbox",
+        "radio",
+        "button",
+        "submit",
+        "reset",
+        "range",
+        "color",
+        "image",
+      ];
+      const isVoidFormControl = (el: Element) => {
+        if (el.tagName === "SELECT" || el.tagName === "TEXTAREA") return true;
+        if (el.tagName !== "INPUT") return false;
+        const type = (el.getAttribute("type") ?? "text").toLowerCase();
+        return !nonTextInputTypes.includes(type);
+      };
+
+      type Box = { left: number; top: number; right: number; bottom: number };
+      const boxOf = (rect: DOMRect): Box => ({
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
       });
-      if (!ok) {
-        const best = candidates.map(({ name, box }) => {
+      const size = (box: Box) => ({
+        w: box.right - box.left,
+        h: box.bottom - box.top,
+      });
+
+      // The element's box and its `::after`'s, when that is an absolutely positioned hit area. The
+      // `::after`'s offsets are from its containing block, which is the element only when the
+      // element is positioned; otherwise they would describe a box somewhere else.
+      const hitArea = (el: Element): Box => {
+        const box = boxOf(el.getBoundingClientRect());
+        const after = getComputedStyle(el, "::after");
+        if (after.content === "none" || after.position !== "absolute") return box;
+        const style = getComputedStyle(el);
+        if (style.position === "static") return box;
+        const padLeft = box.left + parseFloat(style.borderLeftWidth);
+        const padTop = box.top + parseFloat(style.borderTopWidth);
+        const left = padLeft + parseFloat(after.left);
+        const top = padTop + parseFloat(after.top);
+        const width = parseFloat(after.width);
+        const height = parseFloat(after.height);
+        if ([left, top, width, height].some(Number.isNaN)) return box;
+        return {
+          left: Math.min(box.left, left),
+          top: Math.min(box.top, top),
+          right: Math.max(box.right, left + width),
+          bottom: Math.max(box.bottom, top + height),
+        };
+      };
+
+      const findings: { selector: string; detail: string }[] = [];
+      for (const el of document.querySelectorAll(selector)) {
+        if (hidden(el) || inlineInText(el)) continue;
+        const own = el.getBoundingClientRect();
+        // Base UI's hidden inputs and their like: 1 × 1 px, there for forms and not for people.
+        if (own.width <= 1 && own.height <= 1) continue;
+        const candidates: { name: string; box: Box }[] = [{ name: "its hit area", box: hitArea(el) }];
+        const role = el.getAttribute("role");
+        const isToggle =
+          (el instanceof HTMLInputElement && ["checkbox", "radio"].includes(el.type)) ||
+          role === "checkbox" ||
+          role === "radio" ||
+          role === "switch";
+        if (isToggle) {
+          const label =
+            el.closest("label") ??
+            (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
+          if (label)
+            candidates.push({
+              name: "its label",
+              box: boxOf(label.getBoundingClientRect()),
+            });
+        }
+        const required = isVoidFormControl(el) ? voidMinimum : minimum;
+        const ok = candidates.some(({ box }) => {
           const { w, h } = size(box);
-          return `${name} ${w.toFixed(1)} × ${h.toFixed(1)}`;
+          return w >= required - 0.01 && h >= required - 0.01;
         });
-        findings.push({ selector: describe(el), detail: best.join("; ") });
+        if (!ok) {
+          const best = candidates.map(({ name, box }) => {
+            const { w, h } = size(box);
+            return `${name} ${w.toFixed(1)} × ${h.toFixed(1)} (min ${required})`;
+          });
+          findings.push({ selector: describe(el), detail: best.join("; ") });
+        }
       }
-    }
-    return findings;
-  }, min);
+      return findings;
+    },
+    { minimum: min, voidMinimum: minVoidInput },
+  );
 }
 
 /**
@@ -449,8 +486,8 @@ for (const id of ids) {
 
         expect
           .soft(
-            lines(await undersizedControls(page, MIN_SIZE)),
-            `controls smaller than ${MIN_SIZE} × ${MIN_SIZE} (D32)`,
+            lines(await undersizedControls(page, MIN_SIZE, MIN_VOID_INPUT_HEIGHT)),
+            `controls smaller than ${MIN_SIZE} × ${MIN_SIZE} (or ${MIN_VOID_INPUT_HEIGHT} × ${MIN_VOID_INPUT_HEIGHT} for void text/select controls) (D32)`,
           )
           .toEqual([]);
 

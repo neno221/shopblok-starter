@@ -81,7 +81,9 @@ describe("QuickCartDropdown: the button", () => {
     const items = formatMessage(copy.items, { count: cartOf(locale).itemCount }, htmlLang[locale]);
     expect(screen.getByRole("button", { name: named(`${copy.open}, ${items}`) })).toBe(trigger());
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
-    expect(trigger().className).toContain("size-11");
+    expect(trigger().className).toContain("size-8");
+    expect(trigger().className).toContain("after:-inset-[7px]");
+    expect(trigger().className).toContain("relative");
     expect(slot("quick-cart-badge")?.getAttribute("aria-hidden")).toBe("true");
     expect(slot("quick-cart-badge")?.textContent).toBe(String(cartOf(locale).itemCount));
   });
@@ -146,7 +148,9 @@ describe("QuickCartDropdown: the popover", () => {
     expect(checkout.getAttribute("href")).toBe(cartOf(locale).checkoutHref);
     expect(view.getAttribute("href")).toBe(cartOf(locale).cartHref);
     for (const link of [checkout, view]) {
-      expect(link.className).toContain("min-h-11");
+      expect(link.className).toContain("min-h-8");
+      expect(link.className).toContain("after:-inset-y-[7px]");
+      expect(link.className).toContain("relative");
       expect(link.getAttribute("data-prefetch")).toBe("false");
     }
     await user.click(view);

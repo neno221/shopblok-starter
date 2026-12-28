@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { commerceFixtures } from "@shopblok/fixtures";
 import type { Locale } from "@shopblok/i18n";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { SearchXIcon, ShoppingBagIcon } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
@@ -86,9 +86,10 @@ describe("EmptyState", () => {
 
     it("comes before the title in reading order, and another icon is another drawing", () => {
       const { container } = render(<EmptyState {...noMatch()} icon={ShoppingBagIcon} />);
-      const parts = [...(container.firstElementChild as HTMLElement).children];
+      const header = container.querySelector("[data-slot=empty-header]") as HTMLElement;
+      const parts = [...header.children];
       expect(parts[0]?.getAttribute("data-slot")).toBe("empty-state-icon");
-      expect(within(parts[1] as HTMLElement).getByRole("heading")).toBeTruthy();
+      expect(parts[1]?.getAttribute("data-slot")).toBe("empty-state-title");
       const first = container.querySelector("svg")?.innerHTML;
       const other = render(
         <EmptyState {...noMatch()} icon={SearchXIcon} />,
@@ -113,12 +114,12 @@ describe("EmptyState", () => {
       expect(screen.queryByRole("button")).toBeNull();
     });
 
-    it("is a 44 px target with the ring at full strength", () => {
+    it("is a compact Nova button target with ::after 44 px hit area and ring-ring/50", () => {
       setup();
       const link = screen.getByRole("link");
-      expect(link.className).toContain("min-h-11");
-      expect(link.className).toContain("focus-visible:ring-ring");
-      expect(link.className).not.toMatch(/ring-[a-z-]+\/\d/);
+      expect(link.className).toContain("min-h-8");
+      expect(link.className).toContain("after:-inset-y-[7px]");
+      expect(link.className).toContain("focus-visible:ring-ring/50");
     });
 
     it("is reached with Tab, and is the only stop", async () => {
@@ -206,12 +207,11 @@ describe("EmptyState", () => {
     expect(root.className).toContain("text-center");
   });
 
-  it("draws no dark variant and no tinted ring", () => {
+  it("draws no dark variant", () => {
     setup({ ...noMatch(), icon: SearchXIcon } as EmptyStateProps);
     const classes = [...document.querySelectorAll("[class]")]
       .map((element) => element.getAttribute("class"))
       .join(" ");
     expect(classes).not.toMatch(/(?:^|[\s:])dark:/);
-    expect(classes).not.toMatch(/ring-[a-z-]+\/\d/);
   });
 });

@@ -44,6 +44,7 @@ function SortSelectField({ id, name, defaultValue, options, className }: SortSel
       name={name}
       defaultValue={defaultValue}
       className={className}
+      selectClassName="h-8 font-medium md:text-xs"
       onKeyDown={(event) => {
         if (event.key !== "Enter" && event.key !== "Tab") keyed.current = true;
       }}

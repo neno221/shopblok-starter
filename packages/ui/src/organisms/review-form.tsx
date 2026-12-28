@@ -11,6 +11,7 @@ import { RatingInput } from "@shopblok/ui/atoms/rating-input";
 import { Textarea } from "@shopblok/ui/atoms/textarea";
 import { minutesToWait } from "@shopblok/ui/lib/refusal";
 import { cn } from "@shopblok/ui/lib/utils";
+import { Field, FieldDescription, FieldLabel } from "@shopblok/ui/primitives/field";
 import { FormAlert, TextField } from "@shopblok/ui/templates/form-parts";
 import { CircleAlertIcon } from "lucide-react";
 import { useId } from "react";
@@ -166,10 +167,10 @@ function ReviewForm({
         hint={formatMessage(words.titleHint, { max: TITLE_MAX }, locale)}
         error={titleError}
       />
-      <div data-slot="form-field" className="flex min-w-0 flex-col gap-1.5">
-        <label htmlFor={bodyId} className="text-sm leading-snug font-medium wrap-break-word">
+      <Field data-invalid={bodyError === undefined ? undefined : true} className="min-w-0">
+        <FieldLabel htmlFor={bodyId} className="wrap-break-word">
           {words.bodyLabel}
-        </label>
+        </FieldLabel>
         <Textarea
           id={bodyId}
           name="body"
@@ -198,13 +199,13 @@ function ReviewForm({
             <span className="min-w-0 wrap-break-word">{bodyError}</span>
           </p>
         )}
-        <p id={bodyHintId} className="text-sm leading-snug wrap-break-word text-muted-foreground">
+        <FieldDescription id={bodyHintId} className="wrap-break-word">
           {formatMessage(words.bodyHint, { min: BODY_MIN, max: BODY_MAX }, locale)}
-        </p>
-      </div>
+        </FieldDescription>
+      </Field>
       <p
         data-slot="review-form-policy"
-        className="max-w-prose text-sm text-muted-foreground wrap-anywhere"
+        className="max-w-prose text-xs leading-relaxed text-muted-foreground wrap-anywhere"
       >
         {copy.reviewsSection.policyNotice}
         {policy === undefined ? null : (

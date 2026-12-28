@@ -204,7 +204,7 @@ function DetailRoot({
       data-slot="product-detail-template"
       data-variant={member}
       className={cn(
-        "mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-10 px-4 py-6 md:gap-16 md:px-6 md:py-8 lg:px-8",
+        "mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-10 px-4 py-6 md:gap-14 md:px-6 md:py-10 lg:px-8",
         frame,
         className,
       )}
@@ -328,10 +328,17 @@ function DetailRest({
           locale={locale}
           hrefFor={reviewsHrefFor}
           prefetch={prefetch}
+          className="border-t border-border pt-10 md:pt-12"
         />
       )}
       {related === undefined ? null : (
-        <ProductCarousel {...related} copy={copy.carousel} locale={locale} prefetch={prefetch} />
+        <ProductCarousel
+          {...related}
+          copy={copy.carousel}
+          locale={locale}
+          prefetch={prefetch}
+          className="border-t border-border pt-10 md:pt-12"
+        />
       )}
       {slots.recentlyViewed ?? null}
     </>
@@ -367,7 +374,7 @@ function PictureList({
       data-slot="product-detail-pictures"
       data-layout={layout}
       className={cn(
-        "hidden min-w-0 items-start gap-3 md:grid",
+        "hidden min-w-0 items-start gap-4 md:grid",
         layout === "grid" && "md:grid-cols-2",
         layout === "band" && "md:auto-cols-fr md:grid-flow-col",
         className,
@@ -381,8 +388,8 @@ function PictureList({
             // Not drawn below `md`: `1px` keeps its preload there to the smallest file.
             sizes={`(min-width: 768px) ${sizes}, 1px`}
             priority={index === 0}
-            radius="lg"
-            className="absolute inset-0 aspect-auto h-full"
+            radius="xl"
+            className="absolute inset-0 aspect-auto h-full ring-1 ring-foreground/10"
           />
         </li>
       ))}

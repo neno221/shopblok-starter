@@ -86,14 +86,15 @@ describe("SizeGuideDialog", () => {
   });
 
   describe("the button", () => {
-    it("is a 44 px link-styled button, and takes the buy box's classes after its own", () => {
+    it("is a link-styled button with a 44 px hit area, and takes the buy box's classes after its own", () => {
       setup("en", { triggerClassName: "w-fit" });
       const classes = tokens(trigger());
-      expect(classes).toContain("min-h-11");
+      expect(classes).toEqual(
+        expect.arrayContaining(["relative", "min-h-8", "after:absolute", "after:-inset-y-[7px]"]),
+      );
       expect(classes).toContain("underline");
       expect(classes).toContain("w-fit");
-      expect(classes).toContain("focus-visible:ring-ring");
-      expect(trigger().className).not.toMatch(/ring-ring\//);
+      expect(classes).toContain("focus-visible:ring-ring/50");
     });
 
     it("renders on the server as the button alone", () => {
@@ -302,7 +303,7 @@ describe("SizeGuideDialog", () => {
           "overflow-x-auto",
           "w-full",
           "focus-visible:ring-3",
-          "focus-visible:ring-ring",
+          "focus-visible:ring-ring/50",
         ]),
       );
       const caption = table().querySelector("caption") as HTMLElement;
@@ -494,13 +495,19 @@ describe("SizeGuideDialog", () => {
       expect(container.querySelectorAll("[data-truncate]")).toHaveLength(0);
     });
 
-    it("keeps the buttons 44 px tall", async () => {
+    it("keeps the buttons at a 44 px hit area", async () => {
       const user = userEvent.setup();
       render(<SizeGuideDialog {...long()} copy={copyOf(locale)} locale={htmlLang[locale]} />);
-      expect(tokens(trigger())).toContain("min-h-11");
+      expect(tokens(trigger())).toEqual(
+        expect.arrayContaining(["relative", "min-h-8", "after:absolute", "after:-inset-y-[7px]"]),
+      );
       await user.click(trigger());
       await waitFor(() => expect(dialog()).not.toBeNull());
-      for (const button of [unit("cm"), unit("in")]) expect(tokens(button)).toContain("min-h-11");
+      for (const button of [unit("cm"), unit("in")]) {
+        expect(tokens(button)).toEqual(
+          expect.arrayContaining(["relative", "min-h-8", "after:absolute", "after:-inset-y-[7px]"]),
+        );
+      }
     });
   });
 

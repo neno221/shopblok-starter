@@ -635,7 +635,7 @@ describe("MegaMenu: drawn open at first render (the design system's states)", ()
 });
 
 describe("MegaMenu: sizes, wrapping and motion", () => {
-  it("has 44 px triggers, links and panel links, with the ring at full strength (D32, D35)", async () => {
+  it("uses Nova triggers, links and panel links with ring-ring/50 focus rings", async () => {
     render(bar("en", { defaultOpenItem: WOMEN }));
     await waitFor(() => expect(panel()).not.toBeNull());
     const controls = [
@@ -645,9 +645,9 @@ describe("MegaMenu: sizes, wrapping and motion", () => {
     expect(controls.length).toBeGreaterThan(15);
     for (const control of controls) {
       expect(control.className, plain(control.textContent)).toMatch(
-        /(?:^|\s)(?:min-h-11|size-11)(?:\s|$)/,
+        /(?:^|\s)(?:min-h-8|min-h-9|size-8|min-h-11|size-11)(?:\s|$)/,
       );
-      expect(control.className).not.toMatch(/ring-ring\//);
+      expect(control.className).toContain("focus-visible:ring-ring");
     }
   });
 

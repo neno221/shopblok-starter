@@ -294,7 +294,8 @@ describe("MobileNavDrawer's stories", () => {
       `>${escaped(plain(catalogs[locale].organisms.mobileNavDrawer.open))}</span>`,
     );
     expect(markup).toContain('aria-expanded="false"');
-    expect(markup).toContain("size-11");
+    expect(markup).toContain("size-8");
+    expect(markup).toContain("after:-inset-[7px]");
     // The sheet is not in the markup before it is opened.
     expect(markup).not.toContain('data-slot="mobile-nav-drawer"');
     expect(markup).not.toContain("data-overlay-box");

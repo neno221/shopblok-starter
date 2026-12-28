@@ -211,7 +211,7 @@ function AddressField({
         </InputGroup>
       )}
       {hint === undefined ? null : (
-        <FieldDescription id={hintId} className="wrap-break-word">
+        <FieldDescription id={hintId} className="text-xs wrap-break-word">
           {hint}
         </FieldDescription>
       )}
@@ -219,9 +219,9 @@ function AddressField({
         <p
           id={errorId}
           data-slot="address-field-error"
-          className="flex items-start gap-2 text-sm leading-snug text-destructive"
+          className="flex items-start gap-1.5 text-xs leading-snug text-destructive"
         >
-          <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           <span className="min-w-0 wrap-break-word">{error}</span>
         </p>
       )}
@@ -378,9 +378,9 @@ function AddressFormFields({
             <p
               id={selectErrorId}
               data-slot="address-field-error"
-              className="flex items-start gap-2 text-sm leading-snug text-destructive"
+              className="flex items-start gap-1.5 text-xs leading-snug text-destructive"
             >
-              <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               <span className="min-w-0 wrap-break-word">{shown.countryCode}</span>
             </p>
           )}

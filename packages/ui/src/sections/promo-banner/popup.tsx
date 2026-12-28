@@ -40,13 +40,23 @@ function PopupBody({
 }: PromoBannerSectionProps & { headingId: string }) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-3">
-      <h2 id={headingId} className="text-lg font-semibold text-balance wrap-anywhere">
+      <PromoEnds ends={promoEnds(endsAt, copy, locale, timeZone)} variant="badge" />
+      <h2 id={headingId} className="text-xl font-semibold tracking-tight text-balance wrap-anywhere">
         {heading}
       </h2>
-      <PromoText text={text} className="text-sm" />
-      <PromoCode code={code} copy={copy} locale={locale} />
-      <PromoEnds ends={promoEnds(endsAt, copy, locale, timeZone)} />
-      <PromoLink link={link} copy={copy} prefetch={prefetch} />
+      <PromoText text={text} className="text-sm sm:text-sm" />
+      <PromoCode
+        code={code}
+        copy={copy}
+        locale={locale}
+        className="w-full [&_[data-slot=copy-code-chip-box]]:w-full [&_[data-slot=copy-code-chip-box]]:justify-between [&_[data-slot=copy-code-chip-box]]:bg-muted/40"
+      />
+      <PromoLink
+        link={link}
+        copy={copy}
+        prefetch={prefetch}
+        className={cn("w-full [&_li]:w-full", link?.appearance !== "text" && "[&_a]:w-full")}
+      />
       <PromoTerms terms={terms} />
     </div>
   );

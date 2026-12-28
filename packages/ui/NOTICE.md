@@ -2,7 +2,7 @@
 
 `@shopblok/ui` and `@shopblok/i18n` contain or build on the works below. The atoms in `src/atoms/` and the primitives in
 `src/primitives/` that came from a registry keep a header naming their source, style and date, and
-have been edited for this repository (SETUP.md, "shadcn and ReUI (T21)", "Atoms (T23)" and
+have been edited for this repository (SETUP.md, T21, "Atoms (T23)" and
 "Primitives (T31)"). The other files are ours, on the tokens.
 
 ## shadcn/ui — MIT
@@ -42,17 +42,6 @@ SOFTWARE.
 ## Base UI — MIT
 
 `@base-ui/react` (npm), the primitives under the atoms. Copyright (c) 2019 Material-UI SAS, MIT.
-
-## ReUI — MIT
-
-Two atoms are vendored from ReUI's public registry (`https://reui.io/r/{style}/{name}.json`, style
-`base-vega`, shadcn CLI 4.21.4, 2026-10-16), whose items ReUI's licence (updated 2026-09-28) puts under
-MIT with this notice kept: `rating` (`src/atoms/rating.tsx`) and `number-field`
-(`src/atoms/quantity-stepper.tsx`, the QuantityStepper). Both have been edited for this repository
-(SETUP.md, "Atoms (T23)"). Two primitives come from the same registry (2026-10-17, T31): `stepper`
-(`src/primitives/stepper.tsx`) and `timeline` (`src/primitives/timeline.tsx`), edited as SETUP.md,
-"Primitives (T31)", says. ReUI's Pro blocks, templates and icons are not used. The licence text is
-the MIT text above (shadcn/ui), which ReUI's items carry.
 
 ## Embla Carousel — MIT
 

@@ -356,10 +356,12 @@ describe("ProductGallery", () => {
   });
 
   describe("the buttons", () => {
-    it("are 44 px, inside the picture's box, and dimmed by aria-disabled", () => {
+    it("have 44 px hit areas, sit inside the picture's box, and are dimmed by aria-disabled", () => {
       setup("en");
       for (const button of [previousOf(), nextOf(), trigger()]) {
-        expect(tokens(button)).toContain("size-11");
+        expect(tokens(button)).toEqual(
+          expect.arrayContaining(["size-8", "after:absolute", "after:-inset-[7px]"]),
+        );
         expect(slot("product-gallery-stage")?.contains(button)).toBe(true);
         expect(tokens(button)).toContain("z-10");
       }
@@ -368,10 +370,10 @@ describe("ProductGallery", () => {
         expect(tokens(button)).toContain("aria-disabled:opacity-50");
       }
       // On the logical sides, not the physical ones.
-      expect(tokens(previousOf())).toContain("start-2");
-      expect(tokens(nextOf())).toContain("end-2");
-      expect(tokens(trigger())).toContain("end-2");
-      expect(tokens(trigger())).toContain("top-2");
+      expect(tokens(previousOf())).toContain("start-3");
+      expect(tokens(nextOf())).toContain("end-3");
+      expect(tokens(trigger())).toContain("end-3");
+      expect(tokens(trigger())).toContain("top-3");
     });
 
     it("start with Previous off and Next on, off by aria-disabled so that they keep focus", () => {
@@ -445,11 +447,11 @@ describe("ProductGallery", () => {
       expect(currentThumbnail()).toBe(0);
       expect(thumbnails().filter((button) => button.hasAttribute("aria-current"))).toHaveLength(1);
       expect(tokens(thumbnails()[0] ?? null)).toContain("border-foreground");
-      expect(tokens(thumbnails()[0] ?? null)).not.toContain("opacity-70");
+      expect(tokens(thumbnails()[0] ?? null)).not.toContain("opacity-75");
       // The others are dimmer and have no border: a shape and a weight, not a colour alone.
       for (const button of thumbnails().slice(1)) {
         expect(tokens(button)).toContain("border-transparent");
-        expect(tokens(button)).toContain("opacity-70");
+        expect(tokens(button)).toContain("opacity-75");
         expect(tokens(button)).not.toContain("border-foreground");
       }
       click(nextOf());
@@ -796,7 +798,9 @@ describe("ProductGallery", () => {
       expect(off(previous)).toBe(true);
       expect(previous.hasAttribute("disabled")).toBe(false);
       expect(tokens(previous)).toContain("aria-disabled:opacity-50");
-      expect(tokens(previous)).toContain("size-11");
+      expect(tokens(previous)).toEqual(
+        expect.arrayContaining(["size-8", "after:absolute", "after:-inset-[7px]"]),
+      );
       await user.click(next);
       expect(zoomStatus()).toBe(placeOf("en", 2));
       expect(zoomPicture().getAttribute("alt")).toBe(sample("en").media[1]?.alt);
@@ -988,8 +992,8 @@ describe("ProductGallery", () => {
       for (const button of [previousOf(), nextOf()]) {
         expect(tokens(button.querySelector("svg"))).toContain("rtl:rotate-180");
       }
-      expect(tokens(previousOf())).toContain("start-2");
-      expect(tokens(nextOf())).toContain("end-2");
+      expect(tokens(previousOf())).toContain("start-3");
+      expect(tokens(nextOf())).toContain("end-3");
     });
   });
 
@@ -1043,7 +1047,9 @@ describe("ProductGallery", () => {
     it("keeps the buttons the same size", () => {
       render(<ProductGallery {...long()} />);
       for (const button of [previousOf(locale), nextOf(locale), trigger()]) {
-        expect(tokens(button)).toContain("size-11");
+        expect(tokens(button)).toEqual(
+          expect.arrayContaining(["size-8", "after:absolute", "after:-inset-[7px]"]),
+        );
       }
     });
   });

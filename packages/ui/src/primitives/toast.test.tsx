@@ -112,14 +112,15 @@ describe("Toaster", () => {
     expect(region.className).toContain("sm:end-4");
   });
 
-  it("has a 44 px close button and a 44 px action (D32), and nothing smaller", async () => {
+  it("has a Nova close button (size-8) and action (min-h-8) with 44 px ::after hit areas (D32)", async () => {
     render(<Page />);
     add({ actionProps: { children: "Undo" } });
     const action = await screen.findByRole("button", { name: "Undo" });
     const close = closeButton();
-    expect(close?.className).toContain("size-11");
-    expect(close?.className).not.toMatch(/after:-inset|icon-sm|size-(?:6|7|8|9)\b/);
-    expect(action.className).toContain("min-h-11");
+    expect(close?.className).toContain("size-8");
+    expect(close?.className).toContain("after:-inset-[7px]");
+    expect(action.className).toContain("min-h-8");
+    expect(action.className).toContain("after:-inset-y-[7px]");
     expect(action.getAttribute("data-slot")).toBe("toast-action");
     // The toast's own ring is the full-strength one.
     const root = document.querySelector("[data-slot=toast]");

@@ -123,26 +123,29 @@ function CartDrawerClient({
       </SheetTrigger>
       <SheetContent
         side="inline-end"
+        inset
         showCloseButton={false}
         data-slot="cart-drawer"
         data-variant={variant}
         initialFocus={defaultOpen === true ? takesFocusWhenOpenedByAReader : undefined}
         className={cn(
-          "gap-0 motion-reduce:transition-none data-[side=inline-end]:w-[90%] data-[side=inline-end]:sm:max-w-md",
+          "gap-0 overflow-hidden bg-card p-0 motion-reduce:transition-none data-[side=inline-end]:w-[calc(100%-2rem)] data-[side=inline-end]:sm:max-w-md",
           popupClassName,
         )}
       >
         <div
           data-slot="cart-drawer-header"
-          className="flex shrink-0 items-center justify-between gap-2 border-b py-2 ps-4 pe-2"
+          className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card py-2.5 ps-4 pe-2.5"
         >
-          <SheetTitle className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-base wrap-anywhere">
+          <SheetTitle className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-semibold tracking-tight wrap-anywhere">
             <span>{copy.title}</span>
-            <span className="text-sm font-normal text-muted-foreground">{copy.count}</span>
+            <span className="text-xs font-normal text-muted-foreground tabular-nums">
+              {copy.count}
+            </span>
           </SheetTitle>
           <SheetClose
             data-slot="cart-drawer-close"
-            render={<Button variant="ghost" size="icon" className="shrink-0" />}
+            render={<Button variant="ghost" size="icon-sm" className="shrink-0" />}
           >
             <Icon icon={XIcon} />
             <span className="sr-only">{copy.close}</span>
@@ -155,30 +158,18 @@ function CartDrawerClient({
           onClick={(event) => {
             if ((event.target as Element).closest("a[href]")) close(event);
           }}
-          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4"
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-card px-4"
         >
           {body}
         </div>
         {summary === undefined ? null : (
           <div
             data-slot="cart-drawer-foot"
-            className="flex shrink-0 flex-col gap-3 border-t bg-popover p-4"
+            className="flex shrink-0 flex-col gap-3 border-t border-border bg-muted/50 p-4"
           >
             {summary}
-            <p className="text-sm text-muted-foreground wrap-break-word">{copy.note}</p>
+            <p className="text-xs text-muted-foreground wrap-break-word">{copy.note}</p>
             <div className="flex flex-wrap gap-2">
-              <NextLink
-                href={checkoutHref as LinkHref}
-                prefetch={prefetch}
-                data-slot="cart-drawer-checkout"
-                onClick={close}
-                className={cn(
-                  buttonVariants({ size: "lg" }),
-                  "max-w-full min-w-0 flex-[2] basis-40",
-                )}
-              >
-                <span className="min-w-0 wrap-anywhere">{copy.checkout}</span>
-              </NextLink>
               <NextLink
                 href={cartHref as LinkHref}
                 prefetch={prefetch}
@@ -190,6 +181,18 @@ function CartDrawerClient({
                 )}
               >
                 <span className="min-w-0 wrap-anywhere">{copy.viewCart}</span>
+              </NextLink>
+              <NextLink
+                href={checkoutHref as LinkHref}
+                prefetch={prefetch}
+                data-slot="cart-drawer-checkout"
+                onClick={close}
+                className={cn(
+                  buttonVariants({ size: "lg" }),
+                  "max-w-full min-w-0 flex-[1.2] basis-36",
+                )}
+              >
+                <span className="min-w-0 wrap-anywhere">{copy.checkout}</span>
               </NextLink>
             </div>
           </div>

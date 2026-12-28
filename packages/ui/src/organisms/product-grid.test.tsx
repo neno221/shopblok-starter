@@ -124,10 +124,9 @@ describe("ProductGrid", () => {
           "grid-cols-2",
           "md:grid-cols-3",
           "lg:grid-cols-4",
-          "gap-x-4",
-          "gap-y-6",
-          "md:gap-x-6",
-          "md:gap-y-8",
+          "gap-x-6",
+          "gap-y-8",
+          "lg:gap-y-10",
         ]),
       );
       expect(grid.getAttribute("data-layout")).toBe("grid");
@@ -283,17 +282,22 @@ describe("ProductGrid", () => {
       setup("en", { layout: "list" });
       const list = slot("product-grid") as HTMLElement;
       expect(list.getAttribute("data-layout")).toBe("list");
-      expect(tokens(list)).toEqual(expect.arrayContaining(["flex", "flex-col"]));
+      expect(tokens(list)).toEqual(
+        expect.arrayContaining([
+          "flex",
+          "flex-col",
+          "divide-y",
+          "divide-border",
+          "border-t",
+          "border-border",
+        ]),
+      );
       expect(tokens(list).filter((token) => token.includes("grid"))).toEqual([]);
       const items = all("product-grid-item");
       for (const item of items) {
-        expect(tokens(item)).toEqual(expect.arrayContaining(["border-b", "border-border", "py-4"]));
+        expect(tokens(item)).toEqual(expect.arrayContaining(["min-w-0", "py-4"]));
       }
-      // No rule above the first or below the last, and no padding there either.
-      expect(tokens(items[0] ?? null)).toContain("first:pt-0");
-      expect(tokens(items.at(-1) ?? null)).toEqual(
-        expect.arrayContaining(["last:border-b-0", "last:pb-0"]),
-      );
+      expect(tokens(items.at(-1) ?? null)).toContain("last:pb-0");
     });
 
     it("is still a list named by the catalog, with its heading level", () => {

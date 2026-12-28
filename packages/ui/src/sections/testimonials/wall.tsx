@@ -24,10 +24,16 @@ function TestimonialsWall({
       innerClassName="flex flex-col gap-8"
     >
       {heading === undefined ? null : <SectionHeading>{heading}</SectionHeading>}
-      <ul data-slot="testimonials-wall" className="columns-1 gap-6 md:columns-2 lg:columns-3">
+      <ul data-slot="testimonials-wall" className="columns-1 gap-5 md:columns-2 lg:columns-3">
         {quotes.map((quote) => (
-          <li key={quote.id} className="mb-6 min-w-0 break-inside-avoid">
-            <TestimonialCard quote={quote} copy={copy} locale={locale} className="h-auto" />
+          <li key={quote.id} className="mb-5 min-w-0 break-inside-avoid">
+            <TestimonialCard
+              quote={quote}
+              copy={copy}
+              locale={locale}
+              showQuoteAccent
+              className="h-auto"
+            />
           </li>
         ))}
       </ul>

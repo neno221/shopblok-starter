@@ -28,7 +28,9 @@ describe("WishlistToggle", () => {
       name: formatMessage(copyOf(locale).saveLabel, { title: "Heritage Hoodie" }, htmlLang[locale]),
     });
     expect(button.getAttribute("aria-pressed")).toBe("false");
-    expect(button.className).toContain("size-11");
+    expect(button.className).toContain("size-7");
+    expect(button.className).toContain("relative");
+    expect(button.className).toContain("after:-inset-[9px]");
 
     rerender(
       <WishlistToggle
@@ -54,7 +56,9 @@ describe("WishlistToggle", () => {
     const { rerender } = setup("en", { appearance: "button", pressed: false });
     const btn = screen.getByRole("button");
     expect(btn.textContent).toBe("Save to wishlist, Heritage Hoodie");
-    expect(btn.className).toContain("min-h-11");
+    expect(btn.className).toContain("min-h-8");
+    expect(btn.className).toContain("relative");
+    expect(btn.className).toContain("after:-inset-y-[7px]");
 
     rerender(
       <WishlistToggle

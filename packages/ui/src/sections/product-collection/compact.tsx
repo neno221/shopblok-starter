@@ -4,7 +4,7 @@
 // little height. A server component.
 import { ProductCardHorizontal } from "@shopblok/ui/molecules/product-card/horizontal";
 import { SectionFrame } from "@shopblok/ui/sections/section-frame";
-import { EmptyCollection, ProductCollectionIntro, ProductCollectionLink } from "./parts";
+import { EmptyCollection, ProductCollectionHeader } from "./parts";
 import type { ProductCollectionSectionProps } from "./standard";
 
 function ProductCollectionCompact(props: ProductCollectionSectionProps) {
@@ -27,19 +27,25 @@ function ProductCollectionCompact(props: ProductCollectionSectionProps) {
       settings={settings}
       slot="product-collection-section"
       className={className}
-      innerClassName="flex flex-col gap-6 md:gap-8"
+      innerClassName="flex flex-col gap-6 lg:gap-8"
     >
-      <ProductCollectionIntro heading={heading} intro={intro} />
+      <ProductCollectionHeader
+        heading={heading}
+        intro={intro}
+        link={link}
+        copy={copy}
+        prefetch={prefetch}
+      />
       <ul
         aria-label={copy.products.grid.label}
         data-slot="product-grid"
-        className="grid grid-cols-1 gap-x-8 md:grid-cols-2"
+        className="grid grid-cols-1 gap-x-6 border-t border-border md:grid-cols-2 lg:grid-cols-3 lg:gap-x-8"
       >
         {products.map((product) => (
           <li
             key={product.id}
             data-slot="product-grid-item"
-            className="min-w-0 border-b border-border py-4"
+            className="min-w-0 border-b border-border py-3.5"
           >
             <ProductCardHorizontal
               product={product}
@@ -52,7 +58,6 @@ function ProductCollectionCompact(props: ProductCollectionSectionProps) {
           </li>
         ))}
       </ul>
-      <ProductCollectionLink link={link} copy={copy} prefetch={prefetch} />
     </SectionFrame>
   );
 }

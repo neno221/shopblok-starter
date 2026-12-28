@@ -5,8 +5,9 @@
 // one asks for a larger picture. A server component.
 import { cn } from "@shopblok/ui/lib/utils";
 import { ProductCardStandard } from "@shopblok/ui/molecules/product-card/standard";
+import { Card } from "@shopblok/ui/primitives/card";
 import { SectionFrame } from "@shopblok/ui/sections/section-frame";
-import { EmptyCollection, ProductCollectionIntro, ProductCollectionLink } from "./parts";
+import { EmptyCollection, ProductCollectionHeader } from "./parts";
 import type { ProductCollectionSectionProps } from "./standard";
 
 function ProductCollectionFeaturedFirst(props: ProductCollectionSectionProps) {
@@ -29,21 +30,22 @@ function ProductCollectionFeaturedFirst(props: ProductCollectionSectionProps) {
       settings={settings}
       slot="product-collection-section"
       className={className}
-      innerClassName="flex flex-col gap-6 md:gap-8"
+      innerClassName="flex flex-col gap-6 lg:gap-8"
     >
-      <ProductCollectionIntro heading={heading} intro={intro} />
+      <ProductCollectionHeader
+        heading={heading}
+        intro={intro}
+        link={link}
+        copy={copy}
+        prefetch={prefetch}
+      />
       <ul
         aria-label={copy.products.grid.label}
         data-slot="product-grid"
-        className="grid grid-flow-dense grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 md:gap-x-6 md:gap-y-8 lg:grid-cols-4"
+        className="grid grid-flow-dense grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-y-10"
       >
-        {products.map((product, index) => (
-          <li
-            key={product.id}
-            data-slot="product-grid-item"
-            data-featured={index === 0 ? "" : undefined}
-            className={cn("min-w-0", index === 0 && "col-span-2 md:row-span-2")}
-          >
+        {products.map((product, index) => {
+          const card = (
             <ProductCardStandard
               product={product}
               copy={copy.products}
@@ -58,11 +60,21 @@ function ProductCollectionFeaturedFirst(props: ProductCollectionSectionProps) {
               // The small cards are half a phone wide: three lines keep the names apart (W7
               // review item 9).
               titleLines={index === 0 ? 2 : 3}
+              className={index === 0 ? "h-full" : undefined}
             />
-          </li>
-        ))}
+          );
+          return (
+            <li
+              key={product.id}
+              data-slot="product-grid-item"
+              data-featured={index === 0 ? "" : undefined}
+              className={cn("min-w-0", index === 0 && "col-span-2 md:row-span-2")}
+            >
+              {index === 0 ? <Card className="h-full p-4 sm:p-5">{card}</Card> : card}
+            </li>
+          );
+        })}
       </ul>
-      <ProductCollectionLink link={link} copy={copy} prefetch={prefetch} />
     </SectionFrame>
   );
 }

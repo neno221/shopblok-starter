@@ -76,7 +76,8 @@ describe("AccountNav", () => {
     expect(form.getAttribute("action")).toBe("/account/sign-out");
     const button = within(form).getByRole("button", { name: "Sign out" });
     expect(button.getAttribute("type")).toBe("submit");
-    expect(button.className).toContain("min-h-11");
+    expect(button.className).toContain("min-h-8");
+    expect(button.className).toContain("after:-inset-y-[7px]");
     expect(screen.queryByRole("link", { name: "Sign out" })).toBeNull();
   });
 

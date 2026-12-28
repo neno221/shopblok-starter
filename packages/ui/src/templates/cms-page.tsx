@@ -50,7 +50,7 @@ function CmsPageTemplate({
           {heading === "title" ? (
             <h1
               data-slot="cms-page-title"
-              className="text-3xl leading-tight font-semibold text-balance wrap-anywhere md:text-4xl"
+              className="text-3xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere md:text-4xl"
             >
               {title}
             </h1>

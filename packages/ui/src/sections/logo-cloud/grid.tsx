@@ -37,9 +37,14 @@ function LogoCloudGrid({ settings, heading, logos, copy, className }: LogoCloudS
       innerClassName="flex flex-col gap-8"
     >
       {heading === undefined ? null : (
-        <SectionHeading className="text-lg md:text-xl">{heading}</SectionHeading>
+        <SectionHeading className="text-lg tracking-tight md:text-xl">{heading}</SectionHeading>
       )}
-      <ul className={cn("grid grid-cols-2 border-s border-t", logoGridColumns(logos.length))}>
+      <ul
+        className={cn(
+          "grid grid-cols-2 overflow-hidden rounded-xl border-s border-t border-border",
+          logoGridColumns(logos.length),
+        )}
+      >
         {logos.map((logo) => {
           const picture = (
             <NextImage
@@ -55,7 +60,7 @@ function LogoCloudGrid({ settings, heading, logos, copy, className }: LogoCloudS
             <li
               key={logo.id}
               data-slot="logo"
-              className="flex min-h-28 min-w-0 items-stretch border-e border-b"
+              className="flex min-h-28 min-w-0 items-stretch border-e border-b border-border"
             >
               {logo.href === undefined ? (
                 <span className="flex w-full items-center justify-center p-6">{picture}</span>
@@ -64,7 +69,7 @@ function LogoCloudGrid({ settings, heading, logos, copy, className }: LogoCloudS
                   href={logo.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center p-6 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
+                  className="flex w-full items-center justify-center p-6 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
                 >
                   {picture}
                   <VisuallyHidden> ({copy.newTab})</VisuallyHidden>

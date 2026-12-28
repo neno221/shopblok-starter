@@ -43,7 +43,8 @@ type HeaderTransparentProps = HeaderProps & {
 // `data-solid`. Written in full so that Tailwind finds each class.
 // `header-solid:` and `header-clear:` are `@shopblok/ui/globals.css`' variants (D103, T80): the
 // frame's `data-solid` of `true` or `false`, or `auto` with the page deciding.
-const solidLook = "header-solid:border-b header-solid:bg-background header-solid:text-foreground";
+const solidLook =
+  "header-solid:border-b header-solid:border-border header-solid:bg-background header-solid:text-foreground";
 const transparentLook =
   "header-clear:text-overlay-foreground header-clear:[--foreground:var(--overlay-foreground)] header-clear:[--muted-foreground:var(--overlay-foreground)] header-clear:[--muted:var(--overlay)] header-clear:[--ring:var(--overlay-foreground)]";
 
@@ -70,7 +71,7 @@ function HeaderTransparent({ solid, ...props }: HeaderTransparentProps) {
           />
           <div
             data-slot="header-row"
-            className="relative mx-auto grid w-full max-w-page grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-x-2 px-2 py-1 sm:px-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-x-6 lg:px-6 lg:py-2"
+            className="relative mx-auto grid w-full max-w-page grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-x-2 px-2 py-2 sm:px-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-x-6 lg:px-6 lg:py-2"
           >
             <HeaderMenuButton
               header={props}
@@ -84,7 +85,7 @@ function HeaderTransparent({ solid, ...props }: HeaderTransparentProps) {
               header={props}
               className="hidden lg:col-start-2 lg:row-start-1 lg:flex lg:min-w-0"
             />
-            <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 lg:gap-2">
+            <div className="col-start-3 row-start-1 flex items-center justify-end gap-3">
               <HeaderSearch header={props} />
               <HeaderAccountIcons header={props} />
               <HeaderSwitcher

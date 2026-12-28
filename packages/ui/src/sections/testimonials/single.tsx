@@ -30,8 +30,12 @@ function TestimonialsSingle({
           quote={quote}
           copy={copy}
           locale={locale}
-          className="max-w-3xl items-center border-0 bg-transparent p-0 text-foreground [&_figcaption]:justify-center"
-          quoteClassName="text-2xl leading-snug font-medium text-balance md:text-3xl"
+          framed={false}
+          avatarSize="lg"
+          showQuoteAccent
+          showFooterDivider
+          className="w-full max-w-4xl items-center gap-6"
+          quoteClassName="text-2xl leading-snug font-medium tracking-tight text-balance md:text-3xl"
         />
       )}
       <TestimonialsPolicyNote note={note} newTabLabel={copy.newTab} prefetch={prefetch} />

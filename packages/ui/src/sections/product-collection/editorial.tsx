@@ -28,19 +28,23 @@ function ProductCollectionEditorial(props: ProductCollectionSectionProps) {
       settings={settings}
       slot="product-collection-section"
       className={className}
-      innerClassName="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12"
+      innerClassName="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-x-12"
     >
-      <div className="flex min-w-0 flex-col items-start gap-6 lg:sticky lg:top-24">
+      <div className="flex min-w-0 flex-col items-start gap-5 border-t border-border pt-4 lg:sticky lg:top-24">
         <ProductCollectionIntro heading={heading} intro={intro} />
         <ProductCollectionLink link={link} copy={copy} prefetch={prefetch} />
       </div>
       <ul
         aria-label={copy.products.grid.label}
         data-slot="product-grid"
-        className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-6 md:gap-x-6 md:gap-y-8"
+        className="grid min-w-0 grid-cols-2 gap-x-6 gap-y-8 md:gap-x-10 md:gap-y-10 lg:gap-x-12"
       >
         {products.map((product) => (
-          <li key={product.id} data-slot="product-grid-item" className="min-w-0">
+          <li
+            key={product.id}
+            data-slot="product-grid-item"
+            className="min-w-0 border-t border-border pt-4"
+          >
             <ProductCardStandard
               product={product}
               copy={copy.products}

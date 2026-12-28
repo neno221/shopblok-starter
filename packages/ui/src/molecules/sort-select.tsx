@@ -44,7 +44,9 @@ function SortSelect({
       {params.map((param, index) => (
         <input key={`${param.name}-${index}`} type="hidden" name={param.name} value={param.value} />
       ))}
-      <Label htmlFor={selectId}>{copy.label}</Label>
+      <Label htmlFor={selectId} className="text-xs font-medium text-muted-foreground">
+        {copy.label}
+      </Label>
       <SortSelectField
         id={selectId}
         name={name}
@@ -53,7 +55,7 @@ function SortSelect({
         className="min-w-0 flex-1 basis-40 sm:flex-none"
       />
       {/* At most the row's width, so a long label wraps inside the button. */}
-      <Button type="submit" variant="outline" className="max-w-full">
+      <Button type="submit" variant="outline" size="default" className="max-w-full">
         {copy.apply}
       </Button>
     </form>

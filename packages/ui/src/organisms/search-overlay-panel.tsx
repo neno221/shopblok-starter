@@ -107,7 +107,7 @@ function SearchOverlayPanel({
           onQuery(next);
         }}
       >
-        <div className="flex shrink-0 items-center gap-2 border-b p-3">
+        <div className="flex shrink-0 items-center gap-2 border-b border-border p-3">
           <InputGroup className="flex-1">
             <InputGroupAddon align="inline-start">
               <SearchIcon aria-hidden="true" />
@@ -156,7 +156,7 @@ function SearchOverlayPanel({
           focusField={() => field.current?.focus()}
         />
         {seeAll === undefined ? null : (
-          <div data-slot="search-overlay-foot" className="shrink-0 border-t p-3">
+          <div data-slot="search-overlay-foot" className="shrink-0 border-t border-border p-3">
             <Button type="submit" data-slot="search-overlay-submit" className="w-full">
               {seeAll}
             </Button>

@@ -41,8 +41,9 @@ describe("HeaderTwoTier: the top bar", () => {
   it("is above the main row, with the switcher at its start and the account links at its end", () => {
     render(<HeaderTwoTier {...headerProps()} />);
     const bar = slot("header-bar") as HTMLElement;
-    expect(bar.className).toContain("bg-secondary");
+    expect(bar.className).toContain("bg-muted/40");
     expect(bar.className).toContain("border-b");
+    expect(bar.className).toContain("border-border");
     expect(header().firstElementChild).toBe(bar);
     expect(bar.contains(slot("market-switcher"))).toBe(true);
     expect(bar.contains(slot("header-account"))).toBe(true);

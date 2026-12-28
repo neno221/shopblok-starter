@@ -53,12 +53,14 @@ function StatusPage({
       <div className="mx-auto flex max-w-prose min-w-0 flex-col items-center gap-6 py-16 text-center sm:py-24">
         <span
           aria-hidden="true"
-          className="flex size-16 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+          className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground"
         >
-          <Icon icon={icon} size="xl" />
+          <Icon icon={icon} size="lg" />
         </span>
-        <div role={alert ? "alert" : undefined} className="flex min-w-0 flex-col gap-3">
-          <h1 className="text-2xl font-semibold text-balance wrap-anywhere sm:text-3xl">{title}</h1>
+        <div role={alert ? "alert" : undefined} className="flex min-w-0 flex-col gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-balance wrap-anywhere sm:text-3xl">
+            {title}
+          </h1>
           <p className="text-base text-balance wrap-anywhere text-muted-foreground">{body}</p>
         </div>
         <div className="flex max-w-full flex-wrap items-center justify-center gap-3">

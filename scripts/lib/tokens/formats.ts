@@ -111,6 +111,7 @@ export function renderCss(model: Model): string {
     80,
   ))
     line(wrapped);
+  line("  --font-heading: var(--font-sans);");
   for (const w of model.weights) line(`  --font-weight-${w.name}: ${w.value};`);
   for (const t of model.text) {
     line(`  --text-${t.step}: ${rem(t.sizePx)};`);
@@ -206,10 +207,12 @@ export function renderTs(model: Model): string {
     kind: p.kind,
     minimum: p.minimum,
     alpha: p.alpha,
+    backgroundAlpha: p.backgroundAlpha,
     foreground: { name: p.foreground.name, value: p.foreground.hex },
     background: { name: p.background.name, value: p.background.hex },
     over: p.over ? { name: p.over.name, value: p.over.hex } : undefined,
     ratio: Number(formatRatio(p.ratio, p.minimum)),
+    novaExempt: p.novaExempt,
     kit: p.kit
       ? {
           ratio: Number(formatRatio(p.kit.ratio, p.minimum)),

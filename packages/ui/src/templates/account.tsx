@@ -157,13 +157,14 @@ type AccountTemplateProps = AccountPage & {
 };
 
 const linkClass =
-  "font-medium text-foreground underline underline-offset-4 outline-none hover:no-underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring";
+  "font-medium text-foreground underline underline-offset-4 outline-none hover:no-underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50";
 // A link on a line of its own is a control, so its row is 44 px high (D32); a link inside a
 // sentence keeps the sentence's line.
 const ownLineLinkClass = cn(linkClass, "inline-flex min-h-11 max-w-full items-center");
-const titleClass = "text-2xl leading-tight font-semibold wrap-break-word md:text-3xl";
-const sectionHeading = "text-lg leading-snug font-semibold wrap-break-word";
-const partHeading = "text-base leading-snug font-semibold wrap-anywhere";
+const titleClass =
+  "text-2xl leading-tight font-semibold tracking-tight wrap-break-word md:text-3xl";
+const sectionHeading = "text-lg leading-snug font-semibold tracking-tight wrap-break-word";
+const partHeading = "text-base leading-snug font-semibold tracking-tight wrap-anywhere";
 
 function AccountTemplate({
   nav,
@@ -283,11 +284,13 @@ function AccountTemplate({
                       href={href as LinkHref}
                       prefetch={prefetch}
                       data-slot="account-shortcut"
-                      className="flex min-h-11 w-full min-w-0 items-start justify-between gap-3 rounded-xl border p-4 text-foreground no-underline outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring"
+                      className="flex min-h-11 w-full min-w-0 items-start justify-between gap-3 rounded-xl bg-card p-4 text-card-foreground no-underline ring-1 ring-foreground/10 outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
                       <span className="flex min-w-0 flex-col gap-1">
-                        <span className="font-medium wrap-break-word">{label}</span>
-                        <span className="text-sm leading-snug wrap-break-word text-muted-foreground">
+                        <span className="text-sm font-medium tracking-tight wrap-break-word">
+                          {label}
+                        </span>
+                        <span className="text-xs leading-snug wrap-break-word text-muted-foreground">
                           {text}
                         </span>
                       </span>
@@ -427,7 +430,7 @@ function AccountTemplate({
             {alert}
             <div
               data-slot="account-payment-method-new"
-              className="flex min-w-0 flex-col gap-4 rounded-xl border p-4"
+              className="flex min-w-0 flex-col gap-4 rounded-xl bg-card p-4 text-card-foreground ring-1 ring-foreground/10"
             >
               {slots.setupElement ?? (
                 <p

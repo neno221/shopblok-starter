@@ -15,8 +15,8 @@ import {
 function ProductDetailCentered(props: ProductDetailTemplateProps) {
   const { breadcrumbs, copy } = props;
   return (
-    <DetailRoot member="centered" {...props}>
-      <div className="flex min-w-0 flex-col gap-6">
+    <DetailRoot member="centered" frame="max-w-3xl" {...props}>
+      <div className="flex min-w-0 flex-col gap-5 md:gap-6">
         <Breadcrumbs {...breadcrumbs} copy={copy.breadcrumbs} />
         <div className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-8">
           <div data-slot="product-detail-gallery" className="min-w-0">

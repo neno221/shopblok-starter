@@ -70,7 +70,7 @@ function RadioCard({
       data-slot="radio-card"
       htmlFor={inputId}
       className={cn(
-        "relative flex min-h-11 w-full min-w-0 cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-4 text-start text-base text-foreground transition-colors has-[:checked]:border-primary has-[:checked]:outline-1 has-[:checked]:outline-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:bg-muted has-[:disabled]:text-muted-foreground has-[:enabled]:hover:bg-muted has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring",
+        "relative flex min-h-11 w-full min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3.5 text-start text-sm text-foreground transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:bg-muted has-[:disabled]:text-muted-foreground has-[:enabled]:hover:bg-muted/40 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring",
         className,
       )}
       {...props}

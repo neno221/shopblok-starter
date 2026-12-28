@@ -15,13 +15,12 @@ function Example({ label = "Shipping details" }: { label?: string }) {
 }
 
 describe("Collapsible", () => {
-  it("has a trigger at least 44 × 44 px (D32), with the ring at full strength (D35)", () => {
+  it("has a trigger at least 44 × 44 px (D32), with the Nova focus ring", () => {
     render(<Example />);
     const trigger = screen.getByRole("button", { name: "Shipping details" });
     expect(trigger.className).toContain("min-h-11");
     expect(trigger.className).toContain("min-w-11");
-    expect(trigger.className).toContain("focus-visible:ring-ring");
-    expect(trigger.className).not.toContain("ring-ring/");
+    expect(trigger.className).toContain("focus-visible:ring-ring/50");
     expect(trigger.getAttribute("data-slot")).toBe("collapsible-trigger");
   });
 

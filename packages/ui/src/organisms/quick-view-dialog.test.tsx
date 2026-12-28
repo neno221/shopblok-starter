@@ -131,11 +131,13 @@ describe("QuickViewDialog: the trigger", () => {
     },
   );
 
-  it("is 44 px tall, wraps its words, and takes the card's classes after its own", () => {
+  it("has a 44 px hit area, wraps its words, and takes the card's classes after its own", () => {
     render(element("en", "ready", { triggerClassName: "absolute end-2 top-2" }));
     expect(tokens(trigger())).toEqual(
       expect.arrayContaining([
-        "min-h-11",
+        "min-h-8",
+        "after:absolute",
+        "after:-inset-y-[7px]",
         "max-w-full",
         "wrap-anywhere",
         "absolute",
@@ -143,7 +145,7 @@ describe("QuickViewDialog: the trigger", () => {
         "top-2",
       ]),
     );
-    expect(tokens(trigger())).toContain("focus-visible:ring-ring");
+    expect(tokens(trigger())).toContain("focus-visible:ring-ring/50");
   });
 
   it("renders on the server as the button alone", () => {
@@ -187,7 +189,9 @@ describe("QuickViewDialog: the dialog", () => {
       name: catalogs[locale].organisms.quickViewDialog.close,
     });
     expect(close.getAttribute("data-slot")).toBe("dialog-close");
-    expect(tokens(close)).toContain("size-11");
+    expect(tokens(close)).toEqual(
+      expect.arrayContaining(["size-7", "after:absolute", "after:-inset-[9px]"]),
+    );
   });
 
   it("moves the focus inside when it opens", async () => {

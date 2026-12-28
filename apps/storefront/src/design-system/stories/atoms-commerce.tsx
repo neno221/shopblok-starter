@@ -480,7 +480,7 @@ export const commerceAtomStories = {
     ],
   },
   "atoms/rating": {
-    summary: "A read-only rating out of five, halves included (ReUI).",
+    summary: "A read-only rating out of five, halves included.",
     a11y: [
       'One image named by `label` ("4,5 out of 5", in the page\'s language); the stars are hidden from assistive technology.',
       "The value is shown to the nearest half star and also as text when `valueText` is given, so it is never colour alone (WCAG 1.4.1).",
@@ -558,10 +558,11 @@ export const commerceAtomStories = {
     ],
   },
   "atoms/swatch": {
-    summary: "One colour (or image) of a product's colour option, as a 44 px button.",
+    summary:
+      "One colour (or image) of a product's colour option, visually 28 px (18/28/32 px) with an invisible 44 px ::after hit area.",
     a11y: [
       "A button with aria-pressed, named by `label`. M2's VariantSelector adds radio semantics around a group of them.",
-      "44 × 44 px (D32) around a 32 px disc. Selected is a thicker edge as well as a colour (WCAG 1.4.1).",
+      "Visually 28 px by default (18/28/32 px) with an invisible 44 × 44 px ::after hit area (D32). Selected adds a thicker ring as well as a colour (WCAG 1.4.1).",
       "Unavailable is struck through and adds `unavailableLabel` to the name; it stays reachable so a reader can be told. Disabled cannot be used.",
     ],
     live: (ctx) => (
@@ -692,11 +693,12 @@ export const commerceAtomStories = {
     ],
   },
   "atoms/size-pill": {
-    summary: "One size option as a pill, at least 44 × 44 px.",
+    summary:
+      "One size option as a pill, visually 36 px tall (min-w-12) with an invisible 44 px ::after vertical hit area.",
     a11y: [
       "A button with aria-pressed. M2's VariantSelector adds radio semantics around a group of them.",
       "Selected is a solid fill, unavailable is struck through and adds `unavailableLabel` to the name (WCAG 1.4.1). Unavailable stays reachable; disabled cannot be used.",
-      "At least 44 × 44 px (D32); a long label wraps.",
+      "Visually 36 px tall (min-h-9 min-w-12) with an invisible 44 px ::after vertical hit area (D32); a long label wraps.",
     ],
     live: (ctx) => (
       <div className={row}>
@@ -770,7 +772,7 @@ export const commerceAtomStories = {
     ],
   },
   "atoms/quantity-stepper": {
-    summary: "A number field with minus and plus buttons (ReUI's number-field on Base UI).",
+    summary: "A number field with minus and plus buttons (on Base UI NumberField).",
     a11y: [
       "The input is named by `label`, the buttons by `decrementLabel` and `incrementLabel` (D30).",
       "Tab reaches the input; ArrowUp and ArrowDown (Shift for 10) change the value, and what is typed is clamped to the minimum and maximum. The buttons are for pointers and take no Tab stop, as Base UI's number field has it.",

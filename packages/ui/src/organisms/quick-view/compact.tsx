@@ -20,8 +20,8 @@ import {
   type QuickViewDialogProps,
 } from "./parts";
 
-/** The picture's column: two fifths of the popup's 36 rem from `sm`, the popup's width below it. */
-const PICTURE_SIZES = "(min-width: 640px) 14rem, calc(100vw - 4rem)";
+/** The picture's column: two fifths of the popup's 42 rem from `sm`, the popup's width below it. */
+const PICTURE_SIZES = "(min-width: 640px) 15rem, calc(100vw - 4rem)";
 
 /** The picture that shows a chosen value (the colour), or the first. */
 function pictureFor(media: readonly ProductMedia[], valueIds: readonly string[]) {
@@ -52,7 +52,7 @@ function QuickViewCompact(props: QuickViewDialogProps) {
         initialFocus={defaultOpen === true ? takesFocusWhenOpenedByAReader : undefined}
         {...(finalFocus === undefined ? {} : { finalFocus })}
         className={cn(
-          "flex min-w-0 flex-col gap-0 overflow-hidden p-0 motion-reduce:duration-0 sm:max-w-xl",
+          "flex min-w-0 flex-col gap-0 overflow-hidden rounded-xl bg-popover p-0 ring-1 ring-foreground/10 motion-reduce:duration-0 sm:max-w-2xl",
           props.popupClassName,
         )}
       >
@@ -68,8 +68,8 @@ function QuickViewCompact(props: QuickViewDialogProps) {
                   src={picture.src}
                   alt={picture.alt}
                   sizes={PICTURE_SIZES}
-                  radius="lg"
-                  className="absolute inset-0 aspect-auto h-full"
+                  radius="xl"
+                  className="absolute inset-0 aspect-auto h-full ring-1 ring-foreground/10"
                 />
               </div>
             )}

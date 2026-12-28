@@ -38,7 +38,7 @@ function PromoPopupFrame({
       data-slot="promo-popup"
       data-placement={placement}
       className={cn(
-        "relative flex w-full max-w-sm min-w-0 flex-col gap-4 rounded-xl border bg-card p-5 pe-14 text-card-foreground shadow-lg",
+        "relative flex w-full max-w-sm min-w-0 flex-col gap-4 rounded-xl bg-popover p-5 pe-12 text-popover-foreground shadow-lg ring-1 ring-foreground/10",
         placement === "corner" &&
           "fixed end-4 bottom-[calc(1rem+env(safe-area-inset-bottom)+var(--bottom-stack,0px))] z-(--z-overlay) max-h-[70dvh] w-[calc(100%-2rem)] overflow-y-auto overscroll-contain",
       )}
@@ -47,11 +47,11 @@ function PromoPopupFrame({
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         aria-label={closeLabel}
         data-slot="promo-popup-close"
         onClick={onClose}
-        className="absolute end-3 top-3"
+        className="absolute end-2.5 top-2.5 text-muted-foreground hover:text-foreground"
       >
         <XIcon aria-hidden="true" />
       </Button>

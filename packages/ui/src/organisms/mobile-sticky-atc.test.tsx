@@ -474,7 +474,9 @@ describe("MobileStickyATC: the box and the 44 px controls", () => {
     expect(classes).toEqual(expect.arrayContaining(["fixed", "inset-x-0", "bottom-0"]));
     expect(classes).toContain("z-(--z-sticky)");
     expect(classes).toContain("md:hidden");
-    expect(classes).toContain("bg-background");
+    expect(classes).toContain("bg-background/95");
+    expect(classes).toContain("backdrop-blur-sm");
+    expect(classes).toContain("shadow-md");
     expect(classes).toContain("border-t");
     // It scrolls inside itself rather than cover a short window.
     expect(classes).toContain("max-h-[60dvh]");
@@ -489,18 +491,22 @@ describe("MobileStickyATC: the box and the 44 px controls", () => {
     expect(tokens(region()).indexOf("absolute")).toBeGreaterThan(tokens(region()).indexOf("fixed"));
   });
 
-  it("makes its button and its link 44 px tall", () => {
+  it("gives its button and its link a 44 px hit area (shadcn/ui base-nova size=lg)", () => {
     const { rerender } = render(<Page state="ready" props={{ forceVisible: true }} />);
-    expect(tokens(slot("mobile-sticky-atc-add"))).toContain("min-h-11");
+    expect(tokens(slot("mobile-sticky-atc-add"))).toEqual(
+      expect.arrayContaining(["relative", "min-h-9", "after:absolute", "after:-inset-y-[5px]"]),
+    );
     rerender(<Page state="incomplete" props={{ forceVisible: true }} />);
-    expect(tokens(slot("mobile-sticky-atc-choose"))).toContain("min-h-11");
+    expect(tokens(slot("mobile-sticky-atc-choose"))).toEqual(
+      expect.arrayContaining(["relative", "min-h-9", "after:absolute", "after:-inset-y-[5px]"]),
+    );
   });
 
-  it("gives the link and the button the focus ring at full strength", () => {
+  it("gives the link and the button the shadcn/ui base-nova focus ring", () => {
     const { rerender } = render(<Page state="ready" props={{ forceVisible: true }} />);
-    expect(tokens(slot("mobile-sticky-atc-add"))).toContain("focus-visible:ring-ring");
+    expect(tokens(slot("mobile-sticky-atc-add"))).toContain("focus-visible:ring-ring/50");
     rerender(<Page state="incomplete" props={{ forceVisible: true }} />);
-    expect(tokens(slot("mobile-sticky-atc-choose"))).toContain("focus-visible:ring-ring");
+    expect(tokens(slot("mobile-sticky-atc-choose"))).toContain("focus-visible:ring-ring/50");
   });
 
   it("takes no focus when it appears", () => {

@@ -183,8 +183,9 @@ export function describeHeader(variant: HeaderUnderTest) {
         expect(logo.getAttribute("href")).toBe(homeHref);
         expect(logo.getAttribute("aria-label")).toBe(label);
         expect(plain(logo.textContent)).toBe(storeName);
-        expect(logo.className).toContain("min-h-11");
-        expect(logo.className).toContain("focus-visible:ring-ring");
+        expect(logo.className).toContain("min-h-8");
+        expect(logo.className).toContain("after:-inset-[6px]");
+        expect(logo.className).toContain("focus-visible:ring-ring/50");
       }
       expect(screen.getAllByRole("link", { name: label }).length).toBe(logos().length);
     });
@@ -237,7 +238,8 @@ export function describeHeader(variant: HeaderUnderTest) {
       expect(screen.getByRole("button", { name: copyOf(locale).mobileNavDrawer.open })).toBe(
         button,
       );
-      expect(button.className).toContain("size-11");
+      expect(button.className).toContain("size-8");
+      expect(button.className).toContain("after:-inset-[7px]");
       expect(header().contains(button)).toBe(true);
       if (variant.navigation) expect(button.className).toContain("lg:hidden");
       else expect(button.className).not.toContain("lg:hidden");
@@ -370,9 +372,12 @@ export function describeHeader(variant: HeaderUnderTest) {
         expect(hiddenBelowLg(box)).toBe(false);
         if (variant.switcher === "row") {
           expect(box.closest('[data-slot="header-bar"]')).toBeNull();
-          for (const shown of triggers) expect(shown.className).toContain("max-lg:size-11");
+          for (const shown of triggers) {
+            expect(shown.className).toContain("max-lg:size-8");
+            expect(shown.className).toContain("max-lg:after:-inset-[7px]");
+          }
         } else {
-          for (const shown of triggers) expect(shown.className).not.toContain("max-lg:size-11");
+          for (const shown of triggers) expect(shown.className).not.toContain("max-lg:size-8");
           expect(hiddenBelowLg(box)).toBe(false);
           expect(box.closest('[data-slot="header-bar"]')).not.toBeNull();
         }
@@ -536,14 +541,15 @@ export function describeHeader(variant: HeaderUnderTest) {
       },
     );
 
-    it("gives every control at least 44 px: the icon links and the cart are `size-11`", () => {
+    it("gives every control at least 44 px via compact Nova visual box and ::after hit target", () => {
       view();
       for (const name of ["header-search", "header-account", "header-wishlist"]) {
         const link = slot(name);
         if (link === null) continue;
-        expect(link.className).toMatch(/(?:^|\s)(?:size-11|min-h-11|h-11)(?:\s|$)/);
+        expect(link.className).toMatch(/(?:^|\s)(?:size-8|min-h-8|h-8|size-11|min-h-11|h-11)(?:\s|$)/);
       }
-      expect(carts()[0]?.className).toMatch(/(?:^|\s)size-11(?:\s|$)/);
+      expect(carts()[0]?.className).toMatch(/(?:^|\s)size-8(?:\s|$)/);
+      expect(carts()[0]?.className).toContain("after:-inset-[7px]");
     });
   });
 

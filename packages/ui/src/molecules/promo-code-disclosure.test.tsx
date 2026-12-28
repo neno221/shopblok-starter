@@ -42,12 +42,12 @@ describe("PromoCodeDisclosure", () => {
     expect(renderToStaticMarkup(tree(false))).not.toMatch(/<details[^>]* open/);
   });
 
-  it("is a 44 px target with a ring at full strength, and a chevron nobody reads", () => {
+  it("is a 32 px summary with a 44 px ::after hit area, Nova focus ring, and a chevron nobody reads", () => {
     render(tree(false));
     const summary = details().querySelector("summary") as HTMLElement;
-    expect(summary.className).toContain("min-h-11");
-    expect(summary.className).toContain("focus-visible:ring-ring");
-    expect(summary.className).not.toMatch(/ring-ring\//);
+    expect(summary.className).toContain("min-h-8");
+    expect(summary.className).toContain("after:-inset-y-[6px]");
+    expect(summary.className).toContain("focus-visible:ring-ring/50");
     expect(summary.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     // The browser's own marker is hidden (`list-none`, and WebKit's pseudo-element).
     expect(summary.className).toContain("list-none");

@@ -192,7 +192,8 @@ describe("SavedPaymentMethodCard", () => {
       const button = trigger();
       expect(button.textContent).toBe("Remove");
       expect(button.getAttribute("aria-haspopup")).toBe("dialog");
-      expect(button.className).toContain("min-h-11");
+      expect(button.className).toContain("min-h-8");
+      expect(button.className).toContain("after:-inset-y-[7px]");
     });
   });
 

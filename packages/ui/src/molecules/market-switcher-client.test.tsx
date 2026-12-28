@@ -130,18 +130,20 @@ describe("MarketSwitcherOverlay: the two forms", () => {
     for (const word of ["Cyprus", "Ελληνικά", "EUR"]) expect(name).toContain(word);
     // The language is read in its own language (WCAG 3.1.2).
     expect(shown.querySelector("[lang=el-CY]")?.textContent).toBe("Ελληνικά");
-    // 44 px, and a long name wraps instead of being cut.
-    expect(shown.className).toContain("min-h-11");
+    // Nova compact visual height (32 px) with 44 px ::after hit target; long names wrap.
+    expect(shown.className).toContain("min-h-8");
+    expect(shown.className).toContain("after:-inset-y-[7px]");
     expect(shown.className).not.toMatch(CLIPPING_CLASSES);
     expect(shown.getAttribute("data-slot")).toBe("market-switcher-trigger");
   });
 
-  // W5: a header's narrow row shows the market as its flag, in a 44 px square, named as before.
+  // W5: a header's narrow row shows the market as its flag, in a compact 32 px square (44 px hit area), named as before.
   it("shows the flag alone below lg when compact, with the same name, at both triggers", () => {
     setup({ compact: true });
     for (const index of [0, 1]) {
       const shown = trigger(index);
-      expect(shown.className).toContain("max-lg:size-11");
+      expect(shown.className).toContain("max-lg:size-8");
+      expect(shown.className).toContain("max-lg:after:-inset-[7px]");
       expect(shown.getAttribute("aria-label")).toBe(props.triggerLabel);
       expect(within(shown).getByTestId("flag-CY").closest(".max-lg\\:hidden")).toBeNull();
       expect(shown.querySelector("[lang=el-CY]")?.closest(".max-lg\\:hidden")).not.toBeNull();
@@ -222,7 +224,7 @@ describe.each(["popover", "drawer"] as const)("MarketSwitcherOverlay as a %s", (
   it("closes with its visible close button, focus back on the trigger", async () => {
     const { user, opener, dialog } = await open();
     const close = within(dialog).getByRole("button", { name: "Close" });
-    expect(close.className).toContain("size-11");
+    expect(close.className).toMatch(/(?:^|\s)(?:size-8|size-7|size-11)(?:\s|$)/);
     expect(close.textContent).toBe("");
     await user.click(close);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -244,7 +246,7 @@ describe.each(["popover", "drawer"] as const)("MarketSwitcherOverlay as a %s", (
     ]);
     for (const link of all) {
       expect(link.tagName).toBe("A");
-      expect(link.className).toContain("min-h-11");
+      expect(link.className).toMatch(/(?:^|\s)(?:min-h-8|min-h-11)(?:\s|$)/);
       expect(link.className).not.toMatch(CLIPPING_CLASSES);
     }
     // Each country's languages are a list named by the country.

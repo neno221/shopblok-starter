@@ -19,6 +19,7 @@ function ComparisonStandard(props: ComparisonSectionProps) {
       settings={settings}
       slot="comparison-section"
       className={className}
+      innerClassName="max-w-6xl"
     >
       <ComparisonTable {...props} pick={undefined} />
     </SectionFrame>

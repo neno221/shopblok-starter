@@ -6,11 +6,20 @@ import type {
   ComparisonProduct,
   ComparisonSection as ComparisonSectionData,
 } from "@shopblok/registry/contracts";
+import { Badge } from "@shopblok/ui/atoms/badge";
 import { Image } from "@shopblok/ui/atoms/image";
 import { Link } from "@shopblok/ui/atoms/link";
 import { VisuallyHidden } from "@shopblok/ui/atoms/visually-hidden";
 import { cn } from "@shopblok/ui/lib/utils";
 import { PriceBlock } from "@shopblok/ui/molecules/price-block";
+import {
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@shopblok/ui/primitives/table";
 import type { SectionsCopy } from "@shopblok/ui/sections/section-copy";
 import { useId } from "react";
 import type * as React from "react";
@@ -23,15 +32,19 @@ type ComparisonSectionProps = ComparisonSectionData & {
   prefetch?: boolean | null;
   /** Optional className for `<caption>` (e.g. visually hidden when a template renders its own `<h1>`). */
   captionClassName?: string;
+  /** Optional width classes for header product thumbnails. */
+  imageClassName?: string;
+  /** Optional action control rendered in each product column's header (e.g. remove X). */
+  headerActions?: (product: ComparisonProduct) => React.ReactNode;
   /** Optional footer actions cell rendered per product column. */
   columnActions?: (product: ComparisonProduct) => React.ReactNode;
   className?: string;
 };
 
-const CELL = "border-b px-3 py-3 text-start align-top wrap-anywhere";
+const CELL = "border-b border-border px-4 py-3 text-start align-top wrap-anywhere";
 
 /** The pick's cells: the muted fill between two rules in the primary colour. */
-const PICKED = "border-x-2 border-x-primary bg-muted";
+const PICKED = "border-x-2 border-x-primary bg-muted/60";
 
 /** A product's name, as a link to its page. */
 function ProductLink({
@@ -48,7 +61,7 @@ function ProductLink({
       href={product.href as React.ComponentProps<typeof Link>["href"]}
       prefetch={prefetch}
       variant="standalone"
-      className={cn("text-base font-semibold", className)}
+      className={cn("text-sm leading-snug font-semibold", className)}
     >
       {product.title}
     </Link>
@@ -70,15 +83,15 @@ function ComparisonValue({ value, missing }: { value: string | null; missing: st
 /** The pick's badge, inside its column's header so a screen reader says it with the product. */
 function PickBadge({ label, className }: { label: string; className?: string }) {
   return (
-    <span
+    <Badge
       data-slot="comparison-pick"
-      className={cn(
-        "inline-flex rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground",
-        className,
-      )}
+      variant="default"
+      size="sm"
+      radius="default"
+      className={className}
     >
       {label}
-    </span>
+    </Badge>
   );
 }
 
@@ -97,11 +110,15 @@ function ComparisonTable({
   locale,
   prefetch,
   captionClassName,
+  imageClassName = "w-24 md:w-32",
+  headerActions,
   columnActions,
 }: ComparisonSectionProps) {
   const captionId = useId();
   const picked = (product: ComparisonProduct | undefined) =>
     pick !== undefined && product?.id === pick;
+  const captionHidden = captionClassName?.includes("sr-only") ?? false;
+  const lastBodyRow = columnActions === undefined && rows.length > 0 ? rows.length - 1 : -1;
   return (
     <div
       data-slot="table-container"
@@ -109,13 +126,14 @@ function ComparisonTable({
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable table container must be keyboard-focusable (axe scrollable-region-focusable)
       tabIndex={0}
       aria-labelledby={captionId}
-      className="@container relative w-full overflow-x-auto outline-none focus-visible:rounded-md focus-visible:ring-3 focus-visible:ring-ring"
+      className="@container relative w-full overflow-x-auto rounded-xl border border-border bg-card outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <table data-slot="comparison-table" className="w-full min-w-xl table-fixed text-sm">
+      <table data-slot="comparison-table" className="w-full min-w-xl table-fixed caption-top text-sm">
         <caption
           id={captionId}
           className={cn(
-            "mb-6 text-start text-2xl font-semibold text-balance wrap-anywhere md:text-3xl",
+            !captionHidden &&
+              "border-b border-border px-4 pt-5 pb-4 text-start text-xl font-semibold tracking-tight text-balance wrap-anywhere md:text-2xl",
             captionClassName,
           )}
         >
@@ -124,78 +142,129 @@ function ComparisonTable({
               the Greek heading cut at 375 px). */}
           <span className="sticky start-0 block max-w-[100cqw]">{heading}</span>
         </caption>
-        <thead>
-          <tr>
-            <td className="w-32 border-b" />
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableCell className="w-36 border-b border-border px-4 py-3" />
             {products.map((product) => (
-              <th
+              <TableHead
                 key={product.id}
                 scope="col"
                 className={cn(
                   CELL,
+                  "h-auto text-foreground",
                   // With a pick, every header keeps the badge's row, so the pictures line up.
                   pick !== undefined && "relative pt-10",
-                  picked(product) && cn(PICKED, "rounded-t-lg border-t-2 border-t-primary"),
+                  picked(product) && cn(PICKED, "border-t-2 border-t-primary"),
                 )}
               >
                 {picked(product) ? (
-                  <PickBadge label={copy.comparison.pick} className="absolute start-3 top-3" />
+                  <PickBadge label={copy.comparison.pick} className="absolute start-4 top-3" />
                 ) : null}
-                <span className="flex flex-col items-start gap-2">
-                  {product.image === undefined ? null : (
-                    <Image
-                      src={product.image.src}
-                      alt=""
-                      ratio="square"
-                      radius="md"
-                      sizes="128px"
-                      className="w-24 md:w-32"
-                    />
-                  )}
+                <span className="flex flex-col items-start gap-2.5">
+                  {product.image !== undefined || headerActions !== undefined ? (
+                    <span className="flex w-full items-start justify-between gap-2">
+                      {product.image === undefined ? (
+                        <span
+                          aria-hidden="true"
+                          className={cn("block aspect-square rounded-lg bg-muted", imageClassName)}
+                        />
+                      ) : (
+                        <Image
+                          src={product.image.src}
+                          alt=""
+                          ratio="square"
+                          radius="lg"
+                          sizes="(min-width: 768px) 160px, 128px"
+                          className={imageClassName}
+                        />
+                      )}
+                      {headerActions?.(product)}
+                    </span>
+                  ) : null}
                   <ProductLink product={product} prefetch={prefetch} />
                 </span>
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row" className={`${CELL} font-medium text-muted-foreground`}>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow className="hover:bg-muted/40">
+            <TableHead
+              scope="row"
+              className={cn(
+                CELL,
+                "h-auto text-xs font-medium tracking-wide text-muted-foreground uppercase",
+                columnActions === undefined && rows.length === 0 && "border-b-0",
+              )}
+            >
               {copy.comparison.price}
-            </th>
+            </TableHead>
             {products.map((product) => (
-              <td key={product.id} className={cn(CELL, picked(product) && PICKED)}>
-                <PriceBlock price={product.price} copy={copy.products.priceBlock} locale={locale} />
-              </td>
+              <TableCell
+                key={product.id}
+                className={cn(
+                  CELL,
+                  "tabular-nums",
+                  picked(product) && PICKED,
+                  columnActions === undefined &&
+                    rows.length === 0 &&
+                    (picked(product) ? "border-b-2 border-b-primary" : "border-b-0"),
+                )}
+              >
+                <PriceBlock
+                  price={product.price}
+                  copy={copy.products.priceBlock}
+                  locale={locale}
+                  className="tabular-nums"
+                />
+              </TableCell>
             ))}
-          </tr>
+          </TableRow>
           {rows.map((row, rowIndex) => (
-            <tr key={`${rowIndex} ${row.label}`}>
-              <th scope="row" className={`${CELL} font-medium text-muted-foreground`}>
+            <TableRow key={`${rowIndex} ${row.label}`} className="hover:bg-muted/40">
+              <TableHead
+                scope="row"
+                className={cn(
+                  CELL,
+                  "h-auto text-xs font-medium tracking-wide text-muted-foreground uppercase",
+                  rowIndex === lastBodyRow && "border-b-0",
+                )}
+              >
                 {row.label}
-              </th>
+              </TableHead>
               {row.values.map((value, index) => (
-                <td
+                <TableCell
                   key={products[index]?.id ?? index}
-                  className={cn(CELL, picked(products[index]) && PICKED)}
+                  className={cn(
+                    CELL,
+                    picked(products[index]) && PICKED,
+                    rowIndex === lastBodyRow &&
+                      (picked(products[index]) ? "border-b-2 border-b-primary" : "border-b-0"),
+                  )}
                 >
                   <ComparisonValue value={value} missing={copy.comparison.missing} />
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
+        </TableBody>
         {columnActions === undefined ? null : (
-          <tfoot>
-            <tr>
-              <td className={CELL} />
+          <TableFooter className="bg-transparent">
+            <TableRow className="border-b-0 hover:bg-transparent">
+              <TableCell className={cn(CELL, "border-b-0")} />
               {products.map((product) => (
-                <td key={product.id} className={cn(CELL, picked(product) && PICKED)}>
+                <TableCell
+                  key={product.id}
+                  className={cn(
+                    CELL,
+                    picked(product) ? cn(PICKED, "border-b-2 border-b-primary") : "border-b-0",
+                  )}
+                >
                   {columnActions(product)}
-                </td>
+                </TableCell>
               ))}
-            </tr>
-          </tfoot>
+            </TableRow>
+          </TableFooter>
         )}
       </table>
     </div>

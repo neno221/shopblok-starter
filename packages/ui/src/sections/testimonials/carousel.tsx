@@ -33,8 +33,8 @@ const OPTIONS: CarouselOptions = {
   breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } },
 };
 
-/** The buttons in the row, not 3 rem outside the box, and focusable when off. */
-const ARROW = "static inset-auto my-0 aria-disabled:pointer-events-none aria-disabled:opacity-50";
+/** The buttons in the row, not 3 rem outside the box, `relative` to anchor their 44 px `::after`, and focusable when off. */
+const ARROW = "relative inset-auto my-0 aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 function TestimonialsCarousel({
   settings,
@@ -70,12 +70,12 @@ function TestimonialsCarousel({
             <h2
               id={headingId}
               data-slot="section-heading"
-              className="min-w-0 flex-1 basis-48 text-2xl font-semibold text-balance wrap-anywhere md:text-3xl"
+              className="min-w-0 flex-1 basis-48 text-2xl font-semibold tracking-tight text-balance wrap-anywhere md:text-3xl"
             >
               {heading}
             </h2>
           )}
-          <div className="ms-auto flex items-center gap-3">
+          <div className="ms-auto flex items-center gap-2">
             <CarouselPrevious
               label={copy.testimonials.previous}
               focusableWhenDisabled
@@ -84,7 +84,7 @@ function TestimonialsCarousel({
             <CarouselNext label={copy.testimonials.next} focusableWhenDisabled className={ARROW} />
           </div>
         </div>
-        <CarouselContent className="-ms-3 touch-pan-y touch-pinch-zoom py-1 pe-1">
+        <CarouselContent className="-ms-4 touch-pan-y touch-pinch-zoom py-1 pe-1">
           {quotes.map((quote, index) => (
             <CarouselItem
               key={quote.id}

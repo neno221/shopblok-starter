@@ -40,6 +40,7 @@ function QuickViewDrawer(props: QuickViewDialogProps) {
       ) : null}
       <SheetContent
         side="inline-end"
+        inset
         data-slot="quick-view"
         data-variant="drawer"
         aria-labelledby={state.titleId}
@@ -47,7 +48,7 @@ function QuickViewDrawer(props: QuickViewDialogProps) {
         initialFocus={defaultOpen === true ? takesFocusWhenOpenedByAReader : undefined}
         {...(finalFocus === undefined ? {} : { finalFocus })}
         className={cn(
-          "min-w-0 gap-0 overflow-hidden motion-reduce:duration-0 data-[side=inline-end]:sm:max-w-md",
+          "min-w-0 gap-0 overflow-hidden bg-popover p-0 ring-1 ring-foreground/10 motion-reduce:duration-0 data-[side=inline-end]:sm:max-w-md",
           props.popupClassName,
         )}
       >

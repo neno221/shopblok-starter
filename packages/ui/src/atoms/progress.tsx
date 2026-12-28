@@ -1,5 +1,5 @@
 // Vendored from shadcn/ui (`shadcn add progress`, CLI 4.21.4, style base-vega), 2026-10-16. MIT, see
-// packages/ui/NOTICE.md. Edited (SETUP.md, "shadcn and ReUI (T21)"): logical properties. Not
+// packages/ui/NOTICE.md. Edited (SETUP.md (T21)): logical properties. Not
 // interactive, so D32's 44 px does not apply. Give it a name: a `ProgressLabel` child or
 // `aria-label`.
 "use client";
@@ -27,7 +27,7 @@ function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
   return (
     <ProgressPrimitive.Track
       className={cn(
-        "relative flex h-1.5 w-full items-center overflow-x-hidden rounded-full bg-muted",
+        "relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted",
         className,
       )}
       data-slot="progress-track"

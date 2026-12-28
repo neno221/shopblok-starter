@@ -64,7 +64,7 @@ function BundleList({
         <ul
           aria-label={copy.products.grid.label}
           data-slot="bundle-rows"
-          className="flex flex-col rounded-xl border border-border"
+          className="flex flex-col rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10"
         >
           {products.map((product) => (
             <li

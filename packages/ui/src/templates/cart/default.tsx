@@ -23,12 +23,12 @@ import {
 function CartDefault(props: CartTemplateProps) {
   return (
     <CartFrame props={props} variant="default">
-      <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] lg:items-start lg:gap-x-10">
+      <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-10">
         <div className="flex min-w-0 flex-col gap-6">
           <CartFreeShipping props={props} />
           <CartLines props={props} />
         </div>
-        <CartSummary props={props} className="lg:sticky lg:top-4" />
+        <CartSummary props={props} className="lg:sticky lg:top-6" />
       </div>
     </CartFrame>
   );

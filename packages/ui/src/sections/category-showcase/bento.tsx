@@ -7,14 +7,10 @@
 import { Image } from "@shopblok/ui/atoms/image";
 import { cn } from "@shopblok/ui/lib/utils";
 import { SectionFrame } from "@shopblok/ui/sections/section-frame";
+import { ArrowRightIcon } from "lucide-react";
 import NextLink from "next/link";
 import { overlayTokens } from "../overlay-tokens";
-import {
-  CategoryShowcaseIntro,
-  CategoryShowcaseLink,
-  type CategoryTileData,
-  type LinkHref,
-} from "./parts";
+import { CategoryShowcaseHeader, type CategoryTileData, type LinkHref } from "./parts";
 import type { CategoryShowcaseSectionProps } from "./standard";
 
 /** One large and up to four small. */
@@ -34,7 +30,10 @@ function BentoTile({
       href={tile.href as LinkHref}
       prefetch={prefetch}
       data-slot="category-tile"
-      className="group relative isolate flex h-full min-h-40 flex-col justify-end overflow-hidden rounded-xl bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring md:min-h-48"
+      className={cn(
+        "group relative isolate flex h-full min-h-40 flex-col justify-end overflow-hidden rounded-xl bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-48",
+        !large && "ring-1 ring-foreground/10",
+      )}
     >
       {tile.image === undefined ? null : (
         <Image
@@ -43,17 +42,21 @@ function BentoTile({
           radius="none"
           sizes={large ? "(min-width: 768px) 50vw, 100vw" : "(min-width: 768px) 25vw, 50vw"}
           className="absolute inset-0 -z-10 aspect-auto h-full"
-          imageClassName="transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          imageClassName="transition-transform duration-500 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
         />
       )}
       <span
         className={cn(
-          "m-2 flex min-h-11 items-center self-start rounded-lg bg-overlay px-3 py-1.5 font-medium wrap-anywhere underline-offset-4 group-hover:underline",
-          large ? "text-lg md:text-xl" : "text-sm md:text-base",
+          "flex min-h-11 w-full items-center justify-between gap-2 bg-overlay px-4 py-2.5 font-semibold wrap-anywhere backdrop-blur-xs underline-offset-4 group-hover:underline",
+          large ? "text-lg tracking-tight md:text-xl" : "text-sm md:text-base",
           overlayTokens,
         )}
       >
-        {tile.label}
+        <span>{tile.label}</span>
+        <ArrowRightIcon
+          aria-hidden="true"
+          className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+        />
       </span>
     </NextLink>
   );
@@ -76,9 +79,15 @@ function CategoryShowcaseBento({
       settings={settings}
       slot="category-showcase-section"
       className={className}
-      innerClassName="flex flex-col gap-6 md:gap-8"
+      innerClassName="flex flex-col gap-6 lg:gap-8"
     >
-      <CategoryShowcaseIntro heading={heading} intro={intro} />
+      <CategoryShowcaseHeader
+        heading={heading}
+        intro={intro}
+        link={link}
+        copy={copy}
+        prefetch={prefetch}
+      />
       <ul
         data-slot="category-bento"
         className="grid auto-rows-[10rem] grid-cols-2 gap-4 md:auto-rows-[12rem] md:grid-cols-4 md:gap-6"
@@ -97,7 +106,6 @@ function CategoryShowcaseBento({
           </li>
         ))}
       </ul>
-      <CategoryShowcaseLink link={link} copy={copy} prefetch={prefetch} />
     </SectionFrame>
   );
 }

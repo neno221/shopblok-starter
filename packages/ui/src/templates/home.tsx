@@ -89,7 +89,7 @@ function HomeTemplate({
             <h1
               id={ids.hero}
               data-slot="home-hero-title"
-              className="text-3xl leading-tight font-semibold text-balance wrap-anywhere md:text-5xl"
+              className="text-3xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere md:text-5xl"
             >
               {hero.title}
             </h1>
@@ -128,7 +128,7 @@ function HomeTemplate({
           aria-labelledby={ids.categories}
           className={cn(section, "flex flex-col gap-4 md:gap-6")}
         >
-          <h2 id={ids.categories} className="text-xl font-semibold md:text-2xl">
+          <h2 id={ids.categories} className="text-xl font-semibold tracking-tight md:text-2xl">
             {categories.title}
           </h2>
           <ul className="grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -138,21 +138,24 @@ function HomeTemplate({
                   href={tile.href as LinkHref}
                   prefetch={prefetch}
                   data-slot="home-category"
-                  className="group flex flex-col gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                  className="group flex flex-col gap-2 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {tile.image === undefined ? (
-                    <span aria-hidden="true" className="aspect-[3/4] rounded-lg bg-muted" />
+                    <span
+                      aria-hidden="true"
+                      className="aspect-[3/4] rounded-xl bg-muted ring-1 ring-foreground/10"
+                    />
                   ) : (
                     <Image
                       src={tile.image.src}
                       alt={tile.image.alt}
                       ratio="tall"
-                      radius="lg"
+                      radius="xl"
                       sizes="(min-width: 1280px) 300px, (min-width: 768px) 25vw, 50vw"
                       imageClassName="transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                     />
                   )}
-                  <span className="min-h-11 text-base font-medium wrap-anywhere underline-offset-4 group-hover:underline">
+                  <span className="min-h-11 text-sm font-medium tracking-tight wrap-anywhere underline-offset-4 group-hover:underline">
                     {tile.label}
                   </span>
                 </NextLink>

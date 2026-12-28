@@ -139,14 +139,14 @@ function ProductCollectionTabsPanels({
         aria-labelledby={labelledBy}
         activateOnFocus
         variant="line"
-        className="w-full flex-wrap justify-start"
+        className="w-full flex-wrap justify-start gap-1"
       >
         {tabs.map((tab, index) => (
           <TabsTrigger
             key={`${index} ${tab.href}`}
             value={index}
             data-slot="product-collection-tab"
-            className="flex-none px-3 text-base wrap-anywhere"
+            className="flex-none px-3 text-sm wrap-anywhere"
           >
             {tab.label}
           </TabsTrigger>
@@ -184,15 +184,15 @@ function ProductCollectionTabsPanels({
                     : {})}
               />
             ) : each?.state === "failed" ? (
-              <div role="alert" className="flex flex-col items-start gap-3 py-8 text-base">
-                <p className="font-medium">{copy.tabs.failed.title}</p>
+              <div role="alert" className="flex flex-col items-start gap-3 py-8 text-sm">
+                <p className="font-medium text-foreground">{copy.tabs.failed.title}</p>
                 <p className="text-muted-foreground">{copy.tabs.failed.text}</p>
-                <Button type="button" variant="outline" onClick={() => load(index)}>
+                <Button type="button" variant="outline" size="sm" onClick={() => load(index)}>
                   {copy.tabs.failed.retry}
                 </Button>
               </div>
             ) : (
-              <p role="status" className="py-8 text-base text-muted-foreground">
+              <p role="status" className="py-8 text-sm text-muted-foreground">
                 {copy.tabs.loading}
               </p>
             )}

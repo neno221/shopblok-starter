@@ -109,8 +109,10 @@ export type Side = { name: string; hex: string };
 export type PairSpec = {
   id: string;
   foreground: Side;
-  /** The surface. If it is translucent (an overlay), `over` is what it sits on. */
+  /** The surface. If it is translucent (an overlay or tinted background), `over` is what it sits on. */
   background: Side;
+  /** Extra alpha applied to `background` on top of its own (`bg-success/10`: 0.1). */
+  backgroundAlpha?: number;
   over?: Side;
   minimum: number;
   /** The alpha the foreground is drawn with, on top of its own (a ring at 50 %: 0.5). */
@@ -123,6 +125,7 @@ export type PairResult = {
   alpha: number;
   foreground: Side;
   background: Side;
+  backgroundAlpha?: number;
   over?: Side;
   /** The composited colours the ratio was measured between. */
   seen: { foreground: string; background: string };
@@ -131,9 +134,11 @@ export type PairResult = {
 };
 
 export function evaluatePair(spec: PairSpec): PairResult {
+  const backgroundAlpha = spec.backgroundAlpha ?? 1;
   let surface = parseHex(spec.background.hex);
-  if (spec.over) surface = compositeOver(surface, parseHex(spec.over.hex));
-  else if (surface.a !== 1)
+  if (spec.over)
+    surface = compositeOver(surface, parseHex(spec.over.hex), backgroundAlpha);
+  else if (surface.a !== 1 || backgroundAlpha !== 1)
     throw new CheckError(
       `${spec.id}: ${spec.background.name} is translucent and the pair names no surface under it`,
     );
@@ -149,6 +154,7 @@ export function evaluatePair(spec: PairSpec): PairResult {
     alpha: spec.alpha,
     foreground: spec.foreground,
     background: spec.background,
+    ...(backgroundAlpha !== 1 ? { backgroundAlpha } : {}),
     ...(spec.over ? { over: spec.over } : {}),
     seen: { foreground: toHex(foreground), background: toHex(surface) },
     ratio,
@@ -160,10 +166,14 @@ export function evaluatePair(spec: PairSpec): PairResult {
 export function describeFailure(result: PairResult): string {
   const alpha =
     result.alpha === 1 ? "" : ` at ${Math.round(result.alpha * 100)} %`;
+  const bgAlpha =
+    result.backgroundAlpha === undefined || result.backgroundAlpha === 1
+      ? ""
+      : ` at ${Math.round(result.backgroundAlpha * 100)} %`;
   const over = result.over
     ? ` over ${result.over.name} ${result.over.hex}`
     : "";
-  return `contrast ${result.id}: ${result.foreground.name} ${result.foreground.hex}${alpha} on ${result.background.name} ${result.background.hex}${over} is ${formatRatio(result.ratio, result.minimum)}:1, needs ${result.minimum}:1`;
+  return `contrast ${result.id}: ${result.foreground.name} ${result.foreground.hex}${alpha} on ${result.background.name} ${result.background.hex}${bgAlpha}${over} is ${formatRatio(result.ratio, result.minimum)}:1, needs ${result.minimum}:1`;
 }
 
 // ---------------------------------------------------------------------------------------------

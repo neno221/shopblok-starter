@@ -508,11 +508,12 @@ describe("ShippingEstimator", () => {
   });
 
   describe("sizes and long labels", () => {
-    it("makes the fields and the button at least 44 px high (D32)", () => {
+    it("uses Nova compact heights with 44 px hit areas (D32)", () => {
       setup("en", states("en").empty);
-      expect(country().className).toContain("h-11");
-      expect(postal().className).toContain("h-11");
-      expect(submit().className).toContain("min-h-11");
+      expect(country().className).toContain("h-8");
+      expect(postal().className).toContain("h-8");
+      expect(submit().className).toContain("min-h-8");
+      expect(submit().className).toContain("after:-inset-y-[7px]");
     });
 
     it("lays the two fields on one row from a container's width, and stacks them below it", () => {
@@ -523,11 +524,10 @@ describe("ShippingEstimator", () => {
       expect(container.querySelector("form")?.className).toContain("@container");
     });
 
-    it("uses the focus ring at full strength on the fields and the button", () => {
+    it("uses the Nova focus ring on the fields and the button", () => {
       setup("en", states("en").empty);
       const classes = `${country().className} ${postal().className} ${submit().className}`;
-      expect(classes).toContain("focus-visible:ring-ring");
-      expect(classes).not.toMatch(/ring-ring\/\d/);
+      expect(classes).toContain("focus-visible:ring-ring/50");
     });
 
     it.each(["de", "el"] as const)("lets the longest copy, in %s, wrap", (locale) => {

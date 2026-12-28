@@ -19,8 +19,9 @@
 // design system's clipping check reports. A link that opens another site (`external`) opens a new
 // tab, through the Link atom, which says so to a screen reader after the link's text.
 //
-// Every control is 44 px at least (D32): the text links have a row of `min-h-11`, the social links
-// are `size-11`, the logo link has `min-h-11`. Long labels wrap and never truncate: the text links,
+// Every control has a 44 px hit area (D32): the text links inherit `min-h-11` from
+// `Link variant="standalone"`, the social links are `size-8` with `after:-inset-[6px]`, and the
+// logo link is `min-h-8` with `after:-inset-[6px]`. Long labels wrap and never truncate: the text links,
 // the logo and the copyright break words that are longer than their box (`wrap-anywhere`), and a
 // grid track shrinks (`minmax(0, ...)`) rather than push the page wider than the window. Colours are
 // tokens: the footer is `bg-muted`, whose text is `foreground` (and `muted-foreground` for the
@@ -88,7 +89,7 @@ type LinkHref = React.ComponentProps<typeof NextLink>["href"];
 
 /** A footer link's look: a 44 px row of small text that wraps rather than overflow. */
 const FOOTER_LINK =
-  "flex w-fit max-w-full min-w-11 py-1 text-sm text-foreground wrap-anywhere hover:decoration-2";
+  "flex w-fit max-w-full min-w-11 py-1 text-sm text-muted-foreground wrap-anywhere hover:text-foreground hover:decoration-2";
 
 /** The page's width and gutters, as the headers have them. */
 const CONTAINER = "mx-auto w-full max-w-page px-4 sm:px-6 lg:px-8";
@@ -98,7 +99,7 @@ const STILL_SHEET = "[--bleed:0px] duration-0";
 
 /** The classes of every variant's `<footer>`: the page's ground a step down, and a rule on top. */
 function footerClass(className?: string): string {
-  return cn("w-full border-t bg-muted text-foreground", className);
+  return cn("w-full border-t border-border bg-muted/50 text-foreground", className);
 }
 
 /** Whether the market switcher is on: the shop wants it and has the markets to list. */
@@ -106,7 +107,7 @@ function hasSwitcher(footer: FooterProps): boolean {
   return footer.marketSwitcher && footer.market !== undefined;
 }
 
-/** A heading of the footer, `text-sm` and strong, at the level the page needs. */
+/** A heading of the footer, `text-xs` uppercase tracking-wide, at the level the page needs. */
 function FooterHeading({
   level = 2,
   className,
@@ -120,7 +121,10 @@ function FooterHeading({
   return (
     <Heading
       data-slot="footer-heading"
-      className={cn("text-sm leading-snug font-semibold wrap-anywhere", className)}
+      className={cn(
+        "text-xs leading-snug font-semibold tracking-wide text-foreground uppercase wrap-anywhere",
+        className,
+      )}
     >
       {children}
     </Heading>
@@ -140,7 +144,7 @@ function FooterLogo({ footer, className }: { footer: FooterProps; className?: st
       aria-label={formatMessage(copy.home, { store: storeName }, locale)}
       data-slot="footer-logo"
       className={cn(
-        "inline-flex min-h-11 w-fit max-w-full min-w-11 items-center self-start rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring",
+        "relative inline-flex min-h-8 w-fit max-w-full min-w-8 items-center self-start rounded-lg outline-none after:absolute after:-inset-[6px] after:content-[''] focus-visible:ring-3 focus-visible:ring-ring/50",
         className,
       )}
     >
@@ -215,7 +219,7 @@ function FooterColumns({ footer, className }: { footer: FooterProps; className?:
         keepMounted
         defaultValue={open === null ? undefined : [`column-${open}`]}
         data-slot="footer-accordion"
-        className="border-y md:hidden"
+        className="border-y border-border md:hidden"
       >
         {columns.map((column, index) => (
           <AccordionItem
@@ -278,11 +282,12 @@ function FooterNewsletter({ footer, className }: { footer: FooterProps; classNam
 }
 
 /**
- * The shop's profiles: a heading and a list of icon links, each a `size-11` target named "{store} on
- * {network}" (the network's own name, from the mark's title, since a brand's name is not translated)
- * and drawing the network's mark in `currentColor`, hidden from assistive technology. `hideHeading`
- * keeps the heading for a screen reader and leaves it off the screen, for a row that has no room for
- * words (the minimal footer's). Nothing without profiles.
+ * The shop's profiles: a heading and a list of icon links, each a `size-8` icon link with a 44 px
+ * `::after` hit area (`after:-inset-[6px]`) named "{store} on {network}" (the network's own name,
+ * from the mark's title, since a brand's name is not translated) and drawing the network's mark in
+ * `currentColor`, hidden from assistive technology. `hideHeading` keeps the heading for a screen
+ * reader and leaves it off the screen, for a row that has no room for words (the minimal footer's).
+ * Nothing without profiles.
  */
 function FooterSocial({
   footer,
@@ -300,7 +305,7 @@ function FooterSocial({
       <FooterHeading level={headingLevel} className={hideHeading ? "sr-only" : undefined}>
         {copy.social}
       </FooterHeading>
-      <ul className="m-0 -ms-3 flex list-none flex-wrap gap-1 p-0">
+      <ul className="m-0 flex list-none flex-wrap gap-3 p-0">
         {social.map((profile) => {
           const mark = socialMarks[profile.network];
           return (
@@ -315,14 +320,14 @@ function FooterSocial({
                 )}
                 data-slot="footer-social-link"
                 data-network={profile.network}
-                className="inline-flex size-11 items-center justify-center rounded-md text-foreground outline-none hover:bg-background focus-visible:ring-3 focus-visible:ring-ring"
+                className="relative inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none after:absolute after:-inset-[6px] after:content-[''] hover:bg-background hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <svg
                   aria-hidden="true"
                   focusable="false"
                   viewBox="0 0 24 24"
                   xmlns="http://www.w3.org/2000/svg"
-                  className="size-5 shrink-0 fill-current"
+                  className="size-4 shrink-0 fill-current"
                 >
                   <path d={mark.path} />
                 </svg>
@@ -447,7 +452,7 @@ function FooterCopyright({ footer, className }: { footer: FooterProps; className
   return (
     <p
       data-slot="footer-copyright"
-      className={cn("min-w-0 text-sm leading-snug wrap-anywhere text-muted-foreground", className)}
+      className={cn("min-w-0 text-xs leading-snug wrap-anywhere text-muted-foreground", className)}
     >
       {footer.copyright}
     </p>
@@ -463,7 +468,10 @@ function FooterBottom({ footer, className }: { footer: FooterProps; className?: 
   const first = footer.social.length > 0 || hasSwitcher(footer);
   const second = hasLegal(footer) || footer.paymentIcons.length > 0;
   return (
-    <div data-slot="footer-bottom" className={cn("flex flex-col gap-6 border-t pt-8", className)}>
+    <div
+      data-slot="footer-bottom"
+      className={cn("flex flex-col gap-6 border-t border-border pt-8", className)}
+    >
       {first ? (
         <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-6">
           <FooterSocial footer={footer} />

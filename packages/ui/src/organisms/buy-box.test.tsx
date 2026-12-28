@@ -909,23 +909,37 @@ describe("BuyBox: long labels", () => {
 });
 
 describe("BuyBox: the 44 px rule and the classes", () => {
-  it("gives every control the 44 px classes", () => {
+  it("gives every control a 44 px hit area via shadcn/ui base-nova sizes and ::after", () => {
     render(element("en", "ready", { reviewsHref: "#reviews" }));
-    expect(tokens(addButton())).toContain("min-h-12");
-    expect(tokens(screen.getByRole("link", { name: "128 reviews" }))).toContain("min-h-11");
-    expect(tokens(screen.getByRole("button", { name: "Increase quantity" }))).toContain("size-11");
-    expect(tokens(screen.getByRole("button", { name: "Decrease quantity" }))).toContain("size-11");
-    expect(tokens(quantityInput())).toContain("h-11");
+    expect(tokens(addButton())).toEqual(
+      expect.arrayContaining(["relative", "min-h-9", "after:absolute", "after:-inset-y-[5px]"]),
+    );
+    expect(tokens(screen.getByRole("link", { name: "128 reviews" }))).toEqual(
+      expect.arrayContaining(["relative", "min-h-7", "after:absolute", "after:-inset-y-[9px]"]),
+    );
+    for (const name of ["Increase quantity", "Decrease quantity"]) {
+      expect(tokens(screen.getByRole("button", { name }))).toEqual(
+        expect.arrayContaining(["relative", "w-8", "after:absolute", "after:-inset-y-[6px]"]),
+      );
+    }
+    expect(tokens(quantityInput())).toContain("h-full");
+    expect(tokens(quantityInput().parentElement)).toContain("h-8");
     for (const radio of screen.getAllByRole("radio")) {
       const own = tokens(radio);
-      expect(own.includes("size-11") || own.includes("min-h-11")).toBe(true);
+      expect(own).toContain("relative");
+      expect(own).toContain("after:absolute");
+      expect(
+        (own.includes("size-7") && own.includes("after:-inset-[9px]")) ||
+          (own.includes("min-h-9") && own.includes("after:-inset-y-[5px]")),
+      ).toBe(true);
     }
   });
 
-  it("styles the held button so that it looks held, and does not light up on hover", () => {
+  it("styles the held button so that it looks held, stays clickable, and does not light up on hover", () => {
     render(element("en", "empty"));
     expect(tokens(addButton())).toEqual(
       expect.arrayContaining([
+        "aria-disabled:pointer-events-auto",
         "aria-disabled:cursor-not-allowed",
         "aria-disabled:opacity-60",
         "aria-disabled:hover:bg-primary",

@@ -270,14 +270,21 @@ describe("Pagination", () => {
     );
   });
 
-  it("makes every link at least 44 × 44 px (D32)", () => {
+  it("uses compact Nova min-h-8 min-w-8 rounded-lg links with 44 px vertical hit areas", () => {
     const { container } = setup(10, 20);
     for (const link of container.querySelectorAll("a")) {
-      expect(link.className).toContain("min-h-11");
-      expect(link.className).toContain("min-w-11");
+      expect(link.className).toContain("min-h-8");
+      expect(link.className).toContain("after:-inset-y-[7px]");
+      expect(link.className).toContain("rounded-lg");
+      if (link.hasAttribute("rel")) {
+        expect(link.className).toContain("min-w-11");
+      } else {
+        expect(link.className).toContain("min-w-8");
+        expect(link.className).toContain("tabular-nums");
+      }
     }
     for (const ellipsis of container.querySelectorAll("[data-slot=pagination-ellipsis]")) {
-      expect(ellipsis.className).toContain("size-11");
+      expect(ellipsis.className).toContain("size-8");
     }
   });
 
@@ -341,8 +348,8 @@ describe("Pagination", () => {
   it("lets a big page number widen its link instead of cutting it", () => {
     setup(1500, 2000);
     const link = screen.getByRole("link", { name: "Page 1,500 of 2,000" });
-    expect(link.className).toContain("min-w-11");
-    expect(link.className).not.toContain("size-11");
+    expect(link.className).toContain("min-w-8");
+    expect(link.className).not.toContain("size-8");
     expect(link.className).not.toMatch(CLIPPING_CLASSES);
   });
 
@@ -387,12 +394,12 @@ describe("Pagination", () => {
     expect(nav.className).toContain("justify-center");
   });
 
-  it("draws no dark variant and no tinted ring", () => {
+  it("draws no dark variant and uses the Nova focus-visible:ring-ring/50 ring", () => {
     setup(10, 20);
     const classes = [...document.querySelectorAll("[class]")]
       .map((element) => element.getAttribute("class"))
       .join(" ");
     expect(classes).not.toMatch(/(?:^|[\s:])dark:/);
-    expect(classes).not.toMatch(/ring-[a-z-]+\/\d/);
+    expect(classes).toContain("focus-visible:ring-ring/50");
   });
 });

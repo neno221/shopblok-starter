@@ -109,7 +109,9 @@ function FilterDrawerClient({
     <Sheet open={open} onOpenChange={changeOpen} modal={modal ?? true}>
       <SheetTrigger
         data-slot="filter-drawer-trigger"
-        render={<Button variant="outline" className={cn("max-w-full", triggerClassName)} />}
+        render={
+          <Button variant="outline" size="default" className={cn("max-w-full", triggerClassName)} />
+        }
       >
         <Icon icon={SlidersHorizontalIcon} />
         {/* One box for the name and the sentence after it, so the name reads "Filters, 2 filters chosen". */}
@@ -120,9 +122,10 @@ function FilterDrawerClient({
         {chosen === undefined ? null : (
           <Badge
             variant="secondary"
+            size="sm"
             data-slot="filter-drawer-count"
             aria-hidden="true"
-            className="min-w-5"
+            className="min-h-5 px-1.5 text-[0.625rem] leading-none tabular-nums"
           >
             {chosen.badge}
           </Badge>
@@ -130,23 +133,26 @@ function FilterDrawerClient({
       </SheetTrigger>
       <SheetContent
         side="inline-start"
+        inset
         showCloseButton={false}
         keepMounted={sent}
         data-slot="filter-drawer"
         initialFocus={defaultOpen === true ? takesFocusWhenOpenedByAReader : undefined}
         className={cn(
-          "gap-0 motion-reduce:transition-none data-[side=inline-start]:w-[90%] data-[side=inline-start]:sm:max-w-md",
+          "gap-0 overflow-hidden bg-card motion-reduce:transition-none data-[side=inline-start]:w-[90%] data-[side=inline-start]:sm:max-w-md",
           popupClassName,
         )}
       >
         <div
           data-slot="filter-drawer-header"
-          className="flex shrink-0 items-center justify-between gap-2 border-b py-2 ps-4 pe-2"
+          className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card py-2.5 ps-4 pe-2"
         >
-          <SheetTitle className="min-w-0 text-base wrap-anywhere">{copy.title}</SheetTitle>
+          <SheetTitle className="min-w-0 text-sm font-semibold tracking-tight wrap-anywhere">
+            {copy.title}
+          </SheetTitle>
           <SheetClose
             data-slot="filter-drawer-close"
-            render={<Button variant="ghost" size="icon" className="shrink-0" />}
+            render={<Button variant="ghost" size="icon-sm" className="shrink-0" />}
           >
             <Icon icon={XIcon} />
             <span className="sr-only">{copy.close}</span>
@@ -164,13 +170,13 @@ function FilterDrawerClient({
         >
           <div
             data-slot="filter-drawer-body"
-            className="min-h-0 flex-1 [contain:paint] overflow-y-auto overscroll-contain px-4"
+            className="min-h-0 flex-1 [contain:paint] overflow-y-auto overscroll-contain bg-card px-4"
           >
             {fields}
           </div>
           <div
             data-slot="filter-drawer-foot"
-            className="flex shrink-0 flex-wrap gap-2 border-t bg-popover p-4"
+            className="flex shrink-0 flex-wrap gap-2 border-t border-border bg-muted/50 p-3"
           >
             {clearHref === undefined ? null : (
               <NextLink
@@ -179,7 +185,7 @@ function FilterDrawerClient({
                 data-slot="filter-drawer-clear"
                 onClick={() => changeOpen(false)}
                 className={cn(
-                  buttonVariants({ variant: "outline" }),
+                  buttonVariants({ variant: "outline", size: "default" }),
                   "max-w-full min-w-0 flex-1 basis-32",
                 )}
               >
@@ -188,6 +194,7 @@ function FilterDrawerClient({
             )}
             <Button
               type="submit"
+              size="default"
               data-slot="filter-drawer-submit"
               className="max-w-full min-w-0 flex-[2] basis-40"
             >

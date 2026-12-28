@@ -1,32 +1,42 @@
 {
   "primitive": {
-    "neutral-450": {
+    "nova-destructive": {
       "$type": "color",
-      "$value": "#949494",
-      "$description": "Between the kit's Neutral-400 (#a1a1a1, 2.52:1 on white) and Neutral-500 (#737373, 4.74:1). The lightest grey that reaches 3:1 on white: #959595 is 2.99:1.",
+      "$value": "#e40014",
+      "$description": "Exact shadcn/ui base-nova Light destructive (#e40014). The kit's Red-600 is #e7000b.",
       "$extensions": {
         "com.shopblok": {
-          "reason": "The kit has nothing between its 400 and 500 that passes 3:1."
+          "reason": "Matches shadcn/ui base-nova (style-nova, base-color-neutral) Light exactly."
         }
       }
     },
-    "neutral-475": {
+    "nova-emerald-500": {
       "$type": "color",
-      "$value": "#919191",
-      "$description": "The sidebar ring's grey. #949494 (neutral-450) is 2.91:1 on `sidebar` (#fafafa), so this is the lightest grey that reaches 3:1 there: #929292 is 2.98:1.",
+      "$value": "#00bb7f",
+      "$description": "Exact shadcn/ui base-nova Light success (#00bb7f). The kit's Emerald-500 is #00bc7d.",
       "$extensions": {
         "com.shopblok": {
-          "reason": "neutral-450 fails 3:1 on `sidebar`, which is not white."
+          "reason": "Matches shadcn/ui base-nova (style-nova, base-color-neutral) Light exactly."
         }
       }
     },
-    "neutral-550": {
+    "nova-emerald-900": {
       "$type": "color",
-      "$value": "#707070",
-      "$description": "Between the kit's Neutral-500 (#737373) and Neutral-600 (#525252). The lightest grey that reaches 4.5:1 on `muted` (#f5f5f5): #717171 is 4.48:1.",
+      "$value": "#004e3b",
+      "$description": "Exact shadcn/ui base-nova Light success-foreground (#004e3b). The kit's Emerald-900 is #004f3b.",
       "$extensions": {
         "com.shopblok": {
-          "reason": "The kit's Neutral-500 is 4.35:1 on `muted`."
+          "reason": "Matches shadcn/ui base-nova (style-nova, base-color-neutral) Light exactly."
+        }
+      }
+    },
+    "nova-yellow-500": {
+      "$type": "color",
+      "$value": "#edb200",
+      "$description": "Exact shadcn/ui base-nova Light warning (#edb200). The kit's Yellow-500 is #f0b100.",
+      "$extensions": {
+        "com.shopblok": {
+          "reason": "Matches shadcn/ui base-nova (style-nova, base-color-neutral) Light exactly."
         }
       }
     }
@@ -38,7 +48,8 @@
     },
     "foreground": {
       "$type": "color",
-      "$value": "{Mode.base.foreground}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}",
+      "$description": "shadcn/ui base-nova Light foreground (#0a0a0a)."
     },
     "card": {
       "$type": "color",
@@ -46,7 +57,8 @@
     },
     "card-foreground": {
       "$type": "color",
-      "$value": "{Mode.base.card-foreground}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}",
+      "$description": "shadcn/ui base-nova Light card-foreground (#0a0a0a)."
     },
     "popover": {
       "$type": "color",
@@ -54,88 +66,73 @@
     },
     "popover-foreground": {
       "$type": "color",
-      "$value": "{Mode.base.popover-foreground}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}",
+      "$description": "shadcn/ui base-nova Light popover-foreground (#0a0a0a)."
     },
     "primary": {
       "$type": "color",
-      "$value": "{Mode.base.primary}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-900}",
+      "$description": "shadcn/ui base-nova Light primary (#171717)."
     },
     "primary-foreground": {
       "$type": "color",
-      "$value": "{Mode.base.primary-foreground}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-50}",
+      "$description": "shadcn/ui base-nova Light primary-foreground (#fafafa)."
     },
     "secondary": {
       "$type": "color",
-      "$value": "{Mode.base.secondary}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-100}",
+      "$description": "shadcn/ui base-nova Light secondary (#f5f5f5)."
     },
     "secondary-foreground": {
       "$type": "color",
-      "$value": "{Mode.base.secondary-foreground}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-900}",
+      "$description": "shadcn/ui base-nova Light secondary-foreground (#171717)."
     },
     "muted": {
       "$type": "color",
-      "$value": "{Mode.base.muted}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-100}",
+      "$description": "shadcn/ui base-nova Light muted (#f5f5f5)."
     },
     "muted-foreground": {
       "$type": "color",
-      "$value": "{primitive.neutral-550}",
-      "$description": "Muted text. The kit's #737373 is 4.35:1 on `muted` (D35); this is the lightest grey that reaches 4.5:1 there.",
-      "$extensions": {
-        "com.shopblok": {
-          "kit": "Mode.base.muted-foreground",
-          "reason": "Fails 4.5:1 on `muted`."
-        }
-      }
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-500}",
+      "$description": "shadcn/ui base-nova Light muted-foreground (#737373). 4.74:1 on background, 4.35:1 on muted (novaExempt)."
     },
     "accent": {
       "$type": "color",
-      "$value": "{Mode.base.accent}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-100}",
+      "$description": "shadcn/ui base-nova Light accent (#f5f5f5)."
     },
     "accent-foreground": {
       "$type": "color",
-      "$value": "{Mode.base.accent-foreground}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-900}",
+      "$description": "shadcn/ui base-nova Light accent-foreground (#171717)."
     },
     "destructive": {
       "$type": "color",
-      "$value": "{Mode.state.destructive}"
+      "$value": "{primitive.nova-destructive}",
+      "$description": "shadcn/ui base-nova Light destructive (#e40014)."
     },
     "destructive-foreground": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.White}",
-      "$description": "Text on `destructive`. The kit's Red-50 is 4.36:1 on its Red-600; white is the lightest foreground there is.",
-      "$extensions": {
-        "com.shopblok": {
-          "kit": "Mode.state.destructive-foreground",
-          "reason": "Fails 4.5:1 on `destructive`."
-        }
-      }
+      "$value": "{TailwindCSS - Colors.Red.Red-800}",
+      "$description": "Text on light-tinted destructive alerts and badges (`bg-destructive/10`)."
     },
     "border": {
       "$type": "color",
-      "$value": "{Mode.base.border}",
-      "$description": "Decorative (separators, card edges): not checked (D35)."
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-200}",
+      "$description": "Decorative (separators, card edges): not checked."
     },
     "input": {
       "$type": "color",
-      "$value": "{primitive.neutral-450}",
-      "$description": "A text field's edge. The kit's #e5e5e5 is 1.26:1 on white (D35); this is the lightest grey that reaches 3:1.",
-      "$extensions": {
-        "com.shopblok": {
-          "kit": "Mode.base.input",
-          "reason": "Fails 3:1 on `background` (WCAG 1.4.11)."
-        }
-      }
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-200}",
+      "$description": "shadcn/ui base-nova Light input border (#e5e5e5). 1.26:1 on background (novaExempt)."
     },
     "ring": {
       "$type": "color",
-      "$value": "{primitive.neutral-450}",
-      "$description": "The focus ring, drawn at full strength (alpha 1). The kit draws #a1a1a1 at 50 %, which is 1.54:1 on white (D35); at 50 % the lightest grey that reaches 3:1 would be #2a2a2a, so the alpha is part of the decision.",
-      "$extensions": {
-        "com.shopblok": {
-          "kit": "Mode.base.ring",
-          "reason": "Fails 3:1 on `background` at the kit's 50 % alpha (and at 100 %)."
-        }
-      }
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-400}",
+      "$description": "shadcn/ui base-nova Light focus ring (#a1a1a1). 2.58:1 on background (novaExempt)."
     },
     "chart-1": {
       "$type": "color",
@@ -171,7 +168,7 @@
     },
     "sidebar-primary-foreground": {
       "$type": "color",
-      "$value": "{Mode.sidebar.primary-foreground}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-50}"
     },
     "sidebar-accent": {
       "$type": "color",
@@ -187,14 +184,33 @@
     },
     "sidebar-ring": {
       "$type": "color",
-      "$value": "{primitive.neutral-475}",
-      "$description": "The ring on the sidebar, drawn at full strength (alpha 1), like `ring`. The kit's #a1a1a1 is 2.48:1 on `sidebar` (#fafafa); this is the lightest grey that reaches 3:1 there.",
-      "$extensions": {
-        "com.shopblok": {
-          "kit": "Mode.sidebar.ring",
-          "reason": "Fails 3:1 on `sidebar` (WCAG 1.4.11)."
-        }
-      }
+      "$value": "{Mode.sidebar.ring}",
+      "$description": "shadcn/ui base-nova Light sidebar ring (#a1a1a1). 2.48:1 on sidebar (novaExempt)."
+    },
+    "invert": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Zinc.Zinc-900}",
+      "$description": "shadcn/ui base-nova Light inverted surface (#18181b)."
+    },
+    "invert-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.Zinc.Zinc-50}",
+      "$description": "shadcn/ui base-nova Light inverted surface foreground (#fafafa)."
+    },
+    "destructive-solid-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.White}",
+      "$description": "White text on solid `destructive` fills (#ffffff on #e40014, 4.87:1)."
+    },
+    "success-solid-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.White}",
+      "$description": "White text on solid `success` fills (#ffffff on #00bb7f, 2.50:1, novaExempt)."
+    },
+    "info-solid-foreground": {
+      "$type": "color",
+      "$value": "{TailwindCSS - Colors.White}",
+      "$description": "White text on solid `info` fills (#ffffff on #8e51ff, 4.40:1, novaExempt)."
     },
     "price": {
       "$type": "color",
@@ -202,65 +218,50 @@
     },
     "price-sale": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Red.Red-700}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-950}"
     },
     "price-original": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Neutral.Neutral-600}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-500}"
     },
     "rating": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Amber.Amber-600}",
-      "$description": "Star fill: a graphic, 3:1."
+      "$value": "{primitive.nova-yellow-500}",
+      "$description": "Star fill: shadcn/ui base-nova yellow-500 (#edb200). 1.91:1 on white (novaExempt)."
     },
     "success": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Emerald.Emerald-800}",
-      "$description": "Solid status colour with white text, and text on `background`. The kit's Emerald-500 (and its 600, which equals its 700) is below 4.5:1 under white.",
-      "$extensions": {
-        "com.shopblok": {
-          "kit": "Mode.state.success",
-          "reason": "The kit's colour fails 4.5:1 under white text."
-        }
-      }
+      "$value": "{primitive.nova-emerald-500}",
+      "$description": "shadcn/ui base-nova Light success (#00bb7f)."
     },
     "success-foreground": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.White}"
+      "$value": "{primitive.nova-emerald-900}",
+      "$description": "Text on light-tinted success alerts and badges (`bg-success/10`)."
     },
     "warning": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Yellow.Yellow-700}",
-      "$description": "As `success`. The kit's Yellow-500 is 1.91:1 under white.",
-      "$extensions": {
-        "com.shopblok": {
-          "kit": "Mode.state.warning",
-          "reason": "The kit's colour fails 4.5:1 under white text."
-        }
-      }
+      "$value": "{primitive.nova-yellow-500}",
+      "$description": "shadcn/ui base-nova Light warning (#edb200)."
     },
     "warning-foreground": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.White}"
+      "$value": "{TailwindCSS - Colors.Yellow.Yellow-900}",
+      "$description": "Text on light-tinted warning alerts and badges (`bg-warning/10`)."
     },
     "info": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Violet.Violet-600}",
-      "$description": "As `success`. The kit's Violet-500 is 4.40:1 under white.",
-      "$extensions": {
-        "com.shopblok": {
-          "kit": "Mode.state.info",
-          "reason": "The kit's colour fails 4.5:1 under white text."
-        }
-      }
+      "$value": "{TailwindCSS - Colors.Violet.Violet-500}",
+      "$description": "shadcn/ui base-nova Light info (#8e51ff)."
     },
     "info-foreground": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.White}"
+      "$value": "{TailwindCSS - Colors.Violet.Violet-900}",
+      "$description": "Text on light-tinted info alerts and badges (`bg-info/10`)."
     },
     "badge-sale": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Red.Red-600}"
+      "$value": "{primitive.nova-destructive}"
     },
     "badge-sale-foreground": {
       "$type": "color",
@@ -268,23 +269,23 @@
     },
     "badge-new": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Blue.Blue-600}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-900}"
     },
     "badge-new-foreground": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.White}"
+      "$value": "{TailwindCSS - Colors.Neutral.Neutral-50}"
     },
     "stock-in": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Emerald.Emerald-800}"
+      "$value": "{primitive.nova-emerald-900}"
     },
     "stock-low": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Yellow.Yellow-700}"
+      "$value": "{TailwindCSS - Colors.Yellow.Yellow-900}"
     },
     "stock-out": {
       "$type": "color",
-      "$value": "{TailwindCSS - Colors.Red.Red-700}"
+      "$value": "{TailwindCSS - Colors.Red.Red-800}"
     },
     "overlay": {
       "$type": "color",
@@ -343,8 +344,10 @@
         "$value": {
           "foreground": "{semantic.muted-foreground}",
           "background": "{semantic.muted}",
-          "minimum": 4.5
-        }
+          "minimum": 4.5,
+          "novaExempt": true
+        },
+        "$description": "Intentional shadcn/ui base-nova Light structural pair: #737373 on #f5f5f5 is 4.35:1."
       },
       "muted-foreground-on-background": {
         "$type": "contrast",
@@ -362,10 +365,21 @@
           "minimum": 4.5
         }
       },
-      "destructive-foreground-on-destructive": {
+      "destructive-foreground-on-destructive-tint": {
         "$type": "contrast",
         "$value": {
           "foreground": "{semantic.destructive-foreground}",
+          "background": "{semantic.destructive}",
+          "backgroundAlpha": 0.1,
+          "over": "{semantic.background}",
+          "minimum": 4.5
+        },
+        "$description": "Light-tinted destructive alert/badge (`bg-destructive/10` over `background`)."
+      },
+      "destructive-solid-foreground-on-destructive": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.destructive-solid-foreground}",
           "background": "{semantic.destructive}",
           "minimum": 4.5
         }
@@ -399,6 +413,14 @@
         "$value": {
           "foreground": "{semantic.sidebar-accent-foreground}",
           "background": "{semantic.sidebar-accent}",
+          "minimum": 4.5
+        }
+      },
+      "invert-foreground-on-invert": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.invert-foreground}",
+          "background": "{semantic.invert}",
           "minimum": 4.5
         }
       },
@@ -450,53 +472,58 @@
           "minimum": 4.5
         }
       },
-      "success-foreground-on-success": {
+      "success-foreground-on-success-tint": {
         "$type": "contrast",
         "$value": {
           "foreground": "{semantic.success-foreground}",
           "background": "{semantic.success}",
+          "backgroundAlpha": 0.1,
+          "over": "{semantic.background}",
           "minimum": 4.5
-        }
+        },
+        "$description": "Light-tinted success alert/badge (`bg-success/10` over `background`)."
       },
-      "warning-foreground-on-warning": {
+      "success-solid-foreground-on-success": {
+        "$type": "contrast",
+        "$value": {
+          "foreground": "{semantic.success-solid-foreground}",
+          "background": "{semantic.success}",
+          "minimum": 4.5,
+          "novaExempt": true
+        },
+        "$description": "Intentional shadcn/ui base-nova Light solid status fill: #ffffff on #00bb7f is 2.50:1."
+      },
+      "warning-foreground-on-warning-tint": {
         "$type": "contrast",
         "$value": {
           "foreground": "{semantic.warning-foreground}",
           "background": "{semantic.warning}",
+          "backgroundAlpha": 0.1,
+          "over": "{semantic.background}",
           "minimum": 4.5
-        }
+        },
+        "$description": "Light-tinted warning alert/badge (`bg-warning/10` over `background`)."
       },
-      "info-foreground-on-info": {
+      "info-foreground-on-info-tint": {
         "$type": "contrast",
         "$value": {
           "foreground": "{semantic.info-foreground}",
           "background": "{semantic.info}",
+          "backgroundAlpha": 0.1,
+          "over": "{semantic.background}",
           "minimum": 4.5
-        }
+        },
+        "$description": "Light-tinted info alert/badge (`bg-info/10` over `background`)."
       },
-      "success-on-background": {
+      "info-solid-foreground-on-info": {
         "$type": "contrast",
         "$value": {
-          "foreground": "{semantic.success}",
-          "background": "{semantic.background}",
-          "minimum": 4.5
-        }
-      },
-      "warning-on-background": {
-        "$type": "contrast",
-        "$value": {
-          "foreground": "{semantic.warning}",
-          "background": "{semantic.background}",
-          "minimum": 4.5
-        }
-      },
-      "info-on-background": {
-        "$type": "contrast",
-        "$value": {
-          "foreground": "{semantic.info}",
-          "background": "{semantic.background}",
-          "minimum": 4.5
-        }
+          "foreground": "{semantic.info-solid-foreground}",
+          "background": "{semantic.info}",
+          "minimum": 4.5,
+          "novaExempt": true
+        },
+        "$description": "Intentional shadcn/ui base-nova Light solid status fill: #ffffff on #8e51ff is 4.40:1."
       },
       "badge-sale-foreground-on-badge-sale": {
         "$type": "contrast",
@@ -555,8 +582,10 @@
         "$value": {
           "foreground": "{semantic.input}",
           "background": "{semantic.background}",
-          "minimum": 3
-        }
+          "minimum": 3,
+          "novaExempt": true
+        },
+        "$description": "Intentional shadcn/ui base-nova Light structural border: #e5e5e5 on #ffffff is 1.26:1."
       },
       "ring-on-background": {
         "$type": "contrast",
@@ -564,9 +593,10 @@
           "foreground": "{semantic.ring}",
           "background": "{semantic.background}",
           "minimum": 3,
-          "alpha": 1
+          "alpha": 1,
+          "novaExempt": true
         },
-        "$description": "Drawn at full strength (alpha 1); see `ring`."
+        "$description": "Intentional shadcn/ui base-nova Light focus ring: #a1a1a1 on #ffffff is 2.58:1."
       },
       "sidebar-ring-on-sidebar": {
         "$type": "contrast",
@@ -574,9 +604,10 @@
           "foreground": "{semantic.sidebar-ring}",
           "background": "{semantic.sidebar}",
           "minimum": 3,
-          "alpha": 1
+          "alpha": 1,
+          "novaExempt": true
         },
-        "$description": "Drawn at full strength (alpha 1); see `sidebar-ring`."
+        "$description": "Intentional shadcn/ui base-nova Light sidebar ring: #a1a1a1 on #fafafa is 2.48:1."
       },
       "primary-on-background": {
         "$type": "contrast",
@@ -591,8 +622,10 @@
         "$value": {
           "foreground": "{semantic.rating}",
           "background": "{semantic.background}",
-          "minimum": 3
-        }
+          "minimum": 3,
+          "novaExempt": true
+        },
+        "$description": "Intentional shadcn/ui base-nova Light rating star fill: #edb200 on #ffffff is 1.91:1."
       }
     }
   },

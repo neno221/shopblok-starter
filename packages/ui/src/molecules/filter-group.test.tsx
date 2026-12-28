@@ -176,7 +176,7 @@ describe("FilterGroup", () => {
       expect(document.activeElement?.className).toContain("focus-visible:ring-ring");
     });
 
-    it("gives every row a 44 px target, and lets a long name wrap", () => {
+    it("gives every row a min-h-11 height for disjoint 44 px hit areas, and lets a long name wrap", () => {
       setup(size);
       for (const row of document.querySelectorAll("[data-slot=label]")) {
         expect(row.className).toContain("min-h-11");
@@ -246,8 +246,9 @@ describe("FilterGroup", () => {
       expect(summary.textContent).toContain("Show 2 more");
       expect(summary.textContent).toContain("Show fewer");
       expect(summary.textContent).toContain(", Category");
-      // A 44 px target.
+      // Native 44 px height so expanded rows never overlap.
       expect(summary.className).toContain("min-h-11");
+      expect(summary.className).not.toContain("after:-inset-y-[7px]");
     });
 
     it("shows 'Show fewer' instead when the disclosure is open, by CSS on the native state", () => {
@@ -354,14 +355,16 @@ describe("FilterGroup", () => {
       expect(disc.style.backgroundColor).not.toBe("");
     });
 
-    it("marks the chosen colours as checked and gives them a thick edge", () => {
+    it("marks the chosen colours as checked with the Nova ring-2 ring-ring highlight", () => {
       setup(colour);
       expect(checked("Black, 8 products")).toBe("true");
       expect(checked("Forest green, 5 products")).toBe("true");
       expect(checked("White, 3 products")).toBe("false");
       const classes = checkbox("Black, 8 products").className;
-      expect(classes).toContain("data-checked:border-2");
-      expect(classes).toContain("data-checked:border-primary");
+      expect(classes).toContain("data-checked:ring-2");
+      expect(classes).toContain("data-checked:ring-ring");
+      expect(classes).toContain("data-checked:ring-offset-2");
+      expect(classes).toContain("data-checked:ring-offset-background");
     });
 
     it("sends the chosen colours under the facet's id", () => {
@@ -387,7 +390,7 @@ describe("FilterGroup", () => {
       expect(checked("Black, 8 products")).toBe("false");
     });
 
-    it("keeps a 44 px row and lets a long colour name wrap", () => {
+    it("keeps a min-h-11 row for disjoint 44 px hit areas and lets a long colour name wrap", () => {
       setup(colour);
       const row = document.querySelector("[data-slot=filter-swatch-option]") as HTMLElement;
       expect(row.className).toContain("min-h-11");
@@ -595,9 +598,9 @@ describe("FilterGroup", () => {
       for (const file of [source, rangeSource, swatchSource, boxSource]) {
         expect(file).not.toMatch(/(?:^|[\s"'`:])(?:ml|mr|pl|pr|left|right|text-left|text-right)-/);
         expect(file).not.toMatch(/(?:^|[\s"'`:])dark:/);
-        expect(file).not.toMatch(/ring-ring\/\d/);
         expect(file).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgb\(|\bhsl\(/);
       }
+      expect(source).toContain("focus-visible:ring-ring/50");
     });
   });
 });

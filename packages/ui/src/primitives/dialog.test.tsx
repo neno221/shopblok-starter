@@ -45,12 +45,13 @@ function Example({
 const popup = () => document.querySelector<HTMLElement>("[data-slot=dialog-content]");
 
 describe("Dialog", () => {
-  it("draws the overlay token on the modal layer, with no black or white", async () => {
+  it("draws the Nova backdrop on the modal layer, with no black or white", async () => {
     const user = userEvent.setup();
     render(<Example />);
     await user.click(screen.getByRole("button", { name: "Open" }));
     const overlay = document.querySelector("[data-slot=dialog-overlay]");
-    expect(overlay?.className).toContain("bg-overlay");
+    expect(overlay?.className).toContain("bg-foreground/10");
+    expect(overlay?.className).toContain("backdrop-blur-xs");
     expect(overlay?.className).toContain("z-(--z-modal)");
     expect(overlay?.className).not.toMatch(/bg-(?:black|white)/);
     expect(popup()?.className).toContain("z-(--z-modal)");
@@ -66,12 +67,14 @@ describe("Dialog", () => {
     expect(popup()?.className).not.toMatch(/(?:^|\s)(?:left|right)-/);
   });
 
-  it("names its close button with the closeLabel prop, at 44 px (D32)", async () => {
+  it("names its close button with the closeLabel prop, Nova icon-sm with 44 px hit area (D32)", async () => {
     const user = userEvent.setup();
     render(<Example closeLabel="Fermer" />);
     await user.click(screen.getByRole("button", { name: "Open" }));
     const close = await screen.findByRole("button", { name: "Fermer" });
-    expect(close.className).toContain("size-11");
+    expect(close.className).toContain("size-7");
+    expect(close.className).toContain("rounded-md");
+    expect(close.className).toContain("after:-inset-[9px]");
     expect(close.className).toContain("end-2");
     expect(close.getAttribute("data-slot")).toBe("dialog-close");
     // No English is left behind in the markup.

@@ -1,10 +1,11 @@
 // Vendored from shadcn/ui (`shadcn add dialog`, CLI 4.21.4, style base-vega), 2026-10-17. MIT, see
-// packages/ui/NOTICE.md. Edited (SETUP.md, "Primitives (T31)"): the backdrop is the `overlay`
-// token, and backdrop and popup sit on the `--z-modal` layer; the close buttons are 44 px (Button
-// size `icon`) and their text is a required `closeLabel`, not English; the popup is centred with
-// `inset-x-0 mx-auto`, which works in either direction, and scrolls when it is taller than the
-// screen; the title wraps (`leading-snug`); the portal goes to `usePortalContainer()` (D45);
-// logical properties; light only (no `dark:`).
+// packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): the backdrop is
+// `bg-foreground/10 backdrop-blur-xs`, and backdrop and popup sit on the `--z-modal` layer; the
+// close button matches Nova `icon-sm` (`size-7 rounded-md`) with a 44 px hit area (`after:-inset-[9px]`,
+// D32) and a required `closeLabel`, not English; the popup is centred with `inset-x-0 mx-auto`,
+// which works in either direction, and scrolls when it is taller than the screen; the title wraps
+// (`leading-snug`); the portal goes to `usePortalContainer()` (D45); logical properties; light only
+// (no `dark:`).
 // A client component: Base UI's Dialog keeps the open state, moves focus and takes function props
 // (`onOpenChange`, `render`) that only a client module can receive.
 "use client";
@@ -43,7 +44,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-(--z-modal) bg-overlay duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-(--z-modal) bg-foreground/10 backdrop-blur-xs duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className,
       )}
       {...props}
@@ -64,7 +65,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed inset-x-0 top-1/2 z-(--z-modal) mx-auto grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-y-1/2 gap-6 overflow-y-auto rounded-xl bg-popover p-6 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed inset-x-0 top-1/2 z-(--z-modal) mx-auto grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className,
         )}
         {...props}
@@ -73,7 +74,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            render={<Button variant="ghost" className="absolute end-2 top-2" size="icon" />}
+            render={<Button variant="ghost" size="icon-sm" className="absolute end-2 top-2" />}
           >
             <XIcon aria-hidden="true" />
             <span className="sr-only">{closeLabel}</span>

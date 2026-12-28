@@ -16,7 +16,7 @@ function ProductDetailGrid(props: ProductDetailTemplateProps) {
   const { breadcrumbs, gallery, copy } = props;
   return (
     <DetailRoot member="grid" {...props}>
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-5 md:gap-6">
         <Breadcrumbs {...breadcrumbs} copy={copy.breadcrumbs} />
         <div className="grid min-w-0 gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
           <div data-slot="product-detail-gallery" className="min-w-0">

@@ -81,7 +81,7 @@ describe("DropdownMenu", () => {
     expect(popup()?.className).toContain("bg-popover");
   });
 
-  it("has items, checkbox items, radio items and a submenu trigger at least 44 px tall (D32)", async () => {
+  it("has items, checkbox items, radio items and a submenu trigger at Nova min-h-8", async () => {
     const user = userEvent.setup();
     render(<Example />);
     await user.click(screen.getByRole("button", { name: "Open" }));
@@ -93,7 +93,7 @@ describe("DropdownMenu", () => {
       screen.getByRole("menuitem", { name: "More" }),
       screen.getByRole("menuitem", { name: "Sign out" }),
     ];
-    for (const control of controls) expect(control.className).toContain("min-h-11");
+    for (const control of controls) expect(control.className).toContain("min-h-8");
   });
 
   it("takes only logical sides (a type error, checked by tsc)", () => {
@@ -167,16 +167,18 @@ describe("DropdownMenu", () => {
     ).toBe(true);
   });
 
-  it("draws a highlighted destructive item solid (4.77:1), not as the kit's 10 % tint (4.01:1)", async () => {
+  it("draws a highlighted destructive item with Nova tinted focus (bg-destructive/10, text-destructive-foreground)", async () => {
     const user = userEvent.setup();
     render(<Example />);
     await user.click(screen.getByRole("button", { name: "Open" }));
     const item = await screen.findByRole("menuitem", { name: "Sign out" });
-    expect(item.className).toContain("data-[variant=destructive]:focus:bg-destructive ");
+    expect(item.className).toContain("data-[variant=destructive]:focus:bg-destructive/10");
+    expect(item.className).toContain("data-[variant=destructive]:focus:text-destructive-foreground");
     expect(item.className).toContain(
-      "data-[variant=destructive]:focus:text-destructive-foreground",
+      "data-[variant=destructive]:focus:*:[svg]:text-destructive-foreground",
     );
-    expect(item.className).not.toMatch(/bg-destructive\/\d/);
+    expect(item.className).not.toContain("data-[variant=destructive]:focus:text-destructive ");
+    expect(item.className).not.toContain("data-[variant=destructive]:focus:bg-destructive ");
   });
 
   it.each(longLabels)("lets a long %s label wrap", async (_l, strings) => {
@@ -187,7 +189,7 @@ describe("DropdownMenu", () => {
       name: new RegExp(strings.action.slice(0, 12)),
     });
     expect(item.className).not.toMatch(CLIPPING_CLASSES);
-    expect(item.className).toContain("min-h-11");
+    expect(item.className).toContain("min-h-8");
   });
 
   it("opens from the keyboard, moves with the arrows and picks with Enter; focus returns to the trigger", async () => {

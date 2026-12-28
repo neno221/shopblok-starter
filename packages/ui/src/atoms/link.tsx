@@ -45,7 +45,7 @@ function Link({
       target={target}
       rel={linkRel(target, rel)}
       className={cn(
-        "rounded-xs text-primary underline underline-offset-4 outline-none hover:decoration-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring aria-[current=page]:font-semibold",
+        "rounded-xs text-primary underline underline-offset-4 outline-none hover:decoration-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:font-semibold",
         variant === "standalone" && "inline-flex min-h-11 items-center",
         className,
       )}

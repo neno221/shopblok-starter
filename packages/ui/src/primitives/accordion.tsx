@@ -1,6 +1,7 @@
 // Vendored from shadcn/ui (`shadcn add accordion`, CLI 4.21.4, style base-vega), 2026-10-17. MIT, see
-// packages/ui/NOTICE.md. Edited (SETUP.md, "Primitives (T31)"): the trigger is at least 44 px tall
-// (`min-h-11`, D32) and wraps a long label; the focus ring is full strength (D35); logical
+// packages/ui/NOTICE.md. Edited for shadcn/ui base-nova (and SETUP.md "Primitives (T31)"): trigger is
+// `min-h-10` with a 44 px vertical hit area (`after:-inset-y-[3px]`: 38 px padding box + 6 px =
+// 44 px, D32) and wraps a long label; focus ring uses Nova `ring-3 ring-ring/50`; logical
 // properties (`text-start`, `ms-auto`); the chevrons are hidden from assistive technology; light
 // only (no `dark:`).
 // Not a client component: these wrappers hold no state and no hooks, and each Base UI part they
@@ -24,7 +25,7 @@ function AccordionItem({ className, ...props }: AccordionPrimitive.Item.Props) {
   return (
     <AccordionPrimitive.Item
       data-slot="accordion-item"
-      className={cn("not-last:border-b", className)}
+      className={cn("border-b border-border last:border-b-0", className)}
       {...props}
     />
   );
@@ -36,7 +37,7 @@ function AccordionTrigger({ className, children, ...props }: AccordionPrimitive.
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          "group/accordion-trigger relative flex min-h-11 flex-1 items-start justify-between gap-2 rounded-md border border-transparent py-4 text-start text-sm font-medium transition-all outline-none hover:underline focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:after:border-ring aria-disabled:pointer-events-none aria-disabled:opacity-50 **:data-[slot=accordion-trigger-icon]:ms-auto **:data-[slot=accordion-trigger-icon]:size-4 **:data-[slot=accordion-trigger-icon]:text-muted-foreground",
+          "group/accordion-trigger relative flex min-h-10 flex-1 items-start justify-between gap-2 rounded-lg border border-transparent py-2.5 text-start text-sm font-medium transition-all outline-none after:absolute after:inset-x-0 after:-inset-y-[3px] after:content-[''] hover:underline focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:after:border-ring aria-disabled:pointer-events-none aria-disabled:opacity-50 **:data-[slot=accordion-trigger-icon]:ms-auto **:data-[slot=accordion-trigger-icon]:size-4 **:data-[slot=accordion-trigger-icon]:text-muted-foreground",
           className,
         )}
         {...props}
@@ -66,7 +67,7 @@ function AccordionContent({ className, children, ...props }: AccordionPrimitive.
     >
       <div
         className={cn(
-          "h-(--accordion-panel-height) pt-0 pb-4 data-ending-style:h-0 data-starting-style:h-0 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
+          "h-(--accordion-panel-height) pt-0 pb-3 data-ending-style:h-0 data-starting-style:h-0 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
           className,
         )}
       >

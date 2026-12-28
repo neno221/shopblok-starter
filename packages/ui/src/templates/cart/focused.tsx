@@ -21,11 +21,13 @@ function CartFocused(props: CartTemplateProps) {
     <CartFrame
       props={props}
       variant="focused"
-      className="max-w-2xl"
+      className="max-w-3xl gap-8"
       top={long ? <CartCheckoutLink props={props} slot="cart-checkout-top" /> : null}
     >
-      <CartFreeShipping props={props} />
-      <CartLines props={props} />
+      <div className="flex min-w-0 flex-col gap-6">
+        <CartFreeShipping props={props} />
+        <CartLines props={props} />
+      </div>
       <CartSummary props={props} />
     </CartFrame>
   );

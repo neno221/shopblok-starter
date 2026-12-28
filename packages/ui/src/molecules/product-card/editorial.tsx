@@ -1,7 +1,7 @@
-// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, editorial. A tall 2:3 picture and
-// larger type: the title in 20 px semibold, the price at its large size, set under a rule. For a
-// lookbook or a featured row with few cards, where each one gets room. A server component: no
-// state, no event.
+// Ours (T32, SETUP.md "Product molecules (T32)"): ProductCard, editorial (styled for shadcn/ui base-nova)
+// editorial story: tall 2:3 picture (`radius="lg"`), hairline `border-t border-border pt-3`,
+// `text-base font-medium` title, large bold price and rating. A server component: no state, no
+// event.
 import { cn } from "@shopblok/ui/lib/utils";
 import {
   CardMedia,
@@ -35,17 +35,17 @@ function ProductCardEditorial({
         product={product}
         sizes={sizes}
         aspect="editorial"
-        radius="sm"
+        radius="lg"
         badges={cardBadges(product, copy.card)}
         {...(actions === undefined ? {} : { actions })}
       />
-      <div className="flex min-w-0 flex-col gap-2 border-t pt-3">
+      <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-3">
         <CardTitle
           product={product}
           heading={heading}
           prefetch={prefetch}
-          className="text-xl leading-tight font-semibold tracking-tight"
-          linkClassName="after:rounded-sm"
+          className="text-base leading-snug font-medium tracking-tight"
+          linkClassName="after:rounded-lg"
         />
         <CardPrice product={product} copy={copy} locale={locale} size="lg" />
         <CardRating product={product} copy={copy} locale={locale} />

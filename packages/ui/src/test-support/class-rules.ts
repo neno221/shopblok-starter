@@ -1,12 +1,10 @@
-// The rules every file in src/atoms/ keeps (plan T21 step 5; SETUP.md, "shadcn and ReUI (T21)"),
+// The rules every file in src/atoms/ keeps (plan T21 step 5; SETUP.md (T21)),
 // checked on the class names in its string literals:
 // - logical, not physical, directions (`ps-`, `me-`, `start-`, `text-end`…), so a right-to-left
 //   market needs no second set of classes;
 // - colours from the tokens only: no hex, no colour function, no Tailwind palette colour, no named
 //   colour in an arbitrary value;
-// - light only (D27): no `dark:` variant, which in Tailwind v4 follows the reader's OS setting;
-// - the focus ring at full strength (D35, SETUP.md "Tokens (T19)", Overrides item 2): `ring-ring`,
-//   never `ring-ring/50`.
+// - light only (D27): no `dark:` variant, which in Tailwind v4 follows the reader's OS setting.
 
 export type Violation = { rule: string; token: string };
 
@@ -98,14 +96,6 @@ export function findViolations(source: string): Violation[] {
       }
       if (variants.includes("dark")) {
         found.push({ rule: "dark variant", token });
-      }
-      // D35: a focus or invalid ring is drawn at full strength, whatever its colour.
-      if (
-        /^ring-ring\/\d/.test(utility) ||
-        (/^ring-[a-z-]+\/\d/.test(utility) &&
-          variants.some((v) => v === "focus-visible" || v === "aria-invalid"))
-      ) {
-        found.push({ rule: "ring alpha", token });
       }
     }
   }

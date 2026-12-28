@@ -30,7 +30,7 @@ describe("Checkbox", () => {
     await user.keyboard(" ");
     expect(box.getAttribute("aria-checked")).toBe("false");
     expect(onCheckedChange).toHaveBeenCalledTimes(2);
-    expect(box.className).toContain("focus-visible:ring-ring");
+    expect(box.className).toContain("focus-visible:ring-ring/50");
   });
 
   it("toggles when its label is clicked", async () => {

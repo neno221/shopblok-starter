@@ -67,12 +67,12 @@ describe("a colour changed in figma.tokens.json", () => {
     const committed = readFileSync(PATHS.css, "utf8");
     const sources = mutated({
       kit: (kit) => {
-        variable(kit, "Mode", "base/border").values["Light"] = "#e4e4e4";
+        variable(kit, "TailwindCSS - Colors", "Neutral/Neutral-200").values["Light"] = "#e4e4e4";
       },
     });
     const { css } = await buildTokens(sources);
     expect(css).not.toBe(committed);
-    expect(css).toContain("--border: #e4e4e4;");
+    expect(css).toContain("--neutral-200: #e4e4e4;");
   });
 });
 
@@ -132,11 +132,11 @@ describe("an alias to a missing variable", () => {
   });
 });
 
-describe("an overridden pair put back to the kit's failing value", () => {
+describe("a failing pair without novaExempt", () => {
   it("names the pair, both colours and the ratio", async () => {
     const sources = mutated({
       shopblok: (file) => {
-        file.semantic["input"]!.$value = "{Mode.base.input}";
+        delete file.contrast.ui["input-on-background"]!.$value["novaExempt"];
       },
     });
     await expect(buildTokens(sources)).rejects.toThrow(
@@ -147,7 +147,7 @@ describe("an overridden pair put back to the kit's failing value", () => {
   it("does the same for the ring, at the alpha the pair names", async () => {
     const sources = mutated({
       shopblok: (file) => {
-        file.semantic["ring"]!.$value = "{Mode.base.ring}";
+        delete file.contrast.ui["ring-on-background"]!.$value["novaExempt"];
         file.contrast.ui["ring-on-background"]!.$value["alpha"] = 0.5;
       },
     });
@@ -159,7 +159,7 @@ describe("an overridden pair put back to the kit's failing value", () => {
   it("does the same for the sidebar's ring, on the sidebar", async () => {
     const sources = mutated({
       shopblok: (file) => {
-        file.semantic["sidebar-ring"]!.$value = "{Mode.sidebar.ring}";
+        delete file.contrast.ui["sidebar-ring-on-sidebar"]!.$value["novaExempt"];
       },
     });
     await expect(buildTokens(sources)).rejects.toThrow(
@@ -170,8 +170,7 @@ describe("an overridden pair put back to the kit's failing value", () => {
   it("does the same for muted text on muted", async () => {
     const sources = mutated({
       shopblok: (file) => {
-        file.semantic["muted-foreground"]!.$value =
-          "{Mode.base.muted-foreground}";
+        delete file.contrast.text["muted-foreground-on-muted"]!.$value["novaExempt"];
       },
     });
     await expect(buildTokens(sources)).rejects.toThrow(
@@ -182,13 +181,13 @@ describe("an overridden pair put back to the kit's failing value", () => {
   it("reports every failing pair at once", async () => {
     const sources = mutated({
       shopblok: (file) => {
-        file.semantic["input"]!.$value = "{Mode.base.input}";
+        delete file.contrast.ui["input-on-background"]!.$value["novaExempt"];
         file.semantic["destructive-foreground"]!.$value =
           "{Mode.state.destructive-foreground}";
       },
     });
     await expect(buildTokens(sources)).rejects.toThrow(
-      /text\.destructive-foreground-on-destructive[^]*ui\.input-on-background/,
+      /text\.destructive-foreground-on-destructive-tint[^]*ui\.input-on-background/,
     );
   });
 
@@ -242,6 +241,9 @@ describe("a pair or a token that goes missing", () => {
   it("fails if an override sits in no declared pair", async () => {
     const sources = mutated({
       shopblok: (file) => {
+        (file.semantic["ring"]! as Record<string, unknown>)["$extensions"] = {
+          "com.shopblok": { kit: "Mode.base.ring", reason: "test" },
+        };
         delete file.contrast.ui["ring-on-background"];
       },
     });
@@ -341,7 +343,7 @@ describe("every problem in one message", () => {
         );
       },
       shopblok: (file) => {
-        file.semantic["input"]!.$value = "{Mode.base.input}";
+        delete file.contrast.ui["input-on-background"]!.$value["novaExempt"];
       },
     });
     const message = await buildTokens(sources).then(
@@ -367,7 +369,7 @@ describe("every problem in one message", () => {
         file.contrast.text["price-on-background"]!.$value["foreground"] =
           "price";
         file.contrast.text["price-on-card"]!.$value["minimum"] = 3;
-        file.semantic["input"]!.$value = "{Mode.base.input}";
+        delete file.contrast.ui["input-on-background"]!.$value["novaExempt"];
       },
     });
     const message = await buildTokens(sources).then(
@@ -492,7 +494,7 @@ describe("the verbose rerun", () => {
   it("does not happen for a failed check, which already says everything", async () => {
     const sources = mutated({
       shopblok: (file) => {
-        file.semantic["input"]!.$value = "{Mode.base.input}";
+        delete file.contrast.ui["input-on-background"]!.$value["novaExempt"];
       },
     });
     expect(await runs(sources)).toBe(1);

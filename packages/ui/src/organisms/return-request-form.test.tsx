@@ -167,7 +167,8 @@ describe("ReturnRequestForm: the form", () => {
     await user.tab();
     const submit = screen.getByRole("button", { name: "Request return" });
     expect(document.activeElement).toBe(submit);
-    expect(submit.className).toContain("min-h-12");
+    expect(submit.className).toContain("min-h-9");
+    expect(submit.className).toContain("after:-inset-y-[5px]");
     await user.keyboard("{Enter}");
     expect(submitted).toHaveBeenCalledTimes(1);
     expect(sent()).toContain("items.oline_1042_2=2");

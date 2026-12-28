@@ -120,10 +120,10 @@ const MAX_STARS = 5;
 
 const HEADINGS = ["h1", "h2", "h3", "h4"] as const;
 
-// The classes of a link in a line of its own: the Link atom's, for a plain `<a>` (the reviews link
-// is an in-page `#` link, so next/link has nothing to do), at 44 px.
+// The classes of a link in a line of its own: for a plain `<a>` (the reviews link is an in-page
+// `#` link, so next/link has nothing to do), with a 44 px vertical hit area via `::after`.
 const LINK =
-  "inline-flex min-h-11 items-center rounded-xs text-sm text-primary underline underline-offset-4 outline-none hover:decoration-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring";
+  "relative inline-flex min-h-7 items-center rounded-xs text-sm text-muted-foreground underline decoration-border underline-offset-4 transition-colors outline-none after:absolute after:inset-x-0 after:-inset-y-[9px] after:content-[''] hover:text-foreground hover:decoration-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function BuyBox({
   product,
@@ -261,6 +261,8 @@ function BuyBox({
     }
   }
 
+  const shortNotes = notes.length > 1 && notes.every((note) => note.length <= 42);
+
   return (
     <form
       id={ids.form}
@@ -271,48 +273,51 @@ function BuyBox({
       data-status={status}
       className={cn("flex min-w-0 flex-col gap-5", className)}
     >
-      <Heading
-        id={ids.title}
-        data-slot="buy-box-title"
-        className="min-w-0 text-2xl leading-tight font-semibold tracking-tight wrap-anywhere md:text-3xl"
-      >
-        {product.title}
-      </Heading>
-      {rating === undefined || rating.count === 0 ? null : (
-        <div
-          data-slot="buy-box-rating"
-          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
+      <div className="flex min-w-0 flex-col gap-2.5 border-b border-border pb-5">
+        <Heading
+          id={ids.title}
+          data-slot="buy-box-title"
+          className="min-w-0 text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere md:text-3xl"
         >
-          <Rating
-            value={rating.average}
-            max={MAX_STARS}
-            label={formatMessage(
-              copy.rating.label,
-              {
-                value: formatNumber(rating.average, locale, { maximumFractionDigits: 1 }),
-                max: formatNumber(MAX_STARS, locale),
-              },
-              locale,
+          {product.title}
+        </Heading>
+        {rating === undefined || rating.count === 0 ? null : (
+          <div
+            data-slot="buy-box-rating"
+            className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1"
+          >
+            <Rating
+              value={rating.average}
+              max={MAX_STARS}
+              label={formatMessage(
+                copy.rating.label,
+                {
+                  value: formatNumber(rating.average, locale, { maximumFractionDigits: 1 }),
+                  max: formatNumber(MAX_STARS, locale),
+                },
+                locale,
+              )}
+              valueText={formatNumber(rating.average, locale, { maximumFractionDigits: 1 })}
+            />
+            {reviewsHref === undefined ? (
+              <span data-slot="buy-box-reviews" className="text-sm text-muted-foreground">
+                {formatMessage(copy.buyBox.reviews, { count: rating.count }, locale)}
+              </span>
+            ) : (
+              <a href={reviewsHref} data-slot="buy-box-reviews" className={LINK}>
+                {formatMessage(copy.buyBox.reviews, { count: rating.count }, locale)}
+              </a>
             )}
-            valueText={formatNumber(rating.average, locale, { maximumFractionDigits: 1 })}
-          />
-          {reviewsHref === undefined ? (
-            <span data-slot="buy-box-reviews" className="text-sm text-muted-foreground">
-              {formatMessage(copy.buyBox.reviews, { count: rating.count }, locale)}
-            </span>
-          ) : (
-            <a href={reviewsHref} data-slot="buy-box-reviews" className={LINK}>
-              {formatMessage(copy.buyBox.reviews, { count: rating.count }, locale)}
-            </a>
-          )}
-        </div>
-      )}
-      <PriceBlock
-        price={priceFor(product, variant)}
-        copy={copy.priceBlock}
-        locale={locale}
-        size="lg"
-      />
+          </div>
+        )}
+        <PriceBlock
+          price={priceFor(product, variant)}
+          copy={copy.priceBlock}
+          locale={locale}
+          size="lg"
+          className="pt-1"
+        />
+      </div>
       <div
         id={ids.options}
         ref={optionsRef}
@@ -340,57 +345,66 @@ function BuyBox({
           )}
         </div>
       </div>
-      <div data-slot="buy-box-quantity" className="flex min-w-0 flex-col gap-2">
-        <label htmlFor={ids.quantity} className="text-sm font-medium">
-          {copy.quantityStepper.label}
-        </label>
-        <QuantityStepper
-          id={ids.quantity}
-          name="quantity"
-          value={shownQuantity}
-          onValueChange={(next) => {
-            const clamped = next === null ? null : Math.min(next, maxQuantity);
-            setAmount(clamped);
-            if (clamped !== null) {
-              lastQuantityRef.current = { prop: quantity, effective: clamped };
-              onQuantityChange?.(clamped);
-            }
-          }}
-          // An emptied field is not a quantity: leaving it puts the starting number back.
-          onValueCommitted={(next) => {
-            if (next === null) {
-              const restored = Math.min(quantity, maxQuantity);
-              setAmount(restored);
-              lastQuantityRef.current = { prop: quantity, effective: restored };
-              onQuantityChange?.(restored);
-            }
-          }}
-          min={1}
-          max={maxQuantity}
-          locale={locale}
-          disabled={soldOut}
-          label={copy.quantityStepper.label}
-          decrementLabel={copy.quantityStepper.decrease}
-          incrementLabel={copy.quantityStepper.increase}
-        />
-      </div>
       <input type="hidden" name="variantId" value={variant?.id ?? ""} />
       <div className="flex min-w-0 flex-col">
-        <Button
-          id={ids.button}
-          type="submit"
-          size="lg"
-          data-slot="buy-box-add"
-          aria-disabled={blocked ? true : undefined}
-          aria-describedby={missing.length > 0 ? ids.choose : undefined}
-          aria-busy={adding ? true : undefined}
-          className="w-full max-w-full wrap-anywhere aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-primary"
-        >
-          {adding ? <Spinner aria-hidden="true" label={copy.buyBox.adding} /> : null}
-          <span data-slot="buy-box-add-label">
-            {adding ? copy.buyBox.adding : soldOut ? copy.buyBox.soldOut : copy.buyBox.add}
-          </span>
-        </Button>
+        <div className="flex min-w-0 flex-col gap-2">
+          <label
+            htmlFor={ids.quantity}
+            className="text-xs font-medium tracking-wide text-muted-foreground uppercase wrap-anywhere"
+          >
+            {copy.quantityStepper.label}
+          </label>
+          <div className="flex min-w-0 flex-wrap items-center gap-4">
+            <div data-slot="buy-box-quantity" className="shrink-0">
+              <QuantityStepper
+                id={ids.quantity}
+                name="quantity"
+                value={shownQuantity}
+                onValueChange={(next) => {
+                  const clamped = next === null ? null : Math.min(next, maxQuantity);
+                  setAmount(clamped);
+                  if (clamped !== null) {
+                    lastQuantityRef.current = { prop: quantity, effective: clamped };
+                    onQuantityChange?.(clamped);
+                  }
+                }}
+                // An emptied field is not a quantity: leaving it puts the starting number back.
+                onValueCommitted={(next) => {
+                  if (next === null) {
+                    const restored = Math.min(quantity, maxQuantity);
+                    setAmount(restored);
+                    lastQuantityRef.current = { prop: quantity, effective: restored };
+                    onQuantityChange?.(restored);
+                  }
+                }}
+                min={1}
+                max={maxQuantity}
+                locale={locale}
+                disabled={soldOut}
+                label={copy.quantityStepper.label}
+                decrementLabel={copy.quantityStepper.decrease}
+                incrementLabel={copy.quantityStepper.increase}
+              />
+            </div>
+            <div className="min-w-0 flex-[1_1_12rem]">
+              <Button
+                id={ids.button}
+                type="submit"
+                size="lg"
+                data-slot="buy-box-add"
+                aria-disabled={blocked ? true : undefined}
+                aria-describedby={missing.length > 0 ? ids.choose : undefined}
+                aria-busy={adding ? true : undefined}
+                className="w-full max-w-full wrap-anywhere aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-primary"
+              >
+                {adding ? <Spinner aria-hidden="true" label={copy.buyBox.adding} /> : null}
+                <span data-slot="buy-box-add-label">
+                  {adding ? copy.buyBox.adding : soldOut ? copy.buyBox.soldOut : copy.buyBox.add}
+                </span>
+              </Button>
+            </div>
+          </div>
+        </div>
         {missing.length === 0 ? null : (
           <p
             id={ids.choose}
@@ -411,8 +425,8 @@ function BuyBox({
         )}
         <div role="status" data-slot="buy-box-status">
           {status === "added" && answerShown ? (
-            <p className="mt-2 flex items-start gap-1.5 text-sm font-medium text-success">
-              <CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <p className="mt-2 flex items-start gap-1.5 text-sm font-medium text-success-foreground">
+              <CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
               <span className="wrap-anywhere">{copy.buyBox.added}</span>
             </p>
           ) : null}
@@ -451,11 +465,20 @@ function BuyBox({
           role="list"
           aria-label={copy.buyBox.notes}
           data-slot="buy-box-notes"
-          className="flex min-w-0 flex-col gap-1.5 border-t pt-4 text-sm text-muted-foreground"
+          className={cn(
+            "min-w-0 border-t border-border pt-4 text-sm text-muted-foreground",
+            shortNotes ? "grid grid-cols-1 gap-2 sm:grid-cols-2" : "flex flex-col gap-2",
+          )}
         >
           {notes.map((note, index) => (
-            <li key={`${index}-${note}`} className="flex items-start gap-2">
-              <CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <li
+              key={`${index}-${note}`}
+              className={cn(
+                "flex min-w-0 items-start gap-2",
+                shortNotes && "rounded-lg border border-dashed border-border bg-muted/30 p-2.5 text-xs",
+              )}
+            >
+              <CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
               <span className="min-w-0 wrap-anywhere">{note}</span>
             </li>
           ))}

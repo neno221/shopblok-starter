@@ -145,7 +145,7 @@ function CheckoutRoot({
       data-variant={variant}
       data-step={step}
       className={cn(
-        "mx-auto w-full max-w-7xl min-w-0 px-4 py-8 md:px-6 md:py-12 lg:px-8",
+        "mx-auto w-full max-w-6xl min-w-0 px-4 py-8 md:px-6 md:py-12 lg:px-8",
         className,
       )}
     >
@@ -171,7 +171,7 @@ function CheckoutFormError({
     <p
       role="alert"
       data-slot="checkout-error"
-      className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm leading-snug text-foreground"
+      className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm leading-snug text-destructive-foreground"
     >
       <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
       <span className="min-w-0 wrap-break-word">
@@ -197,8 +197,11 @@ type StepProps<Kind extends CheckoutStepKind> = {
 function ContactStep({ step, copy, locale, action, errors, ids }: StepProps<"contact">) {
   const words = copy.page;
   return (
-    <div data-slot="checkout-contact" className="flex min-w-0 flex-col gap-4">
-      <div className="flex min-w-0 flex-col gap-1.5">
+    <div
+      data-slot="checkout-contact"
+      className="flex min-w-0 flex-col gap-5 rounded-xl bg-card p-5 text-card-foreground ring-1 ring-foreground/10 sm:p-6"
+    >
+      <div className="flex min-w-0 flex-col gap-2 border-b border-border pb-5">
         <label htmlFor={ids.email} className="text-sm leading-snug font-medium">
           {words.contact.email}
         </label>
@@ -221,16 +224,16 @@ function ContactStep({ step, copy, locale, action, errors, ids }: StepProps<"con
           <p
             id={ids.emailError}
             data-slot="checkout-email-error"
-            className="flex items-start gap-1.5 text-sm leading-snug text-destructive"
+            className="flex items-start gap-1.5 text-xs leading-snug text-destructive"
           >
             <CircleAlertIcon
               aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0 text-destructive"
+              className="mt-0.5 size-3.5 shrink-0 text-destructive"
             />
             <span className="min-w-0 wrap-break-word">{words.contact.errors[errors.email]}</span>
           </p>
         )}
-        <p id={ids.emailHint} className="text-sm leading-snug text-muted-foreground">
+        <p id={ids.emailHint} className="text-xs leading-snug text-muted-foreground">
           {words.contact.emailHint}
         </p>
       </div>
@@ -265,28 +268,30 @@ function DeliveryStep({
     return (
       <div
         data-slot="checkout-no-delivery"
-        className="flex min-w-0 flex-col items-start gap-3 rounded-xl border p-4"
+        className="flex min-w-0 flex-col items-start gap-3 rounded-xl bg-card p-5 text-card-foreground ring-1 ring-foreground/10 sm:p-6"
       >
-        <p className="font-medium wrap-break-word">{words.delivery.none.title}</p>
-        <p className="text-sm text-muted-foreground wrap-break-word">{words.delivery.none.text}</p>
+        <p className="text-sm font-semibold wrap-break-word">{words.delivery.none.title}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground wrap-break-word">
+          {words.delivery.none.text}
+        </p>
         <NextLink
           href={step.addressHref as LinkHref}
           prefetch={prefetch}
-          className={cn(buttonVariants({ variant: "outline" }), "max-w-full")}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-w-full")}
         >
           {words.delivery.none.back}
         </NextLink>
       </div>
     );
   return (
-    <div data-slot="checkout-delivery" className="flex min-w-0 flex-col gap-6">
+    <div data-slot="checkout-delivery" className="flex min-w-0 flex-col gap-5">
       <fieldset
         data-slot="checkout-shipping"
         aria-describedby={errors.shipping === undefined ? undefined : ids.shippingError}
         aria-invalid={errors.shipping === undefined ? undefined : true}
-        className="flex min-w-0 flex-col gap-2"
+        className="flex min-w-0 flex-col gap-2.5 rounded-xl bg-card p-5 text-card-foreground ring-1 ring-foreground/10 sm:p-6"
       >
-        <legend className="mb-3 text-base leading-snug font-semibold wrap-anywhere">
+        <legend className="mb-3 text-sm leading-snug font-semibold wrap-anywhere">
           {words.delivery.legend}
         </legend>
         {step.options.map((option) => (
@@ -307,11 +312,11 @@ function DeliveryStep({
         {errors.shipping === undefined ? null : (
           <p
             id={ids.shippingError}
-            className="flex items-start gap-1.5 text-sm leading-snug text-destructive"
+            className="flex items-start gap-1.5 text-xs leading-snug text-destructive"
           >
             <CircleAlertIcon
               aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0 text-destructive"
+              className="mt-0.5 size-3.5 shrink-0 text-destructive"
             />
             <span className="min-w-0 wrap-break-word">{words.delivery.required}</span>
           </p>
@@ -354,9 +359,9 @@ function PlaceOrderForm({
       method={typeof action === "function" ? undefined : "post"}
       className="flex min-w-0 flex-col gap-3"
     >
-      <p className="text-sm leading-snug text-muted-foreground">{words.review.note}</p>
+      <p className="text-xs leading-relaxed text-muted-foreground">{words.review.note}</p>
       {island}
-      <Button type="submit" size="lg" className="w-full max-w-full md:w-auto md:self-start">
+      <Button type="submit" size="lg" className="w-full max-w-full">
         {words.review.place}
       </Button>
     </form>
@@ -368,52 +373,54 @@ function ReviewStep({ step, copy, locale, action, prefetch, slots }: StepProps<"
   const words = copy.page;
   const edit = { label: words.review.edit, name: words.review.editLabel };
   return (
-    <div data-slot="checkout-review" className="flex min-w-0 flex-col gap-6">
-      <ReviewPart
-        title={words.review.contact}
-        edit={edit}
-        href={step.editHrefs.contact}
-        locale={locale}
-        prefetch={prefetch}
-      >
-        <p className="wrap-anywhere">{step.email}</p>
-      </ReviewPart>
-      <ReviewPart
-        title={words.review.shipping}
-        edit={edit}
-        href={step.editHrefs.contact}
-        locale={locale}
-        prefetch={prefetch}
-      >
-        <AddressCard
-          address={step.shippingAddress}
-          copy={copy.addressCard}
+    <div data-slot="checkout-review" className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col rounded-xl bg-card px-5 py-1 text-card-foreground ring-1 ring-foreground/10 sm:px-6">
+        <ReviewPart
+          title={words.review.contact}
+          edit={edit}
+          href={step.editHrefs.contact}
           locale={locale}
-          className="border-0 p-0"
-        />
-      </ReviewPart>
-      <ReviewPart
-        title={words.review.delivery}
-        edit={edit}
-        href={step.editHrefs.delivery}
-        locale={locale}
-        prefetch={prefetch}
-      >
-        <ShippingMethodLine
-          method={step.shippingMethod}
-          free={copy.shipping.free}
+          prefetch={prefetch}
+        >
+          <p className="wrap-anywhere">{step.email}</p>
+        </ReviewPart>
+        <ReviewPart
+          title={words.review.shipping}
+          edit={edit}
+          href={step.editHrefs.contact}
           locale={locale}
-        />
-      </ReviewPart>
-      <ReviewPart
-        title={words.review.payment}
-        edit={edit}
-        href={step.editHrefs.delivery}
-        locale={locale}
-        prefetch={prefetch}
-      >
-        <PaymentLine payment={step.payment} copy={paymentLineCopy(copy)} locale={locale} />
-      </ReviewPart>
+          prefetch={prefetch}
+        >
+          <AddressCard
+            address={step.shippingAddress}
+            copy={copy.addressCard}
+            locale={locale}
+            className="border-0 bg-transparent p-0"
+          />
+        </ReviewPart>
+        <ReviewPart
+          title={words.review.delivery}
+          edit={edit}
+          href={step.editHrefs.delivery}
+          locale={locale}
+          prefetch={prefetch}
+        >
+          <ShippingMethodLine
+            method={step.shippingMethod}
+            free={copy.shipping.free}
+            locale={locale}
+          />
+        </ReviewPart>
+        <ReviewPart
+          title={words.review.payment}
+          edit={edit}
+          href={step.editHrefs.delivery}
+          locale={locale}
+          prefetch={prefetch}
+        >
+          <PaymentLine payment={step.payment} copy={paymentLineCopy(copy)} locale={locale} />
+        </ReviewPart>
+      </div>
       <PlaceOrderForm copy={copy} action={action} island={slots?.placeOrder} />
     </div>
   );
@@ -477,7 +484,7 @@ function ReviewEditLink({
       prefetch={prefetch}
       aria-label={formatMessage(edit.name, { part: title }, locale)}
       data-slot={slot}
-      className={cn(buttonVariants({ variant: "ghost" }), "shrink-0")}
+      className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "shrink-0")}
     >
       {edit.label}
     </NextLink>
@@ -503,10 +510,10 @@ function ReviewPart({
   return (
     <section
       data-slot="checkout-review-part"
-      className="flex min-w-0 flex-col gap-2 border-b pb-4 last-of-type:border-b-0"
+      className="flex min-w-0 flex-col gap-2 border-b border-border py-4 last-of-type:border-b-0"
     >
       <div className="flex min-w-0 items-center justify-between gap-3">
-        <h3 className="text-base leading-snug font-semibold wrap-anywhere">{title}</h3>
+        <h3 className="text-sm leading-snug font-semibold wrap-anywhere">{title}</h3>
         <ReviewEditLink href={href} title={title} edit={edit} locale={locale} prefetch={prefetch} />
       </div>
       <div className="min-w-0 text-sm leading-snug">{children}</div>

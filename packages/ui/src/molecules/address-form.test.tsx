@@ -1196,23 +1196,24 @@ describe("AddressForm", () => {
   });
 
   describe("sizes and long labels", () => {
-    it("makes every control at least 44 px high (D32)", () => {
+    it("uses Nova compact control heights with a 44 px hit area on the submit button", () => {
       const { container } = setup("en", { values: { countryCode: "us" } });
       for (const input of container.querySelectorAll("input:not([type=hidden])"))
-        expect(input.className, (input as HTMLInputElement).name).toContain("h-11");
-      expect(control(container, "countryCode").className).toContain("h-11");
-      expect(screen.getByRole("button", { name: "Save address" }).className).toContain("min-h-11");
+        expect(input.className, (input as HTMLInputElement).name).toContain("h-8");
+      expect(control(container, "countryCode").className).toContain("h-8");
+      const submit = screen.getByRole("button", { name: "Save address" });
+      expect(submit.className).toContain("min-h-9");
+      expect(submit.className).toContain("after:-inset-y-[5px]");
     });
 
-    it("uses the focus ring at full strength on the fields and the button", () => {
+    it("uses the Nova focus ring on the fields and the button", () => {
       const { container } = setup("en", { values: { countryCode: "ch" } });
       for (const element of [
         control(container, "firstName"),
         control(container, "countryCode"),
         screen.getByRole("button", { name: "Save address" }),
       ]) {
-        expect(element.className).toContain("focus-visible:ring-ring");
-        expect(element.className).not.toMatch(/ring-ring\/\d/);
+        expect(element.className).toContain("focus-visible:ring-ring/50");
       }
       // The postal code with a prefix sits in a group that draws the ring around both.
       expect(container.querySelector("[data-slot=input-group]")?.className).toContain("ring-ring");

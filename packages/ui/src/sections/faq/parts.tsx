@@ -13,15 +13,15 @@ type FaqSectionProps = FaqSectionData & {
 /** The questions, each a `<details>` whose 44 px summary opens its answer. */
 function FaqItems({ items, defaultOpen = [] }: Pick<FaqSectionProps, "items" | "defaultOpen">) {
   return (
-    <div className="flex flex-col border-t">
+    <div className="flex flex-col border-t border-border">
       {items.map((item) => (
         <details
           key={item.value}
           data-slot="faq-item"
           open={defaultOpen.includes(item.value)}
-          className="group/faq border-b"
+          className="group/faq border-b border-border"
         >
-          <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-2 rounded-md py-4 text-start font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-2 rounded-lg py-3 text-start text-sm font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
             <span className="min-w-0 wrap-anywhere">{item.title}</span>
             <ChevronDownIcon
               aria-hidden="true"
